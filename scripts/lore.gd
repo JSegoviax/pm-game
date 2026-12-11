@@ -30,6 +30,8 @@ extends Node
 const D := preload("res://scripts/dressing.gd")
 
 const PAGE := 430           # most characters on one page (fits the reader at 320x240)
+const WORLD_WIDTH := 60     # characters on one line of the reader shown where a file lies
+const WORLD_LINES := 7      # and lines above its Next page / Close options
 const DOOR_CLEAR := 1.8     # keep files out of doorways
 const THING_CLEAR := 1.1    # and off other things you can use
 const FILE_CLEAR := 1.2     # and apart from each other
@@ -75,6 +77,270 @@ const FILES := {
 		"text": "To Absalom, who keeps my house:\n\nYou may go where you like in it but three kinds of rooms. You will not go where I keep my Word: the rooms with the writing machines, where my sermons go out to the world. You will not go into the Sanctum unless I call you. You will not go down into the water.\n\nAnyone who reaches a room where the Word is written is my guest until they leave it. Wait outside. You are good at waiting.\n\nS.A.",
 	},
 
+	# ------------------------------------------------------------ Records Room (more)
+	"mail_order": {
+		"title": "Mail-order reply, 1947", "by": "Silas Ashgrove", "date": "March 1947", "room": "Records Room",
+		"text": "Dear Mrs. Halloran,\n\nThank you for your gift of eleven dollars and for your kind letter. I am sorry your husband's chest is no better.\n\nEnclosed is one bottle of the Quiet Hour Tonic. A spoonful at night, before sleep, and no more. It is drawn from the spring under our chapel, the same water that has kept me as you see me in the photograph. Do not let the doctors near it. They will tell you it is only water.\n\nWhen the bottle is empty, write again. We will always have more for those who give.\n\nYours, in the Hour,\nS. Ashgrove",
+	},
+
+	# ------------------------------------------------------------ Welcome Hall
+	"diamond_letter": {
+		"title": "Letter to the Diamond Circle", "by": "Judge Albert Penrose", "date": "May 1962", "room": "Welcome Hall",
+		"text": "Friends of the Circle,\n\nThe Founder asks me to tell you of a new arrangement. A company of scientists, Perennial Biosciences, will take a lease on the old sanatorium basement. They will study the spring and the bloom that grows in it, under the Founder's eye.\n\nNothing changes for the general membership. They will have their tonic as always.\n\nFor the Circle there will be a separate tonic, drawn by hand and refined by the company's own people. You have all seen what thirty years of the Founder's cup has done for him. You have also seen what it does to some of the others. The company's work is to give us the first without the second.\n\nYour gifts this year will pay for it. The Founder thanks you, and will see each of you at his table.\n\nA. Penrose",
+	},
+	"portrait_plaque": {
+		"title": "Portrait plaque", "by": "The Fellowship", "date": "1961", "room": "Welcome Hall",
+		"text": "FATHER SILAS ASHGROVE\nPainted at the founding, 1931. Painted again on the thirtieth anniversary, 1961.\n\nThe artist was asked to change nothing between the two, and found nothing to change.\n\nUnder it, scratched into the brass with something sharp: HE WAS FORTY-ONE IN THE FIRST ONE. COUNT.",
+	},
+	"usher_note": {
+		"title": "Usher's note", "by": "Brother Hollis, head usher", "date": "Last Sunday", "room": "Welcome Hall",
+		"text": "For whoever is on the door next Sunday:\n\nThe Founder's table is seated by gift. The biggest giver sits at his right hand, the next at his left, and so on down. The guest book on the lectern has this year's figures. Check it every week, because the order changes and they notice.\n\nThe plaques on the donor wall are pressed in the same order when the Circle is called up. Biggest first. Get it wrong and the drawer stays shut, and then you have the Judge to answer to.\n\nH.",
+	},
+
+	# ------------------------------------------------------------ Chapel
+	"first_sermon": {
+		"title": "The first Quiet Hour", "by": "Silas Ashgrove", "date": "November 1931", "room": "Chapel",
+		"text": "My daughter died at eight minutes to midnight, one year ago tonight. I stopped every clock in this house at that minute, and I have not started them again.\n\nI tell you this so you understand what we keep here. Not a church. A minute. The minute before the worst thing. As long as we hold it, the worst thing has not finished happening, and there is still time.\n\nThe water under this chapel kept me through that year when I wanted to die. It will keep you. Drink, and sleep, and wake, and stay.\n\nWe are eight tonight. We will be more.",
+	},
+	"choir_note": {
+		"title": "Note to the hymn board steward", "by": "Brother Edmund Sayle, cantor", "date": "This week", "room": "Chapel",
+		"text": "Edmund to whoever has the board tonight,\n\nThe Founder has started renumbering the hymnal again, every night, so do not trust the numbers you remember. Read them out of the copy that sits by the board, and only that copy.\n\nThe Order of Service in the Welcome Hall says which three we sing for the Quiet Hour, and in what order. Set the board to match, first hymn at the top.\n\nWhen the board is right, the reliquary on the altar opens by itself. Sister Kell keeps her infirmary key in it, so if you get it wrong she cannot get in to the sick, and she will come and find out why.",
+	},
+	"lenore_card": {
+		"title": "A child's prayer card", "by": "Lenore Ashgrove", "date": "1929", "room": "Chapel",
+		"text": "In a child's big letters, on a card with a lamb printed in the corner:\n\nDEAR GOD please make Papa laugh more. Please let me have a dog. Please make the clocks stop ticking at night because they keep me awake. Amen.\n\nLENORE, age 8\n\nOn the back, in an adult's hand, much later: You did. You did.",
+	},
+
+	# ------------------------------------------------------------ Infirmary
+	"dosing_log": {
+		"title": "Dosing log", "by": "Sister Bernadette Kell", "date": "November 1993", "room": "Infirmary",
+		"text": "Volunteers, Trial Nine, evening cup.\n\nGarrow. Moved below on Sep 14. Struck off.\nHadley. Not a volunteer: added by order of Dr. Pryce on Sep 30. Moved below on Oct 18.\nRuiz. Pulls at the drip. Restrained.\n\nGeneral membership: Batch 41 as usual, a spoonful each.\n\nCircle: not mine to give. Their bottles come up from the lab sealed, and the Judge counts them.\n\nNote to self. I have been giving the cup for twenty-two years. I have never drunk it. I do not intend to start.",
+	},
+	"bottling_card": {
+		"title": "Bottling instructions", "by": "Perennial Biosciences", "date": "1962", "room": "Infirmary",
+		"text": "TWO GRADES. DO NOT MIX.\n\nGENERAL: spring water through the bloom beds, bottled in brown glass, numbered by batch. Every crate carries a batch label. Keep the labels: the Judge audits them.\n\nCIRCLE: drawn separately, by hand, from the clean beds only. Clear glass, wax seal, no batch number. Never leaves the lab except in the Judge's own case.\n\nAny member who asks why their bottle looks different from another's is to be told that the Founder blesses each one himself.",
+	},
+	"lift_notice": {
+		"title": "Service lift notice", "by": "Perennial Biosciences", "date": "1988", "room": "Infirmary",
+		"text": "SERVICE LIFT TO THE LABORATORY. Capacity 400 lb. One trolley or two persons at a time.\n\nStaff only. Keycard required at the lower door.\n\nIn pencil underneath: The warden won't ride it. He's too heavy, or he thinks he is. He takes the stairs and the long way round. If you need ten minutes to yourself, take the lift.",
+	},
+
+	# ------------------------------------------------------------ Dormitory
+	"june_2": {
+		"title": "June's diary, Sept. 30", "by": "Sister June Hadley", "date": "September 30, 1993", "room": "Dormitory",
+		"text": "They have put me in Trial Nine. Dr. Pryce came up himself to tell me. He said the Founder chose me. He said it like a gift.\n\nTom is not in the ward. His bed has someone else in it. When I asked, Sister Kell said he was moved below, and then she would not look at me.\n\nI have hollowed out my old pocket hymnal and hidden something in it, under my bunk where nobody would bother with it. If I stop being myself, someone should have it. Whoever you are: look at the inside of the cover. The pages will not open. That is the point.",
+	},
+	"june_3": {
+		"title": "June's diary, Oct. 9", "by": "Sister June Hadley", "date": "October 9, 1993", "room": "Dormitory",
+		"text": "I found my father's revolver in my trunk, the one I brought when I joined and was told to give up. I have written on the grip what it is for, so I do not forget. It is for the Founder's door, not for him. He cannot be killed by it. I think he cannot be killed at all.\n\nThe ones who get back up after you put them down: you have to finish them while they are on the floor. Oil and a match will do it. Brother Ames keeps lamp oil in every room for the power cuts. Use it.\n\nI am so tired. The cup makes you so tired.",
+	},
+	"bunk_roster": {
+		"title": "Bunk roster", "by": "Sister Bernadette Kell", "date": "October 1993", "room": "Dormitory",
+		"text": "DORMITORY, EAST ROW.\n\n1. Bro. Hale\n2. Bro. Muir\n3. Sis. Okonkwo\n4. Sis. June Hadley. Struck through, and beside it: dosing from Sep 30, moved below Oct 18\n5. (empty)\n6. Bro. Fenn\n\nSleepers are not to be woken for any reason. If one sits up by himself, call the warden, and stay out of his reach until the warden comes.",
+	},
+
+	# ------------------------------------------------------------ Basement Stairs
+	"gate_notice": {
+		"title": "Notice on the gate", "by": "A. Tate, warden", "date": "1958", "room": "Basement Stairs",
+		"text": "THIS GATE IS KEPT SHUT.\n\nThe chain is lifted from below, by whoever comes up. Once it has been lifted it stays lifted for everyone, until I come down and drop it again.\n\nIf you are on this side of it and you did not come up from below, go back to your bed.",
+	},
+	"june_4": {
+		"title": "June's diary, last page", "by": "Sister June Hadley", "date": "October 17, 1993", "room": "Basement Stairs",
+		"text": "They are taking me down tomorrow. I am writing this on the stairs because I want it to be the last thing I leave up here.\n\nMy name is June Hadley. I was born in Carrow in 1961. I joined because my mother died and I wanted somewhere quiet. I posted Tom Garrow's letter to his sister. I am not sorry.\n\nMy name is June Hadley. My name is June Hadley. My name is June Hadley. My name is June Hadley.\n\nMy name is",
+	},
+
+	"warden_habits": {
+		"title": "What the warden does", "by": "Brother Leonard Ames", "date": "1993", "room": "Basement Stairs",
+		"text": "For the new brothers, who keep asking about the keys they hear at night.\n\nThe warden keeps one floor at a time. He walks the house until someone goes down. Then he walks the lab, then the crypt, and he does not go back up until the Founder sends him.\n\nHe follows. Leave a room and he comes through the same door a little after. Walk and he keeps pace; run and you gain on him. He will not ride the lift, and he will not set foot where the Word is written.\n\nYou cannot stop him. You can put him on one knee for a minute, and when he goes down, things fall out of his habit: whatever he took off the last guest. Then he gets up.",
+	},
+
+	# ------------------------------------------------------------ Lab Corridor
+	"lab_placard": {
+		"title": "Perennial safety placard", "by": "Perennial Biosciences", "date": "1988", "room": "Lab Corridor",
+		"text": "THIS LABORATORY IS UNDER OBSERVATION.\n\nEvery ward and corridor is watched from the Monitor Room, at all hours. If you see something you do not understand, do nothing. It has already been seen.\n\nSubjects who leave their beds are not to be approached. Report them, and wait.\n\nThe bloom is not to be touched without gloves. If you touch it without gloves, report to Dr. Pryce, and do not go home.",
+	},
+	"trial_seven": {
+		"title": "Memo: Trial Seven closed", "by": "Dr. Lowell Pryce", "date": "March 1990", "room": "Lab Corridor",
+		"text": "TO: ALL STAFF. RE: TRIAL SEVEN (ENDURANCE).\n\nTrial Seven is closed. The compound gave the subjects strength without fatigue, as promised. It also gave them nothing else. They do not sleep and they do not stop.\n\nThe surviving subjects are confined to cold storage, the corridors below the lift and, when the gate is open, the halls above. Do not run near them: they hear running.\n\nIf one drops flat and shrieks, it is about to leap, and it leaps in a straight line at where you are standing. Step aside. It cannot turn in the air, and it takes a moment to get up again.\n\nL.P.",
+	},
+
+	# ------------------------------------------------------------ Trial Ward
+	"ward_chart": {
+		"title": "Ward chart, Trial Nine", "by": "Night nurse", "date": "November 1993", "room": "Trial Ward",
+		"text": "TRIAL NINE (OBEDIENCE). Week 9.\n\nSubject 9: M. Ashby. Stable. Answers to Father.\nSubject 10: D. Ruiz. Agitated. Pulls at the drip.\nSubject 11: K. Lyle. Stable. Answers to Father.\nSubject 12: T. Garrow. No longer answers to own name. Moved to cold storage, drawer 12, per Dr. Pryce. Taped for the record.\nSubject 13: J. Hadley. Came down Oct 18. Week 4. Still says her own name, over and over.\n\nAt the bottom: All subjects to be presented to the Founder at the end of the trial.",
+	},
+	"handover": {
+		"title": "Night nurse's handover", "by": "Night nurse", "date": "Tonight", "room": "Trial Ward",
+		"text": "For the night shift, if there is one:\n\nTen is pulling her drip again. When she has it out she gets up, and when she is up she does not know anyone. Walk wide of her bed, do not let her get behind you, and do not try to put the line back in alone.\n\nThe straps on the end beds are old. If you hear one give, leave the ward and shut the door.\n\nThe consent forms are in the ward. Do not let the press see them.",
+	},
+	"tom_letter": {
+		"title": "Tom's letter, never posted", "by": "Thomas Garrow", "date": "August 29, 1993", "room": "Trial Ward",
+		"text": "Nellie,\n\nForty dollars a week, like I said, and they feed you. The work is just sleeping, if you can believe it. You drink a cup of something that tastes like a well bucket and then you sleep, and a doctor writes down how long.\n\nThere is a girl here, June, who is kind to me. She thinks I should leave. She says I sleep too much now. Maybe I do.\n\nI keep forgetting things. I forgot your birthday was last week. I am sorry. I will make it up when I am home, which will be soon, I promise. Do not come up here.\n\nYour brother, Tom",
+	},
+
+	# ------------------------------------------------------------ Monitor Room
+	"pryce_1987": {
+		"title": "Lab book, 1987", "by": "Dr. Lowell Pryce", "date": "1987", "room": "Monitor Room",
+		"text": "First week. The founder of this church is one hundred and three years old by the parish records and looks fifty. I have taken blood. It is his.\n\nThe active agent is a mould that lives in the spring and on bone: the members call it the bloom. Taken by mouth in small doses it slows everything. Ageing. Healing. Will.\n\nThat last one is the problem, and the reason the company is paying me. In most people the will goes before the years come back. They become very calm and very obedient, and then they are Kept, which is the church's word, and a good one.\n\nPerennial wants the years without the obedience. I think they are the same thing.",
+	},
+	"pryce_1991": {
+		"title": "Lab book, 1991", "by": "Dr. Lowell Pryce", "date": "1991", "room": "Monitor Room",
+		"text": "I have started taking the Circle grade myself. A small dose, twice a week, to see what they see.\n\nThe cold does not bother me now. I sleep four hours. My hands have stopped shaking. I am more patient with the subjects.\n\nI have begun to want to watch. Not to record. To watch. I sit in front of the monitors for whole nights now and I do not get tired of it.\n\nThe Founder came down last week and sat beside me for an hour without saying anything. When he left he patted my shoulder, the way you would a good dog.",
+	},
+	"observer_log": {
+		"title": "Observer's log, tonight", "by": "The Observer", "date": "Tonight", "room": "Monitor Room", "when": "fresh",
+		"text": "{observer}",
+	},
+
+	# ------------------------------------------------------------ Staff Lounge
+	"telex_note": {
+		"title": "Telex note", "by": "Lab office", "date": "1989", "room": "Staff Lounge",
+		"text": "The telex in this room runs to the same leased line as the typewriter upstairs. Anything you type here goes to the Courier's wire room in town.\n\nThe company would rather it did not. The Founder will not let us cut it. He says the line is his voice.\n\nSo: do not type anything on it that you would not want printed. And if you are down here and you need a minute where the warden will not follow, this is the room. He will not come in where the Word is written.",
+	},
+	"coolant_memo": {
+		"title": "Engineer's memo on the coolant", "by": "R. Haskins, plant engineer", "date": "1991", "room": "Staff Lounge",
+		"text": "Re: the cold storage panel. Since nobody reads the manual.\n\nThree valves, A, B and C. Each one changes the drawer temperature by a set amount per turn. A and B take heat out. C is the warm return: it puts heat back. Count your turns, every one, because the dial lags.\n\nEvery drawer has a tag with the temperature it should be held at. Match the tag and the drawer unlocks. Overshoot and you have to work back.\n\nDrawer 12 has a tag like the rest. Dr. Pryce says nobody is to open drawer 12. I did not ask why.\n\nR.H.",
+	},
+	"shift_notice": {
+		"title": "Night shift cancelled", "by": "Dr. Lowell Pryce", "date": "October 1993", "room": "Staff Lounge",
+		"text": "To all lab staff:\n\nUntil the end of Trial Nine there is no night shift. Go home at six. The Observer will watch the wards.\n\nIf you have left anything here you need, take it with you tonight. You will not be let back in after six.\n\nThe Founder has asked that the press be allowed into the compound on the night of the open evening. Nobody from the company is to be here when they come.\n\nL.P.",
+	},
+
+	# ------------------------------------------------------------ Cold Storage
+	"drawer_index": {
+		"title": "Drawer index", "by": "Perennial Biosciences", "date": "1993", "room": "Cold Storage",
+		"text": "COLD STORAGE. DRAWERS 1 TO 16.\n\n1 to 6: bloom cultures, Trial Seven tissue.\n7 to 9: empty.\n10, 11: Circle grade, reserve.\n12: T. GARROW. Trial Nine, subject 12. Hold at tagged temperature. Do not open without Dr. Pryce.\n13 to 16: empty.\n\nThe racks at the back are Trial Seven's. They do not sleep in them. They only stay near them.",
+	},
+	"penn_page": {
+		"title": "Notebook page, 1964", "by": "Walter Penn, Lisle Courier", "date": "April 1964", "room": "Cold Storage",
+		"text": "A page torn from a reporter's notebook, the pencil gone soft with damp.\n\nApril 9. Got in through the cellar. There is a lab here, brand new, with a company name on the crates: Perennial. The Judge's car is in the yard.\n\nThe Founder looks exactly like the photographs from 1931. I asked him how. He said: I stopped the clock.\n\nIf I don't get out, the story is: the tonic is real, it works, and it takes the people who drink it. Somebody tell Marian I'm sorry about the car.\n\nW.P.",
+	},
+	"last_notebook": {
+		"title": "The last reporter's notebook", "by": "{last_by}", "date": "Last night", "room": "Cold Storage", "when": "fresh_later",
+		"text": "{notebook}",
+	},
+
+	# ------------------------------------------------------------ Ossuary
+	"compact": {
+		"title": "The founders' compact", "by": "The first eight", "date": "November 1931", "room": "Ossuary",
+		"text": "We, the first of the Fellowship, give ourselves to Father Silas Ashgrove and to the water he keeps. We will drink when he drinks. We will sleep when he sleeps. When our time comes we will lie under his chapel, so that the bloom may keep us too, and so that he is never alone down there.\n\nSigned, in eight hands: Jonas Pike. Agnes Rowe. Elias Marsh. Ruth Callow. Amos Thorne. Mercy Vane. Caleb Dunn. Hester Grey.\n\nEach set their work beside their name in the stone of their niche. Read the stone, not this paper.",
+	},
+	"sexton_warning": {
+		"title": "Scratched by the stair", "by": "Someone who got out", "date": "Undated", "room": "Ossuary",
+		"text": "Words scratched into the plaster at shoulder height, with a nail or a key:\n\nTHE ONES WITH THE CLOTH ON THEIR EYES CANNOT SEE YOU. THEY HEAR YOU.\n\nWALK. DO NOT RUN. DO NOT SHOOT UNLESS YOU HAVE TO.\n\nIF A SKULL FALLS THEY ALL COME TO WHERE IT FELL. NOT TO YOU. TO THE SOUND. GO QUIET AND THEY FORGET.\n\nTURN ONLY THE ONE THE TOMB NAMES.",
+	},
+
+	# ------------------------------------------------------------ Choir Nave
+	"choir_rule": {
+		"title": "Rule for the choir", "by": "Brother Edmund Sayle, cantor", "date": "1958", "room": "Choir Nave",
+		"text": "The choir sings below the chapel from the end of Compline until the bell. While it sings, the Founder sleeps.\n\nIf a guest comes down among you while you are singing, keep singing. Do not look at the guest. Do not stop.\n\nIf you stop, he wakes. Then you are to fetch the guest to him.",
+	},
+	"hymn_sheet": {
+		"title": "Hymn sheet: Sleep, and Wake Kept", "by": "Brother Edmund Sayle", "date": "1933", "room": "Choir Nave",
+		"text": "Sleep, and wake kept, the water is near,\nThe clock is stopped and the Father is here.\nWe drank at the spring and we will not fade,\nWe lie in the cellar where we were made.\n\nSleep, and wake kept, the bloom is grey,\nIt holds the minute and keeps it at bay.\nHe counts us at night and he finds us all,\nAnd none of his children will hear the bell fall.",
+	},
+	"seal_notes": {
+		"title": "Notes on the Founder's door", "by": "Brother Leonard Ames", "date": "1993", "room": "Choir Nave",
+		"text": "For my own memory, since the Founder will not write it down.\n\nThe Sanctum door takes three seals and opens for no key. They are kept apart so no one brother can open it.\n\nThe Seal of the Word is with the Circle: it is in the drawer under the donor wall, and the wall opens for the right order of givers.\n\nThe Seal of the Blood is held cold, in the drawer the engineer was told not to open.\n\nThe Seal of the Bone is in the founders' wall, behind the one of the eight that the tomb names.",
+	},
+
+	# ------------------------------------------------------------ Ashgrove's Sanctum
+	"ashgrove_1930": {
+		"title": "Journal, November 1930", "by": "Silas Ashgrove", "date": "November 1930", "room": "Ashgrove's Sanctum",
+		"text": "Lenore died tonight at eight minutes to midnight. Diphtheria. Dr. Moss came too late, and then could do nothing. She was nine.\n\nClara is asleep with the drops the doctor left. I am not.\n\nI have stopped the clocks. Every one. I went through the old sanatorium with a stepladder and stopped them all at 11:52, and when I had done the last one I went down to the spring and drank from it with my hands, the way the patients used to.\n\nI will not let this minute finish. I will not.",
+	},
+	"clara_letters": {
+		"title": "Clara's letters, unopened", "by": "Clara Ashgrove", "date": "1932 to 1961", "room": "Ashgrove's Sanctum",
+		"text": "Three envelopes in a woman's hand, still sealed, addressed to Silas. Someone has slit the last one open and read it.\n\n1961: Silas. I am sixty-eight and ill, and I will not see another winter. I have written every ten years and you have not answered once. I left because you would not let her be dead. I know now you were never going to.\n\nShe is in the yard where we put her, under the little stone. She is not in the water. She was never in the water. Let her go, and let the others go.\n\nClara",
+	},
+	"clippings": {
+		"title": "Clippings from the Courier", "by": "Lisle Courier", "date": "1924 to 1964", "room": "Ashgrove's Sanctum",
+		"text": "A scrapbook of newspaper cuttings, kept with care.\n\n1924: LISLE SPRINGS SANATORIUM CLOSES. The cold-water cure is out of fashion.\n1931: NEW CHURCH AT OLD SANATORIUM. Father Ashgrove promises \"the long morning\".\n1946: QUIET HOUR TONIC SOLD BY MAIL. The state looks into its claims and finds water.\n1952: FOUNDER'S SERMONS, EVERY SUNDAY. Four of them.\n1964: COURIER MAN MISSING. Walter Penn's car is found in the Lisle River.\n\nPasted on the last page, no date: a photograph of the Courier's front door.",
+	},
+
+	# ------------------------------------------------------------ The residence (random rooms, when they're built)
+	"study_ledger": {
+		"title": "Household accounts", "by": "Brother Leonard Ames", "date": "1993", "room": "The Study",
+		"text": "Monthly. Coal, flour, linen, lamp oil (a great deal of lamp oil). Postage for the tonic: more than all the rest together.\n\nReceived from the Circle this month: more than this house has spent in ten years.\n\nPaid to Perennial Biosciences: all of it, less the coal.\n\nThe Founder asked me once why I keep the books so carefully when nobody reads them. I said somebody might, one day. He laughed.",
+	},
+	"library_slip": {
+		"title": "Library slip", "by": "The Fellowship library", "date": "1931 to 1993", "room": "Library",
+		"text": "A borrowing card from the back of a book on mineral springs, \"The Waters of Lisle\".\n\nBorrowed: S. Ashgrove, Dec 1930. Returned: never.\nBorrowed: Dr. L. Pryce, 1987. Returned: 1987, with every page about the spring cut out.\n\nOn the card, in pencil: The book says the spring was sealed once already, in 1919, after a patient walked into it and did not come up. Somebody unsealed it.",
+	},
+	"kitchen_rota": {
+		"title": "Kitchen rota", "by": "Sister Okonkwo", "date": "This week", "room": "Kitchen",
+		"text": "Breakfast: none. The members do not eat breakfast any more.\nLunch: soup, for those who come.\nSupper: the Founder's table only, by the Circle's places.\n\nWater for the kitchen is drawn from the town main, not the spring. Do not let anyone change that. Do not let anyone \"bless\" the soup.\n\nIf the Founder's guests ask for water, give them the jug from the cold room. It is the only water in this house I would drink.",
+	},
+	"bedroom_note": {
+		"title": "Note on the bedside table", "by": "Silas Ashgrove", "date": "Undated", "room": "Master Bedroom",
+		"text": "The bed has not been slept in. On the table, a child's hairbrush with a few fair hairs still in it, and a note:\n\nI do not sleep in this room. I keep it for Clara, in case she comes back.\n\nShe will not. She wrote from her sister's for thirty years and I did not open one letter, because I knew what they said. They said: let her go.",
+	},
+	"parlor_card": {
+		"title": "Seating card", "by": "Brother Hollis, head usher", "date": "Last Sunday", "room": "Benefactors' Parlor",
+		"text": "A gold-edged card from the Circle's Sunday dinner. Most names are written in ink, by gift. One place card has been left blank.\n\nOn the back: The Founder asks that a place be laid every Sunday for the guest from the Courier, whoever they send. He says they will all sit with us in the end.",
+	},
+	"gallery_label": {
+		"title": "Gallery label", "by": "The Fellowship", "date": "1961", "room": "Portrait Gallery",
+		"text": "THE FIRST EIGHT, painted at the founding, 1931, and again in 1958, the year they were laid below.\n\nVisitors remark that the faces do not change between the two sets of portraits. The eyes do. In the later set every one of them is looking at the same place: just past the painter's shoulder, at the door to the cellar.",
+	},
+	"phone_log": {
+		"title": "Telephone log", "by": "Brother Leonard Ames", "date": "1993", "room": "Telephone Room",
+		"text": "Calls received:\n\nSep 20. A woman from Lisle, asking for Thomas Garrow. Told her he is on retreat.\nSep 27. Same woman. Same answer.\nOct 4. Same woman. She said she would go to the newspaper. I said the newspaper has been here before.\nOct 11. The Lisle Courier, asking about the open evening. Told them yes. The Founder had told me to say yes before they called.",
+	},
+	"music_room": {
+		"title": "Music on the piano", "by": "Brother Edmund Sayle", "date": "1930", "room": "Music Room",
+		"text": "A child's practice book, open on the stand. Scales, a lullaby, a hymn picked out in a beginner's fingering.\n\nAt the bottom of the last page, in the cantor's hand: Lenore's last lesson, November 1930. She wanted to learn the bells for Lauds so she could ring the morning in herself. We never got to it.",
+	},
+	"attic_trunk": {
+		"title": "Label inside a trunk", "by": "A. Tate, warden", "date": "1964 to 1993", "room": "Attic",
+		"text": "TAKEN FROM GUESTS. Kept here, by the Founder's wish.\n\nOne press camera. One car key, Ford. Walter Penn's hat.\n\nUnder it, newer things, each with a tag in the same square hand: a notebook, a pencil case, a city bus pass. The tags are numbered. The numbers are the reporters'.",
+	},
+	"servant_letter": {
+		"title": "Letter, never sent", "by": "Mary Doyle, housemaid", "date": "1934", "room": "Servants' Quarters",
+		"text": "Dear Mam,\n\nThey have hired a new man to keep the doors, a big quiet man called Tate, from the county asylum. The Founder says he is to have every key in the house, even mine.\n\nHe does not sleep. I have seen him at three in the morning standing in the hall, just standing, as if he is waiting for someone to try a door.\n\nI am giving my notice at the end of the month. I would come home now if I could.\n\nMary",
+	},
+
+	# ------------------------------------------------------------ The grounds, lab and crypt (random rooms, when they're built)
+	"grower_notes": {
+		"title": "Grower's notes", "by": "Brother Tobias Wren", "date": "1958", "room": "Greenhouse",
+		"text": "The bloom will not grow in soil. I have tried. It wants three things: the spring's water, the dark, and bone.\n\nGround bone from the ossuary works best. I did not ask the Founder for it. He offered.\n\nThe beds here are for show, for the Sunday visitors. The real beds are under the chapel, and I am not allowed down there any more.",
+	},
+	"boat_log": {
+		"title": "Boat log", "by": "A. Tate, warden", "date": "April 1964", "room": "Boathouse",
+		"text": "April 10. Took the small boat out at two in the morning. Towed the reporter's car down from the yard behind the truck and let it go off the landing where the water is deep.\n\nThe reporter himself I took downstairs, as the Founder said.\n\nApril 11. Police came about the car. Told them we hear things on the river all the time.",
+	},
+	"gate_book": {
+		"title": "Gate book", "by": "Brother Leonard Ames", "date": "1993", "room": "Gatehouse",
+		"text": "{gate}",
+	},
+	"lenore_stone": {
+		"title": "Lenore's headstone", "by": "Carved in the stone", "date": "1930", "room": "Graveyard",
+		"text": "A small stone, the smallest in the yard, kept clean when the others are not:\n\nLENORE ASHGROVE\n1921 to 1930\nSHE SLEEPS\n\nUnder it, scratched in much later and much deeper: NOT HERE.",
+	},
+	"bell_card": {
+		"title": "Bell-ringer's card", "by": "The Fellowship", "date": "1931", "room": "Bell Tower Foot",
+		"text": "THE HOURS, as rung at the Fellowship of the Quiet Hour:\n\nVespers, at dusk.\nCompline, before sleep.\nThe Quiet Hour, eight minutes before midnight. Not rung. Kept.\nMatins, in the night.\nLauds, at dawn.\n\nIn pencil: Lauds has not been rung since November 1930. The Founder keeps its key himself.",
+	},
+	"brochure_1902": {
+		"title": "Sanatorium brochure, 1902", "by": "Lisle Springs Sanatorium", "date": "1902", "room": "Well Yard",
+		"text": "LISLE SPRINGS SANATORIUM, above the Lisle River. The cold-water cure for nerves, chests and exhaustion.\n\nOur spring rises from the rock beneath the house at the same temperature in every season. Patients bathe in it, drink it and sleep beside it. Many stay for years.\n\nIn pencil, in a later hand, dated 1918: Some of them stay too long. Mrs. Abernathy has been here since 1891 and has not aged a day, and she no longer remembers her children's names. Dr. Ross says it is the water. I say close the spring.",
+	},
+	"nursery_note": {
+		"title": "Note pinned to the cot", "by": "Clara Ashgrove", "date": "1931", "room": "Nursery",
+		"text": "Silas,\n\nYou have kept her room exactly as it was for a year now. Her shoes are by the door. Her cup is on the table. You have stopped every clock in the house.\n\nI cannot live in a minute. I am going to my sister's. When you want to let her be dead, write to me, and I will come home.\n\nC.",
+	},
+	"board_minutes": {
+		"title": "Board minutes, 1993", "by": "Perennial Biosciences board", "date": "October 1993", "room": "Records Vault",
+		"text": "Present: Judge Penrose (chair), Dr. Pryce, two others.\n\nThe Judge reported that the Founder wishes to let the press into the compound for the open evening.\n\nDr. Pryce objected. The Judge said: the Founder has his reasons. Every reporter the Courier sends is another one for him, and a Courier story is worth more to us than any advertising, as long as it is the right story.\n\nAgreed that the lab staff will not be present.",
+	},
+	"kept_roll": {
+		"title": "The roll of the Kept", "by": "The Fellowship", "date": "1931 to tonight", "room": "Hall of Names",
+		"text": "{roll}",
+	},
+	"last_sample": {
+		"title": "Pryce's last sample", "by": "Dr. Lowell Pryce", "date": "October 1993", "room": "Well Shaft",
+		"text": "Flow from the spring is down by a third since 1987. The bloom beds are thinning.\n\nThe Founder takes more from the cup every year, and gives less to the rest of them.\n\nWhen it runs dry, he will need something else to drink. I think he already knows what.",
+	},
 }
 
 var main: Node3D
@@ -265,6 +531,44 @@ static func paginate(t: String, limit := PAGE) -> Array:
 	return pages
 
 
+## Pages for the reader shown where a file lies, which has less room under the byline: each
+## page keeps to WORLD_LINES lines of WORLD_WIDTH characters, blank lines between paragraphs
+## included.
+static func paginate_lines(t: String, width := WORLD_WIDTH, max_lines := WORLD_LINES) -> Array:
+	var pieces := []
+	for para in t.split("\n\n", false):
+		if _lines(para, width) <= max_lines:
+			pieces.append(para)
+			continue
+		var cur := ""
+		for s in _sentences(para):
+			if cur != "" and _lines(cur + " " + s, width) > max_lines:
+				pieces.append(cur)
+				cur = ""
+			cur = s if cur == "" else cur + " " + s
+		if cur != "":
+			pieces.append(cur)
+	var pages := []
+	var page := ""
+	for p in pieces:
+		if page != "" and _lines(page + "\n\n" + p, width) > max_lines:
+			pages.append(page)
+			page = ""
+		page = p if page == "" else page + "\n\n" + p
+	if page != "":
+		pages.append(page)
+	return pages
+
+
+## Lines a page takes, counting the blank line between paragraphs.
+static func _lines(t: String, width: int) -> int:
+	var paras := t.split("\n\n")
+	var n := paras.size() - 1
+	for para in paras:
+		n += maxi(1, ceili(float(para.length()) / float(width)))
+	return n
+
+
 static func _sentences(para: String) -> Array:
 	var out := []
 	var cur := ""
@@ -280,6 +584,11 @@ static func _sentences(para: String) -> Array:
 
 func pages(id: String) -> Array:
 	return paginate(text(id))
+
+
+## The same file cut for the reader shown where it lies.
+func world_pages(id: String) -> Array:
+	return paginate_lines(text(id))
 
 
 ## The line under a file's title: who wrote it and when.
@@ -415,7 +724,7 @@ func take(id: String) -> void:
 func read(id: String) -> void:
 	main._busy = true
 	main.get_tree().paused = true
-	var ps := pages(id)
+	var ps := world_pages(id)
 	var i := 0
 	while i < ps.size():
 		var last := i == ps.size() - 1
