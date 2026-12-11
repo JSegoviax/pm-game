@@ -33,7 +33,7 @@ for t in tests/test_*.gd; do
   new_fails="$(printf '%s\n' "$failing" | grep -v '^$' | grep -vxF -f <(printf '%s\n' "$listed" | grep -v '^$') 2>/dev/null || true)"
   [ -z "$listed" ] && new_fails="$failing"
   if [ "$code" -eq 0 ]; then
-    if [ -n "$listed" ]; then status="passes now (take its line off known_failures.txt)"; else status="pass"; fi
+    if [ -n "$listed" ]; then status="pass (a known failure passed this run; take its line off once it passes every run)"; else status="pass"; fi
   elif [ "$code" -ne 124 ] && [ "$fails" -gt 0 ] && [ -z "$new_fails" ]; then
     status="known failure"
   else
