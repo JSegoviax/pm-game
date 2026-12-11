@@ -1,0 +1,115 @@
+# Scripted events and lines
+
+The story spine's events and the compound's lines live in two data files, so a beat can change
+without touching code:
+
+- `data/story/events.json`: the scripted events (R01 to R10, L01 to L07, C01 to C04, X01 to X04
+  as they are built).
+- `data/story/lines.json`: every line an event shows or says. Events name lines by key, never by
+  their words.
+
+`scripts/story_events.gd` runs them. main.gd makes one per night (`main.story`) and calls
+`story.trigger(kind, ctx)` at its hooks. The runner is the core of the Night Director: it spaces
+events, keeps them out of safe rooms and puzzle screens, and remembers what has fired.
+
+`tests/test_story_events.gd` runs the validator in CI, and fails if any event or line is unsound.
+
+## An event
+
+```json
+{
+  "id": "R04_the_bell_below",
+  "purpose": "reveal",
+  "anchor": {"alert": "uneasy"},
+  "trigger": "alert_raised",
+  "when": {"reporter_at_least": 1},
+  "repeat": "once_per_reporter",
+  "min_gap_seconds": 0,
+  "safe_room_ok": true,
+  "safe_room_why": "It answers opening the Records Room.",
+  "steps": [
+    {"do": "wait", "seconds": 1.2},
+    {"do": "message", "line": "narration.bell_below", "seconds": 5.0},
+    {"do": "lights_dip"}
+  ],
+  "if_abandoned": "nothing_to_undo",
+  "test": "tests/test_story_events.gd"
+}
+```
+
+| Field | What it means |
+| --- | --- |
+| `id` | The spec's event id and name. |
+| `purpose` | One of teach, reveal, scare, pay_off, stake, dread. |
+| `anchor` | What it hangs on: `{"story_room": "Records Room"}` (one of the 16 story rooms), `{"alert": "uneasy"}`, or `{"slot": "tag"}` in a room template. A story-room anchor can add `"moment"`. |
+| `trigger` | `room_entered`, `room_exited`, `alert_raised`, `dispatch_sent`, `moment` (main.gd names one: hymn_wrong, skull_wrong, seal_set, drawer_opened, lift_ride, gate_examined) or `night_time` (with `at_seconds`). |
+| `when` | Conditions that must all hold. See below. |
+| `repeat` | `once_per_reporter` (the default), `once_ever` (kept in the compound's memory) or `recurring`. |
+| `min_gap_seconds` | How long since the last spaced event, 90 by default. 0 marks an event the catalogue lets fire at once (the alert beats). |
+| `if_spaced` | `defer` (the default: wait for the gap, then fire if the conditions still hold) or `skip`. |
+| `safe_room_ok` | Events are kept out of the Records Room and the Staff Lounge unless this is true, and then `safe_room_why` must say why. |
+| `steps` | Done in order. See below. |
+| `ends_on_leave` | If true, walking out of the room stops the event between steps. |
+| `if_abandoned` | What the event leaves behind when the player walks out. |
+| `test` | The test file that covers it. It must exist and name the event's id. |
+
+### Conditions
+
+`reporter_at_least`, `reporter_at_most`, `reporter_is`, `alert_at_least` and `alert_below`
+(calm, uneasy, roused), `office_has` and `office_lacks` (lead ids the office holds), `carrying`
+and `not_carrying` (items), `fired_this_night`, `not_fired_this_night`, `fired_ever` and
+`not_fired_ever` (event ids), `june_at_least` and `june_at_most` (the June counter, 0 to 3,
+starting at 2), `world` and `not_world` (the compound's memory), `flag` and `not_flag` (tonight's
+flags), `room`, `moment`, `event` (for lines: the event being played), `modes` and
+`night_time_at_least`.
+
+### Steps
+
+| Step | Fields | Does |
+| --- | --- | --- |
+| `wait` | seconds | Waits (paused with the game). |
+| `sound` | cue, volume_db, lead_seconds | Plays a sound, then waits lead_seconds (the "heard first" rule). |
+| `stinger` | name | A music stinger. |
+| `message` | line, seconds | A line at the bottom of the screen. |
+| `caption` | line, seconds | A line typed out in brass. |
+| `say` | line | A line of dialogue; the game waits for the action button. |
+| `lights_dip` | | The lights dip, as the compound wakes. |
+| `hold_player` | seconds | Takes the stick, 3 seconds at most. |
+| `flag` | key | Sets a flag for tonight. |
+| `remember` | key | Sets a flag in the compound's memory. |
+| `fire` | event | Chains to another event (it skips the gap). |
+
+## A line
+
+```json
+{
+  "id": "ashgrove.speakers.infirmary.later",
+  "speaker": "ashgrove_speakers",
+  "when": {"reporter_at_least": 2},
+  "priority": 20,
+  "once": false,
+  "text": "Reporter number {n}. Number {n_prev} wrote clearly and stopped at the {last_room}."
+}
+```
+
+A step names a key, such as `ashgrove.speakers.infirmary`. The runner looks at the line with that
+id and at every line whose id starts with it and a dot, keeps those whose conditions hold, and
+picks the highest priority, then the one with the most conditions. A line marked `once` is said
+once to each player. Placeholders: `{n}` (the reporter's number), `{n_prev}`, `{last_room}` (the
+last room the reporter before reached) and `{time}`.
+
+The line table stands in for a translation table: the game has no translations yet, and every
+event already names its text by key, so a Godot translation file can be made from it later.
+
+## What the runner keeps
+
+- Tonight's events: `GameState.flags.story_fired`, `{id: seconds into the night}`. A typewriter
+  save keeps it with the night's other flags.
+- Between reporters: `GameState.meta.story`, the compound's memory: `ever` (once-ever events, by
+  reporter), `lines` (once lines heard) and `june` (the June counter). No event writes a save.
+
+## Firing one by hand
+
+Playtest builds only: pause menu > Debug > Fire a scripted event. It fires the event in the room
+you are in, whatever its trigger, conditions, count and spacing say. From a script:
+`main.story.debug_fire("R04_the_bell_below")`. The shot tool uses this for clips.

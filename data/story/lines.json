@@ -1,0 +1,20 @@
+{
+  "lines": [
+    {
+      "id": "narration.bell_below",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Somewhere below, a bell rings once. All over the building, doors close."
+    },
+    {
+      "id": "ashgrove.speakers.guest",
+      "speaker": "ashgrove_speakers",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The speakers crackle. An old man's voice, very calm: \"We have a guest. Please make our guest welcome.\""
+    }
+  ]
+}

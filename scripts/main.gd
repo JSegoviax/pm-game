@@ -31,6 +31,7 @@ const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
 const EGGS_SCRIPT := preload("res://scripts/easter_eggs.gd")   # nods to the games that made P.M.
+const STORY_SCRIPT := preload("res://scripts/story_events.gd")   # the scripted events and their lines
 const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const Regions := preload("res://scripts/regions.gd")   # Dead Cells-style random rooms
@@ -117,6 +118,7 @@ var hud: CanvasLayer
 var inventory_ui: Control
 var puzzles: Node              # the hymn board, the donor wall, the coolant, the niches and the seals
 var eggs: Node                 # the Easter eggs (scripts/easter_eggs.gd)
+var story: Node                # the scripted events and the lines (scripts/story_events.gd)
 var menus: Node   # pause menu, settings, controls
 var endings: CanvasLayer   # the front page and the credits
 var map_screen: CanvasLayer   # the map, on View or M
@@ -303,6 +305,12 @@ func _start(mode: String) -> void:
 	eggs.main = self
 	add_child(eggs)
 	eggs.roll()
+	if story:
+		story.queue_free()
+	story = STORY_SCRIPT.new()
+	story.name = "StoryEvents"
+	story.main = self
+	add_child(story)
 	if lore:
 		lore.queue_free()
 	lore = LORE_SCRIPT.new()
@@ -2947,27 +2955,29 @@ func _update_camera(force := false) -> void:
 				_current_zone = i
 				(zones[i].camera as Camera3D).make_current()
 				if zones[i].room != _room:
+					var left := _room
 					_room = zones[i].room
 					if _started:
+						if left != "" and story:
+							story.trigger("room_exited", {"room": left, "to": _room})
 						_on_room_entered(_room)
 			return
 
 
-## Story beats that rouse the compound. Each raises the alert once per night.
-const BEATS := {
-	1: "Somewhere below, a bell rings once. All over the building, doors close.",
-	2: "The speakers crackle. An old man's voice, very calm: \"We have a guest. Please make our guest welcome.\"",
-}
-
-
+## Raises the compound's alert (once per level per night). What the compound does about it, the
+## bell below at Uneasy (R04) and the founder on the speakers at Roused (R09), are scripted
+## events in data/story/events.json.
 func _rouse(level: int, why: String) -> void:
 	if level <= GameState.alert():
 		return
 	GameState.flags["alert"] = level
 	GameState.log_event("alert", {"level": level, "why": why})
-	await get_tree().create_timer(1.2, false).timeout
-	hud.show_message(BEATS[level], 5.0)
-	# The lights dip as the compound wakes
+	if story:
+		story.trigger("alert_raised", {"level": level, "room": _room, "why": why})
+
+
+## The lights dip as the compound wakes (a scripted event's lights_dip step).
+func lights_dip() -> void:
 	for f in _flicker_lights:
 		if is_instance_valid(f.light):
 			var l: OmniLight3D = f.light
@@ -2992,6 +3002,8 @@ func _on_room_entered(room: String) -> void:
 	GameState.log_event("room", {"room": room})
 	if eggs:
 		eggs.on_room(room)
+	if story:
+		story.trigger("room_entered", {"room": room})
 	match room:
 		"Records Room":
 			_rouse(1, "entered the Records Room")
@@ -3413,7 +3425,7 @@ func _debug_menu(from_pause := false) -> void:
 	get_tree().paused = true
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Close"]
+		var opts := ["Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			"For playtesting. Every run report records which switches were on.")
 		if i == 0:
@@ -3426,6 +3438,14 @@ func _debug_menu(from_pause := false) -> void:
 			if keeper and keeper.where in [keeper.Where.DORMANT, keeper.Where.AWAY]:
 				keeper.release_now()
 			break
+		elif i == 2:
+			var ids: Array = story.events.map(func(e) -> String: return str(e.id)) if story else []
+			var j: int = await hud.choose("Fire a scripted event", ids + ["Back"], true,
+				"Fires it here, now, whatever its trigger and conditions say.")
+			if j >= 0 and j < ids.size():
+				GameState.log_event("debug", {"story_event": ids[j]})
+				story.debug_pending = ids[j]   # fires as soon as the game is running again
+				break
 		else:
 			break
 	if from_pause:
@@ -3569,6 +3589,8 @@ func _save_prompt(title := "The typewriter") -> void:
 	if pick.begins_with("Send"):
 		endgame.typewriter_used()
 		var lines: Array = GameState.send_leads()
+		if story:
+			story.trigger("dispatch_sent", {"room": _room, "lines": lines})
 		hud.paper_next()
 		await hud.choose("Dispatch sent", ["Keep going"], false,
 			lines[0] + "\n\n" + "\n".join(lines.slice(1)) + "\n\nSafe now, even if you don't come back.")

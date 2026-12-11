@@ -257,12 +257,17 @@ So a silent start on Linux starts the game once more, with Steam's runtime folde
 
 The game opens the item screen from its physics step, and the screen reads its own buttons in its process step. Godot hands real button presses over between frames, so both steps of the next frame see a press as new: until v0.9.8, the Y (or Tab) that opened the screen also shut it again in the same frame, and on the Deck Y seemed to do nothing. The screen now ignores buttons in the frame it opens (`_opened_frame` in `scripts/inventory_ui.gd`). `test_controller` sends Deck buttons the way the hardware does (queued, not flushed mid-frame) and checks Y, A, B, Menu, View and Tab on the item screen, the files, the pause menu and the map.
 
+## Scripted events (v0.9.10)
+
+The story's scripted beats are data, not code: `data/story/events.json` lists each event (what it hangs on, what sets it off, what it does, step by step) and `data/story/lines.json` holds every line they show or say. `scripts/story_events.gd` plays them and keeps them 90 seconds apart, out of the safe rooms and puzzle screens, and remembers what has fired tonight and between reporters. The bell below (Uneasy) and the founder on the speakers (Roused) are the first two events moved into data. The format is in `docs/story-events.md`; the build spec's check of all 25 events against the code is `docs/story-spec-check.md`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)** while playing from Godot. On a Mac, F4 may need **fn**. The menu only exists in debug builds.
 
 - **Revolver, unlimited ammo:** hands you the revolver, readied, and it never runs out. It stays on for later reporters until you switch it off or quit the game.
 - **Send the Keeper now:** opens one of his stretches and sends him after you, from wherever you are.
+- **Fire a scripted event:** plays any scripted event by its id where you are standing, whatever its trigger says (for checking a beat and taking clips).
 
 The stats overlay shows "DEBUG" while a switch is on, and every run report records it.
 
@@ -289,7 +294,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Compound and combat (v0.5):** five new rooms, weapons that wear out, the revolver, residents who get back up unless the body is finished
 - [x] **The lab and the crypt (v0.6):** eight rooms below the gate with layouts drawn each night, the Observer, Father Ashgrove and three endings
 - [x] **The people (v0.6.2):** recognizable character models, and every reporter dressed differently
-- [ ] Night Director (Adaptive / Classic setting)
+- [ ] Night Director (Adaptive / Classic setting). Its core, the scripted event runner, is in (v0.9.10)
 - [x] **Puzzles (v0.8.3):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
 - [x] **Lore (v0.8.4):** 66 readable files across the compound, kept in a Files folder on the item screen
 - [x] **Easter eggs (v0.9.1):** 23 nods to the games behind P.M. (see Easter eggs above)

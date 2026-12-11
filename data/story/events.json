@@ -1,0 +1,40 @@
+{
+  "events": [
+    {
+      "id": "R04_the_bell_below",
+      "purpose": "reveal",
+      "note": "The compound turns Uneasy (opening the Records Room, or a key used on a door). A bell rings below.",
+      "anchor": {"alert": "uneasy"},
+      "trigger": "alert_raised",
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "safe_room_ok": true,
+      "safe_room_why": "It answers opening the Records Room, so it plays as the reporter steps in.",
+      "steps": [
+        {"do": "wait", "seconds": 1.2},
+        {"do": "message", "line": "narration.bell_below", "seconds": 5.0},
+        {"do": "lights_dip"}
+      ],
+      "if_abandoned": "nothing_to_undo",
+      "test": "tests/test_story_events.gd"
+    },
+    {
+      "id": "R09_the_founder_speaks",
+      "purpose": "reveal",
+      "note": "The compound turns Roused (opening the Infirmary, the Basement Stairs, or going below). Ashgrove speaks over the speakers.",
+      "anchor": {"alert": "roused"},
+      "trigger": "alert_raised",
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "safe_room_ok": true,
+      "safe_room_why": "The Roused state starts the moment it is raised, wherever the reporter is standing.",
+      "steps": [
+        {"do": "wait", "seconds": 1.2},
+        {"do": "message", "line": "ashgrove.speakers.guest", "seconds": 5.0},
+        {"do": "lights_dip"}
+      ],
+      "if_abandoned": "nothing_to_undo",
+      "test": "tests/test_story_events.gd"
+    }
+  ]
+}
