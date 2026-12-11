@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.8.5"
+const VERSION := "0.8.6"
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
 const PLAYTEST := true

@@ -33,7 +33,7 @@ const MODEL := preload("res://scripts/character_model.gd")
 ## Every egg the explored figure counts. Finding them all adds the last 11.52%.
 const COUNTED := ["keepers_log", "first_turn", "at_peace", "ashgroves", "lenses", "thirteen_bells",
 	"subject_zero", "ticket_1152", "roadmap", "sticky_note", "eleven_fifty_two", "long_hallway",
-	"behind_you", "record_time"]
+	"behind_you", "record_time", "pressed_flat"]
 const EXPLORED_MAX := 111.52
 const FIGURINES := 12
 const LOOP_PASSES := 4
@@ -111,6 +111,7 @@ func build() -> void:
 	_build_jar()
 	_build_roadmap()
 	_build_sticky_note()
+	build_rooms()
 
 
 ## Things that sit on tonight's free item spots, and the scene on reporter 1's first night.
@@ -249,6 +250,8 @@ func _first_turn() -> void:
 ## Called when the reporter walks into a room.
 func on_room(room: String) -> void:
 	GameState.remember("seen_" + room.to_snake_case())
+	if room == press_room and press_state == "armed":
+		_start_press()
 	if room == "East Hallway" and GameState.flags.get("egg_first_turn_due", false):
 		GameState.flags.erase("egg_first_turn_due")
 		await get_tree().create_timer(2.2, false).timeout
@@ -579,7 +582,8 @@ func filed_page(summary: Dictionary) -> String:
 		"Action items for the next reporter: none. The file is closed.",
 		"",
 		"Photo on file: " + photo,
-	])
+	] + ([] if not found("strays") else ["",
+		"Pinned under it, a clipping from the Lisle Gazette: three stray dogs were seen running down the Lisle road the night the police went in. Nobody has claimed them."]))
 
 
 # ---------------------------------------------------------------- P.T.
@@ -588,6 +592,9 @@ func filed_page(summary: Dictionary) -> String:
 ## Four passes, one thing different each time. The fifth time, it's the Records Room again.
 ## Returns true when it has taken the door over.
 func door_override(d: Dictionary) -> bool:
+	if press_state == "falling" and str(d.get("_from", "")) == press_room:
+		main.hud.show_message("The door won't move. Its lock has dropped on its own.", 3.0)
+		return true
 	if not loop_night or str(d.get("room", "")) != "Records Room" or main._room != "East Hallway":
 		return false
 	if d.has("flag") and not GameState.world(str(d.flag)):
@@ -623,3 +630,274 @@ func _loop_pass() -> void:
 			await get_tree().create_timer(6.0, false).timeout
 			GameState.add_lead("lead_loop")
 			main.hud.show_message("A page from a clipboard has been pushed under the far door.", 3.5)
+
+
+# ---------------------------------------------------------------- the random rooms
+
+## Eggs that belong to a random room's template. Each one comes up on any night its room is
+## built, so the Kennel's and the Old Chapel's start working as soon as the grounds and the
+## crypt get random rooms, with no change here.
+const ROOM_EGGS := {"trophy_room": "_build_pressed", "kennel": "_build_strays", "old_chapel": "_build_procession"}
+const PRESS_TOP := 3.9       # where the Trophy Room's false ceiling sits
+const PRESS_LOW := 2.05      # how low it gets: a hat's height over the reporter's head
+const PRESS_TIME := 16.0     # seconds from the top to the bottom
+const PRESS_CHANCE := 0.35   # a night with the Trophy Room arms it this often (from reporter 2)
+
+var press_room := ""         # tonight's Trophy Room, when its ceiling is armed
+var press_state := ""        # "armed", "falling", "rising" or "done"
+var _press_t := 0.0
+var _slab: Node3D
+var _press_cam: Camera3D
+var _dogs: Array = []
+var _bearers: Array = []
+
+
+## Called from build(), once the random rooms are up.
+func build_rooms() -> void:
+	var names: Array = main.random_rooms.keys()
+	names.sort()
+	for n in names:
+		var id := str(main.random_rooms[n].id)
+		if ROOM_EGGS.has(id):
+			call(ROOM_EGGS[id], n)
+
+
+## The middle of a room's floor.
+func _floor_of(n: String) -> Vector3:
+	var b: AABB = main._bounds[n]
+	var c := b.get_center()
+	return Vector3(c.x, b.position.y + 1.0, c.z)
+
+
+func _holder(n: String, at: Vector3) -> Node3D:
+	var h := Node3D.new()
+	h.name = "Egg_" + n.to_pascal_case()
+	main.add_child(h)
+	h.global_position = at
+	return h
+
+
+## Resident Evil's crushing ceiling, as a newspaper joke. The Trophy Room (8 x 6): the plaques
+## hang on the north wall, its doors are south (0, 2.94) and east (3.94, 0).
+func _build_pressed(n: String) -> void:
+	var at := _floor_of(n)
+	var h := _holder(n, at)
+	# Scratched into the plaster by the south door, low down, by someone sitting on the floor
+	var dark := D.flat(Color(0.12, 0.10, 0.08))
+	for i in 5:
+		D.box(h, Vector3(0.18 + 0.04 * (i % 2), 0.012, 0.01), Vector3(2.0, 0.42 + i * 0.07, 2.96), dark, Vector3(0, 0, 0.1 * (i - 2)))
+	_add("press_note", at + Vector3(2.0, 0, 2.35), 0.9,
+		func() -> String: return "Read the scratches",
+		func() -> void:
+			_read("The scratches", "Scratched into the plaster, low down, by someone sitting on the floor:\n\nNEARLY WENT TO PRESS MYSELF IN HERE.\nTURN THE CRANK. DON'T WAIT FOR THE BELL."))
+	# The crank, under the middle plaque
+	D.box(h, Vector3(0.22, 0.22, 0.04), Vector3(0.5, 1.0, -2.97), D.mat("brass"))
+	D.cyl(h, 0.025, 0.2, Vector3(0.5, 1.0, -2.88), D.mat("iron"), 6, -1.0, Vector3(PI / 2, 0, 0))
+	D.box(h, Vector3(0.04, 0.16, 0.04), Vector3(0.5, 0.93, -2.79), D.mat("wood_dark"))
+	_add("press_crank", at + Vector3(0.5, 0, -2.35), 1.0,
+		func() -> String: return "Turn the crank",
+		_turn_crank)
+	var r := GameState.rng("eggs_press")
+	var chance := PRESS_CHANCE if not found("pressed_flat") else PRESS_CHANCE * 0.3
+	if int(GameState.meta.reporter) >= 2 and r.randf() < chance:
+		arm_press(n)
+
+
+## Sets the Trophy Room's ceiling to come down the next time the reporter walks in.
+func arm_press(n: String) -> void:
+	var at := _floor_of(n)
+	press_room = n
+	press_state = "armed"
+	if _slab != null:
+		return
+	# The false ceiling: iron plates facing down, out of sight until it moves
+	_slab = Node3D.new()
+	_slab.name = "PressCeiling"
+	main.add_child(_slab)
+	_slab.global_position = at + Vector3(0, PRESS_TOP, 0)
+	var plate := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(7.9, 5.9)
+	plate.mesh = pm
+	plate.material_override = D.mat("iron", Vector2(2, 2))
+	plate.rotation.x = PI   # faces the floor
+	_slab.add_child(plate)
+	for x in [-3, -1, 1, 3]:
+		for z in [-2, 0, 2]:
+			D.cyl(_slab, 0.05, 0.12, Vector3(x, -0.06, z), D.mat("iron"), 6, 0.0)   # the studs
+	_slab.visible = false
+	# A low camera in the far corner, looking up, so the ceiling can be seen coming down
+	_press_cam = Camera3D.new()
+	_press_cam.fov = 70.0
+	main.add_child(_press_cam)
+	_press_cam.global_position = at + Vector3(-3.5, 0.7, 2.6)
+	_press_cam.look_at(at + Vector3(1.2, 2.4, -1.6))
+	for z in main.zones:
+		if z.room == n:
+			_press_cam.cull_mask = (z.camera as Camera3D).cull_mask
+			break
+
+
+func _start_press() -> void:
+	await get_tree().create_timer(0.8, false).timeout
+	if press_state != "armed" or main._room != press_room:
+		return
+	press_state = "falling"
+	_press_t = 0.0
+	find("pressed_flat")
+	Sfx.play("door_bang", -2.0)
+	_slab.visible = true
+	_press_cam.current = true
+	main.hud.show_message("The door slams behind you. Somewhere above, gears catch.", 4.0)
+	await get_tree().create_timer(1.6, false).timeout
+	while press_state == "falling":
+		Sfx.play("chain", -6.0)
+		await get_tree().create_timer(1.4, false).timeout
+
+
+func _turn_crank() -> void:
+	match press_state:
+		"falling":
+			press_state = "rising"
+			Sfx.play("unlock", -3.0)
+			main.hud.show_message("You throw your weight on the crank. The ceiling shudders, stops, and creaks back up.", 5.0)
+		"rising", "done":
+			main.hud.show_message("The crank turns freely now. Nothing happens.", 3.0)
+		_:
+			main.hud.show_message("A brass crank under the plaques. The plate says TURN FOR SERVICE. It won't move.", 4.0)
+
+
+func _process(delta: float) -> void:
+	if press_state == "falling":
+		_press_t += delta
+		_slab.global_position.y = _floor_of(press_room).y + lerpf(PRESS_TOP, PRESS_LOW, minf(1.0, _press_t / PRESS_TIME))
+		if _press_cam and not _press_cam.current and main._room == press_room:
+			_press_cam.current = true
+		if _press_t >= PRESS_TIME:
+			press_state = "rising"
+			Sfx.play("impact", -2.0)
+			if main.player and main.player.health > 1 and main._room == press_room:
+				main.player.take_hit(_slab.global_position, 1)
+			main.hud.show_message("The ceiling stops an inch over your hat. Something in it jams, and it grinds back up.", 5.0)
+	elif press_state == "rising":
+		_slab.global_position.y += delta * 0.6
+		if _slab.global_position.y >= _floor_of(press_room).y + PRESS_TOP:
+			press_state = "done"
+			_slab.visible = false
+			if _press_cam.current:
+				_press_cam.current = false
+				main._update_camera(true)
+	for d in _dogs:
+		if is_instance_valid(d) and d.has_meta("tail"):
+			(d.get_meta("tail") as Node3D).rotation.y = sin(Time.get_ticks_msec() * 0.012 + d.get_meta("phase")) * 0.6
+
+
+## Super Metroid's animals: three strays penned in the Kennel (on its "shut" layout). Lift the
+## latch and they find their own way out, and the true ending's file remembers them.
+func _build_strays(n: String) -> void:
+	if found("strays") or main._layout.get(n, "") != "shut":
+		return
+	var at := _floor_of(n)
+	var h := _holder(n, at)
+	var coats := [Color(0.42, 0.30, 0.18), Color(0.20, 0.18, 0.16), Color(0.62, 0.56, 0.46)]
+	for i in 3:
+		var dog := _dog(coats[i], i)
+		h.add_child(dog)
+		dog.position = Vector3(-0.67 + i * 1.67, 0, -1.6 - 0.12 * (i % 2))
+		dog.rotation.y = 0.4 * (i - 1)
+		_dogs.append(dog)
+	_add("strays", at + Vector3(1.0, 0, -0.55), 1.0,
+		func() -> String: return "" if found("strays") else "Lift the latch",
+		_free_dogs)
+
+
+## A thin dog, made of boxes, facing +z. Its tail wags.
+func _dog(coat: Color, i: int) -> Node3D:
+	var d := Node3D.new()
+	var m := D.flat(coat, 0.3)
+	D.box(d, Vector3(0.18, 0.18, 0.5), Vector3(0, 0.36, 0), m)
+	D.box(d, Vector3(0.14, 0.14, 0.2), Vector3(0, 0.5, 0.3), m)
+	D.box(d, Vector3(0.08, 0.07, 0.1), Vector3(0, 0.46, 0.44), D.flat(coat.darkened(0.3), 0.3))
+	for s: int in [-1, 1]:
+		D.box(d, Vector3(0.04, 0.08, 0.03), Vector3(s * 0.05, 0.61, 0.26), m)
+		D.box(d, Vector3(0.05, 0.28, 0.05), Vector3(s * 0.06, 0.14, 0.19), m)
+		D.box(d, Vector3(0.05, 0.28, 0.05), Vector3(s * 0.06, 0.14, -0.19), m)
+	var tail := Node3D.new()
+	tail.position = Vector3(0, 0.42, -0.25)
+	d.add_child(tail)
+	D.box(tail, Vector3(0.04, 0.04, 0.22), Vector3(0, 0.04, -0.1), m, Vector3(0.5, 0, 0))
+	d.set_meta("tail", tail)
+	d.set_meta("phase", i * 1.7)
+	return d
+
+
+func _free_dogs() -> void:
+	if found("strays"):
+		return
+	find("strays")
+	Sfx.play("chain", -3.0)
+	main.hud.show_message("You lift the latch bar. The three of them look at you, then past you, and squeeze out under the back boards through a gap you hadn't seen. A way out, if you were smaller.", 7.0)
+	for d in _dogs:
+		if is_instance_valid(d):
+			var t := create_tween()
+			t.tween_property(d, "position", d.position + Vector3(0, -0.5, -0.9), 1.2).set_delay(0.6 + randf() * 0.4)
+			t.tween_callback(d.queue_free)
+	_dogs.clear()
+
+
+## Holy Week, P.M.'s way: after the story runs, the Old Chapel holds the float the congregation
+## carried on founding day in 1931, and four of the Kept still standing at its poles.
+## The Old Chapel (8 x 10): altar north at z -4, pews either side of the aisle from z -1.
+func _build_procession(n: String) -> void:
+	if not main.awake():
+		return
+	var at := _floor_of(n)
+	var h := _holder(n, at)
+	var c := Vector3(-2.7, 0, -3.3)
+	var wood := D.mat("wood_dark")
+	main._solid(h, Vector3(1.3, 1.0, 0.8), c + Vector3(0, 0.5, 0))
+	D.box(h, Vector3(1.2, 0.2, 0.7), c + Vector3(0, 0.7, 0), wood)
+	for sx: int in [-1, 1]:
+		for sz: int in [-1, 1]:
+			D.box(h, Vector3(0.08, 0.6, 0.08), c + Vector3(sx * 0.5, 0.3, sz * 0.28), wood)
+		D.cyl(h, 0.04, 2.1, c + Vector3(0, 0.8, sx * 0.3), wood, 6, -1.0, Vector3(0, 0, PI / 2))
+	# The founder, in plaster, three feet tall, hands folded
+	var plaster := D.flat(Color(0.86, 0.84, 0.78), 0.35)
+	D.cyl(h, 0.2, 0.62, c + Vector3(0, 1.11, 0), plaster, 8, 0.11)
+	D.box(h, Vector3(0.15, 0.18, 0.15), c + Vector3(0, 1.52, 0), plaster)
+	D.box(h, Vector3(0.09, 0.08, 0.06), c + Vector3(0, 1.2, 0.12), plaster)
+	for i in 6:
+		var a := i * TAU / 6.0
+		D.cyl(h, 0.025, 0.04 + 0.03 * (i % 3), c + Vector3(cos(a) * 0.45, 0.82, sin(a) * 0.25), D.flat(Color(0.9, 0.86, 0.7)), 5)
+	main._light(h, c + Vector3(0, 1.2, 0.5), Color(1.0, 0.7, 0.4), 0.6, 3.5, true)
+	# The bearers, heads down, where they stopped
+	for p in [Vector3(-1.0, 0, -0.6), Vector3(1.0, 0, -0.6), Vector3(-1.0, 0, 0.6), Vector3(1.0, 0, 0.6)]:
+		var b := MODEL.new()
+		h.add_child(b)
+		b.build_kind("member", "bearer%d" % _bearers.size())
+		b.position = c + p
+		b.rotation = Vector3(0.18, PI if p.z < 0 else 0.0, 0)
+		_bearers.append(b)
+	_add("procession", at + c + Vector3(0, 0, 0.95), 1.0,
+		func() -> String: return "" if _bearers.is_empty() else "Touch the float",
+		_touch_float.bind(n))
+
+
+func _touch_float(n: String) -> void:
+	if _bearers.is_empty():
+		return
+	find("procession")
+	main.hud.show_message("The plaster is warm. All four of them lift their heads.", 4.0)
+	Sfx.play("rise", -2.0)
+	var i := 0
+	for b in _bearers:
+		var pos: Vector3 = b.global_position
+		var yaw: float = b.global_rotation.y
+		b.queue_free()
+		main._spawn_resident({"id": "bearer_%d" % i, "kind": "member", "room": n, "threshold": 0,
+			"turn": "He puts down his pole.", "she": false}, pos + Vector3(0, 0.05, 0), yaw)
+		var r = main.residents[-1]
+		if r.has_method("start_hostile"):
+			r.start_hostile()
+		i += 1
+	_bearers.clear()

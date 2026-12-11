@@ -169,7 +169,7 @@ Two Kept who don't behave like the rest.
 - **Losing him** inside a stretch: he won't enter the Records Room or the Staff Lounge (he waits outside about 25 seconds, then leaves), the lift won't take his weight, he won't follow you into the Sanctum, and if you keep ahead of him for over a minute he gives up for a while. Each time he catches up, he follows sooner and walks a little faster.
 - Both get tougher and quicker after the story runs (hard mode). `GameState.chase` (0 to 1) says how hard you're being hunted, for the music.
 
-## Easter eggs (v0.8.5, spoilers)
+## Easter eggs (v0.8.6, spoilers)
 
 Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Night, Super Metroid, Dead Cells, Blasphemous, P.T., and the day job behind the title. Each one alludes to a moment or a mechanic in P.M.'s own words and looks; nothing copies another game's names, lines, art or music. They live in `scripts/easter_eggs.gd`, with their documents in its `DOCUMENTS` table. The paper ones (the Door Book, the notebook, the sticky note) go in the Files folder once read, as `egg_<id>`. The full plan, with sources, is the Claude Doc "P.M. Easter egg plan".
 
@@ -187,9 +187,12 @@ Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Ni
 - **Post-mortem template**: What went well, What didn't, and an Action item for the next reporter. **Compound explored** counts every room any reporter has entered, and goes past 100% (to 111.52%) as eggs are found.
 - **Filed in record time**: after the true ending, the file's last page has a photograph that depends on how long the whole investigation took.
 - **Keep it or lose it**: turn an hour key over on the item screen.
+- **Pressed flat** (Trophy Room, from reporter 2, some nights): the door locks and a false ceiling comes down. The crank under the plaques stops it; left alone, it stops a hat's height over your head with one knock. Someone scratched a note about it by the south door.
+- **The strays** (Kennel, on its shut layout, once the grounds have random rooms): three dogs in the pens. Lift the latch and they slip out under the back boards, and the true ending's file remembers them.
+- **The procession** (Old Chapel, after the story runs, once the crypt has random rooms): the 1931 founding-day float, with four of the Kept still at its poles. Touch it and they wake.
 - The title screen and the credits say what P.M. stands for.
 
-Still to come, once their rooms or modes exist: Pressed flat (trophy room), the strays (kennel), the drop-in (balcony), the procession (Old Chapel), the Penitent, What you left behind and the ink ribbon line (Hardcore), and The last edition (its own mode).
+Still to come, once their rooms or modes exist: the drop-in (needs a balcony or stairs to drop from), the Penitent and his confession under the float (the endgame enemy), What you left behind and the ink ribbon line (Hardcore mode), the strays' crawl-through shortcut to the Gatehouse (grounds regions), and The last edition (its own mode).
 
 ## Settings
 
@@ -228,7 +231,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [ ] Night Director (Adaptive / Classic setting)
 - [x] **Puzzles (v0.8.3):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
 - [x] **Lore (v0.8.4):** 66 readable files across the compound, kept in a Files folder on the item screen
-- [x] **Easter eggs (v0.8.5):** 16 nods to the games behind P.M. (see Easter eggs above)
+- [x] **Easter eggs (v0.8.6):** 19 nods to the games behind P.M. (see Easter eggs above)
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

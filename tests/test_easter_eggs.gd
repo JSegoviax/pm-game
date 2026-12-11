@@ -253,5 +253,91 @@ func _initialize() -> void:
 	check(gs.world("egg_long_hallway") and gs.world("egg_behind_you") and gs.leads.has("lead_loop"), "the fourth time, someone is behind you in the glass")
 	await gone(main)
 
+	# 8. The random rooms. The Trophy Room's ceiling comes down until the crank is turned
+	gs.meta.reporter = 3
+	var trophy := ""
+	var t_layouts := {}
+	var t_bad := []
+	var seed := 8100
+	while seed < 8400 and t_layouts.size() < 2:
+		main = await night(seed)
+		seed += 1
+		for n in main.random_rooms:
+			if main.random_rooms[n].id == "trophy_room":
+				t_layouts[main._layout[n]] = true
+				for k in ["press_note", "press_crank"]:
+					if not reachable(main, main.eggs.entries[k]):
+						t_bad.append("%s/%s" % [main._layout[n], k])
+				trophy = n
+		if t_layouts.size() < 2:
+			await gone(main)
+	check(t_layouts.size() == 2, "both layouts of the Trophy Room came up (%s)" % [t_layouts.keys()])
+	check(t_bad.is_empty(), "the scratches and the crank can be reached on both %s" % [t_bad])
+	eg = main.eggs
+	if eg.press_room == "":
+		eg.arm_press(trophy)
+	main.player.global_position = eg._floor_of(trophy) + Vector3(0, 0.05, 0)
+	main._room = trophy
+	eg.on_room(trophy)
+	await frames(90)
+	check(eg.press_state == "falling" and eg._slab.visible, "walking into the Trophy Room brings its ceiling down")
+	check(eg.door_override({"_from": trophy}), "and its doors won't open while it falls")
+	await frames(120)
+	var low: float = eg._slab.global_position.y
+	eg.entries.press_crank.action.call()
+	check(eg.press_state == "rising", "the crank stops it")
+	await frames(400)
+	check(eg.press_state == "done" and eg._slab.global_position.y > low and not eg._press_cam.current, "it goes back up, and the room's own camera comes back")
+	check(not eg.door_override({"_from": trophy}), "and the doors open again")
+	var hp: int = main.player.health
+	eg.arm_press(trophy)
+	eg.on_room(trophy)
+	await frames(60)
+	eg._press_t = eg.PRESS_TIME - 0.05
+	await frames(10)
+	check(eg.press_state == "rising" and (main.player.health == hp - 1 or hp <= 1), "left alone, it stops short with one knock to the head")
+	check(gs.world("egg_pressed_flat"), "the Trophy Room counts as found")
+	await gone(main)
+
+	# 9. The Kennel and the Old Chapel, built by hand (their regions aren't on main yet)
+	gs.remember("story_printed")
+	main = await night(8500)
+	eg = main.eggs
+	var built := {}
+	var spot := 0
+	for spec in [["res://scripts/rooms_grounds.gd", "kennel", "Kennel", "shut"], ["res://scripts/rooms_crypt.gd", "old_chapel", "Old Chapel", "vigil"]]:
+		var kit = load(spec[0])
+		for t in kit.TEMPLATES:
+			if t.id != spec[1]:
+				continue
+			var center := Vector3(600 + 40 * spot, 0, 600)
+			spot += 1
+			var size: Vector2 = t.size
+			var room: Node3D = main._room_shell(str(t.id).to_pascal_case(), center, size.x, size.y, t.floor, t.wall, t.get("ceil", "ceil_plaster"), t.get("fixture", "pendant"))
+			var n: String = spec[2]
+			main.random_rooms[n] = {"region": t.region, "tags": t.tags, "id": t.id, "index": 0}
+			main._spots[n] = []
+			main._layout[n] = spec[3]
+			main._bounds[n] = AABB(center + Vector3(-size.x / 2, -1, -size.y / 2), Vector3(size.x, 5, size.y))
+			kit.call(t.build, main, room, spec[3], {"id": t.id, "name": n, "center": center, "needs": []})
+			built[spec[1]] = n
+	eg._build_strays(built.kennel)
+	eg._build_procession(built.old_chapel)
+	await frames(4)
+	check(eg._dogs.size() == 3, "three strays in the Kennel's pens")
+	check(reachable(main, eg.entries.strays), "the latch can be reached")
+	eg.entries.strays.action.call()
+	await frames(200)
+	check(gs.world("egg_strays") and eg._dogs.is_empty(), "lifting it lets them out")
+	check(main.eggs.filed_page({"reporter": 4}).contains("three stray dogs"), "and the true ending's file remembers them")
+	check(eg._bearers.size() == 4, "after the story runs, four bearers stand at the Old Chapel's float")
+	check(reachable(main, eg.entries.procession), "the float can be reached")
+	var res_before: int = main.residents.size()
+	eg.entries.procession.action.call()
+	await frames(10)
+	var woke: Array = main.residents.filter(func(r) -> bool: return is_instance_valid(r) and str(r.resident_id).begins_with("bearer_"))
+	check(woke.size() == 4 and main.residents.size() == res_before + 4 and gs.world("egg_procession"), "touching it wakes all four")
+	await gone(main)
+
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
