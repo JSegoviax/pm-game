@@ -7,6 +7,7 @@ const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
+const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 
 const WALL_H := 4.0
@@ -85,6 +86,7 @@ var player: CharacterBody3D
 var hud: CanvasLayer
 var inventory_ui: Control
 var menus: Node   # pause menu, settings, controls
+var endings: CanvasLayer   # the front page and the credits
 
 var zones: Array = []          # { box, camera, room }
 var interactables: Array = []  # { pos: Callable, range, prompt: Callable, action: Callable }
@@ -134,6 +136,8 @@ func _ready() -> void:
 	var soundscape := SOUNDSCAPE_SCRIPT.new()
 	soundscape.main = self
 	add_child(soundscape)
+	endings = ENDINGS_SCRIPT.new()
+	add_child(endings)
 	_setup_audio()
 
 	player = CharacterBody3D.new()
@@ -167,16 +171,26 @@ func _title_screen() -> String:
 			opts.append("Continue the night")
 		opts.append("Send the next reporter" if GameState.has_history() else "New Game")
 		opts.append("Settings")
+		if ENDINGS_SCRIPT.found().has("expose"):
+			opts.append("Credits")
 		if GameState.has_history():
 			opts.append("Start over")
 		if not OS.has_feature("web"):
 			opts.append("Quit")   # desktop builds need a way out; a browser tab doesn't
-		var i: int = await hud.choose("P.M.", opts, false, "A reporter. An occult compound.\nIt is not empty.", true)
+		var tag := "The story ran. The compound is still there." if GameState.world("story_printed") \
+			else "A reporter. An occult compound.\nIt is not empty."
+		var found := ENDINGS_SCRIPT.title_line()
+		if found != "":
+			tag += "\n\n" + found
+		var i: int = await hud.choose("P.M.", opts, false, tag, true)
 		match opts[i]:
 			"Continue the night":
 				return "continue"
 			"Settings":
 				await menus.settings()
+			"Credits":
+				hud.set_black(true)
+				await endings.credits(CREDITS_CLOSING)
 			"Quit":
 				get_tree().quit()
 				return ""
@@ -2863,13 +2877,18 @@ func _ending_expose() -> void:
 	_dead = true
 	GameState.remember("story_printed")
 	GameState.meta["ending"] = "expose"
-	var summary := GameState.end_night("filed the story")
+	ENDINGS_SCRIPT.record("expose")
+	var summary := GameState.end_night("came back with the story")
 	Recorder.finish("ending_expose", summary)
+	get_tree().paused = true
 	await hud.fade(1.0, 1.6).finished
-	await hud.choose("THE COURIER", ["Go on"], false,
-		"TONIC TRIAL LEFT VOLUNTEERS \"KEPT\"\nFOUNDER OF 1931 STILL PREACHING, TAPES SHOW\n\nThe story ran on the front page. Perennial halted its trial within the week. On Monday, nobody queued for the tonic.", true)
-	await hud.choose("POST-MORTEM", ["Back to the title"], false,
-		"Reporter #%d came back.\n\nEverything the office printed was sent home by the reporters before you. The compound is still there, and so are the Kept.\n\nNight seed %d" % [summary.reporter, summary.night_seed])
+	_music_dread.stop()
+	await endings.front_page("TONIC TRIAL LEFT VOLUNTEERS \"KEPT\"",
+		"Founder of 1931 still preaching, tapes show",
+		"Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our reporters one after another, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic.",
+		int(summary.reporter))
+	await endings.credits(CREDITS_CLOSING)
+	get_tree().paused = false
 	GameState.pending = ""
 	get_tree().reload_current_scene()
 
@@ -2877,11 +2896,19 @@ func _ending_expose() -> void:
 ## His ending: you write his headline, and it sells his tonic. The office sends someone else.
 func _ending_his_story() -> void:
 	_dead = true
+	var first: bool = ENDINGS_SCRIPT.record("his_story")
 	var summary := GameState.end_night("kept by Father Ashgrove")
 	Recorder.finish("ending_his_story", summary)
+	get_tree().paused = true
 	await hud.fade(1.0, 1.6).finished
-	await hud.choose("THE COURIER", ["Go on"], false,
-		"FOUNDER OF 1931 ALIVE AND WELL\nTHE TONIC THAT STOPS THE CLOCK\n\nThe Courier ran it. On Monday there was a line around the block.", true)
+	await endings.front_page("FOUNDER OF 1931 ALIVE AND WELL",
+		"The tonic that stops the clock",
+		"Father Silas Ashgrove laid the cornerstone of his compound in 1931, and on Sunday he showed this reporter around it himself. He credits Perennial's tonic, which he takes daily. \"People don't believe advertisements,\" he said. \"They believe the newspaper.\" The tonic is sold at the compound gate and by mail. On Monday there was a line around the block.",
+		int(summary.reporter))
+	get_tree().paused = false
+	if first:
+		hud.show_message("An ending, but not the true one.", 3.0)
+		await get_tree().create_timer(3.0).timeout
 	var lines := [
 		"Reporter #%d wrote the story Father Ashgrove wanted, and didn't come back." % summary.reporter,
 		"",
@@ -2895,6 +2922,9 @@ func _ending_his_story() -> void:
 	await hud.choose("POST-MORTEM", ["Send the next reporter"], false, "\n".join(lines))
 	GameState.pending = "night"
 	get_tree().reload_current_scene()
+
+
+const CREDITS_CLOSING := "Everything the Courier printed was sent home by the reporters before you. The compound is still there, and so are the Kept."
 
 
 # ---------------------------------------------------------------- tutorial
