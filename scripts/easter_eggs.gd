@@ -19,6 +19,12 @@ extends Node
 ## - Keep it or lose it (Staff Lounge): a sticky note on the telex.
 ## - Eleven fifty-two (the telex): sometimes it prints on its own.
 ## - The long hallway and Behind you (East Hallway, rare nights after the story runs).
+## - Under the float (Old Chapel, once the bearers are up): the bell-ringer's first confession,
+##   from Founding Day 1931. He became the Penitent.
+## - What you left behind (Hardcore): a reporter who goes missing with ink ribbons leaves them in
+##   a satchel where they fell, for the next reporter only.
+## - Drop-in (Basement Stairs, some nights from reporter 2): a Kept on the steps with its back to
+##   you. Jump down onto it from the top landing and it goes down for a free hit.
 ## - Past one hundred: the post-mortem's "Compound explored" can pass 100%.
 ## - Post-mortem template and Filed in record time: see main.gd's post-mortem pages.
 ##
@@ -33,7 +39,7 @@ const MODEL := preload("res://scripts/character_model.gd")
 ## Every egg the explored figure counts. Finding them all adds the last 11.52%.
 const COUNTED := ["keepers_log", "first_turn", "at_peace", "ashgroves", "lenses", "thirteen_bells",
 	"subject_zero", "ticket_1152", "roadmap", "sticky_note", "eleven_fifty_two", "long_hallway",
-	"behind_you", "record_time", "pressed_flat"]
+	"behind_you", "record_time", "pressed_flat", "drop_in"]
 const EXPLORED_MAX := 111.52
 const FIGURINES := 12
 const LOOP_PASSES := 4
@@ -44,9 +50,14 @@ const FILED := {
 	"keepers_log": {"by": "The doorkeeper", "date": "1931"},
 	"ticket_1152": {"by": "The reporter before you", "date": "Last night"},
 	"sticky_note": {"by": "Unsigned", "date": "Undated"},
+	"float_confession": {"by": "The bell-ringer", "date": "Founding Day, 1931"},
 }
 
 const DOCUMENTS := {
+	"float_confession": {
+		"title": "Under the float",
+		"text": "Pushed under the float's platform, where the bearers' feet would hide it: a page torn from the Founding Day order of service, written on the back.\n\nFounding Day, 1931. I carried the front left pole, and at the chapel door I let it dip. Father's likeness leaned toward the floor and every face turned to me. Nobody said a word.\n\nI asked for a penance before anyone could give me one. I will ring the hours, every one of them, for as long as there are hours.\n\nThe bell-ringer",
+	},
 	"keepers_log": {
 		"title": "The Door Book",
 		"text": "Kept by the doorkeeper of the Perennial Fellowship.\n\nSept. 3, 1931. Locked every door at ten. Father blessed the keys. Forty-one keys, and I know each by feel.\n\nSept. 9. Took my first spoon of the tonic with the others. Slept well. Swept the chapel.\n\nOct. 2. Two spoons. Walked the rounds twice and did not need the bed.\n\n(No date.) Rounds. Rounds. The keys are heavier. I have more of them now. I don't know where the new ones came from.\n\n(No date.) Someone is in the house who isn't a member. I can hear their shoes.\n\n(No date.) LOCKED LOCKED LOCKED\n\n(The last page, in letters an inch high.) BELL RANG. NOT FOR ME. WAITING FOR THE BELL.",
@@ -101,6 +112,8 @@ func roll() -> void:
 	loop_night = main.awake() and (loop_roll < LOOP_CHANCE or GameState.flags.get("egg_force_loop", false))
 	telex_prints = loop_night or telex_roll < 0.2
 	loop_pass = int(GameState.flags.get("egg_loop_pass", 0))
+	var drop_roll := r.randf()   # drawn last, so the rolls above stay what they were
+	drop_night = int(GameState.meta.reporter) >= 2 and (drop_roll < DROP_CHANCE or GameState.flags.get("egg_force_drop", false))
 
 
 ## The room dressing. Runs before the rooms are merged into a few meshes.
@@ -127,6 +140,8 @@ func spawn() -> void:
 		main._pickup("lead_congregation", _clock_drawer())
 	_first_turn()
 	_observer_aside()
+	_spawn_drop()
+	_spawn_satchel()
 
 
 func found(id: String) -> bool:
@@ -250,6 +265,9 @@ func _first_turn() -> void:
 ## Called when the reporter walks into a room.
 func on_room(room: String) -> void:
 	GameState.remember("seen_" + room.to_snake_case())
+	if not main.random_rooms.has(room) and main._bounds.has(room):
+		_story_room = room   # tonight's random rooms move every night; story rooms stay put
+		_story_pos = main.player.global_position
 	if room == press_room and press_state == "armed":
 		_start_press()
 	if room == "East Hallway" and GameState.flags.get("egg_first_turn_due", false):
@@ -650,6 +668,9 @@ var _slab: Node3D
 var _press_cam: Camera3D
 var _dogs: Array = []
 var _bearers: Array = []
+var _float_woken := false
+var _story_room := ""        # the last story room walked into, and where
+var _story_pos := Vector3.ZERO    # the bearers are up: what they stood on can be looked under
 
 
 ## Called from build(), once the random rooms are up.
@@ -879,8 +900,13 @@ func _build_procession(n: String) -> void:
 		b.rotation = Vector3(0.18, PI if p.z < 0 else 0.0, 0)
 		_bearers.append(b)
 	_add("procession", at + c + Vector3(0, 0, 0.95), 1.0,
-		func() -> String: return "" if _bearers.is_empty() else "Touch the float",
-		_touch_float.bind(n))
+		func() -> String: return "Touch the float" if not _bearers.is_empty() else ("Look under the float" if _float_woken else ""),
+		func() -> void:
+			if not _bearers.is_empty():
+				_touch_float(n)
+			elif _float_woken:
+				find("float_confession")
+				await _read("float_confession"))
 
 
 func _touch_float(n: String) -> void:
@@ -901,3 +927,260 @@ func _touch_float(n: String) -> void:
 			r.start_hostile()
 		i += 1
 	_bearers.clear()
+	_float_woken = true
+
+
+# ---------------------------------------------------------------- The last edition
+
+## An extra run after the true ending: the Courier's photographer, whom the office never sent in,
+## starts in Ashgrove's Sanctum with a fixed kit and has to reach the Foyer's front doors in one
+## go, with no typewriter. Finishing it opens a second run as a walking bottle of tonic with only
+## a letter opener. Nothing either run does stays: GameState keeps the real game aside.
+const LAST_START := Vector3(80, 0.05, 122.5)   # just inside the Sanctum, by its door (main.SANCTUM + (0, 0.05, 2.5))
+const FRONT_DOORS := Vector3(0, 0, 4.3)        # the Foyer's south wall, where everyone else came in
+const NO_TYPEWRITER := "No typewriter tonight. The plates go out in one go, or not at all."
+const LAST := {
+	"photographer": {
+		"intro": "The Courier's photographer, who was never sent in\nAshgrove's Sanctum, 11:52 P.M.\n\nThe plates are in the bag. Get them out the front doors. No typewriter tonight.",
+		"kit": ["revolver", "rounds_box", "rounds_box", "bandages", "bandages"],
+		"headline": "THE PICTURES FROM INSIDE",
+		"subhead": "Courier photographer walks out the front doors",
+		"body": "The Courier never sent its photographer into the Ashgrove compound. The photographer went anyway, the night after our story ran, and came out the front doors at dawn with a bag of plates. Today's edition prints them: the Sanctum, the Choir Nave, and the faces of the Kept, who still keep the hours. Perennial declined to comment on the photographs.",
+		"lost": "The photographs never made the edition.",
+	},
+	"bottle": {
+		"intro": "A bottle of Perennial tonic, with legs\nAshgrove's Sanctum, 11:52 P.M.\n\nIt has decided to leave. It has a letter opener. Good luck to it.",
+		"kit": ["letter_opener"],
+		"headline": "TONIC LEAVES COMPOUND ON FOOT",
+		"subhead": "Last bottle of Perennial seen walking toward the city",
+		"body": "Perennial said the last of its tonic was under lock and key. Witnesses at the compound gate say one bottle let itself out. It was carrying a letter opener and seemed in no hurry. The company asks anyone who sees it not to drink it. This is the last edition on the matter.",
+		"lost": "The bottle never reached the front doors. Nobody drank it, at least.",
+	},
+}
+
+var _bottle: Node3D
+
+
+## The title's choice, once the true ending is in: who runs tonight, or "" to go back.
+static func last_edition_menu(hud: CanvasLayer) -> String:
+	var opts := ["The photographer"]
+	if GameState.world("egg_last_edition_photographer"):
+		opts.append("The tonic bottle")
+	opts.append("Back")
+	var i: int = await hud.choose("The last edition", opts, true,
+		"One run from Ashgrove's Sanctum to the front doors, with only what you're handed. No typewriter. Nothing it does stays in your game.")
+	if i < 0:
+		return ""
+	match opts[i]:
+		"The photographer":
+			return "photographer"
+		"The tonic bottle":
+			return "bottle"
+	return ""
+
+
+func last_intro() -> String:
+	return str(LAST.get(GameState.last_edition, LAST.photographer).intro)
+
+
+## Builds the run: every door the compound has ever opened stands open, the kit is handed out,
+## the runner is dressed, and the Foyer gets its front doors back.
+func build_last_edition() -> void:
+	var run: Dictionary = LAST.get(GameState.last_edition, LAST.photographer)
+	for d in main.doors:
+		var flag: String = d.flag
+		if flag != "" and flag != "never_open":
+			GameState.meta.world[flag] = true   # the run's copy of the game only
+	for id in run.kit:
+		GameState.add_item(id)
+	GameState.equipped = "revolver" if GameState.has_item("revolver") else str(run.kit[0])
+	_dress_runner()
+	# The front doors: two tall leaves of dark wood in the Foyer's south wall
+	var doors := Node3D.new()
+	doors.name = "FrontDoors"
+	main.add_child(doors)
+	doors.position = Vector3(0, 0, 4.93)
+	for x in [-0.56, 0.56]:
+		D.box(doors, Vector3(1.08, 2.6, 0.1), Vector3(x, 1.3, 0), D.mat("wood_dark"))
+		D.box(doors, Vector3(0.05, 0.22, 0.05), Vector3(x * 0.2, 1.15, -0.08), D.mat("brass"))
+	var l := OmniLight3D.new()
+	l.position = Vector3(0, 2.8, -0.5)
+	l.light_color = Color(0.7, 0.8, 1.0)
+	l.light_energy = 0.8
+	l.omni_range = 3.5
+	doors.add_child(l)
+	_add("front_doors", FRONT_DOORS, 1.5,
+		func() -> String: return "Go out the front doors",
+		func() -> void: await finish_last_edition())
+
+
+func _dress_runner() -> void:
+	var p: Node3D = main.player
+	if GameState.last_edition == "bottle":
+		p._body.visible = false
+		_bottle = Node3D.new()
+		_bottle.name = "TonicBottle"
+		p.add_child(_bottle)
+		var amber := D.flat(Color(0.55, 0.30, 0.08))
+		D.cyl(_bottle, 0.26, 1.0, Vector3(0, 0.62, 0), amber, 8)
+		D.cyl(_bottle, 0.26, 0.22, Vector3(0, 1.23, 0), amber, 8, 0.09)
+		D.cyl(_bottle, 0.09, 0.22, Vector3(0, 1.45, 0), amber, 8)
+		D.cyl(_bottle, 0.11, 0.08, Vector3(0, 1.6, 0), D.flat(Color(0.12, 0.12, 0.12)), 8)
+		D.cyl(_bottle, 0.265, 0.36, Vector3(0, 0.7, 0), D.flat(Color(0.92, 0.88, 0.74)), 8)
+		for x in [-0.11, 0.11]:
+			D.box(_bottle, Vector3(0.07, 0.14, 0.07), Vector3(x, 0.07, 0), D.flat(Color(0.2, 0.15, 0.1)))
+	else:
+		p.dress(1152)   # someone the paper never numbered
+		var cam := D.box(p._body, Vector3(0.17, 0.11, 0.09), Vector3(0.05, 1.18, -0.21), D.flat(Color(0.08, 0.08, 0.08)))
+		cam.name = "PressCamera"
+		D.cyl(p._body, 0.035, 0.06, Vector3(0.05, 1.18, -0.27), D.flat(Color(0.25, 0.25, 0.28)), 8, -1.0, Vector3(PI / 2, 0, 0))
+
+
+## The front doors: the run's own front page, then back to the title with the real game as it was.
+func finish_last_edition() -> void:
+	if main._dead:
+		return
+	main._dead = true
+	var who := GameState.last_edition
+	var run: Dictionary = LAST.get(who, LAST.photographer)
+	main.hud.set_prompt("")
+	get_tree().paused = true
+	await main.hud.fade(1.0, 1.6).finished
+	await main.endings.front_page(run.headline, run.subhead, run.body, 1152)
+	GameState.end_last_edition(true)
+	get_tree().paused = false
+	GameState.pending = ""
+	get_tree().reload_current_scene()
+
+
+## Caught on the way out: one line, then the title. No reporter goes missing.
+func last_edition_lost() -> void:
+	var run: Dictionary = LAST.get(GameState.last_edition, LAST.photographer)
+	await get_tree().create_timer(0.8).timeout
+	await main.hud.fade(1.0, 1.6).finished
+	await main.hud.choose("THE LAST EDITION", ["Back to the title"], false, run.lost)
+	GameState.end_last_edition()
+	GameState.pending = ""
+	get_tree().reload_current_scene()
+
+
+# ---------------------------------------------------------------- Drop-in
+
+## Some nights a Kept stands halfway down the Basement Stairs with its back to the landing. Jump
+## onto it from the top and it folds onto the steps, a free hit. The first time, the post-mortem
+## says so.
+const DROP_CHANCE := 0.4
+const DROP_AT := Vector3(120.3, -1.25, -2.4)    # on the steps (main.STAIRS + (0.3, -1.25, -2.4))
+const DROP_EDGE := Vector3(120, 0.05, 0.5)     # the top landing's edge (main.STAIRS + (0, 0.05, 0.5))
+const DROP_HURT := 2
+
+var drop_night := false      # tonight a Kept waits on the stairs
+var drop_kept: Node3D
+
+
+func _spawn_drop() -> void:
+	if not drop_night:
+		return
+	main._spawn_resident({"id": "stair_kept", "kind": "member", "room": "Basement Stairs", "threshold": 3,
+		"turn": "It turns on the step, slowly.", "she": false}, DROP_AT, 0.0)   # facing down the stairs
+	drop_kept = main.residents[-1]
+	_add("drop_in", DROP_EDGE, 1.4,
+		func() -> String: return "Jump down onto it" if can_drop() else "",
+		func() -> void: await drop_in())
+
+
+## The Kept is still below you on the steps, standing, and you're up on the landing.
+func can_drop() -> bool:
+	if drop_kept == null or not is_instance_valid(drop_kept) or not drop_kept.is_target():
+		return false
+	var k := drop_kept.global_position
+	var p: Vector3 = main.player.global_position
+	return p.y > DROP_EDGE.y - 0.3 and k.y < p.y - 0.6 and k.z < p.z - 1.0 and absf(k.x - p.x) < 2.0
+
+
+func drop_in() -> void:
+	if not can_drop():
+		return
+	var p: Node3D = main.player
+	var k := drop_kept
+	main._busy = true
+	p.frozen = true
+	var land: Vector3 = k.global_position + Vector3(0, 0.15, 0.7)   # on the step behind it
+	var tw := create_tween()
+	tw.tween_property(p, "global_position", p.global_position.lerp(land, 0.5) + Vector3(0, 0.5, 0), 0.2)
+	tw.tween_property(p, "global_position", land, 0.2)
+	await tw.finished
+	Sfx.play("impact")
+	k.provoked = true
+	k.hp -= DROP_HURT
+	k._go_down()
+	GameState.log_event("drop_in", {"who": str(k.resident_id)})
+	if not found("drop_in"):
+		GameState.flags["egg_drop_in_first"] = true
+	find("drop_in")
+	main._update_camera(true)
+	main.hud.show_message("You come down on it with your whole weight. It folds onto the steps.", 3.5)
+	p.frozen = false
+	main._busy = false
+
+
+## Added to the post-mortem's "What went well" the night it first happens.
+func went_well_extra() -> String:
+	return " Reporter landed on a resident. Recommended." if GameState.flags.get("egg_drop_in_first", false) else ""
+
+
+# ---------------------------------------------------------------- What you left behind
+
+## Hardcore only. A reporter who goes missing with ink ribbons leaves their satchel where they
+## fell. The next reporter can walk back for it; if they go missing first, it's gone.
+func leave_satchel(pos: Vector3, room: String) -> void:
+	if GameState.mode != "hardcore" or GameState.last_edition != "":
+		return
+	if GameState.ribbons <= 0:
+		GameState.meta.erase("egg_satchel")
+		return
+	if main.random_rooms.has(room) or not main._bounds.has(room):
+		if _story_room == "":
+			GameState.meta.erase("egg_satchel")
+			return
+		room = _story_room   # dropped where the next reporter can find it: the last fixed room
+		pos = _story_pos
+	GameState.meta["egg_satchel"] = {"pos": [pos.x, pos.y, pos.z], "room": room,
+		"ribbons": GameState.ribbons, "reporter": int(GameState.meta.reporter)}
+
+
+func _spawn_satchel() -> void:
+	var sat = GameState.meta.get("egg_satchel", null)
+	if GameState.mode != "hardcore" or typeof(sat) != TYPE_DICTIONARY:
+		return
+	if int(sat.get("reporter", 0)) != int(GameState.meta.reporter) - 1:
+		GameState.meta.erase("egg_satchel")   # it was only ever for the next reporter
+		GameState.save_meta()
+		return
+	var p: Array = sat.pos
+	var at := Vector3(float(p[0]), float(p[1]), float(p[2]))
+	var bag := Node3D.new()
+	bag.name = "Satchel"
+	main.add_child(bag)
+	bag.global_position = Vector3(at.x, at.y - 0.03, at.z)
+	var leather := D.flat(Color(0.32, 0.2, 0.11))
+	D.box(bag, Vector3(0.42, 0.28, 0.14), Vector3(0, 0.14, 0), leather, Vector3(0, 0.4, 0))
+	D.box(bag, Vector3(0.44, 0.12, 0.15), Vector3(0, 0.24, 0.0), leather.duplicate(), Vector3(0.2, 0.4, 0))
+	_add("satchel", at, 1.2,
+		func() -> String: return "Open the satchel" if GameState.meta.has("egg_satchel") else "",
+		func() -> void: _open_satchel(bag))
+
+
+func _open_satchel(bag: Node3D) -> void:
+	var sat = GameState.meta.get("egg_satchel", null)
+	if typeof(sat) != TYPE_DICTIONARY:
+		return
+	var n := int(sat.ribbons)
+	GameState.ribbons += n
+	GameState.meta.erase("egg_satchel")
+	find("left_behind")
+	GameState.save_meta()   # so a paused night can't open it twice
+	GameState.log_event("satchel", {"ribbons": n, "from": int(sat.reporter)})
+	if is_instance_valid(bag):
+		bag.queue_free()
+	main.hud.show_message("Reporter #%d's satchel, where they fell. %d %s, still dry." % [int(sat.reporter), n, "ink ribbon" if n == 1 else "ink ribbons"], 4.0)

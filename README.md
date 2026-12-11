@@ -188,7 +188,7 @@ Two Kept who don't behave like the rest.
 - **Losing him** inside a stretch: he won't enter the Records Room or the Staff Lounge (he waits outside about 25 seconds, then leaves), the lift won't take his weight, he won't follow you into the Sanctum, and if you keep ahead of him for over a minute he gives up for a while. Each time he catches up, he follows sooner and walks a little faster.
 - Both get tougher and quicker after the story runs (hard mode). `GameState.chase` (0 to 1) says how hard you're being hunted, for the music.
 
-## Easter eggs (v0.8.6, spoilers)
+## Easter eggs (v0.9.1, spoilers)
 
 Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Night, Super Metroid, Dead Cells, Blasphemous, P.T., and the day job behind the title. Each one alludes to a moment or a mechanic in P.M.'s own words and looks; nothing copies another game's names, lines, art or music. They live in `scripts/easter_eggs.gd`, with their documents in its `DOCUMENTS` table. The paper ones (the Door Book, the notebook, the sticky note) go in the Files folder once read, as `egg_<id>`. The full plan, with sources, is the Claude Doc "P.M. Easter egg plan".
 
@@ -209,9 +209,13 @@ Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Ni
 - **Pressed flat** (Trophy Room, from reporter 2, some nights): the door locks and a false ceiling comes down. The crank under the plaques stops it; left alone, it stops a hat's height over your head with one knock. Someone scratched a note about it by the south door.
 - **The strays** (Kennel, on its shut layout, once the grounds have random rooms): three dogs in the pens. Lift the latch and they slip out under the back boards, and the true ending's file remembers them.
 - **The procession** (Old Chapel, after the story runs, once the crypt has random rooms): the 1931 founding-day float, with four of the Kept still at its poles. Touch it and they wake.
+- **Under the float** (Old Chapel, once the bearers are up): the bell-ringer's first confession, from Founding Day 1931, filed with the other papers. He is the Penitent now.
+- **What you left behind** (Hardcore): a reporter who goes missing with ink ribbons leaves a satchel where they fell (or in the last fixed room, if they fell in a room that moves). The next reporter can walk back for the ribbons. If they go missing first, it's gone. The ink ribbon's band carries its own line.
+- **Drop-in** (Basement Stairs, some nights from reporter 2): a Kept stands on the steps with its back to the landing. Jump down onto it from the top and it goes down for a free hit. The first time, the post-mortem's "What went well" recommends it.
+- **The last edition** (title screen, after the true ending): the Courier's photographer, whom the office never sent in, starts in Ashgrove's Sanctum with a revolver, twelve rounds and two bandages, and has to get out the Foyer's front doors in one go. No typewriter, nothing to pick up, and nothing the run does is saved. Finish it and a second run opens: a walking bottle of tonic with only a letter opener. Each run that gets out gets its own front page.
 - The title screen and the credits say what P.M. stands for.
 
-Still to come, once their rooms or modes exist: the drop-in (needs a balcony or stairs to drop from), the Penitent and his confession under the float (the endgame enemy), What you left behind and the ink ribbon line (Hardcore mode), the strays' crawl-through shortcut to the Gatehouse (grounds regions), and The last edition (its own mode).
+Still to come, once the grounds have random rooms: the strays' crawl-through shortcut to the Gatehouse.
 
 ## Settings
 
@@ -250,7 +254,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [ ] Night Director (Adaptive / Classic setting)
 - [x] **Puzzles (v0.8.3):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
 - [x] **Lore (v0.8.4):** 66 readable files across the compound, kept in a Files folder on the item screen
-- [x] **Easter eggs (v0.8.6):** 19 nods to the games behind P.M. (see Easter eggs above)
+- [x] **Easter eggs (v0.9.1):** 23 nods to the games behind P.M. (see Easter eggs above)
 - [x] **The endgame (v0.9.0):** the Penitent, Mimics, the loose choir and the Shepherd; Long Night, Unbroken, Hardcore and the Randomizer
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
