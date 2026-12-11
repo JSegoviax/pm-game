@@ -264,6 +264,7 @@ func _start(mode: String) -> void:
 		Recorder.begin(self)
 	_spawn_pickups()
 	_spawn_residents()
+	_spawn_wanderers()
 	if GameState.debug.infinite_ammo:
 		_debug_give_gun()
 	Recorder.flush()
@@ -563,7 +564,8 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 
 	var d := {"pos": p, "to": to, "yaw": yaw, "room": to_room}
 	d.merge(lock)
-	var entry := {"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", ""))}
+	var entry := {"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", "")),
+		"key": str(lock.get("key", "")), "bar": lock.has("bar")}
 	doors.append(entry)
 	_add_interactable(
 		func() -> Vector3: return p,
@@ -652,6 +654,39 @@ func _build_random_rooms(region: String) -> void:
 		return socket_doors["%d:%d" % [e.room, e.socket]]
 	for w in plan.wires:
 		_wire(door_of.call(w[0]), door_of.call(w[1]))
+
+
+## Where a room sits on the map, in map cells (a story room's cell is its 40 m grid square).
+## Random rooms sit along the line between the story rooms they join; side rooms off to one side.
+func map_cell(name_: String) -> Vector2:
+	if not random_rooms.has(name_):
+		var c := (_bounds[name_] as AABB).get_center()
+		return Vector2(roundf(c.x / 40.0), roundf(c.z / 40.0))
+	var info: Dictionary = random_rooms[name_]
+	var plan: Dictionary = room_graph[info.region]
+	var r: Dictionary = plan.rooms[info.index]
+	if r.link != "":
+		var l: Dictionary = Regions._link(r.link)
+		var chain: Array = []
+		for i in plan.rooms.size():
+			if plan.rooms[i].link == r.link:
+				chain.append(i)
+		var t := float(chain.find(info.index) + 1) / float(chain.size() + 1)
+		return map_cell(l.a).lerp(map_cell(l.b), t)
+	var parent: Dictionary = plan.rooms[r.parent]
+	var from := map_cell(parent.name)
+	# Which way is "aside" from the parent: across the line it sits on
+	var dir := Vector2.RIGHT
+	if parent.link != "":
+		var pl: Dictionary = Regions._link(parent.link)
+		dir = (map_cell(pl.b) - map_cell(pl.a)).normalized()
+	var kids := []
+	for i in plan.rooms.size():
+		if plan.rooms[i].parent == r.parent:
+			kids.append(i)
+	var k := kids.find(info.index)
+	var side := 1.0 if k % 2 == 0 else -1.0
+	return from + Vector2(-dir.y, dir.x) * side * (0.32 + 0.12 * int(k / 2)) + dir * 0.12 * int(k / 2)
 
 
 ## An item spot in a random room, for _spawn_pickups. Ids carry the template's id.
@@ -1987,7 +2022,8 @@ const DOOR_ZONE_WIDTH := 2.6
 static var _plan_cache := {}   # "room:layout" -> [{box, xform, fov, room}]
 
 func _room_key(room: String) -> String:
-	return "%s:%s" % [room, _layout.get(room, "")]
+	# Random rooms move from night to night, so where the room stands is part of the key
+	return "%s:%s:%s" % [room, _layout.get(room, ""), (_bounds[room] as AABB).position if _bounds.has(room) else Vector3.ZERO]
 
 
 func _plan_cameras() -> void:
@@ -2309,6 +2345,10 @@ func _spawn_pickups() -> void:
 	place.call("lamp_oil", above_crypt, true)
 	place.call("lamp_oil#2", above_crypt, extra_oil)
 	place.call("bandages", above_crypt, true)
+	# Each region's garden room keeps its healing together, as Resident Evil's herb gardens do
+	var garden := func(m) -> bool: return (m.id as String).contains("_garden")
+	place.call("bandages#g", garden, true)
+	place.call("bandages#g2", garden, chance.call(0.5))
 	# The lab is a long way from anything; there's always a little help down there.
 	place.call("bandages#2", lab_open, true)
 	place.call("rounds#2", lab_open, chance.call(0.4))
@@ -2403,6 +2443,30 @@ func _spawn_residents() -> void:
 		if not here or spot == null:
 			continue
 		taken.append(spot)
+		_spawn_resident(c, spot[0], spot[1])
+
+
+## Who the random rooms hold tonight: each region's own Kept, in the rooms tagged for a fight,
+## about as often as Resident Evil's rooms hold an enemy on first entry (regions.gd ENEMIES).
+func _spawn_wanderers() -> void:
+	var r := GameState.rng("wanderers")
+	var names: Array = random_rooms.keys()
+	names.sort()
+	for name_ in names:
+		var info: Dictionary = random_rooms[name_]
+		var spec: Dictionary = Regions.ENEMIES.get(info.region, {})
+		var chance: float = float(spec.get("chance", 0.0))
+		if "corridor" in info.tags:
+			chance += float(spec.get("corridor_bonus", 0.0))
+		var roll := r.randf()
+		var she := r.randf() < 0.5
+		var spot = GameState.pick("wanderers", _spots.get(name_, []))
+		var here: bool = ("combat" in info.tags and roll < chance) or (awake() and "combat" in info.tags)
+		if not here or spot == null:
+			continue
+		var kind: String = spec.get("kind", "member")
+		var c := {"id": "wander_" + str(info.id), "kind": kind, "room": name_, "threshold": int(spec.get("threshold", 1)),
+			"turn": (spec.get("turn_she", "") if she else spec.get("turn", "")), "she": she}
 		_spawn_resident(c, spot[0], spot[1])
 
 
@@ -2600,8 +2664,9 @@ func _physics_process(delta: float) -> void:
 ## shared layer. It also keeps each room under the renderer's limit on lights, so no lamp drops out.
 func _layer_rooms() -> void:
 	var names: Array = _bounds.keys()
-	if names.size() > 19:
-		return  # out of layers: leave everything visible
+	# 19 layers to share out. With more rooms than that, rooms far apart share one: a camera
+	# never looks far enough to see the other room, so it only costs a little culling.
+	var layer_of := func(n: String) -> int: return names.find(n) % 19 + 1
 	var boxes := {}
 	for n in names:
 		boxes[n] = (_bounds[n] as AABB).grow(1.5)
@@ -2614,11 +2679,10 @@ func _layer_rooms() -> void:
 			box = v.global_transform * v.get_aabb()
 		var hits := names.filter(func(n) -> bool: return (boxes[n] as AABB).intersects(box) or (boxes[n] as AABB).has_point(v.global_position))
 		if hits.size() == 1:
-			v.layers = 1 << (names.find(hits[0]) + 1)
+			v.layers = 1 << layer_of.call(hits[0])
 	for z in zones:
-		var i := names.find(z.room)
-		if i >= 0:
-			(z.camera as Camera3D).cull_mask = 1 | (1 << (i + 1))
+		if names.has(z.room):
+			(z.camera as Camera3D).cull_mask = 1 | (1 << layer_of.call(z.room))
 
 
 func _update_camera(force := false) -> void:

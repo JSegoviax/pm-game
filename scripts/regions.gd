@@ -34,6 +34,13 @@ const REGIONS := {
 	"residence": {"name": "The Residence", "fillers": [5, 8], "specials": ["garden", "safe", "storage"], "chain": 0.6, "row": 0},
 }
 
+## Who the region's random rooms hold: a resident of `kind` in a combat-tagged room on `chance`
+## of nights, more often in corridors (where Resident Evil kept its crowds).
+const ENEMIES := {
+	"residence": {"kind": "member", "chance": 0.4, "corridor_bonus": 0.15, "threshold": 1,
+		"turn": "He stops smiling.", "turn_she": "She stops smiling."},
+}
+
 ## The story rooms' doors that random rooms can go between. a and b are story rooms; side "a"
 ## is the door in room a. max: most random rooms in a row; needs: locks passed to get there.
 const LINKS := [
@@ -130,13 +137,62 @@ static func plan(rng: RandomNumberGenerator, templates: Array, region: String) -
 		rooms[j].used[k] = true
 		wires.append([{"room": at[0], "socket": at[1]}, {"room": j, "socket": k}])
 		return true
+	var free_count := func() -> int:
+		var n := 0
+		for i in rooms.size():
+			if (rooms[i].tpl.sockets as Array).size() < 2 and rooms[i].parent >= 0:
+				continue
+			n += (rooms[i].tpl.sockets as Array).size() - rooms[i].used.size()
+		return n
+	# When every door is taken, add one more room to the end of a chain, just before its
+	# story door; one with three or more doors leaves a door free for a side room.
+	var splice := func() -> bool:
+		var t = take.call(func(x) -> bool: return passable.call(x) and (x.sockets as Array).size() >= 3)
+		if t == null:
+			return false
+		var by_len := links.duplicate()
+		_shuffle(rng, by_len)
+		by_len.sort_custom(func(x, y) -> bool:
+			return rooms.filter(func(r) -> bool: return r.link == x.id).size() < rooms.filter(func(r) -> bool: return r.link == y.id).size())
+		var l: Dictionary = by_len[0]
+		for w in wires:
+			if w[1].has("link") and w[1].link == l.id and w[1].side == "b":
+				var i: int = add_room.call(t, l.needs, -1, l.id)
+				var pair := _far_pair(rng, t.sockets)
+				rooms[i].used[pair[0]] = true
+				rooms[i].used[pair[1]] = true
+				var end: Dictionary = w[1]
+				w[1] = {"room": i, "socket": pair[0]}
+				wires.append([{"room": i, "socket": pair[1]}, end])
+				return true
+		pool.append(t)
+		return false
 	for tag in specials:
 		var t = take.call(func(x) -> bool: return (x.tags as Array).has(tag))
-		if t != null and not attach.call(t):
+		if t == null:
+			continue
+		if free_count.call() == 0:
+			splice.call()
+		if not attach.call(t):
 			pool.append(t)
 	while rooms.size() < total and not pool.is_empty():
-		var t = pool.pop_front()
-		if not attach.call(t):
+		# Keep a door free while more rooms are still to come: no dead end on the last free door.
+		var need_more: bool = total - rooms.size() > 1
+		var free: int = free_count.call()
+		if free == 0:
+			if not splice.call():
+				break
+			continue
+		var pick := 0
+		if need_more and free == 1:
+			pick = -1
+			for i in pool.size():
+				if (pool[i].sockets as Array).size() >= 2:
+					pick = i
+					break
+			if pick < 0:
+				pick = 0
+		if not attach.call(pool.pop_at(pick)):
 			break
 	return {"rooms": rooms, "wires": wires}
 
