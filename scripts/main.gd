@@ -257,7 +257,8 @@ func _start(mode: String) -> void:
 	_build_stairs()
 	_build_lab()
 	_build_crypt()
-	_build_random_rooms("residence")
+	for region in Regions.REGIONS:
+		_build_random_rooms(region)
 	puzzles.build()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
@@ -1513,7 +1514,7 @@ func _build_lab_corridor(order: Array) -> void:
 	_bounds["Lab Corridor"] = AABB(LAB_HALL + Vector3(-2, -1, -10), Vector3(4, 5, 20))
 
 	_door(room, Vector3(0, 0, 9.94), INFIRMARY + Vector3(-1.5, 0.05, 3.0), 0.0, "Infirmary", LIFT_UP)
-	_door(room, Vector3(0, 0, -9.94), COLD + Vector3(0, 0.05, 2.9), 0.0, "Cold Storage", {"style": "steel"})
+	_ldoor(room, "Lab Corridor", Vector3(0, 0, -9.94), "lab_cold", "a", {"style": "steel"})
 	for i in order.size():
 		var to: String = order[i]
 		var s: Vector3 = SLOTS[i]
@@ -1771,9 +1772,9 @@ func _build_cold_storage() -> void:
 	_zone(room, "Cold Storage", Vector3(-4, -1, -4), Vector3(4, 4, 0), cam_a)
 	_bounds["Cold Storage"] = AABB(COLD + Vector3(-4, -1, -4), Vector3(8, 5, 8))
 
-	_door(room, Vector3(0, 0, 3.94), LAB_HALL + Vector3(0, 0.05, -8.9), PI, "Lab Corridor", {"style": "steel"})
+	_ldoor(room, "Cold Storage", Vector3(0, 0, 3.94), "lab_cold", "b", {"style": "steel"})
 	_door(room, Vector3(-3.94, 0, -1.5), STAIRS + Vector3(0, -2.35, -5.0), PI, "Basement Stairs", GATE_LOCK)
-	_door(room, Vector3(0, 0, -3.94), OSSUARY + Vector3(0, 0.05, 3.9), 0.0, "Ossuary", CRYPT_LOCK)
+	_ldoor(room, "Cold Storage", Vector3(0, 0, -3.94), "cold_ossuary", "a", CRYPT_LOCK)
 
 
 func _build_crypt() -> void:
@@ -1847,8 +1848,8 @@ func _build_ossuary() -> void:
 	_zone(room, "Ossuary", Vector3(-4, -1, -5), Vector3(4, 4, 0), cam_a)
 	_zone(room, "Ossuary", Vector3(-4, -1, 0), Vector3(4, 4, 5), cam_b)
 	_bounds["Ossuary"] = AABB(OSSUARY + Vector3(-4, -1, -5), Vector3(8, 5, 10))
-	_door(room, Vector3(0, 0, 4.94), COLD + Vector3(0, 0.05, -2.9), PI, "Cold Storage", {"style": "crypt"})
-	_door(room, Vector3(0, 0, -4.94), CHOIR + Vector3(0, 0.05, 5.9), 0.0, "Choir Nave", {"style": "crypt"})
+	_ldoor(room, "Ossuary", Vector3(0, 0, 4.94), "cold_ossuary", "b", {"style": "crypt"})
+	_ldoor(room, "Ossuary", Vector3(0, 0, -4.94), "ossuary_choir", "a", {"style": "crypt"})
 
 
 func _read_cornerstone() -> void:
@@ -1907,7 +1908,7 @@ func _build_choir() -> void:
 	_zone(room, "Choir Nave", Vector3(-5, -1, 0), Vector3(5, 4, 7), cam_a)
 	_zone(room, "Choir Nave", Vector3(-5, -1, -7), Vector3(5, 4, 0), cam_b)
 	_bounds["Choir Nave"] = AABB(CHOIR + Vector3(-5, -1, -7), Vector3(10, 5, 14))
-	_door(room, Vector3(0, 0, 6.94), OSSUARY + Vector3(0, 0.05, -3.9), PI, "Ossuary", {"style": "crypt"})
+	_ldoor(room, "Choir Nave", Vector3(0, 0, 6.94), "ossuary_choir", "b", {"style": "crypt"})
 	_door(room, Vector3(0, 0, -6.94), SANCTUM + Vector3(0, 0.05, 3.9), 0.0, "Ashgrove's Sanctum", puzzles.sanctum_lock())
 
 
@@ -2391,9 +2392,12 @@ func _spawn_pickups() -> void:
 	place.call("lamp_oil#2", above_crypt, extra_oil)
 	place.call("bandages", above_crypt, true)
 	# Each region's garden room keeps its healing together, as Resident Evil's herb gardens do
-	var garden := func(m) -> bool: return (m.id as String).contains("_garden")
-	place.call("bandages#g", garden, true)
-	place.call("bandages#g2", garden, chance.call(0.5))
+	for region in Regions.REGIONS:
+		var ids: Array = random_rooms.values().filter(func(r) -> bool: return r.region == region).map(func(r) -> String: return r.id)
+		var garden := func(m) -> bool:
+			return (m.id as String).contains("_garden") and ids.any(func(id) -> bool: return (m.id as String).begins_with(id + "_"))
+		place.call("bandages#g_" + region, garden, true)
+		place.call("bandages#g2_" + region, garden, chance.call(0.5))
 	# The lab is a long way from anything; there's always a little help down there.
 	place.call("bandages#2", lab_open, true)
 	place.call("rounds#2", lab_open, chance.call(0.4))

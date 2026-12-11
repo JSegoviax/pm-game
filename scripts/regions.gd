@@ -32,6 +32,8 @@ const PER_ROW := 8
 ## rooms every night must have (by tag), as Dead Cells places special tiles before the filler.
 const REGIONS := {
 	"residence": {"name": "The Residence", "fillers": [5, 8], "specials": ["garden", "safe", "storage"], "chain": 0.6, "row": 0},
+	"lab": {"name": "The Lab", "fillers": [3, 6], "specials": ["garden", "safe", "storage"], "chain": 0.7, "row": 1},
+	"crypt": {"name": "The Crypt", "fillers": [3, 5], "specials": ["garden", "safe"], "chain": 0.7, "row": 2},
 }
 
 ## Who the region's random rooms hold: a resident of `kind` in a combat-tagged room on `chance`
@@ -39,6 +41,11 @@ const REGIONS := {
 const ENEMIES := {
 	"residence": {"kind": "member", "chance": 0.4, "corridor_bonus": 0.15, "threshold": 1,
 		"turn": "He stops smiling.", "turn_she": "She stops smiling."},
+	# Trial subjects sleep on gurneys in the ward; the works' own rooms have staff on the night shift
+	"lab": {"kind": "nurse", "chance": 0.45, "corridor_bonus": 0.15, "threshold": 1,
+		"turn": "\"You're not on the rota.\"", "turn_she": "\"It's time for your dose.\""},
+	"crypt": {"kind": "worshipper", "chance": 0.5, "corridor_bonus": 0.15, "threshold": 1,
+		"turn": "He stops counting.", "turn_she": "She stops counting."},
 }
 
 ## The story rooms' doors that random rooms can go between. a and b are story rooms; side "a"
@@ -51,6 +58,14 @@ const LINKS := [
 	{"id": "hall_records", "region": "residence", "a": "East Hallway", "b": "Records Room", "max": 1, "needs": ["door_records_open"]},
 	{"id": "chapel_infirmary", "region": "residence", "a": "Chapel", "b": "Infirmary", "max": 1, "needs": ["door_infirmary_open"]},
 	{"id": "infirmary_dorm", "region": "residence", "a": "Infirmary", "b": "Dormitory", "max": 1, "needs": ["door_infirmary_open"]},
+	# Below: the lift from the Infirmary comes down into the Lab Corridor, and the lab's far door
+	# opens on Cold Storage. The side rooms (Trial Ward, Monitor Room, Staff Lounge) stay on the
+	# corridor, where the lab's own shuffle puts them.
+	{"id": "lab_cold", "region": "lab", "a": "Lab Corridor", "b": "Cold Storage", "max": 2, "needs": ["door_infirmary_open", "lab"]},
+	# The crypt: through the old oak door, down to the Ossuary, on to the Choir Nave. The Sanctum
+	# door (the seals) stays where it is.
+	{"id": "cold_ossuary", "region": "crypt", "a": "Cold Storage", "b": "Ossuary", "max": 1, "needs": ["door_infirmary_open", "lab", "door_crypt_open"]},
+	{"id": "ossuary_choir", "region": "crypt", "a": "Ossuary", "b": "Choir Nave", "max": 2, "needs": ["door_infirmary_open", "lab", "door_crypt_open"]},
 ]
 
 const SPECIAL_TAGS := ["garden", "safe", "storage", "dead_end"]
