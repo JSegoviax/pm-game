@@ -106,6 +106,9 @@ func _initialize() -> void:
 		for p in LORE.paginate(str(f.text)):
 			if p.length() > LORE.PAGE:
 				bad.append("%s has a page of %d characters" % [id, p.length()])
+		for p in LORE.paginate_lines(str(f.text)):
+			if LORE._lines(p, LORE.WORLD_WIDTH) > LORE.WORLD_LINES:
+				bad.append("%s has a page of %d lines where it lies" % [id, LORE._lines(p, LORE.WORLD_WIDTH)])
 	check(bad.is_empty(), "every file has a title, writer, date, room and words, and its pages fit %s" % str(bad))
 	check(LORE.paginate("One. Two.\n\nThree.", 8) == ["One.", "Two.", "Three."], "pages break between sentences when a paragraph is too long")
 	var starts: Array = LORE.FILES.keys().filter(func(id) -> bool: return LORE.FILES[id].room == "start")
@@ -125,7 +128,7 @@ func _initialize() -> void:
 			mine.append(lore.placed[id].entry)
 		for id in LORE.FILES:
 			var f: Dictionary = LORE.FILES[id]
-			if f.room == "start" or not main._bounds.has(f.room) or f.get("when", "") == "later":
+			if f.room == "start" or not main._bounds.has(f.room) or (str(f.get("when", "")).ends_with("later") and gs.meta.history.is_empty()):
 				continue
 			rooms_with_files[f.room] = true
 			if not lore.placed.has(id):
@@ -162,7 +165,7 @@ func _initialize() -> void:
 	check(entry.prompt.call() == "Read", "a file says Read")
 	entry.action.call()
 	var shown: int = await finish_reading(main)
-	check(shown == lore.pages(id).size(), "it shows every page (%d of %d)" % [shown, lore.pages(id).size()])
+	check(shown == lore.world_pages(id).size(), "it shows every page (%d of %d)" % [shown, lore.world_pages(id).size()])
 	check(not main.interactables.has(entry) and not lore.placed.has(id), "once read, it's taken")
 	check(lore.folder().has(id) and lore.folder().size() == starts.size() + 1, "it's in the folder with the papers you came with")
 	check(not main.get_tree().paused and not main._busy, "the night goes on after reading")
@@ -214,12 +217,19 @@ func _initialize() -> void:
 	check(lore.send_copies() == 1 and gs.meta.files.has(id), "the typewriter sends a copy home")
 	check(lore.send_copies() == 0, "a copy is sent only once")
 	await gone(main)
-	gs.new_night()   # the next reporter
-	main = await night(778)
+	main = await night(778)   # the next reporter
 	lore = main.lore
 	check(lore.folder().has(id), "the next reporter starts with the copy")
 	check(not lore.placed.has(id), "and the file isn't lying in the room again")
 	check(lore.text("assignment").contains("REPORTER #%d" % int(gs.meta.reporter)) and lore.text("assignment").contains("The others did not come back"), "the assignment knows how many have gone before")
+	gs.end_night("caught in Cold Storage")   # this reporter goes missing; the next one is sent
+	var lost := int(gs.meta.history[-1].reporter)
+	await gone(main)
+	main = await night(779)
+	lore = main.lore
+	check(lore.placed.has("last_notebook") and lore.text("last_notebook").contains("REPORTER #%d" % lost), "the last reporter's notebook lies in Cold Storage, in their name (%s)" % lore.text("last_notebook").substr(0, 40))
+	check(lore.text("observer_log").contains("Number %d got as far as" % lost), "the Observer remembers the reporter before")
+	check(lore.text("kept_roll").contains("Reporter #%d" % lost) and lore.text("gate_book").contains("Reporter #%d" % lost), "the roll and the gate book add them")
 	var leftovers := []
 	for f in LORE.FILES:
 		if lore.text(f).contains("{"):
