@@ -243,6 +243,12 @@ On the title screen. Settings are saved separately, so **Start over** never rese
 
 - **Aim assist** (off by default): raising a weapon turns you toward the nearest resident who's already hostile, within 45°. Calm residents are never targeted.
 
+## Sound on the Steam Deck (v0.9.6)
+
+All of P.M.'s music and sound is made in code as it starts, so there are no sound files to go missing. What can go missing is the way out to the speakers: Godot picks PulseAudio (on the Deck, PipeWire answering as PulseAudio) or ALSA once, at start, and if neither opens it plays everything into a silent "Dummy" output. Started by Steam as a non-Steam game, a program inherits `LD_LIBRARY_PATH` pointing into Steam's own runtime, whose older sound libraries can stop Godot from reaching the Deck's sound server.
+
+So a silent start on Linux starts the game once more, with Steam's runtime folders taken out of that path and the sound server's address spelled out (`scripts/sound_check.gd`). It tries once (`PM_SOUND_RETRY` stops a loop), never in tests, the editor or headless runs, and never if a driver was picked with `--audio-driver`. Every start writes a line beginning `Sound:` to Godot's log, `~/.local/share/PM-Postmortem/logs/godot.log` on the Deck, and Settings says so when no output was found. `test_sound` checks when it tries again, what it changes, and that the title music and a footstep reach the main bus.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)** while playing from Godot. On a Mac, F4 may need **fn**. The menu only exists in debug builds.
@@ -278,6 +284,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The endgame (v0.9.0):** the Penitent, Mimics, the loose choir and the Shepherd; Long Night, Unbroken, Hardcore and the Randomizer
 - [x] **Steam features (v0.9.2):** achievements, Steam overlay pause, a fixed save folder for Steam Cloud, Steam builds with GodotSteam
 - [x] **Hand-combining and more polish (v0.9.4):** Combine on the item screen, a line for each endgame mode, reports and files typed on paper, a band behind what's said in play, the night's caption typed in brass, round face buttons in controller prompts
+- [x] **Sound on the Steam Deck (v0.9.6):** a silent start tries once more without Steam's runtime libraries, and every start logs which sound output it got
 - [x] **Puzzle close-ups and credits (v0.9.5):** the hymn board, the donor wall and the coolant panel drawn beside their menus and changing as you work them; credits roll over the compound at night; prompts in play drawn as key caps and Deck buttons (face, shoulder, Menu and View)
 - [x] **Polish pass (v0.9.3):** a pixel font for the whole game, the item screen rebuilt, menus in framed panels that fit and scroll on the Deck, a title screen, map text that fits (the ranked list of what's left is in the P.M. design folder, `polish-review.md`)
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound

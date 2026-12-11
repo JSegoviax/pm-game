@@ -1,0 +1,84 @@
+extends SceneTree
+## Headless test: the game makes sound, and a silent start on a Steam Deck tries again with
+## Steam's runtime libraries out of the way.
+## Run: godot --headless --path . -s tests/test_sound.gd
+const SC := preload("res://scripts/sound_check.gd")
+var fails := 0
+func check(ok: bool, what: String) -> void:
+	print(("PASS " if ok else "FAIL ") + what)
+	if not ok: fails += 1
+
+const DECK_LIB := "/home/deck/.local/share/Steam/ubuntu12_32/steam-runtime/pinned_libs_32:/home/deck/.local/share/Steam/ubuntu12_32/steam-runtime/pinned_libs_64:/usr/lib/x86_64-linux-gnu:/home/deck/.local/share/Steam/ubuntu12_32/steam-runtime/lib/x86_64-linux-gnu:/home/deck/.local/share/Steam/ubuntu12_64"
+
+func _initialize() -> void:
+	# --- when to try again
+	var game := PackedStringArray(["--path", "/home/deck/PM"])
+	check(SC.should_retry("Dummy", "Linux", "X11", PackedStringArray(), false), "a silent start on Linux tries again")
+	check(SC.should_retry("Dummy", "Linux", "Wayland", game, false), "a silent start under Gamescope (Wayland) tries again")
+	check(not SC.should_retry("PulseAudio", "Linux", "X11", game, false), "a start with sound carries on")
+	check(not SC.should_retry("ALSA", "Linux", "X11", game, false), "a start with ALSA sound carries on")
+	check(not SC.should_retry("Dummy", "Linux", "X11", game, true), "the second try never tries again")
+	check(not SC.should_retry("Dummy", "Windows", "Windows", game, false), "only Linux tries again")
+	check(not SC.should_retry("Dummy", "Linux", "headless", game, false), "headless runs don't try again")
+	check(not SC.should_retry("Dummy", "Linux", "X11", PackedStringArray(["-s", "tests/test_sound.gd"]), false), "script runs (tests, renders) don't try again")
+	check(not SC.should_retry("Dummy", "Linux", "X11", PackedStringArray(["--audio-driver", "Dummy"]), false), "a chosen sound driver is left alone")
+	check(not SC.should_retry("Dummy", "Linux", "X11", PackedStringArray(["-e"]), false), "the editor doesn't try again")
+
+	# --- what changes for the second try
+	var yes := func(_p: String) -> bool: return true
+	var no := func(_p: String) -> bool: return false
+	var c: Dictionary = SC.fixed_env({"LD_LIBRARY_PATH": DECK_LIB, "XDG_RUNTIME_DIR": "/run/user/1000", "PULSE_SERVER": ""}, "1000", yes)
+	check(c.get("LD_LIBRARY_PATH", "?") == "/usr/lib/x86_64-linux-gnu", "Steam's runtime folders are taken out of LD_LIBRARY_PATH, the system's stay (got %s)" % c.get("LD_LIBRARY_PATH", "?"))
+	check(c.get("PULSE_SERVER", "") == "unix:/run/user/1000/pulse/native", "the sound server's address is spelled out when its socket is there")
+	check(not c.has("XDG_RUNTIME_DIR"), "a set XDG_RUNTIME_DIR is kept")
+	var only_steam: Dictionary = SC.fixed_env({"LD_LIBRARY_PATH": "/home/deck/.steam/steam/ubuntu12_64/steam-runtime/usr/lib", "XDG_RUNTIME_DIR": "", "PULSE_SERVER": ""}, "1000", yes)
+	check(only_steam.get("LD_LIBRARY_PATH", "?") == "", "a path that's only Steam's runtime is cleared")
+	check(only_steam.get("XDG_RUNTIME_DIR", "") == "/run/user/1000", "a missing XDG_RUNTIME_DIR is filled in from the user id")
+	check(only_steam.get("PULSE_SERVER", "") == "unix:/run/user/1000/pulse/native", "...and the socket is looked for there")
+	var no_sock: Dictionary = SC.fixed_env({"LD_LIBRARY_PATH": "/usr/lib", "XDG_RUNTIME_DIR": "/run/user/1000", "PULSE_SERVER": ""}, "1000", no)
+	check(no_sock.is_empty(), "nothing to change on a clean system with no socket")
+	var set_server: Dictionary = SC.fixed_env({"LD_LIBRARY_PATH": "", "XDG_RUNTIME_DIR": "/run/user/1000", "PULSE_SERVER": "tcp:host"}, "1000", yes)
+	check(not set_server.has("PULSE_SERVER"), "a PULSE_SERVER already set is kept")
+	check(SC.is_steam_runtime_path("/home/deck/.local/share/Steam/ubuntu12_32/steam-runtime/pinned_libs_64"), "pinned_libs folders count as Steam's")
+	check(not SC.is_steam_runtime_path("/usr/lib/x86_64-linux-gnu"), "system folders don't count as Steam's")
+
+	# --- the log line
+	var line: String = SC.report()
+	check(line.begins_with("Sound: ") and "Steam runtime folders" in line, "every start can write a Sound line to the log (%s)" % line)
+
+	# --- the game itself makes sound: the title music and a footstep reach the speakers' bus.
+	# Headless runs use Godot's silent Dummy output, which still mixes, so the levels can be read.
+	await process_frame
+	var gs = root.get_node("GameState")
+	var saved: Dictionary = gs.settings.duplicate()
+	gs.settings.master = 8
+	gs.settings.music = 8
+	gs.settings.effects = 8
+	gs.apply_settings()
+	var music = root.get_node("Music")
+	for i in 900:
+		if music._players.has("title"): break
+		await process_frame
+	music.title()
+	var master := AudioServer.get_bus_index("Master")
+	var peak := -200.0
+	for i in 240:
+		await process_frame
+		peak = maxf(peak, maxf(AudioServer.get_bus_peak_volume_left_db(master, 0), AudioServer.get_bus_peak_volume_right_db(master, 0)))
+	check(peak > -40.0, "the title music is heard on the main bus (peak %.1f dB)" % peak)
+	music.mode = "idle"
+	for p in music._players.values():
+		p.stop()
+	music._sting.stop()
+	for i in 30: await process_frame
+	root.get_node("Sfx").play("step_tile")
+	peak = -200.0
+	for i in 30:
+		await process_frame
+		peak = maxf(peak, maxf(AudioServer.get_bus_peak_volume_left_db(master, 0), AudioServer.get_bus_peak_volume_right_db(master, 0)))
+	check(peak > -50.0, "a footstep is heard on the main bus (peak %.1f dB)" % peak)
+	gs.settings = saved
+	gs.apply_settings()
+
+	print("RESULT %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
+	quit(1 if fails > 0 else 0)

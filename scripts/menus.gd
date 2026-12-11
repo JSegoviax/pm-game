@@ -170,7 +170,10 @@ func settings() -> void:
 
 
 func _settings_help() -> String:
-	return "Left and right change a setting. Settings are kept even if you start over."
+	var help := "Left and right change a setting. Settings are kept even if you start over."
+	if not GameState.SOUND_CHECK.has_sound():
+		help += " No sound output was found, so the game is silent. The game's log says why."
+	return help
 
 
 # ---------------------------------------------------------------- controls

@@ -1,0 +1,130 @@
+extends RefCounted
+## Makes sure the game can be heard, and says so in the log when it can't.
+##
+## Godot picks its sound output once, as it starts: PulseAudio first (on the Steam Deck that's
+## PipeWire answering as PulseAudio), then ALSA. If both fail it plays everything into a silent
+## "Dummy" output, and the game runs with no music and no footsteps at all. That's what a Steam
+## Deck showed in Gaming Mode with P.M. added as a non-Steam game.
+##
+## The usual reason on Linux is the setting Steam hands to programs it starts: LD_LIBRARY_PATH
+## points into Steam's own runtime, whose older sound libraries can't reach the Deck's sound
+## server. So when the game starts silent, it starts itself again once, with Steam's runtime
+## folders taken out of that path and the sound server's address spelled out. The second copy
+## never tries again (PM_SOUND_RETRY), so this can't loop.
+##
+## Every start writes one line beginning "Sound:" to Godot's log
+## (~/.local/share/PM-Postmortem/logs/godot.log on the Deck), so a silent start can be read later.
+
+const RETRY_ENV := "PM_SOUND_RETRY"
+const DUMMY := "Dummy"
+
+
+## The output Godot is using: "PulseAudio", "ALSA", or "Dummy" when nothing could be opened.
+static func driver() -> String:
+	return AudioServer.get_driver_name()
+
+
+static func has_sound() -> bool:
+	return driver() != DUMMY
+
+
+## Whether a Unix socket (or any file) is at `p`. FileAccess only sees regular files, so ask the system.
+static func socket_exists(p: String) -> bool:
+	if p == "" or OS.get_name() != "Linux":
+		return false
+	return OS.execute("test", ["-e", p]) == 0
+
+
+## True for folders that belong to Steam's runtime, not to the system.
+static func is_steam_runtime_path(p: String) -> bool:
+	var l := p.to_lower()
+	return "steam-runtime" in l or "/ubuntu12_32" in l or "/ubuntu12_64" in l or "steamrt" in l \
+		or "pinned_libs" in l
+
+
+## What to change in the environment before starting again. `env` holds the current values of
+## LD_LIBRARY_PATH, XDG_RUNTIME_DIR and PULSE_SERVER ("" when unset), `uid` is the user's id and
+## `exists` says whether a path is there. Returns {name: value}; "" means unset it.
+static func fixed_env(env: Dictionary, uid: String, exists: Callable) -> Dictionary:
+	var out := {}
+	var lib: String = env.get("LD_LIBRARY_PATH", "")
+	if lib != "":
+		var kept: PackedStringArray = []
+		for p in lib.split(":", false):
+			if not is_steam_runtime_path(p):
+				kept.append(p)
+		var joined := ":".join(kept)
+		if joined != lib:
+			out["LD_LIBRARY_PATH"] = joined
+	var run_dir: String = env.get("XDG_RUNTIME_DIR", "")
+	if run_dir == "" and uid != "":
+		run_dir = "/run/user/" + uid
+		out["XDG_RUNTIME_DIR"] = run_dir
+	if env.get("PULSE_SERVER", "") == "" and run_dir != "":
+		var sock := run_dir.path_join("pulse/native")
+		if exists.call(sock):
+			out["PULSE_SERVER"] = "unix:" + sock
+	return out
+
+
+## Whether this start is one that should try again: silent, Linux, a real window, not a test or
+## the editor, and not already the second try.
+static func should_retry(drv: String, os_name: String, display: String, args: PackedStringArray,
+		already_retried: bool) -> bool:
+	if drv != DUMMY or os_name != "Linux" or display == "headless" or already_retried:
+		return false
+	for a in args:
+		# A chosen driver, a script run (tests, renders) or the editor: leave it alone.
+		if a.begins_with("--audio-driver") or a in ["-s", "--script", "-e", "--editor", "--headless", "--doctool"]:
+			return false
+	return true
+
+
+## The line the log gets at every start.
+static func report() -> String:
+	var lib := OS.get_environment("LD_LIBRARY_PATH")
+	var steam_paths := 0
+	for p in lib.split(":", false):
+		if is_steam_runtime_path(p):
+			steam_paths += 1
+	var run_dir := OS.get_environment("XDG_RUNTIME_DIR")
+	var sock := run_dir.path_join("pulse/native") if run_dir != "" else ""
+	return "Sound: %s, device %s, %d Hz. Second try: %s. Steam runtime folders in LD_LIBRARY_PATH: %d. XDG_RUNTIME_DIR %s, PulseAudio socket %s, PULSE_SERVER %s." % [
+		driver(), AudioServer.output_device, AudioServer.get_mix_rate(),
+		"yes" if OS.has_environment(RETRY_ENV) else "no", steam_paths,
+		"set" if run_dir != "" else "not set",
+		"found" if socket_exists(sock) else "not found",
+		"set" if OS.get_environment("PULSE_SERVER") != "" else "not set"]
+
+
+## Called once at start. Returns true if a second copy of the game was started; the caller quits.
+static func retry_if_silent() -> bool:
+	if not should_retry(driver(), OS.get_name(), DisplayServer.get_name(), OS.get_cmdline_args(),
+			OS.has_environment(RETRY_ENV)):
+		return false
+	var env := {}
+	for k in ["LD_LIBRARY_PATH", "XDG_RUNTIME_DIR", "PULSE_SERVER"]:
+		env[k] = OS.get_environment(k)
+	var before := report()
+	var uid := ""
+	var got := []
+	if OS.execute("id", ["-u"], got) == 0 and not got.is_empty():
+		uid = str(got[0]).strip_edges()
+	var change := fixed_env(env, uid, func(p: String) -> bool: return socket_exists(p))
+	for k in change:
+		if change[k] == "":
+			OS.unset_environment(k)
+		else:
+			OS.set_environment(k, change[k])
+	OS.set_environment(RETRY_ENV, "1")
+	var args := OS.get_cmdline_args()
+	var user := OS.get_cmdline_user_args()
+	if not user.is_empty():
+		args.append("--")
+		args.append_array(user)
+	print("Sound: no output found; starting again with %s changed. (%s)" % [", ".join(PackedStringArray(change.keys())), before.trim_prefix("Sound: ")])
+	var pid := OS.create_process(OS.get_executable_path(), args)
+	if pid <= 0:
+		print("Sound: could not start again; carrying on without sound.")
+		return false
+	return true

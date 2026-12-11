@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.5"
+const VERSION := "0.9.6"
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
@@ -408,6 +408,7 @@ var meta := {}
 ## Player settings. Saved on their own, so "Start over" never resets them.
 const SETTINGS_PATH := "user://settings.json"
 const SAVE_FOLDER := preload("res://scripts/save_folder.gd")
+const SOUND_CHECK := preload("res://scripts/sound_check.gd")
 ## The compound's memory was just written (achievements.gd checks it for what it has earned).
 signal meta_saved
 var settings := {
@@ -426,6 +427,11 @@ var settings := {
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	print(SOUND_CHECK.report())
+	if SOUND_CHECK.retry_if_silent():
+		# Started silent; a second copy with Steam's runtime libraries out of the way takes over.
+		get_tree().quit()
+		return
 	_use_pixel_font()
 	SAVE_FOLDER.migrate()   # saves from before the folder had its own name come along
 	get_tree().root.size_changed.connect(_fit_screen)
