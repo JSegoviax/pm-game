@@ -169,9 +169,9 @@ Two Kept who don't behave like the rest.
 - **Losing him** inside a stretch: he won't enter the Records Room or the Staff Lounge (he waits outside about 25 seconds, then leaves), the lift won't take his weight, he won't follow you into the Sanctum, and if you keep ahead of him for over a minute he gives up for a while. Each time he catches up, he follows sooner and walks a little faster.
 - Both get tougher and quicker after the story runs (hard mode). `GameState.chase` (0 to 1) says how hard you're being hunted, for the music.
 
-## Easter eggs (v0.8.4, spoilers)
+## Easter eggs (v0.8.5, spoilers)
 
-Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Night, Super Metroid, Dead Cells, Blasphemous, P.T., and the day job behind the title. Each one alludes to a moment or a mechanic in P.M.'s own words and looks; nothing copies another game's names, lines, art or music. They live in `scripts/easter_eggs.gd`, with their documents in its `DOCUMENTS` table. The full plan, with sources, is the Claude Doc "P.M. Easter egg plan".
+Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Night, Super Metroid, Dead Cells, Blasphemous, P.T., and the day job behind the title. Each one alludes to a moment or a mechanic in P.M.'s own words and looks; nothing copies another game's names, lines, art or music. They live in `scripts/easter_eggs.gd`, with their documents in its `DOCUMENTS` table. The paper ones (the Door Book, the notebook, the sticky note) go in the Files folder once read, as `egg_<id>`. The full plan, with sources, is the Claude Doc "P.M. Easter egg plan".
 
 - **Keeper's log** (Dormitory, the nightstand in the corner): the doorkeeper's book from 1931, his hand getting worse with every entry.
 - **The first turn** (reporter 1 only): someone in the East Hallway is crouched over the stringer the Courier sent before you.
@@ -186,9 +186,10 @@ Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Ni
 - **The long hallway** and **Behind you**: one night in eight after the story runs, the East Hallway's far door brings you back to the near end four times, one thing different each pass.
 - **Post-mortem template**: What went well, What didn't, and an Action item for the next reporter. **Compound explored** counts every room any reporter has entered, and goes past 100% (to 111.52%) as eggs are found.
 - **Filed in record time**: after the true ending, the file's last page has a photograph that depends on how long the whole investigation took.
+- **Keep it or lose it**: turn an hour key over on the item screen.
 - The title screen and the credits say what P.M. stands for.
 
-Still to come, once their rooms or modes exist: Pressed flat (trophy room), the strays (kennel), the drop-in (balcony), the procession (Old Chapel), the Penitent, What you left behind and the ink ribbon line (Hardcore), the hour key line (hour keys), and The last edition (its own mode).
+Still to come, once their rooms or modes exist: Pressed flat (trophy room), the strays (kennel), the drop-in (balcony), the procession (Old Chapel), the Penitent, What you left behind and the ink ribbon line (Hardcore), and The last edition (its own mode).
 
 ## Settings
 
@@ -227,6 +228,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [ ] Night Director (Adaptive / Classic setting)
 - [x] **Puzzles (v0.8.3):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
 - [x] **Lore (v0.8.4):** 66 readable files across the compound, kept in a Files folder on the item screen
+- [x] **Easter eggs (v0.8.5):** 16 nods to the games behind P.M. (see Easter eggs above)
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

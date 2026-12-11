@@ -130,7 +130,7 @@ func _initialize() -> void:
 	main = await night(7300)
 	eg = main.eggs
 	eg.entries.keepers_log.action.call()
-	await answer_pages(main.lore.pages("egg_keepers_log").size())
+	await answer_pages(main.lore.world_pages("egg_keepers_log").size())
 	await ticks(8)
 	check(gs.world("egg_keepers_log"), "the Keeper's book can be read")
 	check(main.lore.has_file("egg_keepers_log"), "and it goes in the Files folder")
@@ -143,6 +143,11 @@ func _initialize() -> void:
 	eg.telex.call()
 	await answer_pages(2)
 	check(gs.world("egg_sticky_note") and gs.world("egg_eleven_fifty_two"), "the telex has its note, and prints 1152 on its own")
+
+	var keys_ok := true
+	for k in ["key_vespers", "key_compline", "key_matins", "key_lauds"]:
+		keys_ok = keys_ok and str(gs.ITEMS[k].get("secret", "")).contains("KEPT AFTER THE REPORTER IS GONE")
+	check(keys_ok, "every hour key says what carries over, on the back of its tag")
 
 	# 3. Little Ashgroves: one a night, counted across reporters, twelve for the letter opener
 	check(eg.figurine_spot != null, "a figurine is somewhere tonight")

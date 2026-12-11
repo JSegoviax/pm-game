@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.8.4"
+const VERSION := "0.8.5"
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
 const PLAYTEST := true
@@ -82,23 +82,27 @@ const ITEMS := {
 	# later reporter starts with it (scripts/hour_keys.gd says which doors).
 	"key_vespers": {
 		"name": "Vespers Key",
-		"desc": "A dark key with an evening star cut through its bow. The tag says: AT DUSK.",
+		"desc": "A dark key with an evening star cut through its bow. The tag says: AT DUSK. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"key_compline": {
 		"name": "Compline Key",
-		"desc": "Its bow is a closed eye. The tag says: BEFORE SLEEP. Doors that save you the long way round.",
+		"desc": "Its bow is a closed eye. The tag says: BEFORE SLEEP. Doors that save you the long way round. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"key_matins": {
 		"name": "Matins Key",
-		"desc": "A bell is stamped on its bow, worn smooth by thumbs. The tag says: IN THE NIGHT.",
+		"desc": "A bell is stamped on its bow, worn smooth by thumbs. The tag says: IN THE NIGHT. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"key_lauds": {
 		"name": "Lauds Key",
-		"desc": "A rising sun on the bow, the only bright metal on it. The tag says: AT FIRST LIGHT.",
+		"desc": "A rising sun on the bow, the only bright metal on it. The tag says: AT FIRST LIGHT. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"seal_word": {
 		"name": "Seal of the Word",
