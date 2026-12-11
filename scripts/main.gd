@@ -5,6 +5,12 @@ extends Node3D
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
 const LISTENER_SCRIPT := preload("res://scripts/listener.gd")   # blind, hunts by sound
+## After the story runs, the Kept are awake: faster, tougher, quicker to rise, and they turn on sight.
+const AWAKE_FURY := 1.4
+const AWAKE_HP := 9
+const AWAKE_DOWN_TIME := 22.0
+## Who stays calm even then: the lucid ones only turn if you attack them.
+const AWAKE_CALM := ["benefactor", "observer"]
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
@@ -273,10 +279,15 @@ func _start(mode: String) -> void:
 	player.frozen = false
 
 
+func _night_intro_text() -> String:
+	return "Reporter #%d\nCompound of the Quiet Hour, 11:52 P.M." % int(GameState.meta.reporter) \
+		+ ("\nThe story ran. The Kept are awake." if awake() else "")
+
+
 ## The opening beat of a night: who you are, and what the earlier reporters sent home.
 func _night_intro() -> void:
 	var n: int = GameState.meta.reporter
-	hud.show_message("Reporter #%d\nCompound of the Quiet Hour, 11:52 P.M." % n, 4.0)
+	hud.show_message(_night_intro_text(), 4.0)
 	var brief: Array = GameState.briefing()
 	if brief.is_empty():
 		return
@@ -2189,8 +2200,8 @@ func _spawn_pickups() -> void:
 	var gun: bool = chance.call(0.35)
 	var rounds: int = (1 + int(chance.call(0.5))) if gun else int(chance.call(0.25))
 	var extra_oil: bool = chance.call(0.35)
-	place.call("fire_axe", above_crypt, axe)
-	place.call("revolver", above_crypt, gun)
+	place.call("fire_axe", above_crypt, axe and not awake())
+	place.call("revolver", above_crypt, gun and not awake())
 	for i in 2:
 		place.call("rounds#%d" % i, above_crypt, i < rounds)
 	place.call("lamp_oil", above_crypt, true)
@@ -2199,6 +2210,14 @@ func _spawn_pickups() -> void:
 	# The lab is a long way from anything; there's always a little help down there.
 	place.call("bandages#2", lab_open, true)
 	place.call("rounds#2", lab_open, chance.call(0.4))
+	if awake():
+		# A fight every night now: the compound leaves you something to fight with.
+		place.call("fire_axe", above_crypt, true)
+		place.call("revolver", above_crypt, true)
+		for id in ["rounds#3", "rounds#4", "lamp_oil#3", "bandages#3"]:
+			place.call(id, no_locks, true)
+		for id in ["rounds#5", "lamp_oil#4"]:
+			place.call(id, lab_open, true)
 	# Evidence the office doesn't have yet. Sent leads don't come back.
 	for id in ["lead_code", "lead_ledger", "lead_benefactors", "lead_reel"]:
 		place.call(id, upstairs, unsent.call(id))
@@ -2227,6 +2246,11 @@ const CAST := [
 	{"id": "choir_c", "kind": "choir", "room": "Choir Nave", "chance": 0.6, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave"},
 	{"id": "founder", "kind": "founder", "room": "Ashgrove's Sanctum", "chance": 1.0, "threshold": 99, "turn": "", "spots": [
 		[SANCTUM + Vector3(0, 0.05, -3.9), PI]], "when": "unprinted"},
+	# Once the story has run, more of the Kept are up and about.
+	{"id": "hall_b", "kind": "member", "room": "East Hallway", "chance": 1.0, "threshold": 0, "turn": "She stops smiling.", "she": true, "spots": "East Hallway", "when": "printed"},
+	{"id": "welcome", "kind": "member", "room": "Welcome Hall", "chance": 1.0, "threshold": 0, "turn": "\"You're the one who wrote about us.\"", "spots": "Welcome Hall", "when": "printed"},
+	{"id": "chapel_b", "kind": "worshipper", "room": "Chapel", "chance": 1.0, "threshold": 0, "turn": "She stops counting.", "she": true, "spots": "Chapel", "when": "printed"},
+	{"id": "nurse_b", "kind": "nurse", "room": "Infirmary", "chance": 1.0, "threshold": 0, "turn": "\"Sleeve up.\"", "spots": "Infirmary", "when": "printed"},
 ]
 
 const TALK := {
@@ -2266,13 +2290,14 @@ func _spawn_residents() -> void:
 	var r := GameState.rng("residents")
 	var taken := []
 	for c in CAST:
-		var here: bool = r.randf() < float(c.chance)
+		var here: bool = r.randf() < float(c.chance) or (awake() and c.kind not in AWAKE_CALM)
 		var spots: Array = c.spots if c.spots is Array else _spots.get(c.spots, [])
 		spots = spots.filter(func(s) -> bool: return not taken.has(s))
 		var spot = GameState.pick("residents", spots)
 		match c.get("when", ""):
 			"former": here = here and int(GameState.meta.reporter) > 1
 			"unprinted": here = here and not GameState.world("story_printed")
+			"printed": here = here and awake()
 		if not here or spot == null:
 			continue
 		taken.append(spot)
@@ -2286,6 +2311,11 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	r.kind = c.kind
 	r.resident_id = c.id
 	r.threshold = int(c.threshold)
+	if awake() and c.kind not in AWAKE_CALM:
+		r.threshold = 0
+		r.fury = AWAKE_FURY
+		r.hp = AWAKE_HP
+		r.down_time = AWAKE_DOWN_TIME
 	r.turn_line = c.turn
 	r.lines = PackedStringArray(TALK[c.kind].notice)
 	r.talk_lines = PackedStringArray(TALK[c.kind].talk)
@@ -2675,6 +2705,40 @@ func _finish_body(r: Node3D) -> void:
 		hud.show_message("One blow. You don't look at what you did.", 3.5)
 	else:
 		hud.show_message(r.words("{He} isn't breathing. {He} wasn't breathing before, either. {He} won't stay down."), 4.0)
+		return
+	if awake():
+		_check_room_cleared(r)
+
+
+## After the story runs, the compound is awake: tougher Kept, more of them, and they turn on sight.
+func awake() -> bool:
+	return GameState.world("story_printed")
+
+
+## The residents who would come for you, as opposed to the lucid few who only watch.
+func _threats() -> Array:
+	return residents.filter(func(x) -> bool: return is_instance_valid(x) and (x.threshold < 99 or x.provoked))
+
+
+## How many of tonight's Kept are put to rest for good, out of how many.
+func put_to_rest() -> Vector2i:
+	var all := _threats()
+	return Vector2i(all.filter(func(x) -> bool: return x.finished_by != "").size(), all.size())
+
+
+## Says so when the last of the Kept in a room is finished for good.
+func _check_room_cleared(r: Node3D) -> void:
+	var left := _threats().filter(func(x) -> bool: return x.bounds == r.bounds and x.finished_by == "")
+	if not left.is_empty():
+		return
+	var room := ""
+	for n in _bounds:
+		if _bounds[n] == r.bounds:
+			room = n
+	var n_rest := put_to_rest()
+	GameState.log_event("room_cleared", {"room": room})
+	await get_tree().create_timer(4.2, false).timeout
+	hud.show_message("The %s is quiet now. %d of %d put to rest tonight." % [room, n_rest.x, n_rest.y], 3.5)
 
 
 func _on_resident_hostile(r: Node3D) -> void:
@@ -3001,6 +3065,12 @@ func _post_mortem_text(s: Dictionary) -> String:
 	if not s.opened.is_empty():
 		lines.append("Left open for the next reporter: " + _join(s.opened) + ".")
 	lines.append("")
+	if awake():
+		var rest := put_to_rest()
+		var best := maxi(int(GameState.meta.get("best_rest", 0)), rest.x)
+		GameState.meta["best_rest"] = best
+		GameState.save_meta()
+		lines.append("Put to rest: %d of %d Kept. Best night so far: %d." % [rest.x, rest.y, best])
 	if GameState.world("met_observer"):
 		lines.append("Filed by the Observer, Monitor Room.")
 	lines.append("Night seed %d" % s.night_seed)

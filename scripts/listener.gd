@@ -88,7 +88,7 @@ func _loudness() -> float:
 	var speed := Vector2(v.x, v.z).length()
 	if speed < 0.2:
 		return 0.0
-	return HEAR_RUN if target.get("running") == true else HEAR_WALK
+	return (HEAR_RUN if target.get("running") == true else HEAR_WALK) * fury
 
 
 func _physics_process(delta: float) -> void:
@@ -126,10 +126,10 @@ func _physics_process(delta: float) -> void:
 				# It knows exactly where you are
 				_face(to_target, delta * 2.0)
 				state = State.WINDUP
-				_timer = WINDUP_TIME
+				_timer = WINDUP_TIME / fury
 			elif to.length() > 0.5:
 				_face(to, delta)
-				var step := to.normalized() * HUNT_SPEED
+				var step := to.normalized() * HUNT_SPEED * (1.0 + (fury - 1.0) * 0.5)
 				velocity.x = step.x
 				velocity.z = step.z
 				_bob += delta * 5.0
@@ -139,7 +139,7 @@ func _physics_process(delta: float) -> void:
 				_body.rotation.z = 0.0
 				_searching += delta
 				_body.rotation.y = sin(_searching * 2.2) * 0.5
-				if _searching > SEARCH_TIME:
+				if _searching > SEARCH_TIME * fury:
 					if _heard.distance_to(_home) < 0.5:
 						state = State.IDLE
 						rotation.y = lerp_angle(rotation.y, _home_yaw, 0.5)
