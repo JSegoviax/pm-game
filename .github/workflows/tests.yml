@@ -1,0 +1,110 @@
+# Builds and tests P.M. on every push, on GitHub's Linux machines with Godot 4.7.2.
+# setup-godot gives Godot a virtual screen, so the tests and pictures that need one run here too.
+# Each action is pinned to the commit of a released version (the version is in the comment).
+name: Tests and builds
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  tests:
+    name: Script tests and play-through tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Godot
+        uses: lihop/setup-godot@9828c040f75b0f51509f2fd9f5e0524989d1a97c # v3.0.1
+        with:
+          version: ${{ env.GODOT_VERSION }}
+      - name: Import the project
+        run: godot --headless --path . --import || true
+      - name: Script tests (tests/test_*.gd)
+        run: tools/ci/run_tests.sh ci-logs
+      - name: Play-through tests (GdUnit4, tests/gdunit)
+        if: always()
+        run: |
+          set +e
+          addons/gdUnit4/runtest.sh --godot_binary "$(command -v godot)" -a res://tests/gdunit -c
+          code=$?
+          # 101 means the tests passed with warnings (such as orphan nodes)
+          if [ "$code" -eq 101 ]; then echo "Passed with warnings"; exit 0; fi
+          exit $code
+      - name: Keep the logs and reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-logs
+          path: |
+            ci-logs/
+            reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  screenshots:
+    name: Screenshots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Godot
+        uses: lihop/setup-godot@9828c040f75b0f51509f2fd9f5e0524989d1a97c # v3.0.1
+        with:
+          version: ${{ env.GODOT_VERSION }}
+      - name: Import the project
+        run: godot --headless --path . --import || true
+      - name: Render every picture set (tests/render_*.gd)
+        run: tools/ci/render_screenshots.sh screenshots
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: screenshots/
+          retention-days: 14
+
+  builds:
+    name: Windows and Linux builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Godot with export templates
+        uses: lihop/setup-godot@9828c040f75b0f51509f2fd9f5e0524989d1a97c # v3.0.1
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          export-templates: true
+      - name: Import the project
+        run: godot --headless --path . --import || true
+      - name: Export
+        run: |
+          mkdir -p build/linux build/windows
+          godot --headless --path . --export-release "Linux" build/linux/PM.x86_64
+          godot --headless --path . --export-release "Windows Desktop" build/windows/PM.exe
+          test -s build/linux/PM.x86_64 && test -s build/windows/PM.exe
+          ls -la build/linux build/windows
+      - name: Linux build starts
+        run: timeout 20 build/linux/PM.x86_64 --headless --quit-after 300 > boot.log 2>&1; code=$?; cat boot.log; [ "$code" -eq 0 ]
+      - name: Keep the Linux build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PM-linux
+          path: build/linux/
+          retention-days: 14
+      - name: Keep the Windows build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PM-windows
+          path: build/windows/
+          retention-days: 14

@@ -1,0 +1,51 @@
+# Notes for agents working on P.M.
+
+P.M. (Postmortem) is a PS1-style survival horror game. It ships on Steam for Windows, Linux and the Steam Deck. Read `README.md` for how the game plays and `docs/steam.md` for the Steam side.
+
+## Engine: Godot 4.7.2, nothing else
+
+- Use **Godot 4.7.2 stable** (`project.godot` has `config/features=PackedStringArray("4.7", "GL Compatibility")`). Don't write code for Godot 3 or for older 4.x versions, and don't upgrade the engine without being asked.
+- Docs for this version: https://docs.godotengine.org/en/4.7/ (the class reference is at https://docs.godotengine.org/en/4.7/classes/index.html). The `stable` and `latest` docs may describe a different version.
+- Offline, the engine can write its own class reference for exactly this build: `godot --doctool <folder>` writes one XML file per class.
+- GDScript only (no C#). Renderer: GL Compatibility, 320x240 viewport stretched with integer scaling. Keep the Steam Deck's frame rate in mind (draw calls, lights per room).
+- Official downloads: https://github.com/godotengine/godot/releases/tag/4.7.2-stable. Check the SHA512 against the release's `SHA512-SUMS.txt`.
+
+## How the code is laid out
+
+- `scenes/main.tscn` + `scripts/main.gd`: builds the whole compound in code, rooms, doors, cameras and the night.
+- `scripts/game_state.gd` (autoload `GameState`): the night, the reporter, the inventory and the compound's memory.
+- Rooms: `scripts/rooms_*.gd` and `scripts/regions.gd` (random rooms between the story rooms, Dead Cells style).
+- Enemies: `resident.gd`, `listener.gd`, `tireless.gd`, `keeper.gd`, and the endgame Kept (`penitent.gd`, `mimic.gd`, `choir_pack.gd`, `shepherd.gd`).
+- UI: `hud.gd`, `inventory_ui.gd`, `menus.gd`, `map_screen.gd`. Story files: `lore.gd`. Steam: `steam_service.gd`, `achievements.gd`.
+
+## Rules for the game
+
+- **Saving is only at a typewriter.** In Jaime's words: "Saving is only on type writer. Maybe end game can introduce saves but not before." Don't add autosaves, checkpoints or save menus.
+- Every night comes from its seed, so a paused night comes back the same. New randomness must draw from the night's seeded streams in `GameState`, not from `randi()`.
+- Keep the PS1 look: chunky flat-shaded meshes, low-res textures painted in code, fixed cameras.
+
+## Tests
+
+Run the tests before you hand work back, and add tests with new features.
+
+- **Script tests**, one file per area: `godot --headless --path . -s tests/test_<area>.gd`. Each prints `PASS`/`FAIL` lines and exits 1 on a failure. Run them all with `tools/ci/run_tests.sh`.
+- **Play-through tests** (GdUnit4 6.2.3, in `addons/gdUnit4`): suites in `tests/gdunit/` walk the reporter through the compound with real button presses. Run: `addons/gdUnit4/runtest.sh --godot_binary "$(command -v godot)" -a res://tests/gdunit -c`. They need a window, so on Linux without a screen use `xvfb-run -a`. GdUnit4 docs are in the `documentation` folder of https://github.com/MikeSchulze/gdUnit4 (tag v6.2.3); the scene runner page is `documentation/doc/_advanced_testing/sceneRunner.md`.
+- **Screenshots**: `tests/render_*.gd` render pictures through the game's own cameras (needs a screen): `godot --path . --rendering-driver opengl3 -s tests/render_ingame.gd -- <folder>`. `tools/ci/render_screenshots.sh` renders every set. Look at them when you change how something looks.
+- `tests/known_failures.txt` lists tests that already fail on main. Don't add a test there to make CI green; fix it, or say plainly why it fails.
+- Run `godot --headless --path . --import` once after a fresh clone, so GdUnit4's classes are known.
+
+## GitHub Actions
+
+`.github/workflows/tests.yml` runs on every push, on Ubuntu with Godot 4.7.2 from lihop/setup-godot (which gives Godot a virtual screen):
+
+- **Script tests and play-through tests.** Logs and GdUnit4 reports are in the `test-logs` artifact.
+- **Screenshots.** Every render set, in the `screenshots` artifact.
+- **Windows and Linux builds.** Exported release builds in `PM-windows` and `PM-linux`. The Steam builds are made separately with `tools/steam/build_steam.sh`.
+
+Check the run for your commit before you call work done. Pin any new action to a released version's commit.
+
+## Housekeeping
+
+- Don't commit `.godot/`, `build/` or CI output (`ci-logs/`, `screenshots/`, `reports/`).
+- Exports leave out `tests/*` and `addons/gdUnit4/*` (see `export_presets.cfg`); keep it that way.
+- The version is `config/version` in `project.godot`; the README's sections say which version added what.

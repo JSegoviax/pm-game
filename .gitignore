@@ -10,3 +10,8 @@ PM/
 
 # GodotSteam downloads (tools/steam/build_steam.sh)
 /tools/steam/cache/
+
+# CI output (tools/ci, GdUnit4)
+/ci-logs/
+/screenshots/
+/reports/

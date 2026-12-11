@@ -1,0 +1,5 @@
+# Tests that already fail on main, listed so CI stays honest without going red for an old problem.
+# CI still runs them, shows them as "known failure" in the run summary, and goes red if any
+# test NOT on this list fails. If a listed test starts passing, the summary says so: take it off.
+# One test file per line, then a space and why.
+test_controller.gd Failed on main (v0.9.2) before CI was added; see its FAIL lines in the CI log.

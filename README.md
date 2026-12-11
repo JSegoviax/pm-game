@@ -272,6 +272,16 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 
 ## Tests
 
+Every push runs the tests, renders the screenshots and exports the Windows and Linux builds on GitHub Actions (`.github/workflows/tests.yml`). Agents working on the game: see `AGENTS.md`.
+
+**Play-through tests** (GdUnit4, `tests/gdunit/`) walk the reporter through the compound with real button presses: every room you can reach on the first night, a locked door staying shut, the walk from the front door down to the Sanctum, and every room with every door open. They need a window (`xvfb-run -a` on a Linux machine without one):
+
+```
+addons/gdUnit4/runtest.sh --godot_binary "$(command -v godot)" -a res://tests/gdunit -c
+```
+
+To run every script test at once and get a summary: `tools/ci/run_tests.sh`. `tests/known_failures.txt` lists tests that already fail on main.
+
 Headless tests live in `tests/` and can be rerun anytime:
 
 ```
