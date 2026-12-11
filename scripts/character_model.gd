@@ -3,7 +3,9 @@ extends Node3D
 ##
 ## Every block is vertex-coloured and merged into five meshes (body, two arms, two legs) that share one
 ## material, so a person costs five draw calls. Arms and legs hang from shoulder and hip pivots, so
-## they can swing when walking and reach out when one of the turned comes for you.
+## they can swing when walking and reach out when one of the turned comes for you. A `jointed` person
+## (the reporter you play) also bends at the knees and elbows, each lower half its own mesh, so they
+## can run with knees driving and arms pumping: eight draw calls instead of five.
 ##
 ## Reporters are dressed from their number: coat, colours, hair, hat, build and the things they carry
 ## all come from it, so every reporter looks different, and the reporter you meet in Cold Storage
@@ -49,12 +51,17 @@ const TONIC := Color(0.35, 0.85, 0.25)
 const TURNED_GREY := Color(0.52, 0.56, 0.50)
 
 var kind := ""
+var jointed := false   # set before building: knees and elbows bend (for whoever runs)
 var look := {}
 var char_material: StandardMaterial3D
 var arm_l: Node3D
 var arm_r: Node3D
 var leg_l: Node3D
 var leg_r: Node3D
+var fore_l: Node3D   # forearm and hand, hung from the elbow (null when the arm holds something bent)
+var fore_r: Node3D
+var shin_l: Node3D   # shin and shoe, hung from the knee
+var shin_r: Node3D
 
 var _parts := {}     # group name -> {"v": PackedVector3Array, "n": PackedVector3Array, "c": PackedColorArray}
 var _bent := {}      # arms that hold something in front of the body stay bent
@@ -148,6 +155,7 @@ func build_reporter(n: int, turned := false) -> void:
 		_belt(coat.darkened(0.3), _hip_y + 0.12)
 	if look.hood:
 		_hood_down(coat)
+	_bent["right"] = true   # the notebook arm: set before the arms are built, so its forearm points forward
 	_arms(coat, skin, true)
 	# Press badge on the left lapel
 	_box("body", Vector3(-0.10 * _w, _shoulder_y - 0.13, _surface_z(_shoulder_y - 0.13) - 0.008), Vector3(0.05, 0.035, 0.01), Color(0.94, 0.94, 0.88))
@@ -162,7 +170,6 @@ func build_reporter(n: int, turned := false) -> void:
 	if look.camera:
 		_camera()
 	# The notebook, held up in front: you can always tell which way the reporter faces
-	_bent["right"] = true
 	_hand_item("right", Vector3(0.13, 0.17, 0.025), Color(0.88, 0.85, 0.72))
 	_hand_item("right", Vector3(0.012, 0.15, 0.01), Color(0.10, 0.10, 0.12), Vector3(0.06, 0.02, -0.02))  # pencil
 	_finish()
@@ -357,20 +364,53 @@ func scorch() -> void:
 
 ## Moves the limbs. `phase` advances while walking; `moving` false lets the limbs settle;
 ## `reach` raises the arms in front (the turned reaching for you, or the reporter aiming).
-func animate(phase: float, moving: bool, reach := false, delta := 0.016) -> void:
+## `run` (0 to 1) blends the walk into a run: longer, higher-kneed strides, the back foot kicking up
+## behind, elbows bent at about a right angle and pumping. Lean and bounce are `run_lean()` and
+## `stride_bob()`, so the owner can mix them with its own poses.
+func animate(phase: float, moving: bool, reach := false, delta := 0.016, run := 0.0) -> void:
 	_reach = move_toward(_reach, 1.0 if reach else 0.0, delta * 4.0)
+	var r := clampf(run, 0.0, 1.0) if moving else 0.0
 	var s := sin(phase)
-	var leg := s * 0.55 * _swing if moving else 0.0
-	leg_l.rotation.x = lerpf(leg_l.rotation.x, leg, 0.5)
-	leg_r.rotation.x = lerpf(leg_r.rotation.x, -leg, 0.5)
-	var arm := s * 0.35 if moving else 0.0
-	for side in ["left", "right"]:
+	for side: int in [-1, 1]:
+		# Left leg leads with +sin, right with -sin. A leg is swinging forward while its angle grows.
+		var t := s * float(-side)
+		var drive := maxf(0.0, cos(phase + 0.5) * float(-side))   # heel kick, just after the toe leaves
+		var walk_thigh := t * 0.55
+		var run_thigh := t * 0.78 + 0.16
+		var thigh := lerpf(walk_thigh, run_thigh, r) * _swing if moving else 0.0
+		var knee := -lerpf(0.06 + 0.40 * drive, 0.30 + 1.55 * drive, r) * _swing if moving else 0.0
+		var leg: Node3D = leg_l if side < 0 else leg_r
+		var shin: Node3D = shin_l if side < 0 else shin_r
+		leg.rotation.x = lerpf(leg.rotation.x, thigh, 0.5)
+		if shin != null:
+			shin.rotation.x = lerpf(shin.rotation.x, knee, 0.5)
+	for side: String in ["left", "right"]:
 		var a: Node3D = arm_l if side == "left" else arm_r
-		var swing := (-arm if side == "left" else arm) * (1.0 - _reach)
+		var fore: Node3D = fore_l if side == "left" else fore_r
+		# Arms swing against the legs: the left arm comes forward with the right leg
+		var t := -s if side == "left" else s
+		var swing := lerpf(t * 0.35, t * 0.72 + 0.12, r) if moving else 0.0
+		swing *= 1.0 - _reach
 		var target := swing + 1.35 * _reach   # positive x rotation points the arm forward (-z)
 		if _bent.get(side, false):
-			target = swing * 0.3 + 0.25 * _reach
+			target = swing * lerpf(0.3, 0.55, r) + 0.25 * _reach
 		a.rotation.x = lerpf(a.rotation.x, target, 0.5)
+		if fore != null:
+			# Elbows: nearly straight walking, about a right angle running, a little more on the way up
+			var elbow := lerpf(0.12, 1.35 + 0.25 * maxf(0.0, t), r) if moving else 0.08
+			fore.rotation.x = lerpf(fore.rotation.x, elbow * (1.0 - _reach), 0.5)
+
+
+## How high the body rides at this point of the stride. Walking rides highest as the legs pass;
+## running sinks as the legs pass (the knee takes the landing) and floats with the legs apart.
+func stride_bob(phase: float, run := 0.0) -> float:
+	var s := absf(sin(phase))
+	return lerpf(0.03 * (1.0 - s), lerpf(-0.012, 0.065, s), clampf(run, 0.0, 1.0))
+
+
+## How far forward a runner leans, from the ankles (negative x rotation tips forward).
+static func run_lean(run: float) -> float:
+	return -0.16 * clampf(run, 0.0, 1.0)
 
 
 ## How many triangles this person is made of.
@@ -411,6 +451,9 @@ func _legs(trousers: Color, shoes: Color, bare := false) -> void:
 		var thigh_w := 0.13 * _w if not bare else 0.11 * _w
 		_box(g, Vector3(0, -0.215 * _h, 0), Vector3(thigh_w, 0.43 * _h, 0.14), trousers, Vector2(1.15, 1.1))
 		_box(g, Vector3(0, -0.625 * _h, 0.005), Vector3(0.10, 0.39 * _h, 0.11), trousers if not bare else trousers.darkened(0.05), Vector2(1.15, 1.1))
+		# The knee: a block on the joint, so a bent knee shows no gap
+		if jointed:
+			_box(g, Vector3(0, _knee() - 0.001, 0.0), Vector3(0.105 if not bare else 0.095, 0.10, 0.12), trousers if not bare else trousers.darkened(0.05))
 		_box(g, Vector3(0, -0.86 * _h, -0.035), Vector3(0.11, 0.08 * _h, 0.23), shoes, Vector2(0.95, 0.8))
 
 
@@ -505,6 +548,9 @@ func _arms(sleeve: Color, skin: Color, cuffs: bool, flare := 1.0, short := false
 				_box(g, Vector3(tip.x * 0.92, tip.y, tip.z * 0.92), Vector3(0.095, 0.095, 0.03), sleeve.darkened(0.25), Vector2.ONE, Vector2.ZERO, Vector3(0, -inward, 0))
 			_box(g, tip + Vector3(inward * 0.05, 0, -0.04), Vector3(0.07, 0.075, 0.08), skin)
 		else:
+			# The elbow: a block on the joint, so a bent arm shows no gap
+			if jointed:
+				_box(g, Vector3(0, _elbow() - 0.001, -0.008), Vector3(0.09, 0.09, 0.095), sleeve if not short else skin)
 			_box(g, Vector3(0, -0.44 * _h, -0.015), Vector3(0.085, 0.27 * _h, 0.09), fore, Vector2(1.0 / flare, 1.0 / flare))
 			if cuffs:
 				_box(g, Vector3(0, -0.57 * _h, -0.02), Vector3(0.093, 0.03, 0.098), sleeve.darkened(0.25))
@@ -693,6 +739,16 @@ func _camera() -> void:
 ## Adds a block to a group: `size` at the bottom, the top scaled by `top` (x, z) and slid by `shift`,
 ## turned by `rot`, centred on `c`. Returns a handle used to light it up.
 func _box(g: String, c: Vector3, size: Vector3, col: Color, top := Vector2.ONE, shift := Vector2.ZERO, rot := Vector3.ZERO) -> Dictionary:
+	# Anything on a limb below the knee or a straight arm's elbow goes on the lower half,
+	# measured from that joint
+	if not jointed:
+		pass
+	elif g.begins_with("leg_") and c.y < _knee():
+		g = "shin_" + g.right(1)
+		c.y -= _knee()
+	elif g.begins_with("arm_") and c.y < _elbow() and not _bent.get("left" if g == "arm_l" else "right", false):
+		g = "fore_" + g.right(1)
+		c.y -= _elbow()
 	if not _parts.has(g):
 		_parts[g] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray()}
 	var p: Dictionary = _parts[g]
@@ -739,6 +795,15 @@ func _box(g: String, c: Vector3, size: Vector3, col: Color, top := Vector2.ONE, 
 	return {"group": g, "from": start, "to": int(p.v.size())}
 
 
+## Where the knee sits below the hip, and the elbow below the shoulder pivot.
+func _knee() -> float:
+	return -0.43 * _h
+
+
+func _elbow() -> float:
+	return -0.31 * _h
+
+
 func _finish() -> void:
 	char_material = StandardMaterial3D.new()
 	char_material.vertex_color_use_as_albedo = true
@@ -751,14 +816,25 @@ func _finish() -> void:
 		"arm_r": ["arm_r", Vector3(0.20 * _w + 0.05, _shoulder_y - 0.02, 0)],
 		"leg_l": ["leg_l", Vector3(-0.085 * _w, _hip_y, 0)],
 		"leg_r": ["leg_r", Vector3(0.085 * _w, _hip_y, 0)],
+		"fore_l": ["arm_l", Vector3(0, _elbow(), 0)],
+		"fore_r": ["arm_r", Vector3(0, _elbow(), 0)],
+		"shin_l": ["leg_l", Vector3(0, _knee(), 0)],
+		"shin_r": ["leg_r", Vector3(0, _knee(), 0)],
 	}
+	fore_l = null
+	fore_r = null
+	shin_l = null
+	shin_r = null
 	for g in pivots:
 		var holder: Node3D = self
 		if pivots[g][0] != null:
+			var lower: bool = pivots[g][0] != g
+			if lower and not _parts.has(g):
+				continue   # a bent arm keeps its forearm on the upper arm
 			holder = Node3D.new()
 			holder.name = g.capitalize().replace(" ", "")
 			holder.position = pivots[g][1]
-			add_child(holder)
+			(get(pivots[g][0]) as Node3D if lower else self).add_child(holder)
 			set(g, holder)
 		if not _parts.has(g):
 			continue

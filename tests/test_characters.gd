@@ -1,6 +1,7 @@
 extends SceneTree
 ## Headless test: the character models. Every kind builds as a person (body, two arms, two legs) in
-## five draw calls and a small triangle budget, no two of the first 60 reporters look alike, two in
+## five draw calls and a small triangle budget, the reporter you play bends at the knees and elbows
+## and runs with its own cycle, no two of the first 60 reporters look alike, two in
 ## a row never share a coat, a reporter's look never changes, and in the game tonight's reporter wears
 ## their own look while the one in Cold Storage wears the last reporter's.
 ## Run: godot --headless --path . -s tests/test_characters.gd
@@ -39,6 +40,34 @@ func _initialize() -> void:
 		var hand: Vector3 = m.arm_r.global_transform * Vector3(0, -0.6, 0)
 		check(hand.z < -0.25 or k in ["reporter", "nurse", "choir", "observer"], "%s: arms reach forward (%.2f)" % [k, hand.z])
 		m.queue_free()
+
+	# The run is its own cycle, not a faster walk
+	var rr: Node3D = MODEL.new()
+	rr.jointed = true
+	rr.build_reporter(3)
+	root.add_child(rr)
+	await process_frame
+	var rm := rr.find_children("*", "MeshInstance3D", true, false).size()
+	check(rm == 8 and rr.shin_l != null and rr.shin_r != null, "the reporter you play bends at the knees, in %d meshes" % rm)
+	check(rr.fore_l != null and rr.fore_r == null, "the reporter's free arm bends at the elbow; the notebook arm stays bent")
+	check(rr.triangle_count() <= MAX_TRIS, "the jointed reporter is %d triangles" % rr.triangle_count())
+	for i in 30:
+		rr.animate(1.2, true, true, 0.05)
+	check(absf(rr.fore_l.rotation.x) < 0.1, "aiming arms are straight at the elbow (%.2f)" % rr.fore_l.rotation.x)
+	for i in 60:
+		rr.animate(0.0, false, false, 0.05)   # lower the arms again
+	var walk := _pose(rr, 0.0)
+	var run := _pose(rr, 1.0)
+	check(run.thigh > walk.thigh + 0.25, "running drives the knee higher (thigh %.2f vs %.2f walking)" % [run.thigh, walk.thigh])
+	check(run.kick > 1.2 and walk.kick < 0.6, "running kicks the back foot up behind (knee %.2f vs %.2f walking)" % [run.kick, walk.kick])
+	check(run.elbow > 1.1 and walk.elbow < 0.4, "running bends the elbow and pumps (%.2f vs %.2f walking)" % [run.elbow, walk.elbow])
+	check(run.arm > walk.arm + 0.25, "running swings the arms further (%.2f vs %.2f walking)" % [run.arm, walk.arm])
+	check(MODEL.run_lean(1.0) < -0.1 and MODEL.run_lean(0.0) == 0.0, "running leans forward")
+	check(rr.stride_bob(PI * 0.5, 1.0) > rr.stride_bob(PI * 0.5, 0.0) + 0.04, "a run floats between strides")
+	check(rr.stride_bob(0.0, 1.0) < rr.stride_bob(0.0, 0.0), "a run sinks as the legs pass, a walk rises")
+	var half := _pose(rr, 0.5)
+	check(half.thigh > walk.thigh and half.thigh < run.thigh, "a half run sits between the walk and the run")
+	rr.queue_free()
 
 	var seen := {}
 	var same := []
@@ -84,6 +113,23 @@ func _initialize() -> void:
 		check(fl.number == 6 and fl.turned, "the reporter in Cold Storage is #6, turned, in the %s" % fl.coat)
 	else:
 		print("SKIP no reporter in Cold Storage on this seed")
+	# Holding Run while walking forward eases the reporter into the run cycle, and letting go eases back
+	var pl = main.player
+	pl.frozen = false
+	Input.action_press("move_forward")
+	Input.action_press("run")
+	for i in 40:
+		await physics_frame
+	var ran: float = pl._run
+	var lean: float = model.rotation.x
+	Input.action_release("run")
+	for i in 40:
+		await physics_frame
+	var walked: float = pl._run
+	Input.action_release("move_forward")
+	check(model.shin_l != null, "the reporter you play has knees")
+	check(ran > 0.95 and lean < -0.1, "holding Run runs and leans in (blend %.2f, lean %.2f)" % [ran, lean])
+	check(walked < 0.05, "letting go of Run eases back into the walk (blend %.2f)" % walked)
 	# Burned bodies go black
 	var someone = main.residents[0]
 	someone.get_node("Model").scorch()
@@ -93,3 +139,17 @@ func _initialize() -> void:
 	gs.reset_all()
 	print("FAILS: %d" % fails)
 	quit()
+
+
+## Runs the cycle through and returns the biggest swings: forward thigh, knee bend, elbow, arm.
+func _pose(m: Node3D, run: float) -> Dictionary:
+	var out := {"thigh": 0.0, "kick": 0.0, "elbow": 0.0, "arm": 0.0}
+	for i in 240:
+		var ph := i * TAU / 60.0
+		for j in 6:
+			m.animate(ph, true, false, 0.016, run)
+		out.thigh = maxf(out.thigh, m.leg_l.rotation.x)
+		out.kick = maxf(out.kick, -m.shin_l.rotation.x)
+		out.elbow = maxf(out.elbow, m.fore_l.rotation.x)
+		out.arm = maxf(out.arm, m.arm_l.rotation.x)
+	return out

@@ -18,6 +18,11 @@ const MODEL := preload("res://scripts/character_model.gd")
 
 const AIM_TURN_SPEED := 1.9
 const SWING_TIME := 0.45
+## Stride: how far the limbs' cycle turns per metre. Running takes longer strides, so its cycle turns
+## less per metre (about three strides a second at full run, which matches the run footsteps).
+const WALK_STRIDE := 4.2
+const RUN_STRIDE := 3.3
+const RUN_BLEND_TIME := 0.25   # seconds to go from a walk into a full run, or back
 
 var frozen := false
 var aiming := false     # holding Aim with a weapon ready: feet planted, turning only
@@ -28,9 +33,10 @@ var shove_cd := 0.0
 var _stagger := 0.0
 var _knock := Vector3.ZERO
 var _quick_turning := false
-var _bob := 0.0
 var _body: Node3D
 var _walk := 0.0
+var _run := 0.0     # 0 walking, 1 running: eases between the two so the change isn't a snap
+var _brace := 0.0   # forward tilt while aiming
 
 
 func _ready() -> void:
@@ -44,6 +50,7 @@ func _ready() -> void:
 
 	_body = MODEL.new()
 	_body.name = "Model"
+	_body.jointed = true   # the reporter runs, so bends at the knees and elbows
 	add_child(_body)
 	dress(int(GameState.meta.reporter))
 
@@ -55,8 +62,13 @@ func dress(n: int) -> void:
 
 func _process(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
-	_walk += delta * speed * 4.2
-	_body.animate(_walk, speed > 0.2 and _stagger <= 0.0, aiming, delta)
+	var moving := speed > 0.2 and _stagger <= 0.0
+	_run = move_toward(_run, 1.0 if running and moving else 0.0, delta / RUN_BLEND_TIME)
+	_walk += delta * speed * lerpf(WALK_STRIDE, RUN_STRIDE, _run)
+	_body.animate(_walk, moving, aiming, delta, _run)
+	# Bounce with the stride, and lean into a run
+	_body.position.y = _body.stride_bob(_walk, _run) if moving else 0.0
+	_body.rotation.x = lerpf(_body.rotation.x, _brace + MODEL.run_lean(_run), minf(1.0, delta * 12.0))
 
 
 func _physics_process(delta: float) -> void:
@@ -66,7 +78,7 @@ func _physics_process(delta: float) -> void:
 	var want_aim := Input.is_action_pressed("aim") and GameState.equipped != "" and not frozen and _stagger <= 0.0 and health > 0
 	if want_aim != aiming:
 		aiming = want_aim
-		_body.rotation.x = -0.12 if aiming else 0.0  # brace
+		_brace = -0.12 if aiming else 0.0
 	if is_on_floor():
 		velocity.y = 0.0
 	else:
@@ -110,11 +122,6 @@ func _physics_process(delta: float) -> void:
 	velocity.x = dir.x
 	velocity.z = dir.z
 	move_and_slide()
-
-	# A little walk bob
-	var moving := absf(forward) > 0.05
-	_bob = _bob + delta * (12.0 if running else 7.0) if moving else 0.0
-	_body.position.y = absf(sin(_bob)) * 0.04 if moving else 0.0
 
 
 func _quick_turn() -> void:
