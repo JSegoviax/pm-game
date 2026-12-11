@@ -1,0 +1,397 @@
+extends Node
+## Sound effects, registered as the autoload "Sfx".
+##
+## Every sound is made here, in code, when the game starts: no audio files, nothing to license.
+## They're mono, 22 kHz and a little rough on purpose, like a PS1 game. Each sound can have a few
+## takes (footsteps, clicks) so repeats don't sound identical.
+##
+## Sfx.play("door_open") plays a sound on the "SFX" bus. `pitch` nudges it up or down, and
+## `volume_db` makes it quieter (negative) or louder.
+
+const RATE := 22050
+const VOICES := 12
+
+var _sounds := {}       # name -> Array[AudioStreamWAV] (one or more takes)
+var _players: Array[AudioStreamPlayer] = []
+var _next := 0
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # menu sounds play while the game is paused
+	_rng.seed = 1931
+	for i in VOICES:
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		add_child(p)
+		_players.append(p)
+	_build_all()
+
+
+func has(name: String) -> bool:
+	return _sounds.has(name)
+
+
+func play(name: String, volume_db := 0.0, pitch := 1.0) -> void:
+	if not _sounds.has(name):
+		return
+	var takes: Array = _sounds[name]
+	# Use a free voice if there is one; otherwise the oldest.
+	var p: AudioStreamPlayer = null
+	for i in VOICES:
+		var q: AudioStreamPlayer = _players[(_next + i) % VOICES]
+		if not q.playing:
+			p = q
+			_next = (_next + i + 1) % VOICES
+			break
+	if p == null:
+		p = _players[_next]
+		_next = (_next + 1) % VOICES
+	p.stream = takes[_rng.randi_range(0, takes.size() - 1)]
+	p.volume_db = volume_db
+	p.pitch_scale = pitch * _rng.randf_range(0.96, 1.04)
+	p.play()
+
+
+# ---------------------------------------------------------------- building blocks
+
+func _buf(seconds: float) -> PackedFloat32Array:
+	var b := PackedFloat32Array()
+	b.resize(int(seconds * RATE))
+	return b
+
+
+func _wav(b: PackedFloat32Array, gain := 0.8) -> AudioStreamWAV:
+	var peak := 0.0001
+	for v in b:
+		peak = maxf(peak, absf(v))
+	var data := PackedByteArray()
+	data.resize(b.size() * 2)
+	var k := gain / peak
+	for i in b.size():
+		data.encode_s16(i * 2, int(clampf(b[i] * k, -1.0, 1.0) * 32767.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.stereo = false
+	w.data = data
+	return w
+
+
+## Adds a decaying sine at `at` seconds: frequency `f0` gliding to `f1`, gone after `len`.
+func _tone(b: PackedFloat32Array, at: float, len: float, f0: float, f1: float, amp: float, decay := 6.0, attack := 0.002) -> void:
+	var start := int(at * RATE)
+	var n := int(len * RATE)
+	var phase := 0.0
+	for i in n:
+		var j := start + i
+		if j >= b.size():
+			break
+		var t := float(i) / RATE
+		var f := lerpf(f0, f1, t / len)
+		phase += TAU * f / RATE
+		var env := minf(1.0, t / attack) * exp(-decay * t / len * 4.0)
+		b[j] += sin(phase) * env * amp
+
+
+## Adds filtered noise at `at`: `lo`..`hi` Hz roughly (one-pole filters), decaying over `len`.
+func _noise(b: PackedFloat32Array, at: float, len: float, lo: float, hi: float, amp: float, decay := 6.0, attack := 0.001) -> void:
+	var start := int(at * RATE)
+	var n := int(len * RATE)
+	var a_hi := exp(-TAU * hi / RATE)   # low-pass at `hi`
+	var a_lo := exp(-TAU * lo / RATE)   # high-pass at `lo`
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in n:
+		var j := start + i
+		if j >= b.size():
+			break
+		var t := float(i) / RATE
+		var x := _rng.randf() * 2.0 - 1.0
+		lp = lp * a_hi + x * (1.0 - a_hi)
+		lp2 = lp2 * a_lo + lp * (1.0 - a_lo)
+		var env := minf(1.0, t / attack) * exp(-decay * t / len * 4.0)
+		b[j] += (lp - lp2) * env * amp
+
+
+## A buzzy, voice-like tone: a sawtooth through a resonant band at `formant` (Q about 5).
+func _saw(b: PackedFloat32Array, at: float, len: float, f0: float, f1: float, formant: float, amp: float, attack := 0.05) -> void:
+	var start := int(at * RATE)
+	var n := int(len * RATE)
+	var phase := 0.0
+	var bp := _bandpass(formant, 5.0)
+	for i in n:
+		var j := start + i
+		if j >= b.size():
+			break
+		var t := float(i) / RATE
+		var f := lerpf(f0, f1, t / len) * (1.0 + 0.02 * sin(TAU * 5.5 * t))
+		phase = fmod(phase + f / RATE, 1.0)
+		var env := minf(1.0, t / attack) * minf(1.0, (len - t) / 0.15)
+		b[j] += _bp_step(bp, phase * 2.0 - 1.0) * env * amp
+
+
+## A hinge: uneven little slips, each ringing a wooden or metal resonance.
+func _creak(b: PackedFloat32Array, at: float, len: float, rate0: float, rate1: float, ring: float, amp: float) -> void:
+	var start := int(at * RATE)
+	var n := int(len * RATE)
+	var bp := _bandpass(ring, 14.0)
+	var bp2 := _bandpass(ring * 2.3, 10.0)
+	var next := 0.0
+	for i in n:
+		var j := start + i
+		if j >= b.size():
+			break
+		var t := float(i) / RATE
+		var x := 0.0
+		if t >= next:
+			x = 1.0
+			var rate := lerpf(rate0, rate1, t / len) * _rng.randf_range(0.7, 1.3)
+			next = t + 1.0 / rate
+		var env := minf(1.0, t / 0.05) * minf(1.0, (len - t) / 0.12)
+		b[j] += (_bp_step(bp, x) + 0.5 * _bp_step(bp2, x)) * env * amp
+
+
+## A band-pass filter (RBJ cookbook, 0 dB at the peak): [b0, b2, a1, a2, x1, x2, y1, y2].
+func _bandpass(freq: float, q: float) -> PackedFloat32Array:
+	var w := TAU * freq / RATE
+	var alpha := sin(w) / (2.0 * q)
+	var a0 := 1.0 + alpha
+	return PackedFloat32Array([alpha / a0, -alpha / a0, -2.0 * cos(w) / a0, (1.0 - alpha) / a0, 0.0, 0.0, 0.0, 0.0])
+
+
+func _bp_step(f: PackedFloat32Array, x: float) -> float:
+	var y := f[0] * x + f[1] * f[5] - f[2] * f[6] - f[3] * f[7]
+	f[5] = f[4]
+	f[4] = x
+	f[7] = f[6]
+	f[6] = y
+	return y
+
+
+## Several takes of one sound, each built by `make` with a different random draw.
+func _takes(name: String, count: int, make: Callable) -> void:
+	var list: Array = []
+	for i in count:
+		list.append(make.call(i))
+	_sounds[name] = list
+
+
+# ---------------------------------------------------------------- the sounds
+
+func _build_all() -> void:
+	# Footsteps: hard tile upstairs and in the lab, older stone in the crypt
+	_takes("step_tile", 4, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.09)
+		_noise(b, 0.0, 0.05, 400.0, 3200.0, 1.0, 8.0)
+		_tone(b, 0.0, 0.06, 160.0 + i * 12.0, 90.0, 0.6, 8.0)
+		return _wav(b, 0.5))
+	_takes("step_stone", 4, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.12)
+		_noise(b, 0.0, 0.08, 150.0, 1400.0, 1.0, 6.0)
+		_tone(b, 0.0, 0.08, 110.0 + i * 8.0, 70.0, 0.7, 6.0)
+		return _wav(b, 0.5))
+	_takes("step_wood", 4, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.12)
+		_noise(b, 0.0, 0.06, 200.0, 1800.0, 0.8, 7.0)
+		_tone(b, 0.0, 0.1, 210.0 + i * 15.0, 140.0, 0.8, 5.0)
+		return _wav(b, 0.5))
+
+	# Doors
+	_takes("door_open", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.9)
+		_noise(b, 0.0, 0.04, 1500.0, 6000.0, 0.6, 6.0)        # the latch
+		_creak(b, 0.05, 0.8, 18.0 + i * 4.0, 55.0, 1150.0 + i * 120.0, 3.0)   # the hinge
+		return _wav(b, 0.6))
+	_takes("door_close", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.45)
+		_tone(b, 0.0, 0.4, 70.0 + i * 6.0, 45.0, 1.0, 5.0)
+		_noise(b, 0.0, 0.2, 80.0, 900.0, 0.9, 6.0)
+		_noise(b, 0.02, 0.04, 2000.0, 7000.0, 0.3, 6.0)
+		return _wav(b, 0.75))
+	_takes("door_locked", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.5)
+		for k in 4:
+			var at := k * (0.085 + i * 0.01)
+			_noise(b, at, 0.03, 1800.0, 6000.0, 0.8, 6.0)
+			_tone(b, at, 0.05, 900.0, 820.0, 0.25, 6.0)
+			_tone(b, at, 0.08, 90.0, 70.0, 0.5, 6.0)
+		return _wav(b, 0.6))
+	_takes("unlock", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.5)
+		_noise(b, 0.0, 0.03, 2000.0, 7000.0, 0.7, 6.0)
+		_tone(b, 0.0, 0.05, 1400.0, 1300.0, 0.3, 6.0)
+		_noise(b, 0.18, 0.05, 1200.0, 6000.0, 1.0, 6.0)
+		_tone(b, 0.18, 0.12, 300.0, 200.0, 0.6, 6.0)
+		return _wav(b, 0.6))
+	_takes("steel_door", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.2)
+		for f in [220.0, 331.0, 487.0, 702.0]:
+			_tone(b, 0.0, 1.1, f, f * 0.99, 0.35, 3.0)
+		_noise(b, 0.0, 0.15, 300.0, 3000.0, 0.8, 6.0)
+		return _wav(b, 0.6))
+	_takes("lift", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(2.6)
+		_noise(b, 0.0, 0.2, 400.0, 5000.0, 0.8, 5.0)                    # the gate
+		for f in [55.0, 110.0, 165.0]:
+			_tone(b, 0.1, 2.3, f, f * 0.97, 0.35, 0.6, 0.5)            # the motor
+		_noise(b, 0.1, 2.3, 30.0, 300.0, 0.6, 0.6, 0.5)
+		_tone(b, 2.2, 0.35, 90.0, 60.0, 0.8, 5.0)                       # the stop
+		_noise(b, 2.2, 0.2, 300.0, 4000.0, 0.6, 6.0)
+		return _wav(b, 0.7))
+	_takes("chain", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.0)
+		for k in 16:
+			var at := _rng.randf_range(0.0, 0.8)
+			_noise(b, at, 0.03, 2500.0, 8000.0, 0.6, 6.0)
+			_tone(b, at, 0.06, _rng.randf_range(2200.0, 3600.0), 2000.0, 0.15, 6.0)
+		return _wav(b, 0.6))
+
+	# Picking things up and reading
+	_takes("key", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.6)
+		for k in 4:
+			var f: float = [2800.0, 3350.0, 4100.0, 3000.0][k]
+			_tone(b, k * 0.06, 0.4, f, f, 0.4, 4.0)
+		return _wav(b, 0.45))
+	_takes("item", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.25)
+		_tone(b, 0.0, 0.12, 180.0 + i * 20.0, 120.0, 0.7, 6.0)
+		_noise(b, 0.02, 0.2, 500.0, 4000.0, 0.5, 4.0, 0.02)
+		return _wav(b, 0.5))
+	_takes("paper", 2, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.45)
+		for k in 5:
+			_noise(b, k * 0.07 + _rng.randf() * 0.03, 0.1, 1500.0, 7000.0, 0.5, 4.0, 0.01)
+		return _wav(b, 0.4))
+	_takes("typewriter", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.6)
+		var at := 0.0
+		for k in 11:
+			_noise(b, at, 0.03, 1500.0, 6000.0, 0.9, 6.0)
+			_tone(b, at, 0.04, 600.0, 500.0, 0.4, 6.0)
+			at += _rng.randf_range(0.07, 0.13)
+		_tone(b, at + 0.05, 0.6, 2350.0, 2350.0, 0.35, 2.5)   # the bell at the end of the line
+		return _wav(b, 0.55))
+	_takes("bandage", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.6)
+		_noise(b, 0.0, 0.55, 800.0, 5000.0, 0.6, 1.5, 0.1)
+		return _wav(b, 0.35))
+
+	# Menus
+	_takes("ui_move", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.05)
+		_tone(b, 0.0, 0.04, 1100.0, 1050.0, 1.0, 6.0)
+		return _wav(b, 0.25))
+	_takes("ui_select", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.12)
+		_tone(b, 0.0, 0.05, 660.0, 660.0, 1.0, 5.0)
+		_tone(b, 0.05, 0.07, 990.0, 990.0, 1.0, 5.0)
+		return _wav(b, 0.3))
+	_takes("ui_back", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.12)
+		_tone(b, 0.0, 0.05, 880.0, 880.0, 1.0, 5.0)
+		_tone(b, 0.05, 0.07, 587.0, 587.0, 1.0, 5.0)
+		return _wav(b, 0.3))
+
+	# Fighting
+	_takes("swing", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.3)
+		_noise(b, 0.0, 0.28, 300.0 + i * 100.0, 2500.0, 1.0, 3.0, 0.08)
+		return _wav(b, 0.45))
+	_takes("impact", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.3)
+		_tone(b, 0.0, 0.25, 110.0 + i * 15.0, 50.0, 1.0, 5.0)
+		_noise(b, 0.0, 0.12, 200.0, 2500.0, 0.9, 6.0)
+		return _wav(b, 0.8))
+	_takes("shove", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.3)
+		_tone(b, 0.0, 0.2, 90.0, 60.0, 1.0, 5.0)
+		_noise(b, 0.0, 0.25, 200.0, 1500.0, 0.7, 4.0, 0.02)
+		return _wav(b, 0.7))
+	_takes("break", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.35)
+		_noise(b, 0.0, 0.08, 2000.0, 9000.0, 1.0, 6.0)
+		_noise(b, 0.03, 0.3, 300.0, 3000.0, 0.6, 5.0)
+		_tone(b, 0.0, 0.1, 400.0, 200.0, 0.5, 6.0)
+		return _wav(b, 0.7))
+	_takes("hurt", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.45)
+		_tone(b, 0.0, 0.35, 80.0 + i * 10.0, 40.0, 1.0, 4.0)
+		_noise(b, 0.0, 0.25, 100.0, 2000.0, 0.9, 5.0)
+		_saw(b, 0.03, 0.3, 160.0, 120.0, 700.0, 1.2, 0.01)   # a gasp
+		return _wav(b, 0.9))
+	_takes("burn", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(2.0)
+		_noise(b, 0.0, 0.1, 2000.0, 8000.0, 0.6, 6.0)        # the match
+		_noise(b, 0.15, 1.8, 100.0, 2500.0, 0.7, 0.8, 0.3)   # the fire
+		for k in 22:
+			_noise(b, _rng.randf_range(0.2, 1.9), 0.02, 1000.0, 7000.0, 0.8, 6.0)
+		return _wav(b, 0.6))
+	_takes("chop", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.4)
+		_tone(b, 0.0, 0.3, 140.0, 60.0, 1.0, 5.0)
+		_noise(b, 0.0, 0.2, 400.0, 4000.0, 1.0, 5.0)
+		return _wav(b, 0.8))
+
+	# The residents
+	_takes("groan", 3, func(i: int) -> AudioStreamWAV:
+		var b := _buf(1.0)
+		_saw(b, 0.0, 0.95, 92.0 - i * 6.0, 70.0, 480.0 + i * 60.0, 2.0, 0.12)
+		_saw(b, 0.0, 0.95, 93.5 - i * 6.0, 71.0, 1100.0, 0.6, 0.12)
+		return _wav(b, 0.55))
+	_takes("lunge", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.45)
+		_noise(b, 0.0, 0.3, 400.0, 3000.0, 0.7, 3.0, 0.03)
+		_saw(b, 0.0, 0.35, 150.0 + i * 20.0, 110.0, 650.0, 2.0, 0.02)
+		return _wav(b, 0.7))
+	_takes("body_fall", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.6)
+		_tone(b, 0.0, 0.3, 75.0, 45.0, 1.0, 5.0)
+		_noise(b, 0.0, 0.3, 80.0, 1200.0, 0.8, 5.0)
+		_tone(b, 0.18, 0.2, 65.0, 45.0, 0.6, 5.0)
+		return _wav(b, 0.8))
+	_takes("stir", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.7)
+		_creak(b, 0.0, 0.6, 25.0 + i * 5.0, 40.0, 1700.0, 2.0)   # bed springs
+		_noise(b, 0.1, 0.5, 300.0, 2500.0, 0.3, 2.0, 0.1)
+		return _wav(b, 0.4))
+	_takes("rise", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.4)
+		_saw(b, 0.0, 1.3, 60.0, 95.0, 420.0, 2.0, 0.3)
+		_noise(b, 0.2, 1.0, 100.0, 1500.0, 0.4, 1.0, 0.2)
+		return _wav(b, 0.55))
+	# A wrong chord that swells and cuts off: someone has turned on you
+	_takes("sting", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.4)
+		for f in [116.5, 123.5, 185.0, 246.9, 261.6]:
+			_tone(b, 0.0, 1.3, f, f * 1.01, 0.3, 0.6, 0.6)
+		_noise(b, 0.0, 1.3, 1000.0, 6000.0, 0.04, 0.6, 0.8)
+		return _wav(b, 0.6))
+	_takes("death", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(3.0)
+		_tone(b, 0.0, 2.8, 50.0, 30.0, 1.0, 1.0)
+		_noise(b, 0.0, 2.0, 30.0, 500.0, 0.6, 1.2)
+		for f in [110.0, 116.5, 164.8]:
+			_tone(b, 0.1, 2.6, f, f * 0.94, 0.25, 1.0, 0.3)
+		return _wav(b, 0.8))
+	_takes("heartbeat", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.5)
+		_tone(b, 0.0, 0.14, 55.0, 40.0, 1.0, 4.0, 0.01)
+		_tone(b, 0.16, 0.16, 50.0, 38.0, 0.8, 4.0, 0.01)
+		return _wav(b, 0.8))
+
+	# The compound
+	_takes("bell", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(4.0)
+		for p in [[1.0, 0.5], [2.0, 0.3], [2.76, 0.25], [5.4, 0.12], [0.5, 0.3]]:
+			_tone(b, 0.0, 3.9, 196.0 * p[0], 196.0 * p[0], p[1], 0.9, 0.003)
+		return _wav(b, 0.6))
+	_takes("speaker", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.6)
+		_noise(b, 0.0, 1.5, 300.0, 4000.0, 0.5, 0.5, 0.05)
+		_tone(b, 0.0, 1.5, 60.0, 60.0, 0.3, 0.5, 0.05)
+		_tone(b, 0.0, 1.5, 120.0, 120.0, 0.2, 0.5, 0.05)
+		for k in 10:
+			_noise(b, _rng.randf_range(0.0, 1.4), 0.03, 1500.0, 8000.0, 0.8, 6.0)
+		return _wav(b, 0.5))
