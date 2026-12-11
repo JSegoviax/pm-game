@@ -280,7 +280,7 @@ Every push runs the tests, renders the screenshots and exports the Windows and L
 addons/gdUnit4/runtest.sh --godot_binary "$(command -v godot)" -a res://tests/gdunit -c
 ```
 
-To run every script test at once and get a summary: `tools/ci/run_tests.sh`. `tests/known_failures.txt` lists tests that already fail on main.
+To run every script test at once and get a summary: `tools/ci/run_tests.sh`. `tests/known_failures.txt` lists checks that already fail on main; CI shows them and goes red on any other failure.
 
 Headless tests live in `tests/` and can be rerun anytime:
 

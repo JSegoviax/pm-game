@@ -8,7 +8,8 @@ extends GdUnitTestSuite
 ## It needs a window (a real screen, or xvfb-run on Linux). GitHub Actions runs it on every push.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
-const STEP_BACK := 2.2      # where each leg starts: this far in front of the door, in its room
+const STEP_BACK := [2.2, 1.6] # where each leg starts: this far in front of the door, in its room
+                              # (closer if furniture stands 2.2 m out, as a player would come at it)
 const CLOSE_ENOUGH := 0.9   # stop walking this close to the door
 const WALK_FRAMES := 240    # give up walking after this many physics frames
 const ARRIVE_FRAMES := 600  # and on the fade after this many
@@ -18,6 +19,7 @@ var runner: GdUnitSceneRunner
 var main: Node
 var gs: Node
 var lines_dismissed := 0
+var close_starts: Array = []  # doors that had to be walked at from closer in
 
 
 func before_test() -> void:
@@ -42,6 +44,7 @@ func before_test() -> void:
 	if main.eggs:
 		main.eggs.loop_night = false
 	lines_dismissed = 0
+	close_starts = []
 
 
 func after_test() -> void:
@@ -68,6 +71,8 @@ func test_first_night_every_open_room_is_walkable(timeout := 900000) -> void:
 		if why == "":
 			reached.append(room)
 	print("walked into %d rooms on the first night (%d lines dismissed)" % [reached.size(), lines_dismissed])
+	if not close_starts.is_empty():
+		print("started closer than %.1f m (something stands in front): %s" % [STEP_BACK[0], close_starts])
 
 
 ## A locked door stays shut: walking up to it shows "Examine door" and pressing Interact leaves
@@ -134,6 +139,8 @@ func test_every_room_is_walkable_with_every_door_open(timeout := 1800000) -> voi
 			failed.append("%s: %s" % [room, why])
 	assert_array(failed).override_failure_message("%d rooms couldn't be walked into:\n%s" % [failed.size(), "\n".join(failed)]).is_empty()
 	print("walked into %d rooms (%d lines dismissed)" % [tree.size() + 1, lines_dismissed])
+	if not close_starts.is_empty():
+		print("started closer than %.1f m (something stands in front): %s" % [STEP_BACK[0], close_starts])
 
 
 # ---------------------------------------------------------------- the compound as a map
@@ -231,11 +238,11 @@ func _press(action: String) -> void:
 
 
 ## Puts the reporter a couple of steps in front of door `d`, in its room, facing it.
-func _stand_before(d: Dictionary) -> void:
+func _stand_before(d: Dictionary, back: float = 2.2) -> void:
 	main._busy = false
 	main.player.frozen = false
 	main.player.velocity = Vector3.ZERO
-	main.player.global_position = d.pos + d.inward * STEP_BACK + Vector3(0, 0.05, 0)
+	main.player.global_position = d.pos + d.inward * back + Vector3(0, 0.05, 0)
 	main.player.face_point(d.pos)
 	main._update_camera(true)
 
@@ -264,8 +271,14 @@ func _walk_up_to(d: Dictionary) -> String:
 
 ## Walks through door `d` and waits for the fade to land. Returns "" or what went wrong.
 func _walk_through(d: Dictionary) -> String:
-	_stand_before(d)
-	var why := await _walk_up_to(d)
+	var why := ""
+	for back in STEP_BACK:
+		_stand_before(d, back)
+		why = await _walk_up_to(d)
+		if why == "":
+			if back != STEP_BACK[0]:
+				close_starts.append("%s door to %s" % [_room_of(d), d.to_room])
+			break
 	if why != "":
 		return why
 	await _press("interact")

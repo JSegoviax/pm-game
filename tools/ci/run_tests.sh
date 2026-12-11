@@ -10,7 +10,8 @@ LOGS="${1:-ci-logs}"
 mkdir -p "$LOGS"
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 NEEDS_SCREEN=" test_recorder.gd "
-known() { grep -v '^#' tests/known_failures.txt 2>/dev/null | awk '{print $1}' | grep -qx "$1"; }
+# known_checks FILE: the checks of FILE listed in tests/known_failures.txt, one per line
+known_checks() { grep -v '^#' tests/known_failures.txt 2>/dev/null | awk -F ' [|] ' -v f="$1" '$1 == f {print $2}'; }
 
 unexpected=0
 rows=""
@@ -26,9 +27,14 @@ for t in tests/test_*.gd; do
   code=$?
   secs=$(( $(date +%s) - start ))
   fails=$(grep -c '^FAIL ' "$LOGS/${name%.gd}.log" || true)
+  listed="$(known_checks "$name")"
+  failing="$(grep '^FAIL ' "$LOGS/${name%.gd}.log" | sed 's/^FAIL //' || true)"
+  # FAIL lines not on the known list
+  new_fails="$(printf '%s\n' "$failing" | grep -v '^$' | grep -vxF -f <(printf '%s\n' "$listed" | grep -v '^$') 2>/dev/null || true)"
+  [ -z "$listed" ] && new_fails="$failing"
   if [ "$code" -eq 0 ]; then
-    if known "$name"; then status="passes now (take it off known_failures.txt)"; else status="pass"; fi
-  elif known "$name"; then
+    if [ -n "$listed" ]; then status="passes now (take its line off known_failures.txt)"; else status="pass"; fi
+  elif [ "$code" -ne 124 ] && [ "$fails" -gt 0 ] && [ -z "$new_fails" ]; then
     status="known failure"
   else
     status="FAILED"

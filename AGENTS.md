@@ -31,7 +31,7 @@ Run the tests before you hand work back, and add tests with new features.
 - **Script tests**, one file per area: `godot --headless --path . -s tests/test_<area>.gd`. Each prints `PASS`/`FAIL` lines and exits 1 on a failure. Run them all with `tools/ci/run_tests.sh`.
 - **Play-through tests** (GdUnit4 6.2.3, in `addons/gdUnit4`): suites in `tests/gdunit/` walk the reporter through the compound with real button presses. Run: `addons/gdUnit4/runtest.sh --godot_binary "$(command -v godot)" -a res://tests/gdunit -c`. They need a window, so on Linux without a screen use `xvfb-run -a`. GdUnit4 docs are in the `documentation` folder of https://github.com/MikeSchulze/gdUnit4 (tag v6.2.3); the scene runner page is `documentation/doc/_advanced_testing/sceneRunner.md`.
 - **Screenshots**: `tests/render_*.gd` render pictures through the game's own cameras (needs a screen): `godot --path . --rendering-driver opengl3 -s tests/render_ingame.gd -- <folder>`. `tools/ci/render_screenshots.sh` renders every set. Look at them when you change how something looks.
-- `tests/known_failures.txt` lists tests that already fail on main. Don't add a test there to make CI green; fix it, or say plainly why it fails.
+- `tests/known_failures.txt` lists checks that already fail on main (CI shows them, and goes red on any other failure). Don't add a check there to make CI green; fix it, or say plainly why it fails.
 - Run `godot --headless --path . --import` once after a fresh clone, so GdUnit4's classes are known.
 
 ## GitHub Actions
