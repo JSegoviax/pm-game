@@ -100,7 +100,7 @@ Every door has a lamp above it. A red lamp means the door is locked.
 
 **Dialogue waits for you.** Each line stays up, with the game paused, until you press the action button.
 
-## Puzzles and the item screen (v0.8.1)
+## Puzzles and the item screen (v0.8.3)
 
 Five puzzles in the old survival horror way: the clue is in a document or on a wall nearby, the
 answer changes every night (it comes from the night's seed), and once one is solved it stays
@@ -191,7 +191,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The lab and the crypt (v0.6):** eight rooms below the gate with layouts drawn each night, the Observer, Father Ashgrove and three endings
 - [x] **The people (v0.6.2):** recognizable character models, and every reporter dressed differently
 - [ ] Night Director (Adaptive / Classic setting)
-- [x] **Puzzles (v0.8.1):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
+- [x] **Puzzles (v0.8.3):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
