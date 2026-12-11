@@ -247,7 +247,8 @@ func _initialize() -> void:
 		main.player.global_position = main.FOYER + Vector3(0, 0.05, 2)
 		flock.start_hostile()
 		flock.global_position = sh.global_position + Vector3(1.0, 0, 0)
-		var f0: float = flock.fury
+		# Some nights she already stands close enough to light it: measure it as it was before
+		var f0: float = float(flock.get_meta("lit")[0]) if flock.has_meta("lit") else flock.fury
 		# Her lantern looks every quarter second of physics time; a heavy frame can run behind the clock
 		for i in 60:
 			await physics_frame
