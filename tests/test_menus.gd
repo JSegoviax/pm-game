@@ -77,14 +77,16 @@ func _initialize() -> void:
 	await frames(10)
 	check(not paused and not main._busy, "resume: the night goes on")
 
-	# Quit to title saves the night where you stand
-	main.player.global_position = Vector3(1.0, 0.05, 2.0)
-	await frames(5)
-	main.menus.suspend()
+	# Quit to title saves nothing: only a typewriter saves
+	gs.clear_save()
+	main.menus.leave()
 	await frames(80)
-	check(gs.has_save(), "quitting to the title saves the night")
-	var data = JSON.parse_string(FileAccess.get_file_as_string(gs.SAVE_PATH))
-	check(data != null and absf(float(data.pos[0]) - 1.0) < 0.3, "the save is where the reporter stood")
+	check(not gs.has_save(), "quitting from the pause menu doesn't save the night")
+	# A typewriter pause from earlier tonight survives a quit
+	gs.save_game(main.player.global_position, 0.0, main.player.health)
+	main.menus.leave()
+	await frames(80)
+	check(gs.has_save(), "a typewriter pause is still there after quitting")
 
 	gs.settings = saved_settings
 	gs.save_settings()

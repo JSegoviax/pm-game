@@ -7,6 +7,7 @@ const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
+const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 
 const WALL_H := 4.0
 const WALL_T := 0.3
@@ -130,6 +131,9 @@ func _ready() -> void:
 	menus = MENUS_SCRIPT.new()
 	menus.main = self
 	add_child(menus)
+	var soundscape := SOUNDSCAPE_SCRIPT.new()
+	soundscape.main = self
+	add_child(soundscape)
 	_setup_audio()
 
 	player = CharacterBody3D.new()

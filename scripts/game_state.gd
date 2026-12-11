@@ -365,10 +365,14 @@ func remember(key: String) -> void:
 	save_meta()
 
 
+## Every event in the night's log, as it happens (the soundscape listens for them).
+signal logged(e: Dictionary)
+
 func log_event(type: String, data := {}) -> void:
 	var e := {"t": snappedf(night_time, 0.1), "type": type}
 	e.merge(data)
 	events.append(e)
+	logged.emit(e)
 
 
 func count_events(type: String) -> int:

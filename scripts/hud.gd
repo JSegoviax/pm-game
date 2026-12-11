@@ -341,9 +341,11 @@ func _menu_input() -> void:
 	if Input.is_action_just_pressed("move_forward"):
 		_sel = (_sel - 1 + n) % n
 		_refresh_menu()
+		Sfx.play("ui_move", -6.0)
 	elif Input.is_action_just_pressed("move_back"):
 		_sel = (_sel + 1) % n
 		_refresh_menu()
+		Sfx.play("ui_move", -6.0)
 	elif adjuster.is_valid() and (Input.is_action_just_pressed("turn_left") or Input.is_action_just_pressed("turn_right")):
 		var dir := -1 if Input.is_action_just_pressed("turn_left") else 1
 		var labels = adjuster.call(_sel, dir)
@@ -351,8 +353,10 @@ func _menu_input() -> void:
 			_options = labels
 			_refresh_menu()
 	elif Input.is_action_just_pressed("interact"):
+		Sfx.play("ui_select", -4.0)
 		_picked.emit(_sel)
 	elif _allow_cancel and Input.is_action_just_pressed("cancel"):
+		Sfx.play("ui_back", -4.0)
 		_picked.emit(-1)
 
 

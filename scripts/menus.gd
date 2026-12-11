@@ -41,10 +41,14 @@ func pause() -> void:
 			"Settings":
 				await settings()
 			"Quit to title":
-				var c: int = await hud.choose("Quit to the title?", ["Quit", "Keep playing"], true,
-					"The night is saved right here. Pick it up from the title with Continue the night.")
-				if c == 0:
-					await suspend()
+				# Only a typewriter saves: it's how the reporter sends word home. Quitting from
+				# here keeps nothing from after the last typewriter.
+				var why := "Nothing is saved since you last paused at a typewriter. Continue the night picks up there." \
+					if GameState.has_save() else \
+					"Only a typewriter saves the night. Reporter #%d's night won't be kept, and nothing you haven't sent home will reach the office." % int(GameState.meta.reporter)
+				var c: int = await hud.choose("Quit without saving?", ["Keep playing", "Quit to title"], true, why)
+				if c == 1:
+					await leave()
 					return
 			_:
 				done = true
@@ -65,7 +69,8 @@ func _status() -> String:
 	return "\n".join(lines)
 
 
-## Saves the night where the reporter stands and goes back to the title. Death still ends it.
+## The typewriter's "Pause the night": saves where the reporter stands and goes back to the
+## title. Death still ends the night.
 func suspend() -> void:
 	GameState.log_event("paused", {})
 	GameState.save_game(main.player.global_position, main.player.rotation.y, main.player.health)
@@ -75,12 +80,15 @@ func suspend() -> void:
 	get_tree().reload_current_scene()
 
 
-## Closing the game (Steam's Exit game, the window's close button) puts the night aside too,
-## so nothing is lost.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and main != null and main._started and not main._dead:
-		GameState.log_event("paused", {"why": "closed the game"})
-		GameState.save_game(main.player.global_position, main.player.rotation.y, main.player.health)
+## Quit to title from the pause menu: nothing new is saved. A typewriter pause from earlier
+## tonight is still there to continue from.
+func leave() -> void:
+	GameState.log_event("quit_to_title", {})
+	Recorder.finish("quit")
+	get_tree().paused = false
+	await main.hud.fade(1.0, 0.8).finished
+	GameState.pending = ""
+	get_tree().reload_current_scene()
 
 
 # ---------------------------------------------------------------- settings
