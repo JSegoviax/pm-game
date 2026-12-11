@@ -116,6 +116,8 @@ puzzle says it will.
 
 **The item screen.** Press interact on an item for its menu: use it (or ready it) or examine it. Examining shows the item as a model you can turn with the stick or WASD. Some items keep a secret on their other side: their description always hints at it ("there's pencil on the other side of the tag"). Turn it over and look closer. One secret is a hollowed-out hymnal in the dormitory with rounds inside; the others are notes that help with the puzzles or tell the story.
 
+**Files.** Letters, logs, diary pages and notices lie around the compound (`scripts/lore.gd`). Press interact on one to read it; it goes in the Files folder under the item slots, where it can be read again (up from the top row of slots, then turn the pages left and right). Files take no slot. A reporter arrives with two papers: Nell Garrow's letter and the assignment sheet. Files follow the typewriter rule: what you read tonight goes home as copies the next time you use a typewriter or the telex, and every reporter after that starts with them. To add a file, add an entry to `FILES` in `scripts/lore.gd` (title, writer, date, room, text); another script can also call `lore.add_file()` and `lore.place()`.
+
 Pictures of every puzzle and the item screen (needs a screen):
 
 ```
@@ -242,11 +244,12 @@ godot --headless --path . -s tests/test_lab_and_crypt.gd
 godot --headless --path . -s tests/test_characters.gd
 godot --headless --path . -s tests/test_puzzles.gd
 godot --headless --path . -s tests/test_enemies.gd
+godot --headless --path . -s tests/test_lore.gd
 godot --headless --path . -s tests/test_easter_eggs.gd
 ```
 
 To render both new enemies (needs a screen, or `xvfb-run -a`): `godot --path . --rendering-driver opengl3 -s tests/render_enemies.gd -- <folder>`.
 
-`test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_puzzles` builds nights until every layout of the puzzle rooms has come up, checks that each night's clues add up to exactly one answer and that every puzzle can be stood at and used, solves each one with the menu buttons alone, and turns items over on the item screen to find their secrets. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.
+`test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_puzzles` builds nights until every layout of the puzzle rooms has come up, checks that each night's clues add up to exactly one answer and that every puzzle can be stood at and used, solves each one with the menu buttons alone, and turns items over on the item screen to find their secrets. `test_lore` checks that every file fits its pages and lies in its room, out of doorways and reachable, on many nights, then reads one, reads it again in the Files folder, and checks that its copy carries to the next reporter. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.
 
 A night paused in v0.5 may come back with different rooms below the gate.

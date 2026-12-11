@@ -77,6 +77,29 @@ const ITEMS := {
 		"secret": "On the back of the tag, in pencil: THEY HEAR THE BONES FALL. TOUCH ONLY THE ONE YOU MEAN.",
 		"kind": "key",
 	},
+	# The hour keys. The Quiet Hour locks its doors by the hours it keeps; each key opens
+	# about three doors across the compound, and once one is sent home from a typewriter every
+	# later reporter starts with it (scripts/hour_keys.gd says which doors).
+	"key_vespers": {
+		"name": "Vespers Key",
+		"desc": "A dark key with an evening star cut through its bow. The tag says: AT DUSK.",
+		"kind": "key",
+	},
+	"key_compline": {
+		"name": "Compline Key",
+		"desc": "Its bow is a closed eye. The tag says: BEFORE SLEEP. Doors that save you the long way round.",
+		"kind": "key",
+	},
+	"key_matins": {
+		"name": "Matins Key",
+		"desc": "A bell is stamped on its bow, worn smooth by thumbs. The tag says: IN THE NIGHT.",
+		"kind": "key",
+	},
+	"key_lauds": {
+		"name": "Lauds Key",
+		"desc": "A rising sun on the bow, the only bright metal on it. The tag says: AT FIRST LIGHT.",
+		"kind": "key",
+	},
 	"seal_word": {
 		"name": "Seal of the Word",
 		"desc": "A heavy disc of brass with one word cut into it: WORD. It fits a hollow somewhere. The back is rough, as if something was scratched there.",

@@ -130,8 +130,11 @@ func _initialize() -> void:
 	main = await night(7300)
 	eg = main.eggs
 	eg.entries.keepers_log.action.call()
-	await answer_pages(1)
+	await answer_pages(main.lore.pages("egg_keepers_log").size())
+	await ticks(8)
 	check(gs.world("egg_keepers_log"), "the Keeper's book can be read")
+	check(main.lore.has_file("egg_keepers_log"), "and it goes in the Files folder")
+	check(not paused, "and the night goes on after it")
 	check(eg.doc("keepers_log").contains("WAITING FOR THE BELL"), "and ends waiting for the bell")
 	eg.entries.roadmap.action.call()
 	await answer_pages(1)

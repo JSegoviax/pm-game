@@ -21,24 +21,36 @@ func _initialize() -> void:
 		await process_frame
 	await frames(10)
 	var names: Array = main._bounds.keys()
-	check(names.size() <= 19, "every room gets a layer (%d rooms)" % names.size())
+	var bit := func(n) -> int: return names.find(n) % 19 + 1
+	check(names.size() >= 16, "every room gets a layer, shared once there are more than 19 (%d rooms)" % names.size())
 	var all: Array = main.find_children("*", "VisualInstance3D", true, false)
 	var per_room := {}
 	var lights := {}
 	for v in all:
 		if v.layers == 1: continue
-		var i := 0
-		while not (v.layers & (1 << (i + 1))): i += 1
-		per_room[names[i]] = per_room.get(names[i], 0) + 1
+		# Which room it's in: the one whose box holds it, among the rooms on its layer
+		var room := ""
+		for n in names:
+			if v.layers == (1 << bit.call(n)) and (main._bounds[n] as AABB).grow(1.6).has_point(v.global_position):
+				room = n
+		if room == "": continue
+		per_room[room] = per_room.get(room, 0) + 1
 		if v is Light3D:
-			lights[names[i]] = lights.get(names[i], 0) + 1
+			lights[room] = lights.get(room, 0) + 1
 	check(per_room.size() == names.size(), "every room has its things on its own layer (%d of %d)" % [per_room.size(), names.size()])
+	# Rooms sharing a layer are far apart, so no camera sees the other one
+	var near := []
+	for a in names:
+		for b in names:
+			if a < b and bit.call(a) == bit.call(b) and (main._bounds[a] as AABB).get_center().distance_to((main._bounds[b] as AABB).get_center()) < 60.0:
+				near.append([a, b])
+	check(near.is_empty(), "rooms that share a layer are at least 60 m apart %s" % [near])
 	var worst := 0
 	for n in lights: worst = maxi(worst, lights[n])
 	check(worst + 4 < 32, "no room comes near the 32-light limit (most: %d)" % worst)
 	var ok := true
 	for z in main.zones:
-		var want: int = 1 | (1 << (names.find(z.room) + 1))
+		var want: int = 1 | (1 << bit.call(z.room))
 		if z.camera.cull_mask != want: ok = false
 	check(ok, "each camera sees only its room and the shared layer")
 	var p = main.player
@@ -52,7 +64,7 @@ func _initialize() -> void:
 		for n in names:
 			if main._bounds[n] == r.bounds: room_i = names.find(n)
 		for v in r.find_children("*", "VisualInstance3D", true, false):
-			if v.layers != 1 and v.layers != (1 << (room_i + 1)): ok = false
+			if v.layers != 1 and v.layers != (1 << bit.call(names[room_i])): ok = false
 	check(ok, "the Kept are drawn in their own rooms")
 	# Monitor Room screens follow the camera they copy
 	p.global_position = main.MONITOR + Vector3(0, 0.05, 0)

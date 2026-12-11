@@ -32,10 +32,15 @@ func _initialize() -> void:
 	var m = main.map_screen
 	var rooms: Dictionary = m.rooms()
 	check(rooms.size() == main._bounds.size() and rooms.size() >= 16, "every room is on the plan (%d)" % rooms.size())
-	var cells := {}
-	for n in rooms:
-		cells["%d,%d" % [rooms[n].col, rooms[n].row]] = cells.get("%d,%d" % [rooms[n].col, rooms[n].row], []) + [n]
-	check(cells.values().all(func(v) -> bool: return v.size() == 1), "no two rooms share a spot on the plan: %s" % [cells.values().filter(func(v) -> bool: return v.size() > 1)])
+	# Random rooms sit at fractional cells between story rooms; what matters is no two boxes overlap
+	m._fit(rooms)
+	var overlap := []
+	var ns: Array = rooms.keys()
+	for i in ns.size():
+		for j in range(i + 1, ns.size()):
+			if m._rect_of(rooms[ns[i]]).grow(-0.5).intersects(m._rect_of(rooms[ns[j]]).grow(-0.5)):
+				overlap.append([ns[i], ns[j]])
+	check(overlap.is_empty(), "no two rooms overlap on the plan: %s" % [overlap])
 	var links: Array = m.links()
 	var names := {}
 	for l in links:
@@ -44,9 +49,21 @@ func _initialize() -> void:
 	check(links.size() >= 15, "doors join the rooms (%d links)" % links.size())
 	check(names.size() == rooms.size(), "every room has a door on the plan (%d of %d)" % [names.size(), rooms.size()])
 	var foyer_hall = links.filter(func(l) -> bool: return (l.a == "Foyer" and l.b == "East Hallway") or (l.b == "Foyer" and l.a == "East Hallway"))
-	check(foyer_hall.size() == 1, "the Foyer joins the East Hallway")
+	# Tonight the way may run through random rooms; follow links through them only
+	var via := {"Foyer": true}
+	var grew := true
+	while grew:
+		grew = false
+		for l in links:
+			for pair in [[l.a, l.b], [l.b, l.a]]:
+				if via.has(pair[0]) and not via.has(pair[1]) and (pair[0] == "Foyer" or main.random_rooms.has(pair[0])):
+					via[pair[1]] = true
+					grew = true
+	check(foyer_hall.size() == 1 or via.has("East Hallway"), "the Foyer joins the East Hallway, straight or through random rooms")
 	var records = links.filter(func(l) -> bool: return l.a == "Records Room" or l.b == "Records Room")
-	check(records.any(func(l) -> bool: return l.flag != ""), "the Records Room door shows as locked")
+	var on_way := func(n: String) -> bool:
+		return n == "Records Room" or (main.random_rooms.has(n) and main.room_graph.residence.rooms[main.random_rooms[n].index].link == "hall_records")
+	check(links.any(func(l) -> bool: return l.flag != "" and (on_way.call(l.a) or on_way.call(l.b))), "the way into the Records Room shows as locked")
 	check(m.mapped("Foyer"), "the room you start in is mapped")
 	check(not m.mapped("Chapel"), "rooms nobody entered aren't")
 

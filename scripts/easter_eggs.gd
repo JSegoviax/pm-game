@@ -22,8 +22,9 @@ extends Node
 ## - Past one hundred: the post-mortem's "Compound explored" can pass 100%.
 ## - Post-mortem template and Filed in record time: see main.gd's post-mortem pages.
 ##
-## Readable documents are in DOCUMENTS (title and text), so a readable-file system can take
-## them over later. Everything found is remembered in meta.world as "egg_<id>".
+## Readable documents are in DOCUMENTS (title and text). The paper ones (FILED) also go in the
+## Files folder (scripts/lore.gd) as "egg_<id>" when read. They have their own props and places,
+## so lore.gd doesn't lay them out. Everything found is remembered in meta.world as "egg_<id>".
 
 const D := preload("res://scripts/dressing.gd")
 const P := preload("res://scripts/props.gd")
@@ -37,6 +38,13 @@ const EXPLORED_MAX := 111.52
 const FIGURINES := 12
 const LOOP_PASSES := 4
 const LOOP_CHANCE := 0.125   # one night in eight, once the story has run
+
+## Documents kept in the Files folder once read: who wrote them, and when.
+const FILED := {
+	"keepers_log": {"by": "The doorkeeper", "date": "1931"},
+	"ticket_1152": {"by": "The reporter before you", "date": "Last night"},
+	"sticky_note": {"by": "Unsigned", "date": "Undated"},
+}
 
 const DOCUMENTS := {
 	"keepers_log": {
@@ -97,6 +105,7 @@ func roll() -> void:
 
 ## The room dressing. Runs before the rooms are merged into a few meshes.
 func build() -> void:
+	register_files()
 	_build_keepers_log()
 	_build_clock()
 	_build_jar()
@@ -145,7 +154,21 @@ func _add(key: String, pos: Vector3, range_: float, prompt: Callable, action: Ca
 	entries[key] = main._add_interactable(func() -> Vector3: return pos, range_, prompt, action)
 
 
+## Puts the paper documents in the Files folder's list. Their room is "egg", which no night
+## builds, so lore.gd never lays them out itself; the eggs below place them.
+func register_files() -> void:
+	if main.lore == null:
+		return
+	for id in FILED:
+		var f: Dictionary = FILED[id]
+		main.lore.add_file("egg_" + id, {"title": DOCUMENTS[id].title, "by": f.by, "date": f.date,
+			"room": "egg", "text": DOCUMENTS[id].text})
+
+
 func _read(id: String, text := "") -> void:
+	if text == "" and FILED.has(id) and main.lore != null:
+		await main.lore.take("egg_" + id)
+		return
 	main._busy = true
 	get_tree().paused = true
 	await main.hud.choose(DOCUMENTS[id].title if DOCUMENTS.has(id) else id, ["Done"], true, text if text != "" else doc(id))
@@ -447,6 +470,8 @@ func _spawn_ticket() -> void:
 		func() -> String: return "Read the notebook",
 		func() -> void:
 			find("ticket_1152")
+			main.interactables.erase(entries.ticket_1152)
+			book.queue_free()
 			_read("ticket_1152"))
 
 
