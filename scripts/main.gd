@@ -2470,7 +2470,8 @@ func _physics_process(delta: float) -> void:
 	if player.aiming:
 		hud.set_weapon(GameState.weapon_label())
 		hud.set_prompt(_attack_prompt())
-		if Input.is_action_just_pressed("interact") and player.attack_cd <= 0.0 and _ui_cd <= 0.0:
+		var pull := Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("fire")
+		if pull and player.attack_cd <= 0.0 and _ui_cd <= 0.0:
 			_attack()
 		return
 	hud.set_weapon("")
@@ -2672,7 +2673,7 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 	if kind in ["melee", "gun"] and not GameState.meta.get("hint_aim", false):
 		GameState.meta["hint_aim"] = true
 		GameState.save_meta()
-		hud.flash_hint("Hold [{aim}] to raise the %s. [{interact}] while raised to %s." % [GameState.item_name(id), "fire" if kind == "gun" else "swing"], 8.0)
+		hud.flash_hint("Hold [{aim}] to raise the %s. [{fire}] while raised to %s." % [GameState.item_name(id), "fire" if kind == "gun" else "swing"], 8.0)
 		return
 	if not GameState.flags.get("hint_inventory", false):
 		GameState.flags["hint_inventory"] = true
@@ -2779,7 +2780,7 @@ func _on_resident_hostile(r: Node3D) -> void:
 		GameState.flags["hint_shove"] = true
 		var how := "[{interact}] Shove to break free"
 		if GameState.equipped != "":
-			how = "Hold [{aim}] and [{interact}] to fight, or [{interact}] Shove to break free"
+			how = "Hold [{aim}] and [{fire}] to fight, or [{interact}] Shove to break free"
 		hud.flash_hint(how + ", then get to a door.", 7.0)
 
 
@@ -2823,8 +2824,8 @@ func _attack_prompt() -> String:
 	if w == "":
 		return ""
 	if GameState.ITEMS[w].kind == "gun":
-		return "[{interact}] Fire" if GameState.can_fire() else "No rounds"
-	return "[{interact}] Swing"
+		return "[{fire}] Fire" if GameState.can_fire() else "No rounds"
+	return "[{fire}] Swing"
 
 
 func _attack() -> void:
@@ -2865,6 +2866,21 @@ func _attack() -> void:
 	if stunned and w == "fire_axe" and t.is_down():
 		hud.show_message(t.words("While {he} reels, you bring the axe down."), 2.0)
 	_wear(w)
+
+
+## Leaving the game (the Steam button, another window, the Deck going to sleep) pauses it,
+## so nobody gets eaten while you're away.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		pause_if_playing()
+
+
+func pause_if_playing() -> bool:
+	if not _started or _busy or _dead or get_tree().paused or not is_inside_tree():
+		return false
+	hud.set_prompt("")
+	menus.pause()
+	return true
 
 
 ## One line of conversation: everything waits while the player reads it.

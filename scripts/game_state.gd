@@ -83,7 +83,7 @@ const ITEMS := {
 	},
 	"pipe": {
 		"name": "Lead Pipe",
-		"desc": "Heavy enough. It won't hold up for long. Hold [{aim}] to ready it, [{interact}] to swing.",
+		"desc": "Heavy enough. It won't hold up for long. Hold [{aim}] to ready it, [{fire}] to swing.",
 		"kind": "melee",
 		"damage": 2,
 		"uses": 6,
@@ -99,7 +99,7 @@ const ITEMS := {
 	},
 	"revolver": {
 		"name": "Revolver",
-		"desc": "Six chambers, mostly empty. Loud: anyone asleep in the room will wake. Hold [{aim}], then [{interact}] to fire.",
+		"desc": "Six chambers, mostly empty. Loud: anyone asleep in the room will wake. Hold [{aim}], then [{fire}] to fire.",
 		"kind": "gun",
 		"damage": 3,
 	},
