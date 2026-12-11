@@ -7,12 +7,12 @@ signal _picked(index: int)
 const KEYS := {
 	"move": "W/S", "turn": "A/D", "run": "Shift", "interact": "E",
 	"inventory": "Tab", "cancel": "Esc", "debug": "F3", "debug_menu": "F4 or `", "aim": "Q / Right-click",
-	"pause": "Esc", "map": "M", "adjust": "A/D",
+	"fire": "E / Left-click", "pause": "Esc", "map": "M", "adjust": "A/D",
 }
 const PAD := {
 	"move": "Stick up/down", "turn": "Stick left/right", "run": "B", "interact": "A",
-	"inventory": "Y", "cancel": "B", "debug": "F3", "aim": "R1",
-	"pause": "Menu", "map": "View", "adjust": "Left/Right",
+	"inventory": "Y", "cancel": "B", "debug": "F3", "aim": "L2 / R1",
+	"fire": "R2 / A", "pause": "Menu", "map": "View", "adjust": "Left/Right",
 }
 const TEXT := Color(0.92, 0.90, 0.86)
 const GOLD := Color(0.90, 0.76, 0.45)
@@ -56,6 +56,10 @@ var adjuster := Callable()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
+	# The Steam Deck's own controls count as a pad, so its buttons show from the first screen
+	pad = not Input.get_connected_joypads().is_empty()
+	Input.joy_connection_changed.connect(func(_device: int, connected: bool) -> void:
+		pad = connected or not Input.get_connected_joypads().is_empty())
 
 	_flash = _rect(Color(0.6, 0, 0, 0))
 	_fade = _rect(Color(0, 0, 0, 0))

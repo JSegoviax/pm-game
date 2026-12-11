@@ -121,8 +121,8 @@ func _initialize() -> void:
 		# Tonight's keys and evidence
 		var p: Dictionary = rec.placed
 		var ke := marker(main, p.get("key_east", ""))
-		var ki := marker(main, p.get("key_infirmary", ""))
-		if ke.is_empty() or not ke.needs.is_empty() or ki.is_empty() or ki.needs.has(main.LOCK_INFIRMARY):
+		# The infirmary key waits in the chapel's reliquary until the hymn board is set
+		if ke.is_empty() or not ke.needs.is_empty() or p.has("key_infirmary"):
 			bad_items.append("seed %d upstairs keys at %s, %s" % [seed, p.get("key_east"), p.get("key_infirmary")])
 		if not str(p.get("lead_batch", "")).begins_with("infirmary_"):
 			bad_items.append("seed %d batch label at %s" % [seed, p.get("lead_batch")])

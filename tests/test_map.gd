@@ -77,6 +77,39 @@ func _initialize() -> void:
 	await tap("cancel")
 	await frames(5)
 
+	# The legend and the marks on the plan
+	var legend: Array = m.legend_rows({}).map(func(r) -> String: return r[1])
+	for want in ["You are here", "Been here", "Not yet explored", "Typewriter (save)", "Items left", "Door", "Locked", "Locked, you have the key", "Barred or sealed"]:
+		check(legend.has(want), "the legend explains: " + want)
+	check(not legend.has("All put to rest"), "the put-to-rest mark only shows after the story has run")
+	m.mark("Records Room")
+	var marks: Dictionary = m.marks()
+	check(marks.get("Records Room", {}).has("save"), "the Records Room shows its typewriter")
+	check(marks.get("Staff Lounge", {}).is_empty(), "rooms nobody mapped show no marks")
+	var foyer_items: bool = marks.get("Foyer", {}).has("item")
+	var any_item_in_foyer: bool = main.interactables.any(func(it) -> bool: return it.get("map", "") == "item" and m.room_at(it.pos.call()) == "Foyer")
+	check(foyer_items == any_item_in_foyer, "items left in the room you're in show on the plan")
+	check(not marks.get("Records Room", {}).has("item") or m.visited_tonight().has("Records Room"), "items only show in rooms entered tonight")
+	var inf = m.links().filter(func(l) -> bool: return l.key == "key_infirmary")
+	check(inf.size() > 0 and m.door_state(inf[0]) == "locked", "the infirmary door is locked")
+	gs.add_item("key_infirmary")
+	check(m.door_state(inf[0]) == "have_key", "with its key in your pocket it shows as one you can open")
+	var gate = m.links().filter(func(l) -> bool: return l.flag == "gate_open")
+	check(gate.size() > 0 and m.door_state(gate[0]) == "barred", "the chained gate shows as barred")
+	gs.log_event("room_cleared", {"room": "Chapel"})
+	check(m.marks().get("Chapel", {}).has("quiet"), "a cleared room gets the put-to-rest mark")
+	# The plan fits however many rooms there are
+	var big := {}
+	for col in 9:
+		for row in 6:
+			big["%d,%d" % [col, row]] = {"col": col, "row": row, "size": Vector2(12, 12), "box": AABB()}
+	m._fit(big)
+	var area: Rect2 = m.plan_area()
+	var inside := true
+	for n in big:
+		inside = inside and area.grow(1).encloses(m._rect_of(big[n]))
+	check(inside, "a 9 by 6 plan still fits beside the legend")
+	m._fit(m.rooms())
 	m.mark("Chapel")
 	check(m.mapped("Chapel") and gs.meta.mapped.has("Chapel"), "a mapped room is remembered for later reporters")
 	gs.reset_all()

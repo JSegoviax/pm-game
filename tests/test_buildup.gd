@@ -70,13 +70,13 @@ func _initialize() -> void:
 	var others := {}
 	for r in main.residents: others[r.kind] = r
 	for c in main.CAST:
-		if c.kind in ["worshipper", "benefactor"] and not others.has(c.kind):
+		if c.kind in ["worshipper", "benefactor"] and not others.has(c.kind) and not c.has("when"):
 			var sp: Array = c.spots[0] if c.spots is Array else main._spots[c.spots][0]
 			main._spawn_resident(c, sp[0], sp[1])
 	for r in main.residents: others[r.kind] = r
 	check(others.has("worshipper") and others.has("benefactor"), "worshipper and benefactor present")
 	if others.has("worshipper"):
-		check(not others.worshipper.wants_you(), "Uneasy: the worshipper still lets you pass")
+		check(not others.worshipper.wants_you(), "Uneasy: the worshipper still lets you pass (provoked %s, alert %d, threshold %d, id %s)" % [others.worshipper.provoked, gs.alert(), others.worshipper.threshold, others.worshipper.resident_id])
 	main._on_room_entered("Infirmary")
 	check(gs.alert() == 2, "entering the Infirmary rouses the compound")
 	if others.has("worshipper"):
