@@ -76,7 +76,8 @@ var down_time := DOWN_TIME
 ## How much faster and meaner than usual. 1.0 is a normal night; after the story runs, the Kept
 ## are awake and it goes up (see main.gd, "the Kept are awake").
 var fury := 1.0
-## How much one of its hits takes off you (the Penitent's slam takes two).
+## How many pieces of health one of its blows takes. The Kept take one; the Tireless and the
+## Keeper hit harder (see tireless.gd and keeper.gd).
 var blow := 1
 var _warned := false
 var provoked := false     # attacked or shot at: hostile whatever the alert
@@ -191,6 +192,11 @@ func hear(from: Vector3) -> void:
 	if state in [State.ASLEEP, State.STIRRING] and bounds.has_point(from + Vector3(0, 0.5, 0)):
 		provoked = true
 		_wake()
+
+
+## Whether a body on the floor can be finished for good. The Keeper can't.
+func can_finish() -> bool:
+	return true
 
 
 ## Ends it for the night. `how`: "burned" or "axe".

@@ -140,6 +140,8 @@ func spawn_extras() -> void:
 	var first: String = mimic_rooms.pop_at(r.randi_range(0, 2))
 	var second: String = mimic_rooms[r.randi_range(0, 1)]
 	var penitent := false
+	if main.keeper:
+		main.keeper.held = long   # a Long Night brings him at Compline
 	if not long:
 		if night == 1:
 			spawn_penitent("Choir Nave", true)
@@ -322,6 +324,9 @@ func _ring(h: Dictionary) -> void:
 func _hour_spawn(hour: String) -> void:
 	match hour:
 		"Compline":
+			if main.keeper:
+				main.keeper.held = false
+				main.keeper.release_now()
 			for i in 2:
 				var room: String = ["Chapel", "Welcome Hall"][i]
 				if room != main._room:

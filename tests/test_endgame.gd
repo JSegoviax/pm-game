@@ -188,14 +188,16 @@ func _initialize() -> void:
 	gs.remove_item("fire_axe")
 	check(main._resident_prompt(mim) == "Stomp the body", "close up you can stomp it (%s)" % main._resident_prompt(mim))
 	await secs(0.2)
-	check(main.hud._message.text.contains("breath"), "and you hear it hold its breath")
-	var away: Vector3 = (p.global_position - mim.global_position).normalized()
+	check(main.hud._message.text.contains("breath"), "and you hear it hold its breath (%s / %s)" % [main.hud._message.text, mim.state])
+	var away: Vector3 = mim.bounds.get_center() - mim.global_position   # into the room, not into a wall
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.1 else Vector3(1, 0, 0)
 	for i in 20:
 		p.global_position = mim.global_position + Vector3(away.x, 0, away.z) * (1.0 + i * 0.15)
 		await secs(0.05)
 		if not mim.feigning:
 			break
-	check(not mim.feigning, "walk past and it gets up behind you")
+	check(not mim.feigning, "walk past and it gets up behind you (%s in %s)" % [mim.global_position, mim.bounds])
 	p.global_position = body.global_position + Vector3(0.6, 0, 0.6)
 	main._resident_action(body)
 	check(body.feigning and main.hud._message.text.contains("just a body"), "stomp a real body and nothing happens")
@@ -290,12 +292,15 @@ func _initialize() -> void:
 	check(main.endgame.typewriter_block().contains("dawn"), "no evidence to send tonight")
 	check(find(main, "penitent") == null, "the Penitent waits for Matins")
 	check(main._night_intro_text().contains("Long Night"), "the night says what it is")
+	check(of_kind(main, "tireless").size() > 0, "the Tireless are out from Vespers")
+	check(main.keeper != null and main.keeper.held, "the Keeper waits for Compline")
 	main.player.global_position = main.FOYER + Vector3(0, 0.05, 2)
 	main._room = "Foyer"
 	gs.night_time = 250.0
 	await frames(3)
 	check(gs.flags.get("hour_compline", false), "the bell rings Compline")
 	check(find(main, "mimic_10") != null, "Compline lays out the dead")
+	check(not main.keeper.held and main.keeper.where != main.keeper.Where.DORMANT, "Compline sends the Keeper")
 	gs.night_time = 490.0
 	await frames(3)
 	check(find(main, "penitent") != null, "Matins brings the Penitent")
@@ -314,6 +319,13 @@ func _initialize() -> void:
 	main = await start_night(gs)
 	check(int(gs.meta.reporter) == 1 and not main.awake(), "Unbroken starts from nothing, with one reporter")
 	check(find(main, "founder") != null, "the whole story is there to do")
+	var k = main.keeper
+	check(k != null and k.never_kneels, "Unbroken's Keeper never kneels")
+	k.provoked = true
+	k.where = k.Where.HERE
+	k.state = k.State.STALKING
+	var dropped: bool = k.damage(999, k.global_position + Vector3(0, 0, 2))
+	check(not dropped and k.state != k.State.DOWN and k.hp == k.max_hp(), "a blow that would drop him only staggers him")
 	await end(main)
 	gs.erase_mode("unbroken")
 	check(not FileAccess.file_exists("user://meta_unbroken.json"), "a lost Unbroken run is erased")
