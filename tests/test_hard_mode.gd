@@ -22,6 +22,13 @@ func start_night(gs) -> Node:
 	await frames(20)
 	main._tut_step = -1
 	paused = false
+	# The briefing from earlier reporters comes up a few seconds in: wave it through
+	for i in 60:
+		await secs(0.1)
+		if main.hud._choice_active:
+			main.hud._picked.emit(0)
+			await frames(5)
+			break
 	return main
 
 func find(main, id: String):
@@ -79,17 +86,25 @@ func _initialize() -> void:
 	hall.stagger(p.global_position)
 	check(hall._timer < hall.STUN_TIME * 0.8, "a shove holds them for less time")
 
-	# Clearing a room
+	# Clearing a room (with the hallway Kept put down first, so it can't catch the reporter meanwhile)
+	hall.start_dead("burned")
+	p.global_position = main.FOYER + Vector3(0, 0.05, 2)
 	var oss: Array = main.residents.filter(func(x) -> bool: return x.bounds == main._bounds["Ossuary"])
 	check(not oss.is_empty(), "the Ossuary has Kept in it")
 	for x in oss:
 		x.start_dead("burned")
 	main._check_room_cleared(oss[0])
-	await secs(4.6)
-	var msg: String = main.hud._message.text
+	var msg := ""
+	for i in 80:
+		await secs(0.1)
+		if main.hud._message.text.contains("quiet now"):
+			msg = main.hud._message.text
+			break
+	if msg == "":
+		print("DEBUG title=", main.hud._menu_title.text, " paused=", paused, " dead=", main._dead, " busy=", main._busy, " room=", main._room, " last=", main.hud._message.text, " events=", gs.events.slice(-6).map(func(e): return e.type))
 	check(msg.contains("Ossuary is quiet now"), "clearing a room says so (%s)" % msg)
 	var rest: Vector2i = main.put_to_rest()
-	check(rest.x == oss.size() and rest.y == threats, "counts who is put to rest (%d of %d)" % [rest.x, rest.y])
+	check(rest.x == oss.size() + 1 and rest.y == threats, "counts who is put to rest (%d of %d)" % [rest.x, rest.y])
 	var pm: String = main._post_mortem_text({"reporter": 3, "time": 90, "cause": "caught in Ossuary", "sent": [], "lost": [], "hits": 1, "opened": [], "night_seed": 1})
 	check(pm.contains("Put to rest: %d of %d" % [rest.x, rest.y]), "the post-mortem keeps the tally")
 	check(int(gs.meta.get("best_rest", 0)) == rest.x, "and remembers the best night")

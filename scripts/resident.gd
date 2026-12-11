@@ -121,10 +121,10 @@ func _process(delta: float) -> void:
 func words(text: String) -> String:
 	if kind == "reporter":
 		# We don't know who they were, only that they were one of us
-		return text.replace("{He}", "The reporter").replace("{he}", "the reporter") \
+		return text.replace("{He}", "The reporter").replace("{His}", "The reporter's").replace("{he}", "the reporter") \
 			.replace("{him}", "the reporter").replace("{his}", "the reporter's")
 	var f := she or kind in ["worshipper", "nurse"]
-	return text.replace("{He}", "She" if f else "He").replace("{he}", "she" if f else "he") \
+	return text.replace("{He}", "She" if f else "He").replace("{His}", "Her" if f else "His").replace("{he}", "she" if f else "he") \
 		.replace("{him}", "her" if f else "him").replace("{his}", "her" if f else "his")
 
 
@@ -331,9 +331,10 @@ func _physics_process(delta: float) -> void:
 			# Once he's spoken (or if he never does), he watches you go by.
 			if (_talked or lines.is_empty()) and target_here and dist < TALK_RANGE * 1.5:
 				_face(to_target, delta * 0.3)
-			if target_here and dist < NOTICE_RANGE and not _talked and not lines.is_empty():
+			# Once the compound is awake, nobody stops to talk first.
+			if target_here and dist < NOTICE_RANGE and not _talked and not lines.is_empty() and fury <= 1.0:
 				engage(false)
-			elif target_here and dist < TALK_RANGE * 2.0 and wants_you():
+			elif target_here and dist < TALK_RANGE * 2.0 * fury and wants_you():
 				spoke.emit(turn_line, 2.5)
 				_turn()
 		State.TALKING:

@@ -148,7 +148,9 @@ func _draw_map() -> void:
 		return
 	var c := _canvas
 	var font := ThemeDB.fallback_font
-	c.draw_rect(Rect2(Vector2.ZERO, Vector2(320, 240)), PAPER)
+	var o := GameState.ui_offset()
+	c.draw_set_transform(o)
+	c.draw_rect(Rect2(-o, GameState.ui_size()), PAPER)
 	c.draw_string(font, Vector2(0, 16), "THE COMPOUND", HORIZONTAL_ALIGNMENT_CENTER, 320, 11, TEXT)
 	var all := rooms()
 	for i in range(1, 4):   # a faint line between floors

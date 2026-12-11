@@ -7,7 +7,7 @@ var main: Node   # set by main.gd
 ## How each setting reads in the menu, in order.
 const ROWS := [
 	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"],
-	["brightness", "Brightness"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
+	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
 	["show_stats", "Performance stats"], ["record_runs", "Save run reports"],
 ]
 
@@ -30,7 +30,10 @@ func pause() -> void:
 		var opts := ["Resume"]
 		if main.has_method("open_map"):
 			opts.append("Map")
-		opts.append_array(["Controls", "Settings", "Quit to title"])
+		opts.append_array(["Controls", "Settings"])
+		if GameState.debug_tools() and main.has_method("_debug_menu"):
+			opts.append("Debug")
+		opts.append("Quit to title")
 		var i: int = await hud.choose("Paused", opts, true, _status())
 		var pick: String = opts[i] if i >= 0 else "Resume"
 		match pick:
@@ -40,6 +43,8 @@ func pause() -> void:
 				await controls()
 			"Settings":
 				await settings()
+			"Debug":
+				await main._debug_menu(true)
 			"Quit to title":
 				# Only a typewriter saves: it's how the reporter sends word home. Quitting from
 				# here keeps nothing from after the last typewriter.
