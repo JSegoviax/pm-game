@@ -28,6 +28,7 @@ extends Node
 ## Other scripts can also add files at run time with add_file(), or place one with place().
 
 const D := preload("res://scripts/dressing.gd")
+const P := preload("res://scripts/props.gd")
 
 const PAGE := 430           # most characters on one page (fits the reader at 320x240)
 const WORLD_WIDTH := 60     # characters on one line of the reader shown where a file lies
@@ -35,6 +36,8 @@ const WORLD_LINES := 7      # and lines above its Next page / Close options
 const DOOR_CLEAR := 1.8     # keep files out of doorways
 const THING_CLEAR := 1.1    # and off other things you can use
 const FILE_CLEAR := 1.2     # and apart from each other
+const TIGHT := 0.6          # how much closer things may be in a crowded room, when nothing else fits
+var _tight := 1.0
 
 const FILES := {
 	# ------------------------------------------------------------ what a reporter arrives with
@@ -598,19 +601,97 @@ func byline(id: String) -> String:
 
 
 # ---------------------------------------------------------------- in the world
+#
+# Files sit where someone would have left them: on a table, a desk or a shelf; pinned to a
+# wall; in a drawer you open first, as in the old Resident Evil games. Notices and cards go up
+# on walls, books stay on surfaces or in drawers, and two or three files in one room go on
+# different things. Where a room has nothing to hold a file, one is built for it (a nightstand,
+# a side table, a crate) against a wall, out of the way.
+
+const BIG := 2.6             # a mesh longer than this is the building (wall, floor), not dressing
+const SURFACE_LOW := 0.42    # a top this high above the floor can hold a file (a bench, a bed)
+const SURFACE_HIGH := 1.3    # and this high at most (a counter, a shelf you can see onto)
+const WALL_Y := 1.35         # the middle of a pinned sheet, above the floor
+const REACH := 1.15          # the reporter must be able to stand this close to it, or closer
+const GRID := 0.25           # how finely rooms are searched for a place to put a file
+
+## Where a file belongs, when it isn't just "somewhere it could have been put down":
+##   wall     pinned up (notices, rules, cards, charts)
+##   plaque   a brass plate on the wall
+##   book     a bound book: on a table or in a drawer, never pinned up
+##   bed      by a bed: on a bedside table, or the cot itself
+##   trunk    inside a trunk that opens
+##   stone    carved on a headstone
+##   scratch  scratched into a wall, low down
+## Files added at run time can carry the same word as "on".
+const ON := {
+	"visitor_rules": "wall", "door_lamps": "wall", "line_card": "wall", "warden_rule": "wall",
+	"portrait_plaque": "plaque", "gallery_label": "plaque", "lift_notice": "wall", "bunk_roster": "wall",
+	"gate_notice": "wall", "lab_placard": "wall", "ward_chart": "wall", "shift_notice": "wall",
+	"drawer_index": "wall", "choir_rule": "wall", "kitchen_rota": "wall", "bell_card": "wall",
+	"clippings": "wall",
+	"desk_log": "book", "dosing_log": "book", "pryce_1987": "book", "pryce_1991": "book",
+	"observer_log": "book", "last_notebook": "book", "ashgrove_1930": "book", "study_ledger": "book",
+	"phone_log": "book", "boat_log": "book", "gate_book": "book", "kept_roll": "book",
+	"nursery_note": "bed", "bedroom_note": "bed",
+	"attic_trunk": "trunk", "lenore_stone": "stone", "sexton_warning": "scratch",
+}
+
+## The order places are tried in, for each kind of file.
+const TRY := {
+	"wall": ["wall", "surface", "stand", "shelf"],
+	"plaque": ["plaque", "wall", "surface", "stand", "shelf"],
+	"book": ["surface", "drawer", "stand", "shelf"],
+	"bed": ["bedside", "stand", "surface", "shelf"],
+	"trunk": ["trunk", "drawer", "stand", "shelf"],
+	"stone": ["stone"],
+	"scratch": ["scratch", "wall", "shelf"],
+	"": ["surface", "drawer", "stand", "shelf"],
+}
+
+const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Infirmary"]
+const CRYPT := ["Basement Stairs", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
+
+var _clutter := {}           # room -> [AABB]: what the room's dressing takes up, read before it's merged
+var _floor := {}             # room -> floor points (main._floor_points), kept for the night
+
+
+## Notes where every bit of dressing stands in the rooms that hold files tonight. The rooms'
+## looks are merged into a few big meshes after they're built, so this must run before that.
+func survey() -> void:
+	var rooms := {}
+	var files := all_files()
+	for id in files:
+		var room: String = files[id].room
+		if main._bounds.has(room):
+			rooms[room] = (main._bounds[room] as AABB).grow(0.3)
+	_clutter.clear()
+	for room in rooms:
+		_clutter[room] = []
+	for node in main.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or not mi.visible or not mi.is_inside_tree():
+			continue
+		var box: AABB = mi.global_transform * mi.get_aabb()
+		if maxf(box.size.x, maxf(box.size.y, box.size.z)) > BIG:
+			continue
+		for room in rooms:
+			if (rooms[room] as AABB).intersects(box):
+				(_clutter[room] as Array).append(box)
+
 
 ## Lays tonight's files in the rooms that exist. Call after the other pickups are placed.
 func spawn() -> void:
-	# Spots are found by casting rays at the floor, so the rooms' shapes must be in the
-	# physics world first (when every room's cameras come from the cache, nothing has waited)
+	# Places are found by casting rays, so the rooms' shapes must be in the physics world first
+	# (when every room's cameras come from the cache, nothing has waited)
 	await main.get_tree().physics_frame
 	await main.get_tree().physics_frame
+	_raise_leads()
 	var r := GameState.rng("lore")
 	var taken: Array = GameState.flags.get("files", [])
 	var have: Array = GameState.meta.get("files", [])
 	var files := all_files()
-	var spots_by_room := {}
-	var used := []
+	var by_room := {}
 	for id in files:
 		var f: Dictionary = files[id]
 		var room: String = f.room
@@ -621,55 +702,707 @@ func spawn() -> void:
 			continue
 		if taken.has(id) or (have.has(id) and not when.begins_with("fresh")):
 			continue
-		var pos: Vector3
-		if f.has("at"):
-			var a: Array = f.at
-			pos = main.get_node(room).global_position + Vector3(a[0], a[1], a[2])
-		else:
-			if not spots_by_room.has(room):
-				spots_by_room[room] = _free_spots(room)
-			var pool: Array = spots_by_room[room].filter(func(p: Vector3) -> bool:
-				for u in used:
-					if p.distance_to(u) < FILE_CLEAR:
-						return false
-				return true)
-			if pool.is_empty():
+		if not by_room.has(room):
+			by_room[room] = []
+		by_room[room].append(id)
+	var used := []
+	for room in by_room:
+		var found := {}      # kind of place -> its candidates, worked out the first time it's asked for
+		var kinds := []      # kinds already used in this room, so a second file goes elsewhere
+		for id in by_room[room]:
+			var f: Dictionary = files[id]
+			if f.has("at"):
+				var a: Array = f.at
+				var pos: Vector3 = main.get_node(room).global_position + Vector3(a[0], a[1], a[2])
+				used.append(pos)
+				place(id, pos, r.randf() * TAU)
 				continue
-			pos = pool[r.randi() % pool.size()]
-		used.append(pos)
-		place(id, pos, r.randf() * TAU)
+			var on := _on(id)
+			var order: Array = (TRY.get(on, TRY[""]) as Array).duplicate()
+			if on == "" and r.randf() < 0.4:
+				order = ["drawer", "surface", "stand", "shelf"]
+			# A kind not yet used here comes first, so two files in a room sit on different things
+			var fresh := order.filter(func(k) -> bool: return not kinds.has(_family(k)))
+			var tries: Array = fresh + order.filter(func(k) -> bool: return not fresh.has(k))
+			var done := false
+			# A crowded room: try again with things allowed closer together
+			for pass_ in 2:
+				if pass_ == 1:
+					_tight = TIGHT
+					found = {}
+				for kind in tries:
+					if not found.has(kind):
+						found[kind] = _candidates(room, kind)
+					var pool: Array = (found[kind] as Array).filter(func(c: Dictionary) -> bool:
+						return _apart(c.pos, used) and _apart(c.get("front", c.pos), used))
+					if pool.is_empty():
+						continue
+					# Places a camera shows come first
+					var seen := pool.filter(func(c: Dictionary) -> bool: return c.seen)
+					if not seen.is_empty():
+						pool = seen
+					var c: Dictionary = pool[r.randi() % pool.size()]
+					used.append(c.pos)
+					kinds.append(_family(kind))
+					_mount(id, kind, c, r)
+					done = true
+					break
+				if pass_ == 1:
+					_tight = 1.0
+					found = {}
+				if done:
+					break
+			if not done:
+				# Nothing in the room will take it: on the floor by a wall, as before
+				if not found.has("floor"):
+					found["floor"] = _free_spots(room).map(func(p: Vector3) -> Dictionary: return {"pos": p, "seen": true})
+				var pool: Array = (found["floor"] as Array).filter(func(c: Dictionary) -> bool: return _apart(c.pos, used))
+				if pool.is_empty():
+					continue
+				var c: Dictionary = pool[r.randi() % pool.size()]
+				used.append(c.pos)
+				place(id, c.pos, r.randf() * TAU)
+				push_warning("lore: %s lies on the floor of %s (nowhere else to put it)" % [id, room])
+
+
+## Evidence pages left on a floor spot go up onto a table or shelf in the same room. Its own
+## stream, so the files and everything else land where they did.
+func _raise_leads() -> void:
+	var r := GameState.rng("lead_places")
+	for it in main.interactables.duplicate():
+		if not it.has("lead"):
+			continue
+		var at: Array = it.lead.at
+		var p: Vector3 = at[0]
+		var room := ""
+		for n in main._bounds:
+			if (main._bounds[n] as AABB).has_point(p + Vector3(0, 0.1, 0)):
+				room = n
+				break
+		if room == "" or p.y - _floor_y(room, p) > 0.2:
+			continue
+		var pool: Array = _surface_spots(room, SURFACE_LOW, SURFACE_HIGH)
+		var seen := pool.filter(func(c: Dictionary) -> bool: return c.seen)
+		if not seen.is_empty():
+			pool = seen
+		var shelf := false
+		var crate := false
+		if pool.is_empty() and _style(room) == "grounds":
+			# out of doors, a crate to put it on rather than a shelf on a hedge
+			pool = _build_sites(room, "stand")
+			crate = true
+		if pool.is_empty():
+			pool = _shelf_spots(room)
+			shelf = true
+			crate = false
+			seen = pool.filter(func(c: Dictionary) -> bool: return c.seen)
+			if not seen.is_empty():
+				pool = seen
+		if pool.is_empty():
+			push_warning("lore: a lead lies on the floor of %s (nowhere else to put it)" % room)
+			continue
+		var c: Dictionary = pool[r.randi() % pool.size()]
+		if crate:
+			_build("stand", "grounds", c.base, c.normal, room)
+			c.pos += Vector3(0, 0.003, 0)
+		elif shelf:
+			_build_shelf(c, room)
+			(it.lead.node as Node3D).rotation.y = D.yaw_to(c.normal)
+		at[0] = c.pos
+		(it.lead.node as Node3D).global_position = c.pos
+		if it.lead.blob != null:
+			(it.lead.blob as Node3D).queue_free()
+
+
+func _on(id: String) -> String:
+	var f := info(id)
+	if f.has("on"):
+		return str(f.on)
+	return str(ON.get(id, ""))
+
+
+## Kinds that look alike count as one when spreading a room's files out.
+static func _family(kind: String) -> String:
+	match kind:
+		"drawer", "trunk":
+			return "drawer"
+		"wall", "plaque", "scratch":
+			return "wall"
+		"bedside", "surface", "shelf":
+			return "surface"
+	return kind
+
+
+## The room's style, for things built to hold a file.
+func _style(room: String) -> String:
+	if main.random_rooms.has(room):
+		match str(main.random_rooms[room].region):
+			"lab":
+				return "lab"
+			"crypt":
+				return "crypt"
+			"grounds":
+				return "grounds"
+		return "house"
+	if LAB.has(room):
+		return "lab"
+	if CRYPT.has(room):
+		return "crypt"
+	return "house"
+
+
+# ---------------------------------------------------------------- finding places
+
+func _candidates(room: String, kind: String) -> Array:
+	match kind:
+		"surface":
+			return _surface_spots(room, SURFACE_LOW, SURFACE_HIGH)
+		"bedside":
+			return _surface_spots(room, SURFACE_LOW, 0.85)
+		"wall", "plaque":
+			return _wall_spots(room, WALL_Y, 0.2, 0.2)
+		"scratch":
+			return _wall_spots(room, 0.6, 0.22, 0.12)
+		"shelf":
+			return _shelf_spots(room)
+		"drawer", "trunk", "stand", "stone":
+			return _build_sites(room, kind)
+	return []
+
+
+## Far enough from doors, things you can use and the other files.
+func _apart(p: Vector3, used: Array) -> bool:
+	for u in used:
+		if Vector2(p.x - u.x, p.z - u.z).length() < FILE_CLEAR * _tight:
+			return false
+	return _clear_of_things(p)
+
+
+func _clear_of_things(p: Vector3) -> bool:
+	for d in main.doors:
+		if Vector2(p.x - d.pos.x, p.z - d.pos.z).length() < DOOR_CLEAR:
+			return false
+	for it in main.interactables:
+		var o: Vector3 = it.pos.call()
+		if Vector2(p.x - o.x, p.z - o.z).length() < THING_CLEAR * _tight:
+			return false
+	return true
+
+
+func _floor_of(room: String) -> Array:
+	if not _floor.has(room):
+		_floor[room] = main._floor_points(room)
+	return _floor[room]
+
+
+## The floor's height under (or nearest to) a point.
+func _floor_y(room: String, p: Vector3) -> float:
+	var best := INF
+	var y := (main._bounds[room] as AABB).position.y + 1.0
+	if room != "Basement Stairs":
+		return y   # every other room has one flat floor, one metre above its bounds' base
+	for f in _floor_of(room):
+		var d := Vector2(f.x - p.x, f.z - p.z).length_squared()
+		if d < best:
+			best = d
+			y = f.y - 0.05
+	return y
+
+
+## Does any bit of dressing take up `box`?
+func _cluttered(room: String, box: AABB) -> bool:
+	for c in _clutter.get(room, []):
+		if (c as AABB).intersects(box):
+			return true
+	return false
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	if main.player != null:
+		q.exclude = [main.player.get_rid()]
+	return main.get_world_3d().direct_space_state.intersect_ray(q)
+
+
+## Somewhere the reporter can stand within REACH of `p` (on the floor, with room for them).
+func _standable(room: String, p: Vector3, reach := REACH) -> bool:
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var ball := SphereShape3D.new()
+	ball.radius = 0.28
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	if main.player != null:
+		q.exclude = [main.player.get_rid()]
+	var floor_y := _floor_y(room, p)
+	for rad: float in [0.45, 0.7, 0.95, reach]:
+		for i in 12:
+			var a := TAU * i / 12.0
+			var at := Vector3(p.x + cos(a) * rad, p.y, p.z + sin(a) * rad)
+			var hit := _ray(at + Vector3(0, 2.5, 0), at + Vector3(0, -2.0, 0))
+			if hit.is_empty() or absf(hit.position.y - floor_y) > 0.25:
+				continue
+			q.transform = Transform3D(Basis(), hit.position + Vector3(0, 0.9, 0))
+			if space.intersect_shape(q, 1).is_empty():
+				return true
+	return false
+
+
+func _seen(room: String, p: Vector3) -> bool:
+	for z in main.zones:
+		if z.room == room and is_instance_valid(z.camera) and main._cam_sees(z.camera, p):
+			return true
+	return false
+
+
+## Flat tops of furniture between `low` and `high` above the floor, with room for a file and
+## nothing already on that spot.
+func _surface_spots(room: String, low: float, high: float) -> Array:
+	var b: AABB = main._bounds[room]
+	var out := []
+	var x := b.position.x + 0.2
+	while x <= b.end.x - 0.2:
+		var z := b.position.z + 0.2
+		while z <= b.end.z - 0.2:
+			var p := Vector3(x, 0, z)
+			z += GRID
+			var hit := _ray(Vector3(x, b.end.y - 0.3, p.z), Vector3(x, b.position.y - 0.5, p.z))
+			if hit.is_empty() or (hit.normal as Vector3).y < 0.95:
+				continue
+			var top: float = hit.position.y
+			var floor_y := _floor_y(room, hit.position)
+			if top - floor_y < low or top - floor_y > high:
+				continue
+			# the whole sheet must lie on the same top
+			var flat := true
+			for o: Vector3 in [Vector3(0.14, 0, 0), Vector3(-0.14, 0, 0), Vector3(0, 0, 0.16), Vector3(0, 0, -0.16)]:
+				var h := _ray(Vector3(x, top + 0.3, p.z) + o, Vector3(x, top - 0.3, p.z) + o)
+				if h.is_empty() or absf(h.position.y - top) > 0.02:
+					flat = false
+					break
+			if not flat:
+				continue
+			# A cloth or a top drawn a little above its shape: rest on what's drawn
+			var rest := top
+			for c in _clutter.get(room, []):
+				var cb := c as AABB
+				if cb.end.y > top - 0.01 and cb.end.y < top + 0.06 and cb.position.y < top \
+						and x > cb.position.x and x < cb.end.x and p.z > cb.position.z and p.z < cb.end.z:
+					rest = maxf(rest, cb.end.y)
+			var at := Vector3(x, rest + 0.003, p.z)
+			if _cluttered(room, AABB(at + Vector3(-0.17, 0.008, -0.19), Vector3(0.34, 0.3, 0.38))):
+				continue
+			if not b.has_point(at + Vector3(0, 0.1, 0)) or not _clear_of_things(at):
+				continue
+			if not _standable(room, at):
+				continue
+			out.append({"pos": at, "seen": _seen(room, at + Vector3(0, 0.05, 0))})
+		x += GRID
+	return out
+
+
+## Bare wall at `height` above the floor, `half_w` either side and `half_h` above and below,
+## facing into the room, with floor in front of it to stand on.
+func _wall_spots(room: String, height: float, half_w: float, half_h: float) -> Array:
+	var b: AABB = main._bounds[room]
+	var out := []
+	for p in _floor_of(room):
+		for dir: Vector3 in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+			var from: Vector3 = p + Vector3(0, height - 0.05, 0)
+			var hit := _ray(from, from + dir * 0.95)
+			if hit.is_empty():
+				continue
+			var n: Vector3 = hit.normal
+			if n.dot(-dir) < 0.97:
+				continue
+			var d: float = (hit.position as Vector3).distance_to(from)
+			var side := Vector3(dir.z, 0, -dir.x)
+			var flat := true
+			for o: Vector3 in [side * half_w, -side * half_w, Vector3(0, half_h, 0), Vector3(0, -half_h, 0)]:
+				var h := _ray(from + o, from + o + dir * 1.2)
+				if h.is_empty() or absf((h.position as Vector3).distance_to(from + o) - d) > 0.03:
+					flat = false
+					break
+			if not flat:
+				continue
+			var at: Vector3 = hit.position + n * 0.012
+			var box := AABB(at - side.abs() * half_w - Vector3(0, half_h, 0) - n.abs() * 0.0, side.abs() * half_w * 2 + Vector3(0, half_h * 2, 0)).grow(0.06)
+			box = box.merge(AABB(at + n * 0.12, Vector3.ZERO))
+			if _cluttered(room, box) or not b.grow(0.05).has_point(at):
+				continue
+			if not _clear_of_things(at):
+				continue
+			out.append({"pos": at, "normal": n, "seen": _seen(room, at)})
+	return out
+
+
+## Bare floor against a wall where something small can stand: a nightstand, a side table,
+## a trunk or a headstone. The reporter must still get past it and stand in front of it.
+func _build_sites(room: String, kind: String) -> Array:
+	var b: AABB = main._bounds[room]
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var out := []
+	var size := _build_size(kind, _style(room))
+	var pts := _floor_of(room)
+	for p in pts:
+		for dir: Vector3 in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+			var from: Vector3 = p + Vector3(0, 0.4, 0)
+			var hit := _ray(from, from + dir * 0.75)
+			if hit.is_empty() or (hit.normal as Vector3).dot(-dir) < 0.97:
+				continue
+			var n: Vector3 = hit.normal
+			var side := Vector3(dir.z, 0, -dir.x)
+			# the wall goes on behind it the whole width
+			var flat := true
+			for s: float in [-1.0, 1.0]:
+				var o := from + side * s * (size.x / 2 + 0.05)
+				var h := _ray(o, o + dir * 1.0)
+				if h.is_empty() or absf((h.position as Vector3).distance_to(o) - (hit.position as Vector3).distance_to(from)) > 0.05:
+					flat = false
+			if not flat:
+				continue
+			var centre: Vector3 = Vector3(hit.position.x, p.y - 0.05, hit.position.z) + n * (size.z / 2 + 0.02)
+			var foot := AABB(centre - side.abs() * size.x / 2 - n.abs() * size.z / 2 + Vector3(0, 0.05, 0),
+				side.abs() * size.x + n.abs() * size.z + Vector3(0, size.y + 0.1, 0))
+			if _cluttered(room, foot.grow(0.05)) or not b.has_point(centre + Vector3(0, 0.1, 0)):
+				continue
+			var q := PhysicsShapeQueryParameters3D.new()
+			var shape := BoxShape3D.new()
+			shape.size = foot.size
+			q.shape = shape
+			q.transform = Transform3D(Basis(), foot.get_center())
+			if main.player != null:
+				q.exclude = [main.player.get_rid()]
+			if not space.intersect_shape(q, 1).is_empty():
+				continue
+			# floor under every corner
+			var ok := true
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					var c := centre + side * cx * size.x / 2 + n * cz * size.z / 2
+					var h := _ray(c + Vector3(0, 0.5, 0), c + Vector3(0, -0.4, 0))
+					if h.is_empty() or absf(h.position.y - centre.y) > 0.06:
+						ok = false
+			if not ok:
+				continue
+			# a clear way in front: the reporter walks up to it without squeezing
+			var front := centre + n * (size.z / 2 + 0.75)
+			var fh := _ray(front + Vector3(0, 2.0, 0), front + Vector3(0, -0.5, 0))
+			if fh.is_empty() or absf(fh.position.y - centre.y) > 0.1:
+				continue
+			var ball := SphereShape3D.new()
+			ball.radius = 0.4
+			q.shape = ball
+			q.transform = Transform3D(Basis(), front + Vector3(0, 0.9, 0))
+			if not space.intersect_shape(q, 1).is_empty():
+				continue
+			var top := centre + Vector3(0, size.y, 0)
+			# where you read it from: its top, or in front of its drawer
+			if not _clear_of_things(top) or not _clear_of_things(centre + n * 0.25):
+				continue
+			out.append({"pos": top, "base": centre, "front": centre + n * 0.25, "normal": n, "seen": _seen(room, top)})
+	return out
+
+
+## How much floor a built thing takes: x across its front, y up, z deep.
+static func _build_size(kind: String, style: String) -> Vector3:
+	match kind:
+		"stone":
+			return Vector3(0.6, 0.85, 0.2)
+		"trunk":
+			return Vector3(0.8, 0.5, 0.48)
+		"drawer":
+			return Vector3(0.52, 0.75, 0.48) if style == "lab" else (Vector3(0.7, 0.45, 0.42) if style == "crypt" or style == "grounds" else Vector3(0.5, 0.62, 0.42))
+		"stand":
+			match style:
+				"lab":
+					return Vector3(0.55, 0.85, 0.42)
+				"crypt":
+					return Vector3(0.45, 1.0, 0.4)
+				"grounds":
+					return Vector3(0.6, 0.55, 0.5)
+			return Vector3(0.5, 0.7, 0.42)
+	return Vector3(0.5, 0.6, 0.4)
+
+
+# ---------------------------------------------------------------- putting it there
+
+func _mount(id: String, kind: String, c: Dictionary, r: RandomNumberGenerator) -> void:
+	var looks := "book" if _on(id) == "book" else "sheet"
+	var room: String = info(id).room
+	match kind:
+		"surface", "bedside":
+			place(id, c.pos, r.randf_range(-0.5, 0.5) + (PI / 2 if r.randf() < 0.5 else 0.0), looks)
+		"wall", "plaque", "scratch":
+			_mount_wall(id, kind, c, r)
+		"stand", "stone":
+			var n: Vector3 = c.normal
+			var style := "grounds" if kind == "stone" else _style(room)
+			var body := _build(kind, style, c.base, n, room)
+			if kind == "stone":
+				place(id, c.base + n * 0.35, 0.0, "none", "Read the headstone", body)
+			else:
+				var top: Vector3 = c.pos
+				if style == "crypt":
+					# a lectern: the file lies on its sloped top
+					place(id, top + Vector3(0, 0.02, 0), D.yaw_to(n), looks, "Read", body, Vector3(-0.35, 0, 0))
+				else:
+					place(id, top + Vector3(0, 0.003, 0), D.yaw_to(n) + r.randf_range(-0.4, 0.4), looks, "Read", body)
+		"drawer", "trunk":
+			_mount_container(id, kind, c, r, looks)
+		"shelf":
+			var body := _build_shelf(c, room)
+			place(id, c.pos, D.yaw_to(c.normal) + r.randf_range(-0.25, 0.25), looks, "Read", body)
+	if placed.has(id):
+		placed[id].entry.mount = kind
+
+
+## A sheet pinned up, a brass plate, or words scratched into the plaster.
+func _mount_wall(id: String, kind: String, c: Dictionary, r: RandomNumberGenerator) -> void:
+	var n: Vector3 = c.normal
+	var node := Node3D.new()
+	node.name = "File_" + id
+	main.add_child(node)
+	node.global_position = c.pos
+	node.rotation.y = D.yaw_to(n)    # local +z faces into the room
+	var prompt := "Read"
+	match kind:
+		"plaque":
+			D.box(node, Vector3(0.34, 0.2, 0.02), Vector3(0, 0, 0.0), D.mat("brass", Vector2(0.34, 0.2), Color.WHITE, 0.35))
+			D.box(node, Vector3(0.28, 0.14, 0.004), Vector3(0, 0, 0.012), D.mat("plaque", Vector2(0.28, 0.14), Color.WHITE, 0.3))
+		"scratch":
+			var dark := D.flat(Color(0.12, 0.1, 0.09))
+			for i in 6:
+				D.box(node, Vector3(0.2 + 0.05 * (i % 3), 0.012, 0.006), Vector3(r.randf_range(-0.05, 0.05), 0.1 - i * 0.04, 0.0), dark, Vector3(0, 0, r.randf_range(-0.15, 0.15)))
+			prompt = "Read the scratches"
+		_:
+			var tilt := r.randf_range(-0.08, 0.08)
+			D.box(node, Vector3(0.21, 0.28, 0.004), Vector3(0, 0, 0.0), D.mat("note", Vector2(0.21, 0.28), Color(0.95, 0.93, 0.86), 0.45), Vector3(0, 0, tilt))
+			D.box(node, Vector3(0.025, 0.025, 0.02), Vector3(0, 0.12, 0.006), D.mat("brass"))   # the tack
+	var pos: Vector3 = c.pos
+	_finish(id, node, pos, 1.4, prompt, kind != "scratch")
+
+
+## A drawer to slide open or a lid to lift, with the file inside. One press opens it and reads.
+func _mount_container(id: String, kind: String, c: Dictionary, r: RandomNumberGenerator, looks: String) -> void:
+	var room: String = info(id).room
+	var style := _style(room)
+	var n: Vector3 = c.normal
+	var lid := kind == "trunk" or style == "crypt" or style == "grounds"
+	var body := _build("trunk" if kind == "trunk" else "drawer", style, c.base, n, room)
+	var moving: Node3D = body.get_meta("moving")
+	# The file lies in the drawer, so it comes out with it; under a lid, in the box itself
+	var sheet := Node3D.new()
+	(body if lid else moving).add_child(sheet)
+	sheet.position = body.get_meta("inside")
+	sheet.rotation.y = r.randf_range(-0.3, 0.3)
+	if looks == "book":
+		_book_look(sheet)
+	else:
+		look(sheet)
+	var what := "trunk" if kind == "trunk" else ("box" if lid else "drawer")
+	var opened := [false]
+	var node := Node3D.new()
+	node.name = "File_" + id
+	main.add_child(node)
+	node.global_position = c.base + Vector3(0, 0.3, 0)
+	var glint := OmniLight3D.new()
+	glint.light_color = Color(1.0, 0.92, 0.7)
+	glint.light_energy = 0.2
+	glint.omni_range = 0.7
+	node.add_child(glint)
+	glint.global_position = c.base + n * 0.45 + Vector3(0, body.get_meta("height") * 0.8, 0)
+	var pos: Vector3 = c.base + n * 0.25
+	var entry: Dictionary = main._add_interactable(
+		func() -> Vector3: return pos,
+		1.4,
+		func() -> String: return "Read" if opened[0] else "Open the " + what,
+		Callable())
+	entry.map = "item"
+	entry.mount = kind
+	entry.action = func() -> void:
+		if not opened[0]:
+			opened[0] = true
+			main._busy = true
+			Sfx.play("door_open" if lid else "scrape", -6.0, 1.3)
+			var t := main.create_tween()
+			if lid:
+				t.tween_property(moving, "rotation:x", -1.9, 0.45).set_trans(Tween.TRANS_SINE)
+			else:
+				t.tween_property(moving, "position:z", float(body.get_meta("slide")), 0.35).set_trans(Tween.TRANS_SINE)
+			await t.finished
+			await main.get_tree().create_timer(0.15).timeout
+			main._busy = false
+		sheet.queue_free()
+		take(id)
+	placed[id] = {"node": node, "entry": entry, "body": body}
+
+
+## Builds something to hold a file, its back to the wall at `base`, facing `n`. Solid, so the
+## reporter walks round it. Meta on the node: "moving" (drawer or lid), "inside" (where the
+## file lies, in the mover's space), "slide" (how far a drawer comes out), "height".
+func _build(kind: String, style: String, base: Vector3, n: Vector3, room: String) -> Node3D:
+	var size := _build_size(kind, style)
+	var root := Node3D.new()
+	root.name = "Holder_" + kind
+	main.add_child(root)
+	root.global_position = base
+	root.rotation.y = D.yaw_to(n)    # local +z is its front
+	root.set_meta("height", size.y)
+	var wood := D.mat("wood_dark")
+	var steel := D.mat("steel")
+	match kind:
+		"stone":
+			var stone := D.mat("stone")
+			D.box(root, Vector3(0.7, 0.12, 0.3), Vector3(0, 0.06, 0), stone)
+			D.box(root, Vector3(0.55, 0.62, 0.14), Vector3(0, 0.43, 0), stone)
+			D.cyl(root, 0.275, 0.14, Vector3(0, 0.74, 0), stone, 8, -1.0, Vector3(PI / 2, 0, 0))
+			D.box(root, Vector3(0.36, 0.22, 0.01), Vector3(0, 0.5, 0.072), D.mat("plaque", Vector2(0.36, 0.22), Color(0.6, 0.6, 0.58), 0.25))
+		"trunk":
+			var leather := D.mat("leather")
+			D.box(root, Vector3(size.x, size.y - 0.12, size.z), Vector3(0, (size.y - 0.12) / 2, 0), leather)
+			for sx: float in [-0.3, 0.3]:
+				D.box(root, Vector3(0.04, size.y - 0.1, size.z + 0.02), Vector3(sx, (size.y - 0.12) / 2, 0), D.mat("iron"))
+			var hinge := Node3D.new()
+			root.add_child(hinge)
+			hinge.position = Vector3(0, size.y - 0.12, -size.z / 2)
+			D.box(hinge, Vector3(size.x + 0.02, 0.12, size.z + 0.02), Vector3(0, 0.06, size.z / 2), leather)
+			D.box(hinge, Vector3(0.08, 0.1, 0.03), Vector3(0, 0.03, size.z + 0.01), D.mat("brass"))
+			D.box(root, Vector3(size.x - 0.08, 0.02, size.z - 0.08), Vector3(0, size.y - 0.2, 0), D.flat(Color(0.12, 0.08, 0.05)))
+			_meta_lid(root, hinge, Vector3(0, size.y - 0.188, 0))
+		"drawer":
+			if style == "crypt" or style == "grounds":
+				# an old box with a hinged lid
+				var m := D.mat("crate") if style == "grounds" else wood
+				D.box(root, Vector3(size.x, size.y - 0.08, size.z), Vector3(0, (size.y - 0.08) / 2, 0), m)
+				var hinge := Node3D.new()
+				root.add_child(hinge)
+				hinge.position = Vector3(0, size.y - 0.08, -size.z / 2)
+				D.box(hinge, Vector3(size.x + 0.02, 0.08, size.z + 0.02), Vector3(0, 0.04, size.z / 2), m)
+				D.box(hinge, Vector3(0.06, 0.08, 0.03), Vector3(0, 0.0, size.z + 0.01), D.mat("iron"))
+				D.box(root, Vector3(size.x - 0.06, 0.02, size.z - 0.06), Vector3(0, size.y - 0.16, 0), D.flat(Color(0.1, 0.07, 0.05)))
+				_meta_lid(root, hinge, Vector3(0, size.y - 0.148, 0))
+			else:
+				# a nightstand (or a steel two-drawer cabinet in the lab): the top drawer opens
+				var m := steel if style == "lab" else wood
+				var top_m := steel if style == "lab" else D.mat("wood")
+				D.box(root, Vector3(size.x, size.y - 0.04, size.z - 0.03), Vector3(0, (size.y - 0.04) / 2, -0.015), m)
+				D.box(root, Vector3(size.x + 0.04, 0.04, size.z + 0.02), Vector3(0, size.y - 0.02, 0), top_m)
+				D.box(root, Vector3(size.x - 0.08, 0.2, 0.02), Vector3(0, 0.18, size.z / 2 - 0.02), m)        # the lower drawer
+				D.box(root, Vector3(0.1, 0.025, 0.03), Vector3(0, 0.2, size.z / 2), D.mat("brass"))
+				var drawer := Node3D.new()
+				root.add_child(drawer)
+				drawer.position = Vector3(0, size.y - 0.17, 0)
+				D.box(drawer, Vector3(size.x - 0.08, 0.17, 0.02), Vector3(0, 0, size.z / 2 - 0.02), m)      # its front
+				D.box(drawer, Vector3(0.1, 0.025, 0.03), Vector3(0, 0.01, size.z / 2), D.mat("brass"))
+				D.box(drawer, Vector3(size.x - 0.12, 0.02, size.z - 0.08), Vector3(0, -0.07, 0.0), D.flat(Color(0.14, 0.1, 0.07)))  # its floor
+				for sx: float in [-1.0, 1.0]:
+					D.box(drawer, Vector3(0.02, 0.12, size.z - 0.08), Vector3(sx * (size.x / 2 - 0.06), -0.02, 0.0), m)
+				drawer.set_meta("keep", true)
+				root.set_meta("moving", drawer)
+				root.set_meta("inside", Vector3(0, -0.055, -0.02))
+				root.set_meta("slide", 0.32)
+		"stand":
+			match style:
+				"lab":
+					P.table(root, Vector3.ZERO, size, "steel")
+				"crypt":
+					# a stone lectern with a sloped top
+					var stone := D.mat("stone")
+					D.box(root, Vector3(0.4, 0.08, 0.36), Vector3(0, 0.04, 0), stone)
+					D.box(root, Vector3(0.22, size.y - 0.16, 0.2), Vector3(0, (size.y - 0.08) / 2, 0), stone)
+					D.box(root, Vector3(size.x, 0.06, size.z), Vector3(0, size.y - 0.03, 0), stone, Vector3(-0.35, 0, 0))
+				"grounds":
+					P.crate(root, Vector3(0, size.y / 2, 0), size)
+				_:
+					P.table(root, Vector3.ZERO, size, "wood")
+	_solid_box(root, size)
+	(_clutter.get(room, []) as Array).append(AABB(base - Vector3(size.x, 0, size.x) * 0.6, Vector3(size.x * 1.2, size.y + 0.1, size.x * 1.2)))
+	return root
+
+
+func _meta_lid(root: Node3D, hinge: Node3D, inside: Vector3) -> void:
+	hinge.set_meta("keep", true)
+	root.set_meta("moving", hinge)
+	root.set_meta("inside", inside)
+
+
+## Bare wall for a small shelf at chest height, with room in front of it for the shelf and
+## the file on it. Each spot is where the file lies, on the shelf.
+func _shelf_spots(room: String) -> Array:
+	var out := []
+	for w in _wall_spots(room, SHELF_Y, 0.3, 0.12):
+		var n: Vector3 = w.normal
+		var side := Vector3(n.z, 0, -n.x).abs()
+		var shelf := AABB(w.pos - side * 0.3 + Vector3(0, -0.12, 0), side * 0.6 + Vector3(0, 0.4, 0))
+		shelf = shelf.merge(AABB(w.pos + n * 0.3, Vector3.ZERO))
+		if _cluttered(room, shelf):
+			continue
+		var top: Vector3 = w.pos + n * 0.13 + Vector3(0, SHELF_TOP, 0)
+		if not _clear_of_things(top):
+			continue
+		out.append({"pos": top, "normal": n, "wall": w.pos, "seen": _seen(room, top + Vector3(0, 0.05, 0))})
+	return out
+
+
+const SHELF_Y := 1.05      # a wall shelf's top, above the floor, less SHELF_TOP
+const SHELF_TOP := 0.02
+
+
+## A plank on two iron brackets, screwed to the wall.
+func _build_shelf(c: Dictionary, room: String) -> Node3D:
+	var n: Vector3 = c.normal
+	var root := Node3D.new()
+	root.name = "Shelf"
+	main.add_child(root)
+	root.global_position = c.wall
+	root.rotation.y = D.yaw_to(n)     # local +z out of the wall
+	var style := _style(room)
+	var m := D.mat("steel") if style == "lab" else (D.mat("stone") if style == "crypt" else D.mat("wood"))
+	D.box(root, Vector3(0.56, 0.035, 0.26), Vector3(0, SHELF_TOP - 0.0175, 0.13), m)
+	for sx: float in [-1.0, 1.0]:
+		D.box(root, Vector3(0.025, 0.16, 0.02), Vector3(sx * 0.2, -0.1, 0.012), D.mat("iron"))
+		D.box(root, Vector3(0.025, 0.02, 0.2), Vector3(sx * 0.2, -0.012, 0.11), D.mat("iron"))
+		D.box(root, Vector3(0.025, 0.02, 0.2), Vector3(sx * 0.2, -0.09, 0.07), D.mat("iron"), Vector3(-0.75, 0, 0))
+	var body := StaticBody3D.new()
+	root.add_child(body)
+	body.position = Vector3(0, SHELF_TOP - 0.0175, 0.13)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.56, 0.035, 0.26)
+	cs.shape = shape
+	body.add_child(cs)
+	(_clutter.get(room, []) as Array).append(AABB(c.wall - Vector3(0.35, 0.2, 0.35), Vector3(0.7, 0.45, 0.7)))
+	return root
+
+
+func _solid_box(root: Node3D, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	root.add_child(body)
+	body.position = Vector3(0, size.y / 2, 0)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	body.add_child(cs)
 
 
 ## Floor spots in a room away from doors and from other things you can use, nearest the
-## walls first (papers tend to end up against a wall).
+## walls first. Only for a file nothing in the room will take.
 func _free_spots(room: String) -> Array:
 	var b: AABB = main._bounds[room]
-	var others := []
-	for it in main.interactables:
-		others.append(it.pos.call())
 	var out := []
-	for p in main._floor_points(room):
-		var ok := true
-		for d in main.doors:
-			if Vector2(p.x - d.pos.x, p.z - d.pos.z).length() < DOOR_CLEAR:
-				ok = false
-				break
-		if ok:
-			for o in others:
-				if Vector2(p.x - o.x, p.z - o.z).length() < THING_CLEAR:
-					ok = false
-					break
-		if ok:
+	for p in _floor_of(room):
+		if _clear_of_things(p):
 			out.append(p)
 	var wall := func(p: Vector3) -> float:
 		return minf(minf(p.x - b.position.x, b.end.x - p.x), minf(p.z - b.position.z, b.end.z - p.z))
 	out.sort_custom(func(a: Vector3, c: Vector3) -> bool: return wall.call(a) < wall.call(c))
-	# Keep the outer half: near the walls, but still drawn from a few spots each night
 	return out.slice(0, maxi(1, (out.size() + 1) / 2))
 
 
-## Puts a file where it can be picked up and read.
-func place(id: String, pos: Vector3, yaw := 0.0) -> void:
+## Puts a file where it can be picked up and read. `looks`: sheet, book or none (the thing it's
+## on says it, like a headstone). `holder` is something built to hold it, kept after it's taken.
+func place(id: String, pos: Vector3, yaw := 0.0, looks := "sheet", prompt := "Read", holder: Node3D = null, tilt := Vector3.ZERO) -> void:
 	if placed.has(id):
 		return
 	var node := Node3D.new()
@@ -677,17 +1410,31 @@ func place(id: String, pos: Vector3, yaw := 0.0) -> void:
 	main.add_child(node)
 	node.global_position = pos
 	node.rotation.y = yaw
-	look(node)
-	var glint := OmniLight3D.new()
-	glint.light_color = Color(1.0, 0.92, 0.7)
-	glint.light_energy = 0.35
-	glint.omni_range = 0.8
-	glint.position.y = 0.15
-	node.add_child(glint)
+	var paper := Node3D.new()
+	node.add_child(paper)
+	paper.rotation = tilt
+	match looks:
+		"book":
+			_book_look(paper)
+		"sheet":
+			look(paper)
+	_finish(id, node, pos, 1.4, prompt, looks != "none")
+	if holder != null:
+		placed[id]["body"] = holder
+
+
+func _finish(id: String, node: Node3D, pos: Vector3, range_: float, prompt: String, glints: bool) -> void:
+	if glints:
+		var glint := OmniLight3D.new()
+		glint.light_color = Color(1.0, 0.92, 0.7)
+		glint.light_energy = 0.35
+		glint.omni_range = 0.8
+		glint.position.y = 0.15
+		node.add_child(glint)
 	var entry: Dictionary = main._add_interactable(
 		func() -> Vector3: return pos,
-		1.4,
-		func() -> String: return "Read",
+		range_,
+		func() -> String: return prompt,
 		Callable())
 	entry.map = "item"
 	entry.action = func() -> void: take(id)
@@ -699,6 +1446,13 @@ static func look(n: Node3D) -> void:
 	var g := 0.45
 	D.box(n, Vector3(0.21, 0.006, 0.28), Vector3(0, 0.003, 0), D.mat("note", Vector2(0.21, 0.28), Color(0.95, 0.93, 0.86), g))
 	D.box(n, Vector3(0.21, 0.006, 0.28), Vector3(0.025, 0.009, -0.02), D.mat("note", Vector2(0.21, 0.28), Color(0.88, 0.86, 0.78), g), Vector3(0, -0.3, 0))
+
+
+## A bound book, shut, with a slip of paper marking a page.
+static func _book_look(n: Node3D) -> void:
+	D.box(n, Vector3(0.2, 0.045, 0.27), Vector3(0, 0.0225, 0), D.mat("leather", Vector2(0.2, 0.27), Color.WHITE, 0.3))
+	D.box(n, Vector3(0.185, 0.035, 0.255), Vector3(0.01, 0.0225, 0), D.mat("paper", Vector2(0.185, 0.255), Color.WHITE, 0.35))
+	D.box(n, Vector3(0.04, 0.004, 0.06), Vector3(0.02, 0.047, -0.15), D.mat("note", Vector2(0.04, 0.06), Color.WHITE, 0.45))
 
 
 ## Picks a file up and reads it. It goes in the folder.

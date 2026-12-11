@@ -56,7 +56,8 @@ func reachable(main: Node, entry: Dictionary) -> bool:
 		while z <= r:
 			if Vector2(x, z).length() <= r - 0.02:
 				var at := Vector3(p.x + x, p.y, p.z + z)
-				var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, 2.5, 0), at + Vector3(0, -1.0, 0))
+				# from just above it (a high one is under a ceiling), down to where you'd stand
+				var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.3, 0), at + Vector3(0, -2.0, 0))
 				ray.exclude = [main.player.get_rid()]
 				var hit := space.intersect_ray(ray)
 				if not hit.is_empty() and hit.position.y < p.y + 0.15:
@@ -119,6 +120,7 @@ func _initialize() -> void:
 	var crowded := []
 	var unreachable := []
 	var rooms_with_files := {}
+	var on_floor := []
 	for seed in [11, 202, 3003, 40004, 500005, 6060606]:
 		var main := await night(seed)
 		var lore = main.lore
@@ -141,28 +143,45 @@ func _initialize() -> void:
 				crowded.append("%s outside %s" % [id, f.room])
 			for d in main.doors:
 				if Vector2(p.x - d.pos.x, p.z - d.pos.z).length() < LORE.DOOR_CLEAR - 0.01:
-					crowded.append("%s in a doorway" % id)
+					crowded.append("%s in a doorway on night %d (%.2f)" % [id, seed, Vector2(p.x - d.pos.x, p.z - d.pos.z).length()])
 			for it in main.interactables:
 				if it == e:
 					continue
 				var o: Vector3 = it.pos.call()
 				var gap := Vector2(p.x - o.x, p.z - o.z).length()
-				if gap < (LORE.FILE_CLEAR if mine.has(it) else LORE.THING_CLEAR) - 0.01:
+				if gap < (LORE.FILE_CLEAR if mine.has(it) else LORE.THING_CLEAR) * LORE.TIGHT - 0.01:
 					crowded.append("%s too close to %s (%.2f)" % [id, str(it.prompt.call()), gap])
 					break
 			if not reachable(main, e):
 				unreachable.append("%s on night %d" % [id, seed])
+			# on a table, a shelf, a bed, a wall, or in a drawer: not lying on the floor
+			var held: bool = ["drawer", "trunk", "stone"].has(str(e.get("mount", "")))
+			if not held and p.y - lore._floor_y(f.room, p) < 0.3:
+				on_floor.append("%s in %s on night %d" % [id, f.room, seed])
+		# the evidence pages too
+		for it in main.interactables:
+			if not it.has("lead"):
+				continue
+			var p: Vector3 = it.pos.call()
+			for n in main._bounds:
+				if (main._bounds[n] as AABB).has_point(p + Vector3(0, 0.1, 0)) and p.y - lore._floor_y(n, p) < 0.3:
+					on_floor.append("evidence in %s on night %d" % [n, seed])
+					break
+			if not reachable(main, it):
+				unreachable.append("evidence on night %d" % seed)
 		await gone(main)
 	check(unplaced.is_empty(), "every file for a room that's built is placed, every night %s" % str(unplaced.keys()))
 	check(crowded.is_empty(), "files lie in their rooms, out of doorways and apart from other things %s" % str(crowded))
 	check(unreachable.is_empty(), "every file can be reached and read %s" % str(unreachable))
+	check(on_floor.is_empty(), "nothing to read lies on the floor %s" % str(on_floor))
 
 	# 3. Reading a file in the world takes it into the folder
 	var main := await night(777)
 	var lore = main.lore
 	var id: String = lore.placed.keys()[0]
 	var entry: Dictionary = lore.placed[id].entry
-	check(entry.prompt.call() == "Read", "a file says Read")
+	var says: String = entry.prompt.call()
+	check(says == "Read" or says.begins_with("Open the"), "a file says Read, or Open the drawer (%s)" % says)
 	entry.action.call()
 	var shown: int = await finish_reading(main)
 	check(shown == lore.world_pages(id).size(), "it shows every page (%d of %d)" % [shown, lore.world_pages(id).size()])

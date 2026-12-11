@@ -325,6 +325,7 @@ func _start(mode: String) -> void:
 	eggs.build()
 	if last:
 		eggs.build_last_edition()
+	lore.survey()   # where the dressing stands, for the files' places, before it's merged
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
 		if c is Node3D and c.has_meta("half"):
@@ -898,18 +899,23 @@ func _pickup(id: String, pos: Vector3) -> void:
 	glint.omni_range = 0.8
 	glint.position.y = 0.15
 	node.add_child(glint)
+	var blob: Node3D = null
 	if pos.y > 0.2:
 		pass  # on furniture: the furniture's own shape is enough
 	else:
-		_blob(node, 0.3).position.y = -0.03
+		blob = _blob(node, 0.3)
+		blob.position.y = -0.03
 	_flicker_lights.append({"light": glint, "base": 0.4, "t": randf() * 10.0})
 
+	var at := [pos]   # where it is: evidence on a floor spot is moved onto furniture later (lore.gd)
 	var entry := _add_interactable(
-		func() -> Vector3: return pos,
+		func() -> Vector3: return at[0],
 		1.5,
 		func() -> String: return "Read" if is_lead else "Pick up",
 		Callable())
 	entry.map = "item"
+	if is_lead:
+		entry.lead = {"at": at, "node": node, "blob": blob}
 	entry.action = func() -> void: _take(id, node, entry)
 
 
