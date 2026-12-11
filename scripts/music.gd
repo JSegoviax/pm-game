@@ -221,6 +221,14 @@ func _read_night() -> Dictionary:
 					s.threat = maxf(s.threat, 0.5 + 0.3 * near)
 				else:
 					s.threat = maxf(s.threat, 0.3 + 0.4 * near)
+	# The hunters, when the game has them: GameState.chase is 0 calm, about 0.35 when the keeper's
+	# keys are coming, 0.6 when a Tireless hunts you, 1 when the keeper is in the room after you.
+	var hunt: float = float(_gs.get("chase")) if _gs.get("chase") != null else 0.0
+	if hunt >= 0.5:
+		s.hunted = maxf(s.hunted, hunt)
+		any_hostile = true
+	elif hunt > 0.0:
+		s.threat = maxf(s.threat, minf(0.9, hunt * 2.0))
 	s.safe = room in SAFE and not any_hostile
 	s.combat = maxf(s.combat, clampf(_combat / 6.0, 0.0, 1.0))
 	s.chase = 1.0 if _chase > 0.0 and area_of(room) == "crypt" else 0.0

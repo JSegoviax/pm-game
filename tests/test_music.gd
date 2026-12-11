@@ -163,6 +163,17 @@ func _initialize() -> void:
 		check(mu.state.hunted > 0.5 and mu.targets.drive > 0.4, "a resident coming for you brings in the drums (hunted %.2f, drums %.2f)" % [mu.state.hunted, mu.targets.drive])
 		check(mu.intensity > calm, "and the music gets more intense (%.2f from %.2f)" % [mu.intensity, calm])
 		r.global_position = main.player.global_position + Vector3(0, 0, 40.0)
+	# The hunters' chase signal, once the game has it
+	var gstate = root.get_node("GameState")
+	if gstate.get("chase") != null:
+		await frames(260)   # let the drums from the last check die away
+		gstate.chase = 0.35
+		await frames(5)
+		check(mu.state.threat >= 0.6 and mu.state.hunted < 0.5, "the keeper's keys coming: the music tightens (threat %.2f)" % mu.state.threat)
+		gstate.chase = 1.0
+		await frames(5)
+		check(mu.state.hunted >= 1.0 and mu.targets.drive > 0.9, "the keeper in the room after you: the drums")
+		gstate.chase = 0.0
 	main.player.health = 1
 	await frames(10)
 	check(mu.targets.sick == 1.0, "at one health, the sick layer comes in")
