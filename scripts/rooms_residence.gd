@@ -110,8 +110,8 @@ static func build_study(m: Node3D, room: Node3D, v: String, c: Dictionary) -> vo
 	m._table(room, desk, Vector3(1.6, 0.8, 0.8), "wood_dark")
 	m._chair(room, desk + Vector3(0, 0, -0.7), PI, "wood", v == "searched")
 	P.papers(room, desk + Vector3(0.4, 0.8, 0.0), 0.3)
-	m._solid(room, Vector3(2.0, 2.2, 0.5), Vector3(-1.6, 1.1, 2.6))
-	P.shelves(room, Vector3(-1.6, 1.1, 2.6), Vector3(2.0, 2.2, 0.5), Vector3(0, 0, -1), "books")
+	m._solid(room, Vector3(1.3, 2.2, 0.5), Vector3(-2.3, 1.1, 2.6))
+	P.shelves(room, Vector3(-2.3, 1.1, 2.6), Vector3(1.3, 2.2, 0.5), Vector3(0, 0, -1), "books")
 	P.armchair(room, Vector3(1.9, 0, 1.6), Vector3(-1, 0, -1))
 	if v == "searched":
 		for i in 4:
