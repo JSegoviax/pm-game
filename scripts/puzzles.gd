@@ -129,9 +129,10 @@ func _niche_spots() -> Array:
 
 
 func hymnal_text() -> String:
+	# Two columns, so the whole index fits on the screen with the menu under it
 	var lines := []
-	for n in 12:
-		lines.append("%2d  %s" % [n + 1, hymns.index[n + 1]])
+	for n in 6:
+		lines.append("%2d  %s        %2d  %s" % [n + 1, hymns.index[n + 1], n + 7, hymns.index[n + 7]])
 	return "\n".join(lines)
 
 
@@ -252,6 +253,7 @@ func _build_hymn_board() -> void:
 	for i in 3:
 		_board_labels.append(_label(board, "", Vector3(-0.06, 0.27 - i * 0.3, 0), -PI / 2, 44))
 	_label(board, "HYMNS", Vector3(-0.06, 0.47, 0), -PI / 2, 22, Color(0.8, 0.7, 0.45))
+	main._light(room, Vector3(4.2, 2.6, -6.4), Color(1.0, 0.75, 0.45), 0.7, 3.0)
 	_show_board()
 	# The hymnals, on a shelf under the board
 	var shelf := Vector3(4.8, 0.85, -6.4)
@@ -373,12 +375,11 @@ func _use_donor_wall() -> void:
 	main._busy = true
 	get_tree().paused = true
 	var pressed := []
-	var intro := "The Diamond Circle, in brass. A small plate under the top row: THOSE NEAREST HIM GAVE MOST. HIS RIGHT HAND, HIS LEFT, AND THE NEXT."
+	var intro := "THOSE NEAREST HIM GAVE MOST: HIS RIGHT HAND, HIS LEFT, THE NEXT."
 	while pressed.size() < 3:
 		var opts: Array = donor.wall.map(func(n) -> String: return n + ("  (pressed)" if pressed.has(n) else ""))
 		opts.append("Step back")
-		var sub := intro if pressed.is_empty() else "Pressed in: " + ", ".join(pressed) + "."
-		var i: int = await main.hud.choose("The donor wall", opts, true, sub)
+		var i: int = await main.hud.choose("The donor wall", opts, true, intro)
 		if i < 0 or i >= 5:
 			break
 		var n: String = donor.wall[i]
@@ -456,7 +457,6 @@ func _use_coolant() -> void:
 		var out := ["Gauge:  %d°C" % temperature()]
 		for i in 3:
 			out.append("Valve %s:  %d %s" % [["A (blue)", "B (green)", "C (red)"][i], valve(i), "turn" if valve(i) == 1 else "turns"])
-		out.append("Leave the panel")
 		return out
 	var turn := func(row: int, dir: int) -> void:
 		if row >= 1 and row <= 3:

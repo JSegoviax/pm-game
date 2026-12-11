@@ -403,6 +403,8 @@ func find_secret(id: String) -> void:
 			# The new thing takes the old one's slot
 			GameState.inventory.erase(given)
 			GameState.inventory.insert(mini(slot, GameState.inventory.size()), given)
+		# What you held is gone (or is something else now): back to the list, with what you found
+		_set_mode("grid")
 	_refresh(text)
 
 
