@@ -90,6 +90,10 @@ var _released := false
 var hunt := -1                       # the stretch he's hunting in now (HUNTS), or -1
 var _last_hunt := -1                 # the latest stretch that has opened tonight
 var _printed_start := false
+## The endgame's modes (scripts/endgame.gd). In a Long Night he waits until Compline (`held`);
+## in Unbroken he staggers when hurt but never goes down on one knee.
+var held := false
+var never_kneels := false
 
 const SAFE := ["Records Room", "Staff Lounge"]
 const SANCTUM := "Ashgrove's Sanctum"
@@ -199,7 +203,19 @@ func stagger(from: Vector3, seconds := STUN_TIME) -> void:
 	_knock = away.normalized() * 1.2 if away.length() > 0.01 else Vector3.ZERO
 
 
+func damage(amount: int, from: Vector3) -> bool:
+	var down := super(amount, from)
+	return down and not never_kneels
+
+
 func _go_down() -> void:
+	if never_kneels:
+		hp = max_hp()
+		state = State.STUNNED
+		_timer = STUN_TIME * 0.5
+		spoke.emit("He staggers, finds his feet, and keeps coming.", 2.5)
+		GameState.log_event("keeper_staggered", {"room": room})
+		return
 	state = State.DOWN
 	_timer = down_time / fury
 	_warned = false
@@ -503,7 +519,7 @@ func _stretches(delta: float) -> void:
 		GameState.flags["keeper_left_sanctum"] = true
 	if GameState.world("story_printed") and not _printed_start:
 		GameState.flags["keeper_printed_tonight"] = true
-	if not GameState.world("been_below") and not _released:
+	if held or (not GameState.world("been_below") and not _released):
 		return
 	# The stretch he's in ends when you reach the next part of the compound
 	if hunt >= 0:

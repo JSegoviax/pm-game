@@ -397,6 +397,33 @@ func _build_all() -> void:
 			_noise(b, _rng.randf_range(0.0, 1.4), 0.03, 1500.0, 8000.0, 0.8, 6.0)
 		return _wav(b, 0.5))
 
+	# The endgame: the Penitent's clock and chain, and the choir that hums
+	_takes("tick", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.08)
+		_noise(b, 0.0, 0.02, 2500.0, 7000.0, 0.7, 9.0)
+		_tone(b, 0.0, 0.05, 1400.0 + i * 220.0, 1300.0, 0.4, 9.0)
+		return _wav(b, 0.6))
+	_takes("chime", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.2)
+		for p in [[1.0, 0.5], [2.4, 0.25], [3.9, 0.12]]:
+			_tone(b, 0.0, 1.15, 660.0 * p[0], 650.0 * p[0], p[1], 2.5, 0.002)
+		return _wav(b, 0.6))
+	_takes("scrape", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.6)
+		_noise(b, 0.0, 0.55, 200.0 + i * 60.0, 1800.0, 0.6, 1.5, 0.08)
+		_tone(b, 0.0, 0.5, 80.0, 70.0, 0.3, 2.0, 0.05)
+		return _wav(b, 0.6))
+	_takes("slam", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.7)
+		_tone(b, 0.0, 0.6, 55.0, 32.0, 1.0, 4.0, 0.002)
+		_noise(b, 0.0, 0.3, 60.0, 1200.0, 1.0, 5.0)
+		_tone(b, 0.0, 0.5, 420.0, 400.0, 0.3, 5.0)
+		return _wav(b, 0.9))
+	_takes("hum", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(2.0)
+		for f in [110.0, 138.6, 164.8]:
+			_tone(b, 0.0, 2.0, f, f * 1.005, 0.25, 0.8, 0.4)
+		return _wav(b, 0.5))
 
 # ---------------------------------------------------------------- the Tireless and the Keeper
 

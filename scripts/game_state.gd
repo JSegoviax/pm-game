@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.8.7"
+const VERSION := "0.9.1"
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
 const PLAYTEST := true
@@ -164,6 +164,25 @@ const ITEMS := {
 		"kind": "ammo",
 		"amount": 3,
 	},
+	"clock_hand": {
+		"name": "Clock Hand",
+		"desc": "The minute hand of the tower clock, iron, longer than your arm. It takes both hands. Swung at a clock face, it cracks it.",
+		"kind": "melee",
+		"damage": 4,
+		"uses": 8,
+		"reach": 2.4,
+	},
+	"ink_ribbon": {
+		"name": "Ink Ribbon",
+		"desc": "A typewriter ribbon on a tin spool. Good for one use of a typewriter.",
+		"kind": "ribbon",
+	},
+	"bellringer_note": {
+		"name": "Bell-ringer's Confession",
+		"desc": "A square of paper folded small and kept somewhere warm. There is careful handwriting on the inside.",
+		"kind": "book",
+		"secret": "\"I stopped the clock at eight minutes to midnight so the Hour would never come. Father said the Hour would come anyway, and that I must carry it until it did. I have carried it. It is heavier every time someone runs from me.\"",
+	},
 	"rounds_box": {
 		"name": "Box of Rounds",
 		"desc": "A full card box of revolver rounds, the lid stamped with the compound's sigil.",
@@ -306,6 +325,7 @@ var inventory: Array[String] = []
 var equipped := ""      # the weapon in hand, or ""
 var wear := {}          # uses left per melee weapon: {"pipe": 4}
 var ammo := 0           # revolver rounds carried
+var ribbons := 0        # ink ribbons carried (Hardcore: one per use of a typewriter)
 
 ## Debug switches (F4, debug builds only). Kept for the session, not saved; every run report
 ## records which were on, so a debug night is never mistaken for a real one.
@@ -332,6 +352,17 @@ var _kept_meta := {}
 var tutorial_seen := false
 
 var _streams := {}
+
+## Which way the night is played. "story" is the game. The rest are the endgame modes, open once
+## the true ending is found: "long_night" (survive until dawn), "unbroken" (one reporter for the
+## whole story) and "hardcore" (ink ribbons). See scripts/endgame.gd.
+var mode := "story"
+## Whose compound the night is in. "main" is the story's. Each endgame mode has its own, so a
+## Long Night or an Unbroken run never touches the reporters and evidence of the story.
+var profile := "main"
+const MODES := ["story", "long_night", "unbroken", "hardcore", "randomizer"]
+## Modes whose saves are put aside with Suspend and are gone once you pick them up again.
+const SUSPEND_MODES := ["long_night", "unbroken"]
 
 # ---------------------------------------------------------------- meta state
 
@@ -433,11 +464,16 @@ func _blank_meta() -> Dictionary:
 	}
 
 
+## Where the compound's memory lives for the current profile.
+func meta_path() -> String:
+	return META_PATH if profile == "main" else "user://meta_%s.json" % profile
+
+
 func load_meta() -> void:
 	meta = _blank_meta()
-	if not FileAccess.file_exists(META_PATH):
+	if not FileAccess.file_exists(meta_path()):
 		return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(meta_path()))
 	if typeof(data) == TYPE_DICTIONARY:
 		meta.merge(data, true)
 		meta.reporter = int(meta.reporter)
@@ -447,7 +483,7 @@ func load_meta() -> void:
 func save_meta() -> bool:
 	if last_edition != "":
 		return true   # a Last edition run leaves the real game as it was
-	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(meta_path(), FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(meta))
@@ -463,6 +499,85 @@ func reset_all() -> void:
 	meta = _blank_meta()
 	save_meta()
 	clear_save()
+
+
+# ---------------------------------------------------------------- endgame modes
+
+## Back to the story's compound (the title screen always starts here).
+func back_to_story() -> void:
+	if mode == "story" and profile == "main":
+		return
+	mode = "story"
+	profile = "main"
+	load_meta()
+
+
+## Starts an endgame mode in its own compound. Long Night is the awake compound with every door
+## the story opened; Unbroken starts from nothing; Hardcore carries on from its last reporter.
+func begin_mode(m: String) -> void:
+	var story_world: Dictionary = meta.get("world", {}).duplicate() if profile == "main" else {}
+	mode = m
+	profile = "main" if m == "story" else m
+	load_meta()
+	match m:
+		"long_night":
+			meta = _blank_meta()
+			meta.world = story_world
+			meta.world["story_printed"] = true
+			meta.tutorial_done = true
+		"unbroken":
+			meta = _blank_meta()
+			meta.tutorial_done = true
+		"hardcore", "randomizer":
+			if int(meta.get("reporter", 0)) <= 1:
+				meta.tutorial_done = true   # a compound of its own, but you've played the story
+	save_meta()
+
+
+## The story's own memory, read without leaving the current profile (records the modes keep).
+func story_meta() -> Dictionary:
+	if profile == "main":
+		return meta
+	var out := _blank_meta()
+	if FileAccess.file_exists(META_PATH):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+		if typeof(data) == TYPE_DICTIONARY:
+			out.merge(data, true)
+	return out
+
+
+## Writes a record into the story's memory, whichever profile is current.
+func story_record(key: String, value) -> void:
+	if profile == "main":
+		meta[key] = value
+		save_meta()
+		return
+	if last_edition != "":
+		return
+	var out := story_meta()
+	out[key] = value
+	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(out))
+
+
+## Erases an endgame mode's own compound.
+func erase_mode(m: String) -> void:
+	var path := "user://meta_%s.json" % m
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if save_mode() == m:
+		clear_save()
+
+
+## The mode of the paused night, or "" if there isn't one.
+func save_mode() -> String:
+	if not has_save():
+		return ""
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(data) != TYPE_DICTIONARY:
+		return ""
+	return str(data.get("mode", "story"))
 
 
 # ---------------------------------------------------------------- nights
@@ -494,6 +609,7 @@ func new_night() -> void:
 	equipped = ""
 	wear = {}
 	ammo = 0
+	ribbons = 0
 	flags = {}
 	health = MAX_HEALTH
 	spawn = {}
@@ -611,6 +727,9 @@ func add_item(id: String) -> bool:
 	# Rounds go in the revolver's box, not a slot of their own.
 	if ITEMS.get(id, {}).get("kind", "") == "ammo":
 		ammo += int(ITEMS[id].amount)
+		return true
+	if ITEMS.get(id, {}).get("kind", "") == "ribbon":
+		ribbons += 1
 		return true
 	# A second revolver is only worth its rounds.
 	if ITEMS.get(id, {}).get("kind", "") == "gun" and inventory.has(id):
@@ -778,6 +897,9 @@ func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 		"equipped": equipped,
 		"wear": wear.duplicate(),
 		"ammo": ammo,
+		"ribbons": ribbons,
+		"mode": mode,
+		"profile": profile,
 		"flags": flags.duplicate(),
 		"night_seed": night_seed,
 		"leads": leads.duplicate(),
@@ -800,6 +922,13 @@ func load_game() -> bool:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if typeof(data) != TYPE_DICTIONARY or not data.has("night_seed"):
 		return false  # saves from before v0.4 can't be resumed
+	var m := str(data.get("mode", "story"))
+	var prof := str(data.get("profile", "main"))
+	if m != mode or prof != profile:
+		mode = m if m in MODES else "story"
+		profile = prof
+		load_meta()
+	ribbons = int(data.get("ribbons", 0))
 	inventory.assign(data.get("inventory", []))
 	equipped = str(data.get("equipped", ""))
 	wear = data.get("wear", {})
@@ -816,4 +945,6 @@ func load_game() -> bool:
 	night_time = float(data.get("night_time", 0.0))
 	run_file = str(data.get("run_file", ""))
 	_streams = {}
+	if mode in SUSPEND_MODES:
+		clear_save()   # a suspended night is picked up once
 	return true

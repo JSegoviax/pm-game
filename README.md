@@ -142,6 +142,25 @@ To see them without playing, render pictures of the whole cast (needs a screen):
 godot --path . -s tests/render_characters.gd -- ~/Desktop/pm-cast
 ```
 
+## The endgame (v0.9.0)
+
+Once the true ending is found (the story runs), the awake nights get new Kept, and the title screen gets an **Endgame** menu. Saving in the story is still typewriter-only.
+
+New Kept on the awake nights (scripts/penitent.gd, mimic.gd, choir_pack.gd, shepherd.gd; placed by scripts/endgame.gd from its own random stream, so the story's placements never shift):
+
+- **The Penitent:** the old bell-ringer, the tower clock's iron face bolted over his chest and head, the pendulum chained to his ankles. The first awake night he kneels in the Choir Nave with his back to you; after that he's in the Choir Nave, Trial Ward or Cold Storage on about 60% of nights. Blows on the clock face do nothing: hit his back (+1 damage). Stand in front and a chime rings, then the slam takes two health and leaves him stuck for 1.5 s. Linger behind him and he sweeps. Each wound that doesn't drop him makes him faster; at three marks he only sweeps. He doesn't reel from shoves. About three axe blows or three rounds to the back put him down. Burn him or axe him on the floor and he leaves the **Clock Hand** (4 damage, 8 uses, 2.4 m reach, cracks his face so front hits land) and his confession. Once one is put down, the Clock Hand waits where he knelt on later awake nights. His dragging chain covers your walking steps from the blind Kept in the same room.
+- **Mimics:** bodies laid out in two of the Chapel, Trial Ward and Welcome Hall. One in each room is a Kept playing dead: close by you hear it take a breath and hold it. Walk past and it gets up behind you; stand over it and it gets up in your face. Stomp a body you don't trust, or burn it, but some really are only bodies, and oil spent on those is gone.
+- **The loose choir:** the choir hunts as a pack now, quicker for every packmate near it. Two more join it in the Nave, and from the second awake night three hunt the Lab Corridor. When the pack is close, the humming stops: a second later they all charge.
+- **The Shepherd:** a trial nurse with a lantern of green tonic, in the Trial Ward on some nights without the Penitent. The Kept in her light are quicker and get up sooner. She keeps her distance and shoves when cornered. Put her down and her flock reels, lost.
+
+Endgame modes, each in a compound of its own (user://meta_<mode>.json), so the story's reporters and evidence are never touched. Their records (dawn seen, longest Long Night, Unbroken and Hardcore done) are kept in the story's memory and shown in the menu.
+
+- **Long Night:** the awake compound with every door the story opened, and nothing to send. The Tireless are out from Vespers, and the bell rings the hours, each worse: Compline sends the Keeper and lays out Mimics, Matins brings the Penitent, Lauds brings a pack to the lab. Dawn comes 16 minutes in. Dying returns to the title.
+- **Unbroken:** one reporter, from nothing to the true ending. The Keeper only staggers when hurt and never kneels. If they die (or write Father's story), the run is erased.
+- **Hardcore:** the story again with tougher Kept (8 health, back up in 28 s) who still talk first. Each use of a typewriter, sending or pausing, takes an ink ribbon. Two or three lie in each safe room every night; ribbons stack and don't take a slot.
+- **Randomizer:** the story again, in a compound of its own that carries on from reporter to reporter, with the keys, weapons and evidence placed anywhere. The Records key, the keycard and the crypt key go down in a random order, each on a spot you can reach with the doors already open, so every key can be reached before its door. The hymn board still gives the Infirmary Key, and the pipe is still somewhere in the open part of the house. The random rooms between the story rooms change every night as usual; the story rooms' doors stay where they are.
+- **Suspend:** in Long Night and Unbroken, the pause menu can suspend the night. Continuing picks it up once, then the save is gone. Hardcore keeps the story's rule: only a typewriter saves.
+
 ## Build-up: the compound starts calm
 
 Every night starts **Calm**: residents talk to you, watch you and let you pass. They only attack if you attack them (or fire near them). Story beats raise the alert for the rest of the night:
@@ -169,7 +188,7 @@ Two Kept who don't behave like the rest.
 - **Losing him** inside a stretch: he won't enter the Records Room or the Staff Lounge (he waits outside about 25 seconds, then leaves), the lift won't take his weight, he won't follow you into the Sanctum, and if you keep ahead of him for over a minute he gives up for a while. Each time he catches up, he follows sooner and walks a little faster.
 - Both get tougher and quicker after the story runs (hard mode). `GameState.chase` (0 to 1) says how hard you're being hunted, for the music.
 
-## Easter eggs (v0.8.7, spoilers)
+## Easter eggs (v0.9.1, spoilers)
 
 Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Night, Super Metroid, Dead Cells, Blasphemous, P.T., and the day job behind the title. Each one alludes to a moment or a mechanic in P.M.'s own words and looks; nothing copies another game's names, lines, art or music. They live in `scripts/easter_eggs.gd`, with their documents in its `DOCUMENTS` table. The paper ones (the Door Book, the notebook, the sticky note) go in the Files folder once read, as `egg_<id>`. The full plan, with sources, is the Claude Doc "P.M. Easter egg plan".
 
@@ -233,7 +252,8 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [ ] Night Director (Adaptive / Classic setting)
 - [x] **Puzzles (v0.8.3):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
 - [x] **Lore (v0.8.4):** 66 readable files across the compound, kept in a Files folder on the item screen
-- [x] **Easter eggs (v0.8.7):** 21 nods to the games behind P.M. (see Easter eggs above)
+- [x] **Easter eggs (v0.9.1):** 21 nods to the games behind P.M. (see Easter eggs above)
+- [x] **The endgame (v0.9.0):** the Penitent, Mimics, the loose choir and the Shepherd; Long Night, Unbroken, Hardcore and the Randomizer
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
@@ -251,6 +271,7 @@ godot --headless --path . -s tests/test_door_cameras.gd
 godot --headless --path . -s tests/test_lab_and_crypt.gd
 godot --headless --path . -s tests/test_characters.gd
 godot --headless --path . -s tests/test_puzzles.gd
+godot --headless --path . -s tests/test_endgame.gd
 godot --headless --path . -s tests/test_enemies.gd
 godot --headless --path . -s tests/test_lore.gd
 godot --headless --path . -s tests/test_easter_eggs.gd
