@@ -221,6 +221,9 @@ var entries := {}
 
 func _add(key: String, pos: Vector3, range_: float, prompt: Callable, action: Callable) -> void:
 	entries[key] = main._add_interactable(func() -> Vector3: return pos, range_, prompt, action)
+	# The map marks a room with a puzzle still to work out (each of these goes quiet once solved)
+	if key in ["reliquary", "donor_wall", "coolant_panel", "tomb"]:
+		entries[key]["map"] = "puzzle"
 
 
 func _read(title: String, body: String) -> void:

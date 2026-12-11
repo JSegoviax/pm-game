@@ -100,6 +100,28 @@ Every door has a lamp above it. A red lamp means the door is locked.
 
 **Dialogue waits for you.** Each line stays up, with the game paused, until you press the action button.
 
+## Puzzles and the item screen (v0.8.1)
+
+Five puzzles in the old survival horror way: the clue is in a document or on a wall nearby, the
+answer changes every night (it comes from the night's seed), and once one is solved it stays
+solved for every later reporter. Nothing attacks you for a wrong answer, except where the
+puzzle says it will.
+
+- **Chapel, the hymn board.** The Order of Service by the chapel doors in the Welcome Hall names tonight's three hymns. The hymnal on the shelf under the board numbers them, in a new order each night. Set the board and the reliquary on the altar opens on the **Infirmary Key** (it's no longer left lying around).
+- **Welcome Hall, the donor wall.** The guest book on the check-in lectern seats the Founder's Sunday table by gift. Press the plaques of the three biggest givers, biggest first, and a drawer under them gives the **Seal of the Word**.
+- **Cold Storage, the coolant panel.** Drawer 12's tag gives the temperature it has to be held at; the panel says what each of three valves does. Get it right and the drawer gives the **Seal of the Blood**.
+- **Ossuary, the founders' niches.** The tomb's riddle names one of eight founders by their work and when they were kept; the nameplates say both. Turn that skull and the tomb opens on the **Seal of the Bone**. A wrong skull falls, and the blind Kept hear where.
+- **Choir Nave, the Sanctum door.** Its three hollows take the three seals. Ashgrove's Sanctum stays shut until all three are set.
+- A reward you found but didn't use comes back to where you found it on a later night. The map marks rooms with a puzzle still to work out.
+
+**The item screen.** Press interact on an item for its menu: use it (or ready it) or examine it. Examining shows the item as a model you can turn with the stick or WASD. Some items keep a secret on their other side: their description always hints at it ("there's pencil on the other side of the tag"). Turn it over and look closer. One secret is a hollowed-out hymnal in the dormitory with rounds inside; the others are notes that help with the puzzles or tell the story.
+
+Pictures of every puzzle and the item screen (needs a screen):
+
+```
+godot --path . --rendering-driver opengl3 -s tests/render_puzzles.gd -- ~/Desktop/pm-puzzles
+```
+
 ## The people (v0.6.2)
 
 Everyone is built in code from chunky, flat-shaded blocks, like a PS1 model: a head with a face, a body, arms and legs that swing when they walk. Each person is five meshes with one shared material, about the same cost as the old capsules.
@@ -169,7 +191,8 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The lab and the crypt (v0.6):** eight rooms below the gate with layouts drawn each night, the Observer, Father Ashgrove and three endings
 - [x] **The people (v0.6.2):** recognizable character models, and every reporter dressed differently
 - [ ] Night Director (Adaptive / Classic setting)
-- [ ] 4. Slice complete: all rooms, the puzzle, residents to talk to, the ending, sound
+- [x] **Puzzles (v0.8.1):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
+- [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
 ## Tests
@@ -185,8 +208,9 @@ godot --headless --path . -s tests/test_room_coverage.gd
 godot --headless --path . -s tests/test_door_cameras.gd
 godot --headless --path . -s tests/test_lab_and_crypt.gd
 godot --headless --path . -s tests/test_characters.gd
+godot --headless --path . -s tests/test_puzzles.gd
 ```
 
-`test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.
+`test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_puzzles` builds nights until every layout of the puzzle rooms has come up, checks that each night's clues add up to exactly one answer and that every puzzle can be stood at and used, solves each one with the menu buttons alone, and turns items over on the item screen to find their secrets. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.
 
 A night paused in v0.5 may come back with different rooms below the gate.
