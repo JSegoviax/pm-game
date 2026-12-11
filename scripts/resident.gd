@@ -73,6 +73,9 @@ var state := State.IDLE
 var hp := MAX_HP
 var finished_by := ""   # "burned" or "axe" once the body is finished
 var down_time := DOWN_TIME
+## How much faster and meaner than usual. 1.0 is a normal night; after the story runs, the Kept
+## are awake and it goes up (see main.gd, "the Kept are awake").
+var fury := 1.0
 var _warned := false
 var provoked := false     # attacked or shot at: hostile whatever the alert
 var _talked := false      # said his piece; won't start talking on his own again
@@ -253,7 +256,7 @@ func stagger(from: Vector3, seconds := STUN_TIME) -> void:
 	if not is_hostile():
 		return
 	state = State.STUNNED
-	_timer = seconds
+	_timer = seconds / fury
 	var away := global_position - from
 	away.y = 0.0
 	_knock = away.normalized() * 4.0 if away.length() > 0.01 else Vector3.ZERO
@@ -282,14 +285,14 @@ func _physics_process(delta: float) -> void:
 			pass
 		State.ASLEEP:
 			var running: bool = target.get("running") == true
-			if target_here and dist < (WAKE_RUN if running else WAKE_WALK):
+			if target_here and dist < (WAKE_RUN if running else WAKE_WALK) * fury:
 				state = State.STIRRING
 				_timer = STIR_TIME
 				spoke.emit(stir_line, 2.0)
 		State.STIRRING:
 			_body.rotation.z = sin(_timer * 18.0) * 0.08  # turning over
 			var running: bool = target.get("running") == true
-			var too_close := target_here and dist < (WAKE_RUN if running else WAKE_WALK) + 0.4
+			var too_close := target_here and dist < (WAKE_RUN if running else WAKE_WALK) * fury + 0.4
 			if not too_close:
 				state = State.ASLEEP  # you backed off; he settles
 				_body.rotation.z = 0.0
@@ -315,7 +318,7 @@ func _physics_process(delta: float) -> void:
 				_body.position = Vector3.ZERO
 				collision_layer = 1
 				var was_down := hp <= 0
-				hp = RISE_HP if was_down else hp
+				hp = (RISE_HP + int(round((fury - 1.0) * 5.0))) if was_down else hp
 				rose.emit()
 				if was_down or wants_you():
 					_turn()
@@ -338,13 +341,13 @@ func _physics_process(delta: float) -> void:
 		State.STALKING:
 			if target_here:
 				_face(to_target, delta)
-				var step := to_target.normalized() * STALK_SPEED
+				var step := to_target.normalized() * STALK_SPEED * fury
 				velocity.x = step.x
 				velocity.z = step.z
 				_bob += delta * 5.0
 				if dist < LUNGE_TRIGGER:
 					state = State.WINDUP
-					_timer = WINDUP_TIME
+					_timer = WINDUP_TIME / fury
 		State.WINDUP:
 			_face(to_target, delta * 2.0)
 			_body.position.y = -0.08  # crouch before it springs
@@ -354,7 +357,7 @@ func _physics_process(delta: float) -> void:
 				_hit_this_lunge = false
 				_body.position.y = 0.0
 		State.LUNGE:
-			var fwd := -global_transform.basis.z * LUNGE_SPEED
+			var fwd := -global_transform.basis.z * LUNGE_SPEED * (1.0 + (fury - 1.0) * 0.5)
 			velocity.x = fwd.x
 			velocity.z = fwd.z
 			if not _hit_this_lunge and dist < HIT_RANGE:
@@ -362,7 +365,7 @@ func _physics_process(delta: float) -> void:
 				hit_player.emit()
 			if _timer <= 0.0:
 				state = State.RECOVER
-				_timer = RECOVER_TIME
+				_timer = RECOVER_TIME / fury
 		State.RECOVER:
 			if _timer <= 0.0:
 				state = State.STALKING
@@ -370,7 +373,7 @@ func _physics_process(delta: float) -> void:
 			_knock = _knock.move_toward(Vector3.ZERO, delta * 6.0)
 			velocity.x = _knock.x
 			velocity.z = _knock.z
-			_body.rotation.x = 0.35 * clampf(_timer / STUN_TIME, 0.0, 1.0)  # reeling back
+			_body.rotation.x = 0.35 * clampf(_timer * fury / STUN_TIME, 0.0, 1.0)  # reeling back
 			if _timer <= 0.0:
 				_body.rotation.x = 0.0
 				state = State.STALKING
