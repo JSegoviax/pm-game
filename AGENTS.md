@@ -16,6 +16,7 @@ P.M. (Postmortem) is a PS1-style survival horror game. It ships on Steam for Win
 - `scripts/game_state.gd` (autoload `GameState`): the night, the reporter, the inventory and the compound's memory.
 - Rooms: `scripts/rooms_*.gd` and `scripts/regions.gd` (random rooms between the story rooms, Dead Cells style).
 - Enemies: `resident.gd`, `listener.gd`, `tireless.gd`, `keeper.gd`, and the endgame Kept (`penitent.gd`, `mimic.gd`, `choir_pack.gd`, `shepherd.gd`).
+- Play log: `play_log.gd` (autoload `PlayLog`), one readable file per session in `~/PMLogs` (see `docs/play-log.md`). New things the player does should go through `GameState.log_event` so the log sees them.
 - UI: `hud.gd`, `inventory_ui.gd`, `menus.gd`, `map_screen.gd`. Story files: `lore.gd`. Steam: `steam_service.gd`, `achievements.gd`.
 
 ## Rules for the game

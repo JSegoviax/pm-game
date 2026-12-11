@@ -107,6 +107,17 @@ func _initialize() -> void:
 	await ticks(6)
 	await tap("cancel")
 	await ticks(10)
+	# Resume, Map, Controls, Settings, Play log
+	main.menus.pause()
+	await ticks(10)
+	for k in 4:
+		await tap("move_back")
+	await tap("interact")
+	await shot("06b_play_log")
+	await tap("cancel")
+	await ticks(6)
+	await tap("cancel")
+	await ticks(10)
 
 	main.open_map()
 	await shot("07_map", 20)

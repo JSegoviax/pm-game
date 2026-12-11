@@ -327,6 +327,7 @@ func _use_hymn_board() -> void:
 	if board_right():
 		solve_hymns()
 	elif not board().has(0):
+		GameState.log_event("puzzle_try", {"puzzle": "hymn board", "tried": board()})
 		main.hud.show_message("You slot the numbers in. Nothing happens. The speakers hiss.", 3.0)
 	main._busy = false
 
@@ -407,6 +408,7 @@ func _use_donor_wall() -> void:
 	if pressed == donor.rank.slice(0, 3):
 		solve_donor()
 	else:
+		GameState.log_event("puzzle_try", {"puzzle": "donor wall", "tried": pressed.duplicate()})
 		main.hud.show_message("The third plaque goes in, then all three click back out.", 3.0)
 
 
@@ -493,6 +495,7 @@ func _use_coolant() -> void:
 	if temperature() == int(cold.target):
 		solve_coolant()
 	else:
+		GameState.log_event("puzzle_try", {"puzzle": "coolant panel", "tried": "%d°C" % temperature()})
 		main.hud.show_message("The pipes knock. The needle settles at %d°C. Drawer 12's lamp stays red." % temperature(), 3.5)
 
 
@@ -559,6 +562,7 @@ func _use_niche(i: int) -> void:
 	if i == int(ossuary.answer):
 		solve_tomb()
 		return
+	GameState.log_event("puzzle_try", {"puzzle": "founders' niches", "tried": n.name})
 	GameState.log_event("noise", {"what": "a skull fell", "room": "Ossuary"})
 	Sfx.play("break", -2.0)
 	main.hud.show_message("The skull slips out of the niche and cracks on the floor. Something in the dark turns toward the sound.", 4.0)

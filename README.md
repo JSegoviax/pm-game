@@ -258,6 +258,10 @@ Press **F4** or the **backtick key (`)** while playing from Godot. On a Mac, F4 
 
 The stats overlay shows "DEBUG" while a switch is on, and every run report records it.
 
+## Play log (for playtests)
+
+Every time you open the game, P.M. writes a short, readable log of the session to `~/PMLogs` on the Steam Deck and Linux (`Documents/PMLogs` on Windows and Mac): the device and sound setup, every room and the time spent in it, items, files, puzzle tries, fights, deaths, typewriter use, frame rate and every error. Attach the newest file in Claude Duet so Claude can see how the session went. **R3** (F9) marks a moment and saves a screenshot. **Menu > Play log** shows the file's name, and **Settings > Play log** turns it off. How to send one from the Deck or the iPad: `docs/play-log.md`.
+
 ## Run reports (for troubleshooting)
 
 Every night is recorded to `~/PMRuns` on your computer, like a QA session attached to a bug ticket:
@@ -287,6 +291,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Sound on the Steam Deck (v0.9.6):** a silent start tries once more without Steam's runtime libraries, and every start logs which sound output it got
 - [x] **Puzzle close-ups and credits (v0.9.5):** the hymn board, the donor wall and the coolant panel drawn beside their menus and changing as you work them; credits roll over the compound at night; prompts in play drawn as key caps and Deck buttons (face, shoulder, Menu and View)
 - [x] **Polish pass (v0.9.3):** a pixel font for the whole game, the item screen rebuilt, menus in framed panels that fit and scroll on the Deck, a title screen, map text that fits (the ranked list of what's left is in the P.M. design folder, `polish-review.md`)
+- [x] **Play log:** a readable log of every session in `~/PMLogs` for Claude to read, with rooms, items, puzzles, fights, frame rate, sound and errors
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

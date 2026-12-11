@@ -21,6 +21,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 
 GameState="*res://scripts/game_state.gd"
+PlayLog="*res://scripts/play_log.gd"
 SteamService="*res://scripts/steam_service.gd"
 Achievements="*res://scripts/achievements.gd"
 Recorder="*res://scripts/recorder.gd"

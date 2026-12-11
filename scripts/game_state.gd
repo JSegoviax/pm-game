@@ -409,6 +409,8 @@ var meta := {}
 const SETTINGS_PATH := "user://settings.json"
 const SAVE_FOLDER := preload("res://scripts/save_folder.gd")
 const SOUND_CHECK := preload("res://scripts/sound_check.gd")
+## True in the silent first copy that started a second one and is quitting (play_log.gd skips it).
+var handed_over := false
 ## The compound's memory was just written (achievements.gd checks it for what it has earned).
 signal meta_saved
 var settings := {
@@ -422,7 +424,10 @@ var settings := {
 	"rumble": true,        # controller vibration when you're hit or fire
 	"show_stats": false,   # the FPS / frame time readout in the corner
 	"record_runs": false,  # write run reports to ~/PMRuns (always on in test builds)
+	"play_log": true,      # write a play log of each session to ~/PMLogs (scripts/play_log.gd)
 }
+## Settings were just written (the play log notes what changed).
+signal settings_saved
 
 
 func _ready() -> void:
@@ -444,6 +449,7 @@ func _ready() -> void:
 	if SOUND_CHECK.retry_if_silent():
 		# Started silent; a second copy with Steam's runtime libraries out of the way takes over.
 		# Everything above ran as usual, so this copy's last frame can't touch the saves.
+		handed_over = true
 		get_tree().quit()
 
 
@@ -495,6 +501,8 @@ func save_settings() -> void:
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(settings))
+		f.close()
+	settings_saved.emit()
 
 
 func _blank_meta() -> Dictionary:

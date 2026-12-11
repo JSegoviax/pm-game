@@ -9,12 +9,12 @@ const UI := preload("res://scripts/ui_skin.gd")
 const KEYS := {
 	"move": "W/S", "turn": "A/D", "run": "Shift", "interact": "E",
 	"inventory": "Tab", "cancel": "Esc", "debug": "F3", "debug_menu": "F4 or `", "aim": "Q / Right-click",
-	"fire": "E / Left-click", "pause": "Esc", "map": "M", "adjust": "A/D",
+	"fire": "E / Left-click", "pause": "Esc", "map": "M", "adjust": "A/D", "flag": "F9",
 }
 const PAD := {
 	"move": "D-pad up/down", "turn": "D-pad left/right", "run": "B", "interact": "A",
 	"inventory": "Y", "cancel": "B", "debug": "F3", "aim": "L2 / R1",
-	"fire": "R2 / A", "pause": "Menu", "map": "View", "adjust": "Left/Right",
+	"fire": "R2 / A", "pause": "Menu", "map": "View", "adjust": "Left/Right", "flag": "Pressing the right stick (R3)",
 }
 const TEXT := Color(0.92, 0.90, 0.86)
 const GOLD := Color(0.90, 0.76, 0.45)

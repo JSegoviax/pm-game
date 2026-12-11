@@ -8,7 +8,7 @@ var main: Node   # set by main.gd
 const ROWS := [
 	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"],
 	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
-	["show_stats", "Performance stats"], ["record_runs", "Save run reports"],
+	["show_stats", "Performance stats"], ["play_log", "Play log"], ["record_runs", "Save run reports"],
 ]
 
 
@@ -31,6 +31,8 @@ func pause() -> void:
 		if main.has_method("open_map"):
 			opts.append("Map")
 		opts.append_array(["Controls", "Settings"])
+		if PlayLog.enabled():
+			opts.append("Play log")
 		if GameState.debug_tools() and main.has_method("_debug_menu"):
 			opts.append("Debug")
 		if GameState.mode in GameState.SUSPEND_MODES:
@@ -45,6 +47,8 @@ func pause() -> void:
 				await controls()
 			"Settings":
 				await settings()
+			"Play log":
+				await play_log()
 			"Debug":
 				await main._debug_menu(true)
 			"Suspend the night":
@@ -106,6 +110,38 @@ func leave() -> void:
 	await main.hud.fade(1.0, 0.8).finished
 	GameState.pending = ""
 	get_tree().reload_current_scene()
+
+
+# ---------------------------------------------------------------- the play log
+
+## Menu > Play log: where this session's log is, and ways to hand it to Claude.
+func play_log() -> void:
+	var hud: CanvasLayer = main.hud
+	while true:
+		var opts := ["Mark this moment"]
+		if OS.has_feature("web"):
+			opts.append("Download the log")
+		elif DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+			opts.append("Copy the log")
+		opts.append("Back")
+		var where := "This session's log is saved as you play:\n%s" % PlayLog.pretty_path() if not OS.has_feature("web") \
+			else "This session's log is kept in the browser. Download it to send it to Claude."
+		var i: int = await hud.choose("Play log", opts, true,
+			where + "\n\nAttach it in Claude Duet so Claude can look at your session. " + hud.keys("{flag}") + " marks a moment while you play.")
+		var pick: String = opts[i] if i >= 0 else "Back"
+		match pick:
+			"Mark this moment":
+				PlayLog.mark("marked from the pause menu")
+				hud.show_message("Marked. Tell Claude what you saw.", 2.5)
+				return
+			"Download the log":
+				PlayLog.download()
+			"Copy the log":
+				DisplayServer.clipboard_set(PlayLog.text())
+				hud.show_message("The log is copied. Paste it into Claude Duet.", 2.5)
+				return
+			_:
+				return
 
 
 # ---------------------------------------------------------------- settings

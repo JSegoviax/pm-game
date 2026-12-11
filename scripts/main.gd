@@ -213,6 +213,7 @@ func _ready() -> void:
 
 func _title_screen() -> String:
 	Music.title()
+	PlayLog.title_screen()
 	GameState.back_to_story()
 	while true:
 		var opts := []
@@ -345,6 +346,7 @@ func _start(mode: String) -> void:
 		Recorder.resume(self)
 	else:
 		Recorder.begin(self)
+	PlayLog.night_began(self, loaded)
 	if not last:
 		_spawn_pickups()
 		puzzles.spawn_rewards()
