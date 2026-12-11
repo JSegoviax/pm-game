@@ -6,6 +6,8 @@ const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
+const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
+const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
 
 const WALL_H := 4.0
 const WALL_T := 0.3
@@ -214,6 +216,10 @@ func _start(mode: String) -> void:
 	_build_stairs()
 	_build_lab()
 	_build_crypt()
+	# Each room's looks become a few big meshes, so the game draws them in few calls
+	for c in get_children():
+		if c is Node3D and c.has_meta("half"):
+			D.merge(c)
 	await _plan_cameras()
 	player.health = GameState.health
 	if loaded:
@@ -312,9 +318,7 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide :=
 	body.position = pos
 	parent.add_child(body)
 	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mi.mesh = mesh
+	mi.mesh = D.cuboid(size)
 	mi.material_override = mat
 	body.add_child(mi)
 	if collide:
@@ -326,24 +330,42 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide :=
 	return body
 
 
-func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, floor_mat: Material, wall_mat: Material) -> Node3D:
+## Collision only, for a thing whose looks props.gd draws. Same body _box would make.
+func _solid(parent: Node3D, size: Vector3, pos: Vector3, yaw := 0.0) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.rotation.y = yaw
+	parent.add_child(body)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	body.add_child(cs)
+	return body
+
+
+## A room: floor, walls, ceiling and a baseboard. The keys name dressing.gd textures; a wall
+## texture covers 2 m across and the full 4 m height, a floor texture 2 m square.
+## `fixture` is what hangs over the room's ceiling lights: "pendant", "fluoro" or "none".
+func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, floor_key: String, wall_key: String, ceil_key := "ceil_plaster", fixture := "pendant") -> Node3D:
 	var room := Node3D.new()
 	room.name = name_
 	room.position = center
 	room.set_meta("half", Vector2(size_x / 2.0, size_z / 2.0))
+	room.set_meta("fixture", fixture)
 	add_child(room)
-	# Floors get tiles: the lines show how far away things are and which way is level.
-	var tiled := _tiles((floor_mat as StandardMaterial3D).albedo_color)
-	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, -0.1, 0), tiled)
+	var floor_mat := D.mat(floor_key, Vector2(2, 2))
+	var wall_mat := D.mat(wall_key, Vector2(2, WALL_H))
+	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, -0.1, 0), floor_mat)
 	# A dark baseboard marks where every wall meets the floor.
-	var base := _mat((wall_mat as StandardMaterial3D).albedo_color * 0.35)
+	var base := D.flat((wall_mat.get_meta("base_color") as Color) * 0.35)
 	var bx := size_x / 2.0 - 0.02
 	var bz := size_z / 2.0 - 0.02
 	_box(room, Vector3(size_x, 0.22, 0.05), Vector3(0, 0.11, -bz), base, false)
 	_box(room, Vector3(size_x, 0.22, 0.05), Vector3(0, 0.11, bz), base, false)
 	_box(room, Vector3(0.05, 0.22, size_z), Vector3(-bx, 0.11, 0), base, false)
 	_box(room, Vector3(0.05, 0.22, size_z), Vector3(bx, 0.11, 0), base, false)
-	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), wall_mat, false)
+	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false)
 	var hx := size_x / 2.0
 	var hz := size_z / 2.0
 	_box(room, Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, -hz - WALL_T / 2), wall_mat)
@@ -353,29 +375,6 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	return room
 
 
-## A floor material with tiles 1 m across: grout lines a little darker, a little variation per tile.
-func _tiles(color: Color) -> StandardMaterial3D:
-	var px := 16
-	var img := Image.create(px * 4, px * 4, false, Image.FORMAT_RGB8)
-	var r := RandomNumberGenerator.new()
-	r.seed = int(color.r * 1000 + color.g * 100 + color.b * 10)
-	for ty in 4:
-		for tx in 4:
-			var shade := 0.88 + r.randf() * 0.2
-			for y in px:
-				for x in px:
-					var c := color * shade
-					if x == 0 or y == 0:
-						c = color * 0.55
-					c = c * (0.95 + r.randf() * 0.1)
-					img.set_pixel(tx * px + x, ty * px + y, Color(c.r, c.g, c.b))
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(0.25, 0.25, 0.25)  # 4 tiles per texture -> 1 m tiles
-	m.roughness = 1.0
-	return m
 
 
 ## A soft dark disc on the floor. Under people and things, it shows where they touch the ground.
@@ -410,24 +409,16 @@ func _blob(parent: Node3D, radius: float) -> MeshInstance3D:
 	return mi
 
 
-## Furniture that reads as what it is.
-func _table(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
-	_box(parent, Vector3(size.x, 0.08, size.z), pos + Vector3(0, size.y - 0.04, 0), mat)
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
-			_box(parent, Vector3(0.08, size.y - 0.08, 0.08), pos + Vector3(sx * (size.x / 2 - 0.08), (size.y - 0.08) / 2, sz * (size.z / 2 - 0.08)), mat, false)
+## Furniture that reads as what it is. props.gd draws it; here is only where you can't walk.
+## kind: wood, wood_dark, wood_light, steel, cloth.
+func _table(parent: Node3D, pos: Vector3, size: Vector3, kind := "wood") -> void:
+	P.table(parent, pos, size, kind)
 	# Collide as one block so you can't walk under it
-	var body := StaticBody3D.new()
-	body.position = pos + Vector3(0, size.y / 2, 0)
-	parent.add_child(body)
-	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	cs.shape = shape
-	body.add_child(cs)
+	_solid(parent, size, pos + Vector3(0, size.y / 2, 0))
 
 
-func _chair(parent: Node3D, pos: Vector3, yaw: float, mat: Material, tipped := false) -> void:
+## A chair; kind: wood, steel, velvet. Its back is at +z before `yaw` turns it.
+func _chair(parent: Node3D, pos: Vector3, yaw: float, kind := "wood", tipped := false) -> void:
 	var c := Node3D.new()
 	c.position = pos
 	c.rotation.y = yaw
@@ -435,11 +426,7 @@ func _chair(parent: Node3D, pos: Vector3, yaw: float, mat: Material, tipped := f
 		c.rotation.z = 1.45
 		c.position.y += 0.25
 	parent.add_child(c)
-	_box(c, Vector3(0.45, 0.06, 0.45), Vector3(0, 0.45, 0), mat, false)
-	_box(c, Vector3(0.45, 0.5, 0.06), Vector3(0, 0.72, 0.2), mat, false)
-	for sx in [-0.18, 0.18]:
-		for sz in [-0.18, 0.18]:
-			_box(c, Vector3(0.05, 0.45, 0.05), Vector3(sx, 0.22, sz), mat, false)
+	P.chair(c, kind)
 	var body := StaticBody3D.new()
 	c.add_child(body)
 	var cs := CollisionShape3D.new()
@@ -450,26 +437,10 @@ func _chair(parent: Node3D, pos: Vector3, yaw: float, mat: Material, tipped := f
 	body.add_child(cs)
 
 
-## A bed (or bunk, with `bunk`): frame, legs, mattress and pillow. Long side along z.
-func _bed(parent: Node3D, pos: Vector3, frame: Material, sheet: Material, bunk := false) -> void:
-	var pillow := _mat(Color(0.85, 0.84, 0.80))
-	var levels := [0.45, 1.55] if bunk else [0.45]
-	for y in levels:
-		_box(parent, Vector3(0.95, 0.08, 2.0), pos + Vector3(0, y - 0.1, 0), frame, false)
-		_box(parent, Vector3(0.88, 0.14, 1.9), pos + Vector3(0, y + 0.01, 0), sheet, false)
-		_box(parent, Vector3(0.6, 0.1, 0.32), pos + Vector3(0, y + 0.12, -0.75), pillow, false)
-	var top: float = levels[-1] + 0.35
-	for sx in [-0.44, 0.44]:
-		for sz in [-0.96, 0.96]:
-			_box(parent, Vector3(0.06, top, 0.06), pos + Vector3(sx, top / 2, sz), frame, false)
-	var body := StaticBody3D.new()
-	body.position = pos + Vector3(0, 0.3, 0)
-	parent.add_child(body)
-	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(0.95, 0.6, 2.0)
-	cs.shape = shape
-	body.add_child(cs)
+## A bed (or bunk, with `bunk`). Long side along z. kind: iron, hospital, cot.
+func _bed(parent: Node3D, pos: Vector3, kind := "iron", bunk := false) -> void:
+	P.bed(parent, pos, kind, bunk)
+	_solid(parent, Vector3(0.95, 0.6, 2.0), pos + Vector3(0, 0.3, 0))
 
 
 func _light(room: Node3D, pos: Vector3, color: Color, energy: float, range_: float, flicker := false) -> void:
@@ -480,8 +451,23 @@ func _light(room: Node3D, pos: Vector3, color: Color, energy: float, range_: flo
 	l.omni_range = range_
 	l.shadow_enabled = true
 	room.add_child(l)
+	_fixture(room, pos)
 	if flicker:
 		_flicker_lights.append({"light": l, "base": energy, "t": randf() * 10.0})
+
+
+## Something for a ceiling light to come from. Kept at the ceiling, above every camera.
+func _fixture(room: Node3D, pos: Vector3) -> void:
+	if pos.y < 2.9:
+		return
+	var top := WALL_H if room.has_meta("fixture") else pos.y + 0.7
+	match str(room.get_meta("fixture", "pendant")):
+		"fluoro":
+			P.fluoro(room, Vector3(pos.x, top - 0.03, pos.z))
+		"pendant":
+			D.cyl(room, 0.01, 0.2, Vector3(pos.x, top - 0.1, pos.z), D.flat(Color(0.05, 0.05, 0.05)), 4)
+			D.cyl(room, 0.22, 0.14, Vector3(pos.x, top - 0.27, pos.z), D.mat("shade", Vector2(1.4, 0.14), Color.WHITE, 0.6), 6, 0.08)
+			D.cyl(room, 0.06, 0.06, Vector3(pos.x, top - 0.35, pos.z), D.flat(Color(1.0, 0.9, 0.7), 2.0), 6)
 
 
 func _camera(room: Node3D, pos: Vector3, look_at_point: Vector3, fov := 55.0) -> Camera3D:
@@ -521,43 +507,9 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 	door.rotation.y = PI / 2 if side_wall else 0.0
 	var local_in := door.global_transform.basis.inverse() * inward
 	var style: String = lock.get("style", "")
-	var colors := {
-		"": [Color(0.42, 0.24, 0.13), Color(0.62, 0.52, 0.38), Color(0.25, 0.14, 0.08)],
-		"steel": [Color(0.80, 0.82, 0.82), Color(0.52, 0.55, 0.56), Color(0.68, 0.71, 0.72)],
-		"lift": [Color(0.40, 0.42, 0.44), Color(0.22, 0.23, 0.24), Color(0.30, 0.31, 0.33)],
-		"gate": [Color(0.20, 0.20, 0.22), Color(0.30, 0.29, 0.27), Color(0.20, 0.20, 0.22)],
-		"crypt": [Color(0.20, 0.13, 0.08), Color(0.42, 0.40, 0.37), Color(0.12, 0.08, 0.05)],
-	}
-	var c: Array = colors.get(style, colors[""])
-	var wood := _mat(c[0])
-	var trim := _mat(c[1], style == "crypt")
-	var dark := _mat(c[2])
-	# Frame
-	_box(door, Vector3(0.14, 2.6, 0.2), Vector3(-0.72, 1.3, 0), trim, false)
-	_box(door, Vector3(0.14, 2.6, 0.2), Vector3(0.72, 1.3, 0), trim, false)
-	_box(door, Vector3(1.58, 0.16, 0.2), Vector3(0, 2.62, 0), trim, false)
-	match style:
-		"gate":
-			# Iron bars with a chain across them
-			for i in 7:
-				_box(door, Vector3(0.06, 2.5, 0.06), Vector3(-0.6 + i * 0.2, 1.25, 0), wood, false)
-			_box(door, Vector3(1.3, 0.08, 0.1), Vector3(0, 1.2, 0) + local_in * 0.05, _mat(Color(0.65, 0.65, 0.68)), false)
-		"lift":
-			# A steel shutter: slats across
-			_box(door, Vector3(1.3, 2.5, 0.06), Vector3(0, 1.25, 0), dark, false)
-			for i in 8:
-				_box(door, Vector3(1.28, 0.06, 0.1), Vector3(0, 0.2 + i * 0.3, 0), wood, false)
-		"steel":
-			# A plain lab door with a wired-glass window
-			_box(door, Vector3(1.3, 2.5, 0.08), Vector3(0, 1.25, 0), wood, false)
-			_box(door, Vector3(0.4, 0.5, 0.1), Vector3(0, 1.75, 0), _mat(Color(0.20, 0.26, 0.30)), false)
-		_:
-			# Door with two raised panels
-			_box(door, Vector3(1.3, 2.5, 0.08), Vector3(0, 1.25, 0), wood, false)
-			for y in [0.75, 1.75]:
-				_box(door, Vector3(0.9, 0.7, 0.1), Vector3(0, y, 0), dark, false)
-	# Handle on the room side
-	_box(door, Vector3(0.1, 0.06, 0.1), Vector3(0.45, 1.05, 0) + local_in * 0.08, _mat(Color(0.85, 0.70, 0.32)), false)
+	if lock.get("flag", "") == "never_open":
+		style = "sealed"
+	_door_look(door, style, local_in)
 	# A small lamp above every door, so exits can always be found
 	var lamp_pos := Vector3(0, 2.95, 0) + local_in * 0.15
 	var bulb := _mat(Color(1.0, 0.85, 0.6))
@@ -573,6 +525,7 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 	# Locked doors get a red lamp until they're open for good
 	if lock.has("flag"):
 		_locked_lamps.append({"flag": str(lock.flag), "bulb": bulb, "light": l})
+	D.merge(door)
 
 	var d := {"pos": p, "to": to, "yaw": yaw, "room": to_room}
 	d.merge(lock)
@@ -584,6 +537,61 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 		func() -> void: _use_door(d))
 
 
+## What a door looks like. Frame, leaf and handle; the lamp above it is _door's.
+func _door_look(door: Node3D, style: String, local_in: Vector3) -> void:
+	var frame_key := {"": "wood_dark", "steel": "steel", "sealed": "steel_dark", "lift": "steel_dark", "gate": "iron", "crypt": "stone"}
+	var leaf_key := {"": "door_wood", "steel": "door_steel", "sealed": "door_sealed", "lift": "door_lift", "crypt": "door_crypt"}
+	var trim := D.mat(frame_key.get(style, "wood_dark"))
+	# Frame
+	D.box(door, Vector3(0.14, 2.6, 0.24), Vector3(-0.72, 1.3, 0), trim)
+	D.box(door, Vector3(0.14, 2.6, 0.24), Vector3(0.72, 1.3, 0), trim)
+	D.box(door, Vector3(1.58, 0.16, 0.24), Vector3(0, 2.62, 0), trim)
+	if style == "crypt":
+		# A pointed stone arch over the frame, and a step worn hollow
+		D.box(door, Vector3(1.1, 0.16, 0.26), Vector3(0, 2.78, 0), trim)
+		D.box(door, Vector3(0.6, 0.16, 0.26), Vector3(0, 2.94, 0), trim)
+		D.box(door, Vector3(1.6, 0.06, 0.5), Vector3(0, 0.03, 0), trim)
+	if style == "gate":
+		# Iron bars, cross rails, and a chain and padlock on the near side
+		var iron := D.mat("iron")
+		for i in 7:
+			D.box(door, Vector3(0.05, 2.5, 0.05), Vector3(-0.6 + i * 0.2, 1.25, 0), iron)
+			D.box(door, Vector3(0.08, 0.1, 0.08), Vector3(-0.6 + i * 0.2, 2.5, 0), iron)
+		for y in [0.3, 2.2]:
+			D.box(door, Vector3(1.3, 0.06, 0.07), Vector3(0, y, 0), iron)
+		for i in 9:
+			D.box(door, Vector3(0.12, 0.05, 0.03), Vector3(-0.56 + i * 0.14, 1.2 + (i % 2) * 0.02, 0) + local_in * 0.05, D.mat("steel"), Vector3(0, 0, 0.3 * (1 - 2 * (i % 2))))
+		D.box(door, Vector3(0.12, 0.14, 0.05), Vector3(0.0, 1.08, 0) + local_in * 0.07, D.mat("brass"))
+		return
+	var leaf_size := Vector3(1.3, 2.5, 0.08)
+	var leaf := D.mat(leaf_key.get(style, "door_wood"), Vector2(leaf_size.x, leaf_size.y))
+	D.box(door, leaf_size, Vector3(0, 1.25, 0), leaf)
+	# The texture's left edge is the hinge side on the front. On the back it's mirrored, which
+	# a door is anyway.
+	match style:
+		"lift":
+			# A pull strap and a call plate beside it
+			D.box(door, Vector3(0.08, 0.3, 0.04), Vector3(0.2, 1.0, 0) + local_in * 0.06, D.mat("leather"))
+			D.box(door, Vector3(0.12, 0.22, 0.03), Vector3(0.9, 1.25, 0) + local_in * 0.12, D.mat("brass"))
+			D.box(door, Vector3(0.05, 0.05, 0.03), Vector3(0.9, 1.3, 0) + local_in * 0.14, D.flat(Color(1.0, 0.85, 0.5), 1.5))
+		"steel", "sealed":
+			# A push bar
+			D.box(door, Vector3(0.8, 0.06, 0.06), Vector3(0.1, 1.05, 0) + local_in * 0.08, D.mat("steel"))
+			D.box(door, Vector3(0.06, 0.1, 0.06), Vector3(-0.28, 1.05, 0) + local_in * 0.06, D.mat("steel"))
+			D.box(door, Vector3(0.06, 0.1, 0.06), Vector3(0.48, 1.05, 0) + local_in * 0.06, D.mat("steel"))
+			if style == "sealed":
+				# Welded shut: two steel straps across the leaf
+				for y in [0.9, 1.7]:
+					D.box(door, Vector3(1.4, 0.12, 0.04), Vector3(0, y, 0) + local_in * 0.07, D.mat("steel_dark"), Vector3(0, 0, 0.12 if y < 1.0 else -0.12))
+		"crypt":
+			# An iron ring pull
+			D.cyl(door, 0.09, 0.03, Vector3(0.4, 1.1, 0) + local_in * 0.06, D.mat("iron"), 6, -1.0, Vector3(PI / 2, 0, 0))
+		_:
+			# A brass knob on a back plate, a keyhole under it
+			D.box(door, Vector3(0.07, 0.22, 0.02), Vector3(0.45, 1.05, 0) + local_in * 0.05, D.mat("brass"))
+			D.cyl(door, 0.04, 0.06, Vector3(0.45, 1.08, 0) + local_in * 0.08, D.mat("brass"), 6, -1.0, Vector3(PI / 2, 0, 0))
+
+
 func _pickup(id: String, pos: Vector3) -> void:
 	if GameState.flags.get("picked_" + id, false):
 		return
@@ -593,30 +601,14 @@ func _pickup(id: String, pos: Vector3) -> void:
 	var node := Node3D.new()
 	add_child(node)
 	node.global_position = pos
-	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	match kind:
-		"key": mesh.size = Vector3(0.14, 0.05, 0.08)
-		"lead": mesh.size = Vector3(0.22, 0.01, 0.28)
-		"melee": mesh.size = Vector3(0.7, 0.06, 0.08)
-		"gun": mesh.size = Vector3(0.28, 0.08, 0.12)
-		_: mesh.size = Vector3(0.16, 0.12, 0.16)
-	mi.mesh = mesh
-	if kind == "lead":
-		mi.rotation.y = GameState.rng("dressing").randf() * TAU
-	var m := StandardMaterial3D.new()
-	match kind:
-		"key": m.albedo_color = Color(0.85, 0.68, 0.25)
-		"lead": m.albedo_color = Color(0.86, 0.80, 0.64)
-		"melee": m.albedo_color = Color(0.55, 0.15, 0.12) if item == "fire_axe" else Color(0.50, 0.52, 0.55)
-		"gun": m.albedo_color = Color(0.25, 0.25, 0.27)
-		"ammo": m.albedo_color = Color(0.80, 0.62, 0.30)
-		"finisher": m.albedo_color = Color(0.45, 0.55, 0.30)
-		_: m.albedo_color = Color(0.92, 0.92, 0.88)
-	m.emission_enabled = true
-	m.emission = m.albedo_color * 0.4
-	mi.material_override = m
-	node.add_child(mi)
+	# What it is, built small, and lit a little from inside so it stands out from the room
+	var look := Node3D.new()
+	node.add_child(look)
+	_item_look(look, item, kind)
+	if kind == "key" or kind == "ammo" or kind == "heal":
+		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
+	if kind == "lead" or kind == "melee":
+		look.rotation.y = GameState.rng("dressing").randf() * TAU
 	var glint := OmniLight3D.new()
 	glint.light_color = Color(1.0, 0.92, 0.7)
 	glint.light_energy = 0.4
@@ -635,39 +627,98 @@ func _pickup(id: String, pos: Vector3) -> void:
 		func() -> String: return "Read" if is_lead else "Pick up",
 		Callable())
 	entry.action = func() -> void: _take(id, node, entry)
-	if kind == "melee":
-		mi.rotation.y = GameState.rng("dressing").randf() * TAU
+
+
+## The shape of an item lying where you find it. It glows a little, as the boxes did.
+func _item_look(n: Node3D, item: String, kind: String) -> void:
+	var g := 0.45
+	var brass := D.mat("brass", Vector2(1, 1), Color.WHITE, g)
+	var steel := D.mat("steel", Vector2(1, 1), Color.WHITE, g)
+	match kind:
+		"key":
+			if item == "key_keycard":
+				D.box(n, Vector3(0.09, 0.01, 0.055), Vector3(0, 0.005, 0), D.flat(Color(0.85, 0.86, 0.82), g))
+				D.box(n, Vector3(0.09, 0.012, 0.012), Vector3(0, 0.006, -0.012), D.flat(Color(0.15, 0.15, 0.16), g))
+				D.box(n, Vector3(0.02, 0.012, 0.02), Vector3(-0.03, 0.006, 0.012), D.flat(Color(0.75, 0.62, 0.20), g))
+				return
+			var metal := D.mat("iron", Vector2(1, 1), Color(1.6, 1.6, 1.6), g) if item == "key_crypt" else brass
+			var big := 1.6 if item == "key_crypt" else 1.0
+			D.cyl(n, 0.025 * big, 0.012, Vector3(-0.05 * big, 0.006, 0), metal, 6, -1.0)
+			D.box(n, Vector3(0.09 * big, 0.012, 0.012), Vector3(0.01 * big, 0.006, 0), metal)
+			D.box(n, Vector3(0.012, 0.012, 0.025), Vector3(0.045 * big, 0.006, 0.012), metal)
+			D.box(n, Vector3(0.012, 0.012, 0.018), Vector3(0.03 * big, 0.006, 0.01), metal)
+			D.box(n, Vector3(0.05, 0.006, 0.03), Vector3(-0.1 * big, 0.003, 0.02), D.mat("key_tag", Vector2(0.05, 0.03), Color.WHITE, g))
+		"lead":
+			# A page or two, folded once
+			D.box(n, Vector3(0.22, 0.008, 0.28), Vector3(0, 0.004, 0), D.mat("note", Vector2(0.22, 0.28), Color.WHITE, g))
+			D.box(n, Vector3(0.2, 0.008, 0.26), Vector3(0.03, 0.012, 0.02), D.mat("note", Vector2(0.2, 0.26), Color.WHITE, g), Vector3(0, 0.25, 0.03))
+		"melee":
+			if item == "fire_axe":
+				D.box(n, Vector3(0.75, 0.035, 0.04), Vector3(0, 0.02, 0), D.mat("wood_light", Vector2(1, 1), Color.WHITE, g))
+				D.box(n, Vector3(0.08, 0.03, 0.2), Vector3(0.33, 0.02, 0.05), D.flat(Color(0.65, 0.10, 0.08), g))
+				D.box(n, Vector3(0.05, 0.032, 0.06), Vector3(0.33, 0.02, 0.17), steel)
+			else:
+				D.cyl(n, 0.022, 0.7, Vector3(0, 0.022, 0), D.mat("iron", Vector2(1, 1), Color(1.5, 1.5, 1.5), g), 6, -1.0, Vector3(0, 0, PI / 2))
+				D.box(n, Vector3(0.06, 0.05, 0.05), Vector3(0.35, 0.025, 0), D.mat("iron", Vector2(1, 1), Color(1.5, 1.5, 1.5), g))
+				D.box(n, Vector3(0.05, 0.05, 0.08), Vector3(-0.35, 0.025, 0.015), D.mat("iron", Vector2(1, 1), Color(1.5, 1.5, 1.5), g))
+		"gun":
+			var dark := D.mat("steel_dark", Vector2(1, 1), Color(1.4, 1.4, 1.4), g)
+			D.cyl(n, 0.012, 0.16, Vector3(0.07, 0.03, 0), dark, 6, -1.0, Vector3(0, 0, PI / 2))
+			D.cyl(n, 0.025, 0.05, Vector3(-0.02, 0.03, 0), dark, 6, -1.0, Vector3(0, 0, PI / 2))
+			D.box(n, Vector3(0.08, 0.03, 0.025), Vector3(-0.06, 0.03, 0), dark)
+			D.box(n, Vector3(0.035, 0.025, 0.1), Vector3(-0.1, 0.02, 0.05), D.mat("wood_dark", Vector2(1, 1), Color.WHITE, g), Vector3(0, 0.3, 0))
+		"ammo":
+			D.box(n, Vector3(0.1, 0.05, 0.07), Vector3(0, 0.025, 0), D.mat("cardboard", Vector2(1, 1), Color(0.9, 0.45, 0.35), g))
+			for i in 3:
+				D.cyl(n, 0.006, 0.02, Vector3(-0.065, 0.006, -0.02 + i * 0.02), brass, 6, -1.0, Vector3(0, 0, PI / 2))
+		"heal":
+			D.cyl(n, 0.04, 0.07, Vector3(0, 0.035, 0), D.mat("linen", Vector2(1, 1), Color.WHITE, g), 6)
+			D.box(n, Vector3(0.12, 0.004, 0.035), Vector3(0.07, 0.002, 0.02), D.mat("linen", Vector2(1, 1), Color.WHITE, g))
+			D.box(n, Vector3(0.03, 0.002, 0.01), Vector3(0, 0.071, 0), D.flat(Color(0.7, 0.1, 0.1), g))
+		"finisher":
+			# A lamp oil tin with a spout
+			D.box(n, Vector3(0.12, 0.16, 0.07), Vector3(0, 0.08, 0), D.flat(Color(0.30, 0.42, 0.24), g))
+			D.box(n, Vector3(0.09, 0.07, 0.072), Vector3(0, 0.08, 0), D.mat("label_tonic", Vector2(0.09, 0.07), Color(1.2, 1.0, 0.6), g))
+			D.cyl(n, 0.012, 0.05, Vector3(0.04, 0.18, 0), brass, 6, 0.008)
+			D.box(n, Vector3(0.06, 0.012, 0.02), Vector3(-0.02, 0.17, 0), steel)
+		_:
+			D.box(n, Vector3(0.16, 0.12, 0.16), Vector3(0, 0.06, 0), D.flat(Color(0.92, 0.92, 0.88), g))
 
 
 # ---------------------------------------------------------------- rooms
 
 func _build_foyer() -> void:
-	var foyer := _room_shell("Foyer", FOYER, 12.0, 10.0, _mat(Color(0.30, 0.26, 0.22), true), _mat(Color(0.42, 0.40, 0.36), true))
-	var wood := _mat(Color(0.26, 0.16, 0.10))
-	var stone := _mat(Color(0.50, 0.48, 0.44), true)
+	var foyer := _room_shell("Foyer", FOYER, 12.0, 10.0, "floor_foyer", "wall_foyer")
 	for x in [-3.0, 3.0]:
-		_box(foyer, Vector3(0.6, WALL_H, 0.6), Vector3(x, WALL_H / 2, -1.0), stone)
+		_solid(foyer, Vector3(0.6, WALL_H, 0.6), Vector3(x, WALL_H / 2, -1.0))
+		P.column(foyer, Vector3(x, WALL_H / 2, -1.0), Vector3(0.6, WALL_H, 0.6), "marble")
+	# A worn rug between the pillars
+	_floor_decal(foyer, Vector2(4.4, 3.0), Vector3(0, 0, 1.6), "rug")
+	var desk := Vector3.ZERO   # the reception desk's centre
 	match _variant("Foyer", ["meeting", "pushed", "rows"]):
 		"meeting":
 			# Meeting table with chairs pushed back in a hurry
-			_table(foyer, Vector3(0, 0, -2.6), Vector3(3.2, 0.9, 1.1), wood)
-			_chair(foyer, Vector3(-1.2, 0, -1.6), PI + 0.5, wood)
-			_chair(foyer, Vector3(1.4, 0, -3.7), -0.3, wood)
-			_chair(foyer, Vector3(2.2, 0, -1.2), PI, wood, true)
+			_table(foyer, Vector3(0, 0, -2.6), Vector3(3.2, 0.9, 1.1), "wood_dark")
+			_chair(foyer, Vector3(-1.2, 0, -1.6), PI + 0.5)
+			_chair(foyer, Vector3(1.4, 0, -3.7), -0.3)
+			_chair(foyer, Vector3(2.2, 0, -1.2), PI, "wood", true)
+			P.papers(foyer, Vector3(-0.8, 0.9, -2.7), 0.3)
+			P.mug(foyer, Vector3(-1.3, 0.9, -2.3))
 			# Reception desk by the entrance
-			_box(foyer, Vector3(2.0, 1.0, 0.7), Vector3(-4.2, 0.5, 3.0), wood)
+			desk = Vector3(-4.2, 0.5, 3.0)
 			_mark("foyer_desk", FOYER + Vector3(-4.2, 1.05, 3.0), [])
 			_mark("foyer_table", FOYER + Vector3(0.8, 0.93, -2.6), [])
 			_mark("foyer_floor", FOYER + Vector3(4.6, 0.06, 1.5), [])
 		"pushed":
 			# The table shoved against the east wall, as if to bar a door that isn't there
-			_table(foyer, Vector3(4.9, 0, 0.0), Vector3(1.1, 0.9, 3.2), wood)
-			_chair(foyer, Vector3(3.8, 0, -1.2), PI / 2, wood, true)
-			_chair(foyer, Vector3(-1.5, 0, -3.4), 0.6, wood)
-			_chair(foyer, Vector3(1.8, 0, 1.4), 2.4, wood, true)
-			_box(foyer, Vector3(2.0, 1.0, 0.7), Vector3(4.0, 0.5, 3.6), wood)
+			_table(foyer, Vector3(4.9, 0, 0.0), Vector3(1.1, 0.9, 3.2), "wood_dark")
+			_chair(foyer, Vector3(3.8, 0, -1.2), PI / 2, "wood", true)
+			_chair(foyer, Vector3(-1.5, 0, -3.4), 0.6)
+			_chair(foyer, Vector3(1.8, 0, 1.4), 2.4, "wood", true)
+			desk = Vector3(4.0, 0.5, 3.6)
 			for c in [Vector3(-4.6, 0.3, -4.2), Vector3(-3.9, 0.3, -4.4)]:
-				_box(foyer, Vector3(0.6, 0.6, 0.6), c, _mat(Color(0.40, 0.30, 0.19)))
+				_solid(foyer, Vector3(0.6, 0.6, 0.6), c)
+				P.crate(foyer, c, Vector3(0.6, 0.6, 0.6))
 			_mark("foyer_desk", FOYER + Vector3(4.0, 1.05, 3.6), [])
 			_mark("foyer_table", FOYER + Vector3(4.9, 0.93, 0.6), [])
 			_mark("foyer_floor", FOYER + Vector3(-4.6, 0.66, -4.2), [])
@@ -676,27 +727,27 @@ func _build_foyer() -> void:
 			for row in 3:
 				for i in 4:
 					var x := -1.8 + i * 1.0
-					if row == 1 and i == 2:
-						_chair(foyer, Vector3(x, 0, -2.6 + row * 1.3), 0.0, wood, true)
-					else:
-						_chair(foyer, Vector3(x, 0, -2.6 + row * 1.3), 0.0, wood)
-			_table(foyer, Vector3(3.0, 0, 0.8), Vector3(1.6, 0.9, 0.8), wood)
-			_box(foyer, Vector3(2.0, 1.0, 0.7), Vector3(-4.2, 0.5, 3.6), wood)
+					_chair(foyer, Vector3(x, 0, -2.6 + row * 1.3), 0.0, "steel", row == 1 and i == 2)
+			_table(foyer, Vector3(3.0, 0, 0.8), Vector3(1.6, 0.9, 0.8), "cloth")
+			P.papers(foyer, Vector3(2.6, 0.9, 0.7), 0.1, "newspapers")
+			desk = Vector3(-4.2, 0.5, 3.6)
 			_mark("foyer_desk", FOYER + Vector3(-4.2, 1.05, 3.6), [])
 			_mark("foyer_table", FOYER + Vector3(3.3, 0.93, 0.8), [])
 			_mark("foyer_floor", FOYER + Vector3(5.0, 0.06, -2.0), [])
-	# The sigil on the north wall
-	var sigil := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.55
-	ring.outer_radius = 0.7
-	ring.rings = 16
-	ring.ring_segments = 6
-	sigil.mesh = ring
-	sigil.material_override = _mat(Color(0.45, 0.05, 0.04))
-	foyer.add_child(sigil)
-	sigil.position = Vector3(-3.0, 2.6, -4.8)
-	sigil.rotation.x = PI / 2
+	# The reception desk, its ledger and its bell
+	_solid(foyer, Vector3(2.0, 1.0, 0.7), desk)
+	P.desk(foyer, desk - Vector3(0, 0.5, 0), Vector3(2.0, 1.0, 0.7), "wood", Vector3(0, 0, -1))
+	P.book_open(foyer, desk + Vector3(-0.55, 0.5, 0), 0.2)
+	D.cyl(foyer, 0.05, 0.05, desk + Vector3(0.6, 0.525, 0.1), D.mat("brass"), 6, 0.02)
+	# The sigil on the north wall, and the founder's motto under it
+	P.sigil(foyer, Vector3(-3.0, 2.6, -4.82), 0.7, Vector3(0, 0, 1))
+	P.sign(foyer, Vector3(-3.0, 1.6, -4.84), "plaque", 0.3, Vector3(0, 0, 1))
+	# Wall lights either side of the hallway door, pictures on the other walls
+	for x in [2.4, 4.6]:
+		P.sconce(foyer, Vector3(x, 2.1, -4.97), Vector3(0, 0, 1))
+	P.picture(foyer, Vector3(-1.5, 2.3, 4.94), Vector2(1.0, 0.7), "painting_c", Vector3(0, 0, -1))
+	P.picture(foyer, Vector3(5.94, 2.3, -2.5), Vector2(0.6, 0.8), "painting_a", Vector3(-1, 0, 0))
+	P.clock(foyer, Vector3(-5.97, 2.9, 1.5), Vector3(1, 0, 0))
 
 	_light(foyer, Vector3(0, 3.3, -1.5), Color(1.0, 0.78, 0.5), 1.6, 9.0, true)
 	_light(foyer, Vector3(-4.0, 2.5, 3.5), Color(0.6, 0.7, 1.0), 0.9, 6.0)
@@ -713,30 +764,39 @@ func _build_foyer() -> void:
 
 
 func _build_hallway() -> void:
-	var hall := _room_shell("EastHallway", HALL, 4.0, 16.0, _mat(Color(0.22, 0.24, 0.22), true), _mat(Color(0.34, 0.33, 0.30), true))
-	var wood := _mat(Color(0.24, 0.15, 0.10))
-	var frames := _mat(Color(0.12, 0.12, 0.14))
+	var hall := _room_shell("EastHallway", HALL, 4.0, 16.0, "floor_hall", "wall_hall")
+	_floor_decal(hall, Vector2(1.4, 14.0), Vector3(0, 0, 0), "runner")
 	match _variant("East Hallway", ["benches", "toppled"]):
 		"benches":
-			_box(hall, Vector3(0.6, 0.5, 2.4), Vector3(-1.6, 0.25, 2.0), wood)
-			_box(hall, Vector3(0.6, 0.5, 2.4), Vector3(1.6, 0.25, -3.5), wood)
+			for b in [Vector3(-1.6, 0.25, 2.0), Vector3(1.6, 0.25, -3.5)]:
+				_solid(hall, Vector3(0.6, 0.5, 2.4), b)
+				P.bench(hall, b - Vector3(0, 0.25, 0), Vector3(0.6, 0.5, 2.4), "wood_dark")
+			# Members' portraits in a row on the east wall
 			for i in 3:
-				_box(hall, Vector3(0.35, 1.3, 0.12), Vector3(1.75, 1.35, 3.0 + i * 0.5), frames, false)
+				P.picture(hall, Vector3(1.96, 1.8, 3.0 + i * 0.62), Vector2(0.36, 0.5), ["painting_a", "painting_b", "painting_a"][i], Vector3(-1, 0, 0))
 			_mark("hall_bench_n", HALL + Vector3(1.55, 0.53, -3.5), [])
 			_mark("hall_bench_s", HALL + Vector3(-1.55, 0.53, 2.6), [])
 			_spots["East Hallway"] = [[HALL + Vector3(0.6, 0.05, -5.8), 0.0], [HALL + Vector3(-1.3, 0.05, -1.0), PI / 2], [HALL + Vector3(1.2, 0.05, -1.8), -PI / 2]]
 		"toppled":
-			# A cabinet has gone over across half the hall; squeeze past on the east side
-			_box(hall, Vector3(2.3, 0.9, 0.6), Vector3(-0.85, 0.45, -0.4), wood)
-			_box(hall, Vector3(0.6, 0.5, 2.4), Vector3(1.6, 0.25, 3.2), wood)
-			_box(hall, Vector3(0.6, 0.5, 2.0), Vector3(-1.6, 0.25, -4.6), wood)
+			# A wardrobe has gone over across half the hall; squeeze past on the east side
+			var w := Vector3(-0.85, 0.45, -0.4)
+			_solid(hall, Vector3(2.3, 0.9, 0.6), w)
+			D.box(hall, Vector3(2.3, 0.9, 0.6), w, D.mat("wood_dark"))
+			for s in [-1, 1]:
+				D.decal(hall, Vector2(0.8, 1.1), w + Vector3(s * 0.57, 0, 0.305), D.mat("door_wood", Vector2(0.8, 1.1)), Vector3(0, 0, PI / 2))
+				D.box(hall, Vector3(0.08, 0.03, 0.03), w + Vector3(s * 0.08, 0.05, 0.32), D.mat("brass"))
+			for b in [[Vector3(1.6, 0.25, 3.2), 2.4], [Vector3(-1.6, 0.25, -4.6), 2.0]]:
+				var size := Vector3(0.6, 0.5, b[1])
+				_solid(hall, size, b[0])
+				P.bench(hall, (b[0] as Vector3) - Vector3(0, 0.25, 0), size, "wood_dark")
+			# The portraits it knocked off the wall, standing where someone propped them
 			for i in 3:
-				_box(hall, Vector3(0.12, 1.3, 0.35), Vector3(-0.6 + i * 0.5, 0.65, 1.4), frames, false)
+				P.picture(hall, Vector3(-0.6 + i * 0.5, 0.42, 1.4), Vector2(0.3, 0.6), ["painting_b", "painting_a", "painting_b"][i], Vector3(0, 0, 1))
 			_mark("hall_bench_n", HALL + Vector3(-1.55, 0.53, -4.6), [])
 			_mark("hall_bench_s", HALL + Vector3(1.55, 0.53, 3.6), [])
 			_spots["East Hallway"] = [[HALL + Vector3(0.6, 0.05, -5.8), 0.0], [HALL + Vector3(1.2, 0.05, -2.2), -PI / 2], [HALL + Vector3(-1.0, 0.05, 2.6), PI / 2]]
 	for z in [-6.0, -4.5, -1.0, 1.5]:
-		_box(hall, Vector3(0.05, 0.5, 0.4), Vector3(-1.95, 2.0, z), _mat(Color(0.65, 0.60, 0.50)), false)
+		P.sconce(hall, Vector3(-1.97, 2.0, z), Vector3(1, 0, 0))
 
 	_light(hall, Vector3(0, 3.3, 4.0), Color(1.0, 0.8, 0.55), 1.0, 6.0)
 	_light(hall, Vector3(0, 3.3, -4.5), Color(0.9, 0.95, 1.0), 0.9, 6.0, true)
@@ -758,20 +818,27 @@ func _build_hallway() -> void:
 
 
 func _build_records_room() -> void:
-	var room := _room_shell("RecordsRoom", RECORDS, 6.0, 6.0, _mat(Color(0.30, 0.20, 0.13), true), _mat(Color(0.30, 0.34, 0.28), true))
-	var wood := _mat(Color(0.32, 0.20, 0.12))
+	var room := _room_shell("RecordsRoom", RECORDS, 6.0, 6.0, "floor_records", "wall_records")
 	# The desk and typewriter sit on one side, the filing shelves on the other. Which side is
 	# tonight's layout; side is -1 for the desk on the west.
 	var side := -1.0 if _variant("Records Room", ["west_desk", "east_desk"]) == "west_desk" else 1.0
 	var desk := Vector3(1.6 * side, 0, -2.2)
-	_table(room, desk, Vector3(1.6, 0.8, 0.8), wood)
-	_chair(room, desk + Vector3(0, 0, 0.8), 0.2 * -side, wood)
-	_box(room, Vector3(0.5, 0.18, 0.4), desk + Vector3(0, 0.89, 0), _mat(Color(0.10, 0.10, 0.11)), false)
-	_box(room, Vector3(0.28, 0.02, 0.2), desk + Vector3(0, 1.06, -0.12), _mat(Color(0.92, 0.9, 0.84)), false).rotation.x = -0.9
+	_table(room, desk, Vector3(1.6, 0.8, 0.8), "wood")
+	_chair(room, desk + Vector3(0, 0, 0.8), 0.2 * -side)
+	P.typewriter(room, desk + Vector3(0, 0.8, 0), Vector3(0, 0, 1))
+	P.papers(room, desk + Vector3(0.55 * side, 0.8, -0.05), 0.4)
+	# A green-shaded desk lamp
+	var lamp := desk + Vector3(0.6 * side, 0.8, -0.28)
+	D.cyl(room, 0.08, 0.03, lamp + Vector3(0, 0.015, 0), D.mat("brass"), 6)
+	D.cyl(room, 0.012, 0.3, lamp + Vector3(0, 0.18, 0), D.mat("brass"), 4)
+	D.cyl(room, 0.1, 0.08, lamp + Vector3(0, 0.35, 0), D.flat(Color(0.12, 0.40, 0.22), 0.6), 6, 0.05)
 	# Filing shelves and a cot
 	var shelf := Vector3(-2.7 * side, 1.1, -1.5)
-	_box(room, Vector3(0.5, 2.2, 2.2), shelf, wood)
-	_bed(room, Vector3(2.4, 0, 1.6), _mat(Color(0.30, 0.30, 0.32)), _mat(Color(0.45, 0.42, 0.36)))
+	_solid(room, Vector3(0.5, 2.2, 2.2), shelf)
+	P.shelves(room, shelf, Vector3(0.5, 2.2, 2.2), Vector3(side, 0, 0), "ledgers")
+	_bed(room, Vector3(2.4, 0, 1.6), "cot")
+	P.sign(room, Vector3(2.97, 1.95, 1.6), "poster", 0.6, Vector3(-1, 0, 0))
+	P.clock(room, Vector3(0, 3.0, -2.97), Vector3(0, 0, 1))
 	_mark("records_desk", RECORDS + desk + Vector3(0.6 * -side, 0.83, 0.1), [LOCK_RECORDS])
 	_mark("records_cot", RECORDS + Vector3(2.4, 0.43, 1.4), [LOCK_RECORDS])
 
@@ -791,8 +858,12 @@ func _build_records_room() -> void:
 		1.3,
 		func() -> String: return "Use typewriter",
 		_save_prompt)
-	# A chain and a three-digit padlock on the filing shelves
-	_box(room, Vector3(0.06, 0.12, 0.1), Vector3(-2.42 * side, 1.0, -1.5), _mat(Color(0.6, 0.6, 0.62)), false)
+	# A chain across the filing shelves and a three-digit brass padlock
+	var face := -2.43 * side
+	for i in 12:
+		D.box(room, Vector3(0.03, 0.05, 0.12), Vector3(face, 1.0 + (i % 2) * 0.01, -2.45 + i * 0.17), D.mat("steel"), Vector3(0.5 * (1 - 2 * (i % 2)), 0, 0))
+	D.box(room, Vector3(0.06, 0.13, 0.11), Vector3(face + 0.02 * side, 0.94, -1.5), D.mat("brass"))
+	D.box(room, Vector3(0.02, 0.04, 0.09), Vector3(face + 0.05 * side, 0.92, -1.5), D.flat(Color(0.15, 0.12, 0.08)))
 	_add_interactable(
 		func() -> Vector3: return RECORDS + Vector3(-2.0 * side, 0, -1.5),
 		1.2,
@@ -802,16 +873,11 @@ func _build_records_room() -> void:
 
 ## The benefactors' entrance. The wealthy members come in here, not through the foyer.
 func _build_welcome_hall() -> void:
-	var room := _room_shell("WelcomeHall", WELCOME, 10.0, 12.0, _mat(Color(0.22, 0.05, 0.06), true), _mat(Color(0.36, 0.30, 0.24), true))
-	var gold := _mat(Color(0.85, 0.66, 0.24))
-	gold.emission_enabled = true
-	gold.emission = Color(0.25, 0.18, 0.05)
-	var leather := _mat(Color(0.30, 0.08, 0.06))
-	var wood := _mat(Color(0.20, 0.11, 0.07))
+	var room := _room_shell("WelcomeHall", WELCOME, 10.0, 12.0, "floor_welcome", "wall_welcome")
 	# Red runner to the chapel doors, gold-edged
-	_box(room, Vector3(2.0, 0.02, 11.6), Vector3(0, 0.01, 0), _mat(Color(0.45, 0.06, 0.07)), false)
+	D.box(room, Vector3(2.0, 0.02, 11.6), Vector3(0, 0.01, 0), D.mat("velvet"))
 	for x in [-1.05, 1.05]:
-		_box(room, Vector3(0.08, 0.025, 11.6), Vector3(x, 0.012, 0), gold, false)
+		D.box(room, Vector3(0.08, 0.025, 11.6), Vector3(x, 0.012, 0), D.mat("gold", Vector2(1, 1), Color.WHITE, 0.3))
 	# Leather armchairs around a low table, and a check-in lectern
 	var seats := Vector3(-3.0, 0, -0.5)
 	var lectern := Vector3(3.0, 0, 3.5)
@@ -824,25 +890,38 @@ func _build_welcome_hall() -> void:
 			seats = Vector3(3.0, 0, -1.6)
 			lectern = Vector3(-3.4, 0, -4.4)
 			for c in [Vector3(-3.8, 0.9, 3.2), Vector3(-3.8, 0.9, 4.2)]:
-				_box(room, Vector3(0.5, 1.8, 0.6), c, wood)  # a coat check
+				_solid(room, Vector3(0.5, 1.8, 0.6), c)   # a coat check
+				P.cabinet(room, c, Vector3(0.5, 1.8, 0.6), Vector3(1, 0, 0))
 			_mark("welcome_floor", WELCOME + Vector3(-3.0, 0.06, 4.9), [])
 			_spots["Welcome Hall"] = [[WELCOME + Vector3(0.0, 0.05, -3.4), PI], [WELCOME + Vector3(3.6, 0.05, -3.4), -PI / 2]]
 	for c in [Vector3(0, 0, 1.1), Vector3(0, 0, -1.1), Vector3(1.1 * -signf(seats.x), 0, 0)]:
-		_box(room, Vector3(0.9, 0.9, 0.9), seats + c + Vector3(0, 0.45, 0), leather)
-	_table(room, seats, Vector3(0.9, 0.4, 1.4), wood)
+		_solid(room, Vector3(0.9, 0.9, 0.9), seats + c + Vector3(0, 0.45, 0))
+		P.armchair(room, seats + c + Vector3(0, 0.45, 0), -c.normalized(), "leather")
+	_table(room, seats, Vector3(0.9, 0.4, 1.4), "wood_dark")
+	D.box(room, Vector3(0.5, 0.06, 0.7), seats + Vector3(-0.1, 0.43, 0.1), D.mat("newspapers", Vector2(0.5, 0.7)), Vector3(0, 0.3, 0))
 	_mark("welcome_table", WELCOME + seats + Vector3(0, 0.43, 0), [])
 	_mark("welcome_lectern", WELCOME + lectern + Vector3(0, 1.13, 0), [])
-	# The donor wall: plaques by tier
+	# The donor wall: brass plaques by tier
 	for row in 3:
 		for i in 5 - row:
-			_box(room, Vector3(0.06, 0.24 - row * 0.04, 0.5 - row * 0.08), Vector3(-4.95, 2.6 - row * 0.5, -3.2 + i * 0.9 + row * 0.4), gold, false)
-	# The founder's portrait over the chapel doors
-	_box(room, Vector3(1.6, 2.0, 0.08), Vector3(0, 2.6, -5.9), gold, false)
-	_box(room, Vector3(1.3, 1.7, 0.1), Vector3(0, 2.6, -5.88), _mat(Color(0.12, 0.10, 0.09)), false)
-	# Velvet rope posts and a check-in lectern
+			var size := Vector3(0.04, 0.24 - row * 0.04, 0.5 - row * 0.08)
+			D.box(room, size, Vector3(-4.97, 2.6 - row * 0.5, -3.2 + i * 0.9 + row * 0.4), D.mat("plaque", Vector2(size.z, size.y), Color.WHITE, 0.25))
+	P.sign(room, Vector3(-4.97, 3.2, -1.4), "plaque", 0.26, Vector3(1, 0, 0))
+	# The founder's portrait over the chapel doors, lit from below by two wall lights
+	P.picture(room, Vector3(0, 3.45, -5.93), Vector2(0.7, 0.85), "portrait", Vector3(0, 0, 1))
+	for x in [-1.3, 1.3]:
+		P.sconce(room, Vector3(x, 2.2, -5.97), Vector3(0, 0, 1))
+	P.picture(room, Vector3(4.94, 2.4, -2.0), Vector2(1.1, 0.8), "painting_c", Vector3(-1, 0, 0))
+	# Brass posts and a velvet rope
 	for x in [-1.6, 1.6]:
-		_box(room, Vector3(0.12, 1.0, 0.12), Vector3(x, 0.5, -4.2), gold, false)
-	_box(room, Vector3(0.7, 1.1, 0.5), lectern + Vector3(0, 0.55, 0), wood)
+		_stanchion(room, Vector3(x, 0, -4.2))
+	_rope(room, Vector3(-1.6, 0.9, -4.2), Vector3(1.6, 0.9, -4.2))
+	# The check-in lectern and its guest book
+	_solid(room, Vector3(0.7, 1.1, 0.5), lectern + Vector3(0, 0.55, 0))
+	D.box(room, Vector3(0.7, 0.08, 0.5), lectern + Vector3(0, 0.04, 0), D.mat("wood_dark"))
+	D.box(room, Vector3(0.36, 0.9, 0.3), lectern + Vector3(0, 0.53, 0), D.mat("wood_dark"))
+	D.box(room, Vector3(0.7, 0.06, 0.5), lectern + Vector3(0, 1.05, 0), D.mat("wood"), Vector3(-0.2, 0, 0))
+	D.box(room, Vector3(0.7, 0.04, 0.04), lectern + Vector3(0, 1.0, 0.25), D.mat("wood"))
 
 	_light(room, Vector3(0, 3.6, 0), Color(1.0, 0.82, 0.5), 2.0, 10.0)
 	_light(room, Vector3(-4.0, 2.2, -2.0), Color(1.0, 0.75, 0.45), 1.0, 5.0, true)
@@ -859,66 +938,59 @@ func _build_welcome_hall() -> void:
 
 ## Where the Quiet Hour is held. The front pews are roped off for the benefactors.
 func _build_chapel() -> void:
-	var room := _room_shell("Chapel", CHAPEL, 10.0, 16.0, _mat(Color(0.26, 0.24, 0.22), true), _mat(Color(0.30, 0.27, 0.26), true))
-	var wood := _mat(Color(0.20, 0.12, 0.08))
-	var velvet := _mat(Color(0.40, 0.05, 0.08))
-	var gold := _mat(Color(0.85, 0.66, 0.24))
+	var room := _room_shell("Chapel", CHAPEL, 10.0, 16.0, "floor_chapel", "wall_chapel", "ceil_stone")
 	match _variant("Chapel", ["aisle", "center", "circle"]):
 		"aisle":
 			# Pews either side of the aisle; the first two rows are padded velvet
 			for i in 6:
 				var z := -2.5 + i * 1.6
-				var m: Material = velvet if i < 2 else wood
 				for x in [-2.6, 2.6]:
-					_box(room, Vector3(3.2, 0.5, 0.5), Vector3(x, 0.25, z), m)
-					_box(room, Vector3(3.2, 0.6, 0.1), Vector3(x, 0.8, z + 0.25), m, false)
-			_box(room, Vector3(8.0, 0.06, 0.06), Vector3(0, 0.9, -0.6), gold, false)  # the rope
+					_solid(room, Vector3(3.2, 0.5, 0.5), Vector3(x, 0.25, z))
+					P.pew(room, Vector3(x, 0, z), 3.2, "velvet" if i < 2 else "wood_dark")
+			_rope(room, Vector3(-4.2, 0.9, -0.6), Vector3(-1.0, 0.9, -0.6))
+			_rope(room, Vector3(1.0, 0.9, -0.6), Vector3(4.2, 0.9, -0.6))
+			for x in [-1.0, 1.0]:
+				_stanchion(room, Vector3(x, 0, -0.6))
 			_mark("chapel_pew", CHAPEL + Vector3(-3.2, 0.53, 2.3), [])
 			_spots["Chapel"] = [[CHAPEL + Vector3(0.0, 0.05, -5.0), 0.0], [CHAPEL + Vector3(-0.6, 0.05, -1.4), 0.0]]
 		"center":
 			# One block of pews down the middle, aisles along the walls
 			for i in 5:
 				var z := -1.5 + i * 1.6
-				var m: Material = velvet if i < 2 else wood
-				_box(room, Vector3(4.4, 0.5, 0.5), Vector3(0, 0.25, z), m)
-				_box(room, Vector3(4.4, 0.6, 0.1), Vector3(0, 0.8, z + 0.25), m, false)
-			_box(room, Vector3(4.8, 0.06, 0.06), Vector3(0, 0.9, -2.4), gold, false)
+				_solid(room, Vector3(4.4, 0.5, 0.5), Vector3(0, 0.25, z))
+				P.pew(room, Vector3(0, 0, z), 4.4, "velvet" if i < 2 else "wood_dark")
+			_rope(room, Vector3(-2.4, 0.9, -2.4), Vector3(2.4, 0.9, -2.4))
 			for x in [-2.4, 2.4]:
-				_box(room, Vector3(0.1, 0.9, 0.1), Vector3(x, 0.45, -2.4), gold, false)
+				_stanchion(room, Vector3(x, 0, -2.4))
 			_mark("chapel_pew", CHAPEL + Vector3(1.2, 0.53, 1.7), [])
 			_spots["Chapel"] = [[CHAPEL + Vector3(0.0, 0.05, -5.0), 0.0], [CHAPEL + Vector3(3.8, 0.05, -1.2), 0.0]]
 		"circle":
 			# The pews are stacked against the walls. Chairs in a ring in front of the altar.
 			for z in [-2.6, 1.4, 5.4]:
-				_box(room, Vector3(0.5, 0.5, 3.2), Vector3(-4.4, 0.25, z), wood)
-				_box(room, Vector3(0.5, 0.5, 3.2), Vector3(-4.4, 0.75, z + 0.4), wood)
+				_solid(room, Vector3(0.5, 0.5, 3.2), Vector3(-4.4, 0.25, z))
+				_solid(room, Vector3(0.5, 0.5, 3.2), Vector3(-4.4, 0.75, z + 0.4))
+				P.bench(room, Vector3(-4.4, 0, z), Vector3(0.48, 0.5, 3.2), "wood_dark")
+				P.bench(room, Vector3(-4.4, 0.5, z + 0.4), Vector3(0.48, 0.5, 3.2), "wood_dark")
 			for z in [1.4, 5.4]:
-				_box(room, Vector3(0.5, 0.5, 3.2), Vector3(4.4, 0.25, z), wood)
+				_solid(room, Vector3(0.5, 0.5, 3.2), Vector3(4.4, 0.25, z))
+				P.bench(room, Vector3(4.4, 0, z), Vector3(0.48, 0.5, 3.2), "wood_dark")
 			for i in 8:
 				var a := TAU * i / 8.0
-				_chair(room, Vector3(sin(a) * 2.2, 0, -2.0 + cos(a) * 2.2), a + PI, velvet if i % 2 == 0 else wood)
+				_chair(room, Vector3(sin(a) * 2.2, 0, -2.0 + cos(a) * 2.2), a + PI, "velvet" if i % 2 == 0 else "wood")
 			_mark("chapel_pew", CHAPEL + Vector3(-4.4, 1.03, 1.8), [])
 			_spots["Chapel"] = [[CHAPEL + Vector3(0.0, 0.05, -2.0), 0.0], [CHAPEL + Vector3(-0.6, 0.05, -5.0), 0.0]]
-	# Altar and the sigil
-	_box(room, Vector3(3.0, 1.0, 1.0), Vector3(0, 0.5, -6.3), _mat(Color(0.75, 0.73, 0.68), true))
-	var sigil := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 1.0
-	ring.outer_radius = 1.25
-	ring.rings = 16
-	ring.ring_segments = 6
-	sigil.mesh = ring
-	sigil.material_override = _mat(Color(0.55, 0.05, 0.04))
-	room.add_child(sigil)
-	sigil.position = Vector3(0, 2.7, -7.85)
-	sigil.rotation.x = PI / 2
+	# Altar, its candles, and the sigil
+	_solid(room, Vector3(3.0, 1.0, 1.0), Vector3(0, 0.5, -6.3))
+	P.altar(room, Vector3(0, 0.5, -6.3), Vector3(3.0, 1.0, 1.0))
+	for x in [-1.1, -0.4, 0.4, 1.1]:
+		P.candle(room, Vector3(x, 1.0, -6.45), 0.3)
+	for x in [-2.1, 2.1]:
+		P.candelabra(room, Vector3(x, 0, -6.9))
+	P.sigil(room, Vector3(0, 2.7, -7.82), 1.25, Vector3(0, 0, 1))
 	# Speakers high on the walls: the founder's voice during the Quiet Hour
 	for z in [-5.0, 0.0, 5.0]:
 		for x in [-4.8, 4.8]:
-			_box(room, Vector3(0.3, 0.45, 0.35), Vector3(x, 3.3, z), _mat(Color(0.08, 0.08, 0.08)), false)
-	# Candles on the altar
-	for x in [-1.1, -0.4, 0.4, 1.1]:
-		_box(room, Vector3(0.07, 0.3, 0.07), Vector3(x, 1.15, -6.4), _mat(Color(0.95, 0.92, 0.85)), false)
+			P.speaker(room, Vector3(x, 3.3, z), Vector3(-signf(x), 0, 0))
 	_light(room, Vector3(0, 1.7, -6.0), Color(1.0, 0.6, 0.3), 1.6, 7.0, true)
 	_light(room, Vector3(0, 3.6, 3.0), Color(0.75, 0.35, 0.35), 0.8, 9.0)
 
@@ -935,9 +1007,7 @@ func _build_chapel() -> void:
 
 ## Where the tonic is made and given.
 func _build_infirmary() -> void:
-	var room := _room_shell("Infirmary", INFIRMARY, 8.0, 8.0, _mat(Color(0.58, 0.60, 0.58), true), _mat(Color(0.52, 0.58, 0.54), true))
-	var steel := _mat(Color(0.55, 0.56, 0.58))
-	var sheet := _mat(Color(0.82, 0.84, 0.82))
+	var room := _room_shell("Infirmary", INFIRMARY, 8.0, 8.0, "floor_infirmary", "wall_infirmary", "ceil_plaster", "fluoro")
 	var beds := [-2.6, -0.4, 1.8]
 	var bench := Vector3(0, 0, 0.6)    # the bottling table
 	var crates := Vector3(2.5, 0, 3.1)
@@ -949,22 +1019,25 @@ func _build_infirmary() -> void:
 			beds = [-2.6, 2.6]
 			bench = Vector3(0, 0, -2.6)
 			crates = Vector3(1.0, 0, 3.1)
-			_table(room, Vector3(2.9, 0, -0.6), Vector3(0.8, 0.9, 1.4), steel)
+			_table(room, Vector3(2.9, 0, -0.6), Vector3(0.8, 0.9, 1.4), "steel")
+			for i in 4:
+				P.bottle(room, Vector3(2.75 + (i % 2) * 0.22, 0.9, -1.1 + i * 0.18), false)
 			_spots["Infirmary"] = [[INFIRMARY + Vector3(0.0, 0.05, -1.4), 0.0], [INFIRMARY + Vector3(-2.2, 0.05, 1.2), PI]]
-	# Beds along the north wall
+	# Beds along the north wall, each with its drip stand
 	for x in beds:
-		_bed(room, Vector3(x, 0, -2.8), steel, sheet)
-		_box(room, Vector3(0.05, 1.8, 0.05), Vector3(x + 0.7 * (1.0 if x < 2.0 else -1.0), 0.9, -2.0), steel, false)  # drip stand
+		_bed(room, Vector3(x, 0, -2.8), "hospital")
+		P.drip(room, Vector3(x + 0.7 * (1.0 if x < 2.0 else -1.0), 0, -2.0))
 	# The bottling table: rows of green tonic
-	_table(room, bench, Vector3(2.6, 0.9, 1.0), steel)
-	var tonic := _mat(Color(0.25, 0.75, 0.35))
-	tonic.emission_enabled = true
-	tonic.emission = Color(0.08, 0.35, 0.12)
+	_table(room, bench, Vector3(2.6, 0.9, 1.0), "steel")
 	for i in 10:
-		_box(room, Vector3(0.08, 0.2, 0.08), bench + Vector3(-1.1 + i * 0.24, 1.0, -0.15 + (i % 2) * 0.25), tonic, false)
+		P.bottle(room, bench + Vector3(-1.1 + i * 0.24, 0.9, -0.15 + (i % 2) * 0.25))
+	D.box(room, Vector3(0.4, 0.3, 0.3), bench + Vector3(-1.0, 0.18 + 0.03, 0), D.mat("crate_tonic", Vector2(0.4, 0.3)))
 	# Crates stacked by the wall
 	for c in [Vector3(0.3, 0.3, -0.1), Vector3(-0.5, 0.3, 0.1), Vector3(0.0, 0.9, 0.0)]:
-		_box(room, Vector3(0.7, 0.6, 0.6), crates + c, _mat(Color(0.42, 0.32, 0.20)))
+		_solid(room, Vector3(0.7, 0.6, 0.6), crates + c)
+		P.crate(room, crates + c, Vector3(0.7, 0.6, 0.6), "tonic")
+	P.sign(room, Vector3(0.2, 2.3, 3.97), "poster", 0.7, Vector3(0, 0, -1))
+	P.clock(room, Vector3(0.7, 3.1, -3.97), Vector3(0, 0, 1))
 	_mark("infirmary_table", INFIRMARY + bench + Vector3(0.9, 0.93, 0.0), [LOCK_INFIRMARY])
 	_mark("infirmary_bed", INFIRMARY + Vector3(beds[0], 0.63, -2.8), [LOCK_INFIRMARY])
 	_mark("infirmary_crates", INFIRMARY + crates + Vector3(0, 1.23, 0), [LOCK_INFIRMARY])
@@ -985,33 +1058,36 @@ func _build_infirmary() -> void:
 
 ## The members' bunks. Most of them are asleep. Most of them.
 func _build_dormitory() -> void:
-	var room := _room_shell("Dormitory", DORM, 12.0, 8.0, _mat(Color(0.24, 0.20, 0.16), true), _mat(Color(0.32, 0.30, 0.27), true))
-	var frame := _mat(Color(0.30, 0.30, 0.32))
-	var blanket := _mat(Color(0.36, 0.34, 0.28))
-	var locker := _mat(Color(0.28, 0.33, 0.30))
+	var room := _room_shell("Dormitory", DORM, 12.0, 8.0, "floor_dorm", "wall_dorm")
 	match _variant("Dormitory", ["rows", "crowded"]):
 		"rows":
 			for x in [-4.0, -1.8, 0.4, 2.6]:
 				for z in [-2.6, 0.6]:
-					_bed(room, Vector3(x, 0, z), frame, blanket, true)
+					_bed(room, Vector3(x, 0, z), "iron", true)
 			# Lockers along the south wall
 			for i in 6:
-				_box(room, Vector3(0.6, 1.9, 0.5), Vector3(-5.0 + i * 0.65, 0.95, 3.7), locker)
+				var c := Vector3(-5.0 + i * 0.65, 0.95, 3.7)
+				_solid(room, Vector3(0.6, 1.9, 0.5), c)
+				P.locker(room, c, Vector3(0.6, 1.9, 0.5), Vector3(0, 0, -1))
 			_mark("dorm_locker", DORM + Vector3(-1.2, 0.06, 3.1), [])
 			_mark("dorm_bunk", DORM + Vector3(2.6, 1.56, -2.6), [])
 			_spots["Dormitory"] = [[DORM + Vector3(-1.8, 0.05, -2.6), 0.0], [DORM + Vector3(0.4, 0.05, 0.6), 0.0], [DORM + Vector3(-4.0, 0.05, 0.6), 0.0], [DORM + Vector3(2.6, 0.05, 0.6), 0.0]]
 		"crowded":
 			# More beds than room: bunks along the north wall, singles squeezed in front
 			for x in [-3.6, -1.4, 0.8, 3.0]:
-				_bed(room, Vector3(x, 0, -2.6), frame, blanket, true)
+				_bed(room, Vector3(x, 0, -2.6), "iron", true)
 			for x in [-1.4, 0.8]:
-				_bed(room, Vector3(x, 0, 1.0), frame, blanket)
+				_bed(room, Vector3(x, 0, 1.0), "iron")
 			# Lockers along the east wall
 			for i in 4:
-				_box(room, Vector3(0.5, 1.9, 0.6), Vector3(5.7, 0.95, -0.6 + i * 0.65), locker)
+				var c := Vector3(5.7, 0.95, -0.6 + i * 0.65)
+				_solid(room, Vector3(0.5, 1.9, 0.6), c)
+				P.locker(room, c, Vector3(0.5, 1.9, 0.6), Vector3(-1, 0, 0))
 			_mark("dorm_locker", DORM + Vector3(5.0, 0.06, 2.6), [])
 			_mark("dorm_bunk", DORM + Vector3(-1.4, 1.56, -2.6), [])
 			_spots["Dormitory"] = [[DORM + Vector3(-1.4, 0.05, -2.6), 0.0], [DORM + Vector3(0.8, 0.05, 1.0), 0.0], [DORM + Vector3(-3.6, 0.05, -2.6), 0.0], [DORM + Vector3(3.0, 0.05, -2.6), 0.0]]
+	P.sign(room, Vector3(-5.97, 2.1, 1.6), "poster", 0.7, Vector3(1, 0, 0))
+	P.sigil(room, Vector3(0.0, 3.0, -3.83), 0.4, Vector3(0, 0, 1))
 	_light(room, Vector3(0, 3.0, -1.0), Color(1.0, 0.85, 0.6), 0.9, 7.0, true)
 
 	var cam_a := _camera(room, Vector3(5.6, 3.4, 3.6), Vector3(-2.0, 0.4, -1.0), 60.0)
@@ -1030,26 +1106,43 @@ func _build_stairs() -> void:
 	room.name = "BasementStairs"
 	room.position = STAIRS
 	room.set_meta("half", Vector2(2.0, 4.0))
+	room.set_meta("fixture", "pendant")
 	add_child(room)
-	var stone := _mat(Color(0.30, 0.29, 0.27), true)
-	var dark := _mat(Color(0.18, 0.17, 0.16), true)
+	var stone := D.mat("floor_stone", Vector2(2, 2))
+	var wall := D.mat("wall_stairs", Vector2(2, WALL_H))
 	# Landing at the top, a ramp down (with step shapes on it), and the bottom landing
 	_box(room, Vector3(4.0, 0.2, 4.0), Vector3(0, -0.1, 2.0), stone)
 	var ramp := _box(room, Vector3(4.0, 0.2, 4.6), Vector3(0, -1.25, -1.9), stone)
 	ramp.rotation.x = -atan2(2.4, 4.0)
 	for i in 8:
-		_box(room, Vector3(3.9, 0.3, 0.5), Vector3(0, -0.15 - i * 0.3, -0.25 - i * 0.5), dark, false)
+		_box(room, Vector3(3.9, 0.3, 0.5), Vector3(0, -0.15 - i * 0.3, -0.25 - i * 0.5), D.mat("stone"), false)
 	_box(room, Vector3(4.0, 0.2, 2.6), Vector3(0, -2.5, -5.3), stone)
 	# Walls and ceiling
 	for x in [-2.15, 2.15]:
-		_box(room, Vector3(0.3, 7.0, 13.0), Vector3(x, 0.8, -2.0), stone)
-	_box(room, Vector3(4.6, 7.0, 0.3), Vector3(0, 0.8, 4.15), stone)
-	_box(room, Vector3(4.6, 7.0, 0.3), Vector3(0, 0.8, -6.75), stone)
-	_box(room, Vector3(4.6, 0.2, 13.0), Vector3(0, 4.1, -2.0), stone, false)
-	# The gate: bars and a new chain
+		_box(room, Vector3(0.3, 7.0, 13.0), Vector3(x, 0.8, -2.0), wall)
+	_box(room, Vector3(4.6, 7.0, 0.3), Vector3(0, 0.8, 4.15), wall)
+	_box(room, Vector3(4.6, 7.0, 0.3), Vector3(0, 0.8, -6.75), wall)
+	_box(room, Vector3(4.6, 0.2, 13.0), Vector3(0, 4.1, -2.0), D.mat("ceil_stone", Vector2(2, 2)), false)
+	# An iron handrail down the west wall, and wall lights on the way down
 	for i in 9:
-		_box(room, Vector3(0.06, 2.6, 0.06), Vector3(-1.6 + i * 0.4, -1.1, -6.0), _mat(Color(0.20, 0.20, 0.22)))
-	_box(room, Vector3(0.5, 0.5, 0.1), Vector3(0, -1.2, -5.94), _mat(Color(0.65, 0.65, 0.68)), false)
+		D.box(room, Vector3(0.04, 0.9, 0.04), Vector3(-1.8, 0.45 - i * 0.3 + 0.05, 0.1 - i * 0.5), D.mat("iron"))
+	var rail := Node3D.new()
+	room.add_child(rail)
+	rail.position = Vector3(-1.8, 0.9 - 1.2 + 0.05, -1.9)
+	rail.rotation.x = -atan2(2.4, 4.0)
+	D.box(rail, Vector3(0.06, 0.06, 4.7), Vector3.ZERO, D.mat("iron"))
+	P.sconce(room, Vector3(1.98, 1.3, -1.0), Vector3(-1, 0, 0))
+	P.sconce(room, Vector3(-1.98, -0.9, -4.8), Vector3(1, 0, 0))
+	# The gate: bars, cross rails and a new chain
+	var iron := D.mat("iron")
+	for i in 9:
+		_box(room, Vector3(0.06, 2.6, 0.06), Vector3(-1.6 + i * 0.4, -1.1, -6.0), iron)
+		D.box(room, Vector3(0.1, 0.14, 0.1), Vector3(-1.6 + i * 0.4, 0.22, -6.0), iron)
+	for y in [-2.2, 0.0]:
+		D.box(room, Vector3(3.4, 0.07, 0.08), Vector3(0, y, -6.0), iron)
+	for i in 10:
+		D.box(room, Vector3(0.12, 0.05, 0.03), Vector3(-0.6 + i * 0.13, -1.2 + (i % 2) * 0.02, -5.94), D.mat("steel"), Vector3(0, 0, 0.35 * (1 - 2 * (i % 2))))
+	D.box(room, Vector3(0.14, 0.16, 0.06), Vector3(0.0, -1.34, -5.9), D.mat("brass"))
 	_light(room, Vector3(0, 3.0, 2.5), Color(1.0, 0.8, 0.55), 1.3, 7.0, true)
 	_light(room, Vector3(0, 0.6, -2.0), Color(1.0, 0.75, 0.5), 0.7, 5.0)
 	_light(room, Vector3(0, -1.0, -6.5), Color(0.9, 0.3, 0.2), 0.5, 4.0)
@@ -1101,39 +1194,40 @@ func _lab_mats() -> Dictionary:
 	sheet.albedo_color = Color(0.85, 0.88, 0.80, 0.45)
 	sheet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sheet.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return {
-		"floor": _mat(Color(0.80, 0.82, 0.80)),
-		"wall": _mat(Color(0.86, 0.88, 0.87)),
-		"steel": _mat(Color(0.62, 0.64, 0.66)),
-		"linen": _mat(Color(0.88, 0.90, 0.92)),
-		"glass": glass,
-		"sheet": sheet,
-	}
+	return {"glass": glass, "sheet": sheet}
 
 
 ## A hospital gurney, long side along z (or along x with `across`). Its top is at 0.85 m.
-func _gurney(parent: Node3D, pos: Vector3, m: Dictionary, across := false) -> void:
+func _gurney(parent: Node3D, pos: Vector3, _m: Dictionary, across := false) -> void:
 	var size := Vector3(1.9, 0.85, 0.7) if across else Vector3(0.7, 0.85, 1.9)
-	_box(parent, Vector3(size.x, 0.06, size.z), pos + Vector3(0, 0.78, 0), m.steel, false)
-	_box(parent, Vector3(size.x - 0.06, 0.06, size.z - 0.06), pos + Vector3(0, 0.83, 0), m.linen, false)
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
-			_box(parent, Vector3(0.05, 0.75, 0.05), pos + Vector3(sx * (size.x / 2 - 0.06), 0.38, sz * (size.z / 2 - 0.06)), m.steel, false)
-	var body := StaticBody3D.new()
-	body.position = pos + Vector3(0, 0.42, 0)
-	parent.add_child(body)
-	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	cs.shape = shape
-	body.add_child(cs)
+	P.gurney(parent, pos, across)
+	_solid(parent, size, pos + Vector3(0, 0.42, 0))
 
 
 ## A see-through partition: a steel base you can't walk through, glass (or plastic) above it.
 ## Cameras see over the base and through the glass.
 func _partition(parent: Node3D, pos: Vector3, size: Vector3, m: Dictionary, plastic := false) -> void:
-	_box(parent, Vector3(size.x, 0.9, size.z), pos + Vector3(0, 0.45, 0), m.steel)
-	_box(parent, Vector3(size.x, 2.2, size.z), pos + Vector3(0, 2.0, 0), m.sheet if plastic else m.glass, false)
+	_solid(parent, Vector3(size.x, 0.9, size.z), pos + Vector3(0, 0.45, 0))
+	D.box(parent, Vector3(size.x, 0.9, size.z), pos + Vector3(0, 0.45, 0), D.mat("painted_cream"))
+	D.box(parent, Vector3(size.x + 0.04, 0.05, size.z + 0.04), pos + Vector3(0, 0.92, 0), D.mat("steel"))
+	var pane := Vector3(size.x, 2.2, size.z)
+	_box(parent, pane, pos + Vector3(0, 2.0, 0), m.sheet if plastic else m.glass, false)
+	var long_z := size.z > size.x
+	var length := size.z if long_z else size.x
+	if plastic:
+		# Hung from a rail on clips, taped at the seams
+		D.box(parent, Vector3(0.05, 0.05, length) if long_z else Vector3(length, 0.05, 0.05), pos + Vector3(0, 3.12, 0), D.mat("steel"))
+		var n := int(length / 1.2)
+		for i in n + 1:
+			var o := -length / 2 + i * length / n
+			D.box(parent, Vector3(0.12, 2.2, 0.05) if long_z else Vector3(0.05, 2.2, 0.12), pos + Vector3(0, 2.0, 0) + (Vector3(0, 0, o) if long_z else Vector3(o, 0, 0)), D.flat(Color(0.78, 0.74, 0.55)))
+		return
+	# Steel mullions every metre or so, and a top rail
+	D.box(parent, Vector3(0.06, 0.06, length) if long_z else Vector3(length, 0.06, 0.06), pos + Vector3(0, 3.1, 0), D.mat("steel"))
+	var n := maxi(1, int(round(length / 1.2)))
+	for i in n + 1:
+		var o := -length / 2 + i * length / n
+		D.box(parent, Vector3(0.05, 2.2, 0.05), pos + Vector3(0, 2.0, 0) + (Vector3(0, 0, o) if long_z else Vector3(o, 0, 0)), D.mat("steel"))
 
 
 const LAB := ["door_infirmary_open", "lab"]
@@ -1177,14 +1271,15 @@ func _slot_return(room_name: String) -> Array:
 
 func _build_lab_corridor(order: Array) -> void:
 	var m := _lab_mats()
-	var room := _room_shell("LabCorridor", LAB_HALL, 4.0, 20.0, m.floor, m.wall)
+	var room := _room_shell("LabCorridor", LAB_HALL, 4.0, 20.0, "floor_lab", "wall_lab", "ceil_lab", "fluoro")
 	var cold := Color(0.85, 0.95, 1.0)
 	match _variant("Lab Corridor", ["parked", "dark", "barricade"]):
 		"parked":
 			# Gurneys parked along the wall, a supply cart
 			_gurney(room, Vector3(-1.45, 0, -7.4), m)
 			_gurney(room, Vector3(1.45, 0, 7.0), m)
-			_table(room, Vector3(1.5, 0, -1.0), Vector3(0.6, 0.9, 0.9), m.steel)
+			_solid(room, Vector3(0.6, 0.9, 0.9), Vector3(1.5, 0.45, -1.0))
+			P.cart(room, Vector3(1.5, 0, -1.0), Vector3(0.6, 0.9, 0.9))
 			_light(room, Vector3(0, 3.3, 5.0), cold, 1.2, 8.0)
 			_light(room, Vector3(0, 3.3, -5.0), cold, 1.2, 8.0, true)
 			_mark("lab_hall_a", LAB_HALL + Vector3(1.5, 0.93, -1.0), LAB)
@@ -1192,20 +1287,31 @@ func _build_lab_corridor(order: Array) -> void:
 		"dark":
 			# Half the lights are out; a gurney has been left across the corridor
 			_gurney(room, Vector3(-0.8, 0, 0.0), m, true)
-			_box(room, Vector3(0.6, 0.5, 0.9), Vector3(1.3, 0.25, -7.0), m.steel)
+			var c := Vector3(1.3, 0.25, -7.0)
+			_solid(room, Vector3(0.6, 0.5, 0.9), c)
+			D.box(room, Vector3(0.6, 0.5, 0.9), c, D.mat("steel_dark"))
+			D.decal(room, Vector2(0.86, 0.46), c + Vector3(-0.305, 0, 0), D.mat("drawers", Vector2(0.86, 0.46)), Vector3(0, -PI / 2, 0))
+			for i in 2:
+				P.bottle(room, c + Vector3(-0.1, 0.25, -0.2 + i * 0.25), false)
 			_light(room, Vector3(0, 3.3, 6.0), cold, 1.0, 8.0, true)
 			_light(room, Vector3(0, 3.3, -5.5), Color(1.0, 0.25, 0.2), 0.7, 8.0)
 			_mark("lab_hall_a", LAB_HALL + Vector3(-0.8, 0.88, 0.0), LAB)
 			_mark("lab_hall_b", LAB_HALL + Vector3(1.4, 0.06, 7.5), LAB)
 		"barricade":
 			# Someone piled desks across the far end and left a gap
-			_box(room, Vector3(2.4, 1.0, 0.6), Vector3(-0.8, 0.5, -6.8), m.steel)
-			_chair(room, Vector3(-1.4, 1.0, -6.8), 0.4, m.steel)
-			_chair(room, Vector3(-0.2, 1.0, -6.7), PI, m.steel, true)
+			_solid(room, Vector3(2.4, 1.0, 0.6), Vector3(-0.8, 0.5, -6.8))
+			P.desk(room, Vector3(-0.8, 0, -6.8), Vector3(2.4, 1.0, 0.6), "painted_cream", Vector3(0, 0, 1))
+			_chair(room, Vector3(-1.4, 1.0, -6.8), 0.4, "steel")
+			_chair(room, Vector3(-0.2, 1.0, -6.7), PI, "steel", true)
 			_light(room, Vector3(0, 3.3, 4.0), cold, 1.2, 9.0)
 			_light(room, Vector3(0, 3.3, -6.0), cold, 0.6, 6.0, true)
 			_mark("lab_hall_a", LAB_HALL + Vector3(-1.6, 1.03, -6.8), LAB)
 			_mark("lab_hall_b", LAB_HALL + Vector3(1.4, 0.06, 6.5), LAB)
+	# Signs: what's at the far end, and whose lab this is
+	P.sign(room, Vector3(0, 3.35, -9.97), "sign_cold", 0.26, Vector3(0, 0, 1))
+	P.sign(room, Vector3(-1.97, 2.1, 0.0), "sign_trial", 0.4, Vector3(1, 0, 0))
+	P.sign(room, Vector3(1.97, 1.9, -7.0 if _layout["Lab Corridor"] != "dark" else 2.0), "chart", 0.5, Vector3(-1, 0, 0))
+	P.sign(room, Vector3(0, 2.3, 9.97), "poster", 0.6, Vector3(0, 0, -1))
 
 	var cam_south := _camera(room, Vector3(1.6, 3.4, -9.6), Vector3(-0.2, 0.6, 4.5), 50.0)
 	var cam_north := _camera(room, Vector3(-1.6, 3.2, 9.6), Vector3(0.2, 0.8, -5.0), 50.0)
@@ -1228,7 +1334,7 @@ func _build_lab_corridor(order: Array) -> void:
 ## Where the trial's subjects are kept. They're asleep. Mostly.
 func _build_trial_ward() -> void:
 	var m := _lab_mats()
-	var room := _room_shell("TrialWard", WARD, 10.0, 8.0, m.floor, m.wall)
+	var room := _room_shell("TrialWard", WARD, 10.0, 8.0, "floor_lab", "wall_lab", "ceil_lab", "fluoro")
 	var spots := []
 	match _variant("Trial Ward", ["bays", "rows", "quarantine"]):
 		"bays":
@@ -1237,8 +1343,10 @@ func _build_trial_ward() -> void:
 				_partition(room, Vector3(x, 0, -2.25), Vector3(0.1, 0, 3.5), m)
 			for x in [-3.5, -0.5, 2.5]:
 				_gurney(room, Vector3(x, 0, -2.6), m)
+				P.drip(room, Vector3(x + 0.5, 0, -3.65))
 				spots.append([WARD + Vector3(x, 0.05, -2.6), 0.0])
-			_table(room, Vector3(-3.0, 0, 2.6), Vector3(1.6, 0.9, 0.7), m.steel)
+			_table(room, Vector3(-3.0, 0, 2.6), Vector3(1.6, 0.9, 0.7), "steel")
+			P.papers(room, Vector3(-3.5, 0.9, 2.6), 0.2, "chart")
 			_mark("ward_a", WARD + Vector3(-3.0, 0.93, 2.6), LAB)
 			_mark("ward_b", WARD + Vector3(-0.5, 0.88, -1.9), LAB)
 			_mark("ward_c", WARD + Vector3(0.5, 0.06, 2.8), LAB)
@@ -1246,10 +1354,14 @@ func _build_trial_ward() -> void:
 			# Open plan: two rows of gurneys and a nurses' station between them
 			for x in [-3.5, -1.0, 1.5]:
 				_gurney(room, Vector3(x, 0, -2.5), m)
+				P.drip(room, Vector3(x + 0.5, 0, -3.6))
 				spots.append([WARD + Vector3(x, 0.05, -2.5), 0.0])
 			for x in [-3.5, -1.0]:
 				_gurney(room, Vector3(x, 0, 2.6), m)
-			_box(room, Vector3(2.0, 1.0, 0.8), Vector3(-1.0, 0.5, 0.0), m.steel)
+			_solid(room, Vector3(2.0, 1.0, 0.8), Vector3(-1.0, 0.5, 0.0))
+			P.desk(room, Vector3(-1.0, 0, 0.0), Vector3(2.0, 1.0, 0.8), "painted_cream", Vector3(0, 0, 1))
+			P.crt(room, Vector3(-1.65, 1.2, -0.1), Vector3(0, 0, 1))
+			P.papers(room, Vector3(-0.3, 1.0, 0.1), -0.3, "chart")
 			_mark("ward_a", WARD + Vector3(-1.0, 1.03, 0.0), LAB)
 			_mark("ward_b", WARD + Vector3(1.5, 0.88, -1.8), LAB)
 			_mark("ward_c", WARD + Vector3(-4.4, 0.06, 0.2), LAB)
@@ -1260,12 +1372,17 @@ func _build_trial_ward() -> void:
 				_gurney(room, Vector3(-3.6, 0, z), m)
 				spots.append([WARD + Vector3(-3.6, 0.05, z), 0.0])
 			_gurney(room, Vector3(-1.8, 0, -2.6), m)
+			P.drip(room, Vector3(-1.3, 0, -3.65))
 			spots.append([WARD + Vector3(-1.8, 0.05, -2.6), 0.0])
-			_table(room, Vector3(2.2, 0, -3.0), Vector3(1.6, 0.9, 0.7), m.steel)
+			_table(room, Vector3(2.2, 0, -3.0), Vector3(1.6, 0.9, 0.7), "steel")
+			for i in 5:
+				P.bottle(room, Vector3(1.7 + i * 0.14, 0.9, -3.2), i % 2 == 0)
 			_mark("ward_a", WARD + Vector3(2.2, 0.93, -3.0), LAB)
 			_mark("ward_b", WARD + Vector3(-3.6, 0.88, 0.9), LAB)
 			_mark("ward_c", WARD + Vector3(-2.2, 0.06, 3.4), LAB)
 	_spots["Trial Ward"] = spots
+	P.sign(room, Vector3(-1.0, 2.6, 3.97), "sign_trial", 0.4, Vector3(0, 0, -1))
+	P.clock(room, Vector3(2.0, 3.0, 3.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.3, 0), Color(0.85, 0.95, 1.0), 1.3, 10.0, true)
 	_light(room, Vector3(-3.0, 2.6, -2.5), Color(0.6, 0.9, 1.0), 0.5, 5.0)
 
@@ -1280,40 +1397,37 @@ func _build_trial_ward() -> void:
 
 ## Where the trial was watched. It's still being watched.
 func _build_monitor_room() -> void:
-	var m := _lab_mats()
-	var room := _room_shell("MonitorRoom", MONITOR, 6.0, 6.0, _mat(Color(0.30, 0.32, 0.34)), _mat(Color(0.42, 0.45, 0.46)))
-	var crt := _mat(Color(0.10, 0.11, 0.12))
-	var glow := _mat(Color(0.35, 0.55, 0.45))
-	glow.emission_enabled = true
-	glow.emission = Color(0.15, 0.35, 0.25)
+	var room := _room_shell("MonitorRoom", MONITOR, 6.0, 6.0, "floor_monitor", "wall_monitor", "ceil_lab", "fluoro")
 	var screens := []   # [pos, yaw] for the two live feeds
 	match _variant("Monitor Room", ["bank", "wall"]):
 		"bank":
 			# A bank of monitors along the west wall, the desk in front of it
-			_box(room, Vector3(0.5, 2.2, 4.4), Vector3(-2.7, 1.1, 0), crt)
-			for z in [-1.8, 1.8]:
-				for y in [1.0, 1.9]:
-					_box(room, Vector3(0.04, 0.4, 0.5), Vector3(-2.43, y, z), glow, false)
+			_monitor_bank(room, Vector3(-2.7, 1.1, 0), Vector3(0.5, 2.2, 4.4), Vector3(1, 0, 0), [-1.8, 1.8])
 			screens = [[Vector3(-2.42, 1.5, -0.7), -PI / 2], [Vector3(-2.42, 1.5, 0.7), -PI / 2]]
-			_table(room, Vector3(-1.6, 0, 0), Vector3(0.8, 0.8, 2.0), m.steel)
-			_box(room, Vector3(2.0, 1.1, 0.5), Vector3(-0.5, 0.55, 2.65), _mat(Color(0.30, 0.22, 0.15)))
+			_table(room, Vector3(-1.6, 0, 0), Vector3(0.8, 0.8, 2.0), "steel")
+			D.box(room, Vector3(0.3, 0.08, 0.9), Vector3(-1.85, 0.84, 0.5), D.mat("console", Vector2(0.3, 0.9)), Vector3(0, 0, 0.2))
+			P.mug(room, Vector3(-1.5, 0.8, 0.8))
+			_solid(room, Vector3(2.0, 1.1, 0.5), Vector3(-0.5, 0.55, 2.65))
+			P.shelves(room, Vector3(-0.5, 0.55, 2.65), Vector3(2.0, 1.1, 0.5), Vector3(0, 0, -1), "tapes", "steel_dark")
 			_spots["Monitor Room"] = [[MONITOR + Vector3(-0.8, 0.05, 0.8), PI / 2]]
 			_mark("monitor_desk", MONITOR + Vector3(-1.6, 0.83, -0.6), LAB_MONITOR)
 			_mark("monitor_shelf", MONITOR + Vector3(-0.5, 1.13, 2.65), LAB_MONITOR)
 		"wall":
 			# Monitors along the north wall; tape shelves on the west
-			_box(room, Vector3(4.4, 2.2, 0.5), Vector3(-0.5, 1.1, -2.7), crt)
-			for x in [-2.2, 1.2]:
-				for y in [1.0, 1.9]:
-					_box(room, Vector3(0.5, 0.4, 0.04), Vector3(x, y, -2.43), glow, false)
+			_monitor_bank(room, Vector3(-0.5, 1.1, -2.7), Vector3(4.4, 2.2, 0.5), Vector3(0, 0, 1), [-1.7, 1.7])
 			screens = [[Vector3(-1.2, 1.5, -2.42), 0.0], [Vector3(0.2, 1.5, -2.42), 0.0]]
-			_table(room, Vector3(-0.5, 0, -1.6), Vector3(2.0, 0.8, 0.8), m.steel)
-			_box(room, Vector3(0.5, 1.1, 2.0), Vector3(-2.65, 0.55, 1.2), _mat(Color(0.30, 0.22, 0.15)))
+			_table(room, Vector3(-0.5, 0, -1.6), Vector3(2.0, 0.8, 0.8), "steel")
+			D.box(room, Vector3(0.9, 0.08, 0.3), Vector3(0.0, 0.84, -1.85), D.mat("console", Vector2(0.9, 0.3)), Vector3(-0.2, 0, 0))
+			P.mug(room, Vector3(0.3, 0.8, -1.5))
+			_solid(room, Vector3(0.5, 1.1, 2.0), Vector3(-2.65, 0.55, 1.2))
+			P.shelves(room, Vector3(-2.65, 0.55, 1.2), Vector3(0.5, 1.1, 2.0), Vector3(1, 0, 0), "tapes", "steel_dark")
 			_spots["Monitor Room"] = [[MONITOR + Vector3(0.2, 0.05, -0.8), 0.0]]
 			_mark("monitor_desk", MONITOR + Vector3(-1.1, 0.83, -1.6), LAB_MONITOR)
 			_mark("monitor_shelf", MONITOR + Vector3(-2.65, 1.13, 1.2), LAB_MONITOR)
 	for s in screens:
 		_add_feed(room, s[0], s[1])
+	P.sign(room, Vector3(2.97, 2.6, -1.6), "sign_staff", 0.3, Vector3(-1, 0, 0))
+	P.clock(room, Vector3(0.8, 3.1, 2.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.2, 0.5), Color(0.6, 0.8, 1.0), 0.8, 7.0)
 	_light(room, Vector3(-1.0, 1.6, -1.0), Color(0.4, 0.9, 0.6), 0.6, 4.0, true)
 
@@ -1372,37 +1486,48 @@ func _update_feeds(delta: float) -> void:
 
 ## A second safe room, down here: a telex to send evidence home, and no one on shift.
 func _build_staff_lounge() -> void:
-	var room := _room_shell("StaffLounge", LOUNGE, 6.0, 6.0, _mat(Color(0.42, 0.36, 0.28)), _mat(Color(0.62, 0.60, 0.52)))
-	var wood := _mat(Color(0.36, 0.26, 0.18))
-	var sofa := _mat(Color(0.30, 0.40, 0.36))
+	var room := _room_shell("StaffLounge", LOUNGE, 6.0, 6.0, "floor_lounge", "wall_lounge")
 	var telex_at := Vector3.ZERO
 	match _variant("Staff Lounge", ["break", "lockers"]):
 		"break":
-			_box(room, Vector3(0.8, 0.8, 2.2), Vector3(-2.4, 0.4, 0), sofa)
-			_table(room, Vector3(-1.2, 0, 0), Vector3(0.6, 0.45, 1.0), wood)
-			_table(room, Vector3(-1.0, 0, -2.5), Vector3(1.6, 0.9, 0.6), wood)
-			_box(room, Vector3(0.3, 0.45, 0.3), Vector3(-1.5, 1.13, -2.5), _mat(Color(0.15, 0.15, 0.16)), false)  # coffee
-			_table(room, Vector3(1.2, 0, -2.4), Vector3(1.0, 0.8, 0.6), wood)
+			_solid(room, Vector3(0.8, 0.8, 2.2), Vector3(-2.4, 0.4, 0))
+			P.sofa(room, Vector3(-2.4, 0.4, 0), Vector3(0.8, 0.8, 2.2), Vector3(1, 0, 0))
+			_table(room, Vector3(-1.2, 0, 0), Vector3(0.6, 0.45, 1.0), "wood_light")
+			P.papers(room, Vector3(-1.25, 0.45, -0.25), 0.3, "newspaper")
+			P.mug(room, Vector3(-1.05, 0.45, 0.35))
+			_table(room, Vector3(-1.0, 0, -2.5), Vector3(1.6, 0.9, 0.6), "wood")
+			_coffee_maker(room, Vector3(-1.5, 0.9, -2.5))
+			P.mug(room, Vector3(-1.1, 0.9, -2.45))
+			P.mug(room, Vector3(-0.95, 0.9, -2.6))
+			_table(room, Vector3(1.2, 0, -2.4), Vector3(1.0, 0.8, 0.6), "wood")
 			telex_at = Vector3(1.2, 0.8, -2.4)
+			P.picture(room, Vector3(-2.97, 2.1, 0.0), Vector2(0.9, 0.6), "painting_c", Vector3(1, 0, 0), "wood_dark")
 			_mark("lounge_a", LOUNGE + Vector3(-1.2, 0.48, 0.2), LAB)
 			_mark("lounge_b", LOUNGE + Vector3(-0.6, 0.93, -2.5), LAB)
 		"lockers":
 			for i in 5:
-				_box(room, Vector3(0.6, 1.9, 0.5), Vector3(-2.5 + i * 0.65, 0.95, -2.7), _mat(Color(0.55, 0.60, 0.58)))
-			_box(room, Vector3(2.0, 0.45, 0.5), Vector3(-0.5, 0.22, 0.0), wood)
-			_table(room, Vector3(-2.4, 0, 1.8), Vector3(0.8, 0.8, 1.2), wood)
+				var c := Vector3(-2.5 + i * 0.65, 0.95, -2.7)
+				_solid(room, Vector3(0.6, 1.9, 0.5), c)
+				P.locker(room, c, Vector3(0.6, 1.9, 0.5), Vector3(0, 0, 1), "locker_lab")
+			_solid(room, Vector3(2.0, 0.45, 0.5), Vector3(-0.5, 0.22, 0.0))
+			P.bench(room, Vector3(-0.5, 0, 0.0), Vector3(2.0, 0.45, 0.5), "wood_light")
+			P.papers(room, Vector3(0.2, 0.45, 0.05), 0.6, "newspaper")
+			_table(room, Vector3(-2.4, 0, 1.8), Vector3(0.8, 0.8, 1.2), "wood")
 			telex_at = Vector3(-2.4, 0.8, 2.0)
+			P.mug(room, Vector3(-2.6, 0.8, 1.4))
 			_mark("lounge_a", LOUNGE + Vector3(-1.0, 0.48, 0.0), LAB)
 			_mark("lounge_b", LOUNGE + Vector3(-2.4, 0.83, 1.4), LAB)
-	# The telex: a squat machine with a roll of paper
-	_box(room, Vector3(0.6, 0.35, 0.45), telex_at + Vector3(0, 0.18, 0), _mat(Color(0.22, 0.30, 0.26)), false)
-	_box(room, Vector3(0.4, 0.25, 0.02), telex_at + Vector3(0, 0.48, -0.15), _mat(Color(0.92, 0.9, 0.84)), false)
+	# The telex: a squat green machine with a roll of paper
+	P.telex(room, telex_at, Vector3(0, 0, 1) if telex_at.z < 0.0 else Vector3(1, 0, 0))
 	var use_at := LOUNGE + telex_at * Vector3(1, 0, 1) + (Vector3(0, 0, 0.6) if telex_at.z < 0.0 else Vector3(0.6, 0, 0))
 	_add_interactable(
 		func() -> Vector3: return use_at,
 		1.3,
 		func() -> String: return "Use telex",
 		func() -> void: _save_prompt("The telex"))
+	P.sign(room, Vector3(2.97, 2.5, -1.4), "sign_staff", 0.3, Vector3(-1, 0, 0))
+	P.sign(room, Vector3(0.6, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
+	P.clock(room, Vector3(-0.8, 3.0, 2.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.0, 0), Color(1.0, 0.82, 0.55), 1.5, 8.0)
 
 	var cam_a := _camera(room, Vector3(2.6, 3.2, 2.6), Vector3(-1.2, 0.6, -1.2), 62.0)
@@ -1414,30 +1539,34 @@ func _build_staff_lounge() -> void:
 
 ## The end of the lab: the morgue, the far side of the basement gate, and an older door.
 func _build_cold_storage() -> void:
-	var m := _lab_mats()
-	var room := _room_shell("ColdStorage", COLD, 8.0, 8.0, _mat(Color(0.62, 0.68, 0.72)), _mat(Color(0.66, 0.72, 0.76)))
+	var room := _room_shell("ColdStorage", COLD, 8.0, 8.0, "floor_cold", "wall_cold", "ceil_lab", "fluoro")
 	var spots := []
 	match _variant("Cold Storage", ["drawers", "racks"]):
 		"drawers":
 			# A wall of morgue drawers and an autopsy table
-			_box(room, Vector3(0.6, 2.4, 6.0), Vector3(3.7, 1.2, 0), m.steel)
-			for z in [-2.2, -0.7, 0.8, 2.3]:
-				for y in [0.5, 1.3, 2.1]:
-					_box(room, Vector3(0.04, 0.6, 1.2), Vector3(3.38, y, z), _mat(Color(0.75, 0.77, 0.78)), false)
-			_table(room, Vector3(1.2, 0, 0.5), Vector3(0.8, 0.9, 2.0), m.steel)
+			_solid(room, Vector3(0.6, 2.4, 6.0), Vector3(3.7, 1.2, 0))
+			P.morgue(room, Vector3(3.7, 1.2, 0), Vector3(0.6, 2.4, 6.0), Vector3(-1, 0, 0), [-2.2, -0.7, 0.8, 2.3], [0.5, 1.3, 2.1])
+			_solid(room, Vector3(0.8, 0.9, 2.0), Vector3(1.2, 0.45, 0.5))
+			P.autopsy(room, Vector3(1.2, 0, 0.5), Vector3(0.8, 0.9, 2.0))
+			_floor_decal(room, Vector2(0.4, 0.4), Vector3(1.2, 0, -0.9), "drain")
+			P.cart(room, Vector3(0.1, 0, -0.6), Vector3(0.5, 0.85, 0.7))
 			spots = [[COLD + Vector3(2.5, 0.05, -2.5), -PI / 2], [COLD + Vector3(-1.5, 0.05, 1.2), 0.0]]
 			_mark("cold_a", COLD + Vector3(1.2, 0.93, 0.2), LAB)
 			_mark("cold_b", COLD + Vector3(-2.8, 0.06, 2.6), LAB)
 		"racks":
 			# Crate racks that make you zigzag to the far door
-			_box(room, Vector3(0.6, 2.0, 3.6), Vector3(1.0, 1.0, -1.0), m.steel)
-			_box(room, Vector3(0.6, 2.0, 3.6), Vector3(2.9, 1.0, 1.0), m.steel)
+			for c in [Vector3(1.0, 1.0, -1.0), Vector3(2.9, 1.0, 1.0)]:
+				_solid(room, Vector3(0.6, 2.0, 3.6), c)
+				P.rack(room, c, Vector3(0.6, 2.0, 3.6))
 			for c in [Vector3(1.0, 2.25, -1.8), Vector3(2.9, 2.25, 0.4), Vector3(2.9, 2.25, 1.8)]:
-				_box(room, Vector3(0.5, 0.5, 0.6), c, _mat(Color(0.42, 0.32, 0.20)), false)
+				P.crate(room, c, Vector3(0.5, 0.5, 0.6), "crate")
+			_floor_decal(room, Vector2(0.4, 0.4), Vector3(-1.0, 0, -0.5), "drain")
 			spots = [[COLD + Vector3(2.0, 0.05, -2.4), PI], [COLD + Vector3(-2.0, 0.05, 1.0), 0.0]]
 			_mark("cold_a", COLD + Vector3(2.0, 0.06, -3.0), LAB)
 			_mark("cold_b", COLD + Vector3(-2.8, 0.06, 2.6), LAB)
 	_spots["Cold Storage"] = spots
+	P.sign(room, Vector3(-1.4, 2.8, 3.97), "sign_cold", 0.3, Vector3(0, 0, -1))
+	P.sign(room, Vector3(-3.97, 2.0, 1.8), "chart", 0.55, Vector3(1, 0, 0))
 	_light(room, Vector3(0, 3.3, 0.5), Color(0.75, 0.88, 1.0), 1.1, 9.0, true)
 	_light(room, Vector3(0, 2.6, -3.3), Color(1.0, 0.6, 0.35), 0.6, 4.0)  # warm light under the old door
 
@@ -1458,46 +1587,53 @@ func _build_crypt() -> void:
 	_build_sanctum()
 
 
-func _crypt_mats() -> Dictionary:
-	return {
-		"floor": _mat(Color(0.28, 0.26, 0.24), true),
-		"wall": _mat(Color(0.36, 0.33, 0.30), true),
-		"stone": _mat(Color(0.46, 0.44, 0.40), true),
-		"bone": _mat(Color(0.80, 0.76, 0.66)),
-		"dark": _mat(Color(0.10, 0.09, 0.08)),
-	}
 
 
 ## Where the founding members are kept. Their bones, anyway.
 func _build_ossuary() -> void:
-	var m := _crypt_mats()
-	var room := _room_shell("Ossuary", OSSUARY, 8.0, 10.0, m.floor, m.wall)
+	var room := _room_shell("Ossuary", OSSUARY, 8.0, 10.0, "floor_crypt", "wall_crypt", "ceil_stone", "none")
 	var stone_at := Vector3.ZERO
 	# Skulls in niches along both long walls
 	for x in [-3.85, 3.85]:
 		for z in [-3.5, -2.0, 2.0, 3.5]:
-			_box(room, Vector3(0.2, 0.5, 0.9), Vector3(x, 1.6, z), m.dark, false)
-			_box(room, Vector3(0.18, 0.18, 0.18), Vector3(x, 1.5, z), m.bone, false)
+			P.niche(room, Vector3(x, 1.6, z), Vector3(0.2, 0.5, 0.9), Vector3(-signf(x), 0, 0))
+			# a stone lintel and sill frame each one
+			for dy in [-0.3, 0.3]:
+				D.box(room, Vector3(0.12, 0.1, 1.1), Vector3(x - signf(x) * 0.12, 1.6 + dy, z), D.mat("stone"))
 	match _variant("Ossuary", ["fallen", "pillars"]):
 		"fallen":
 			# A pillar has come down across the room
-			var p := _box(room, Vector3(0.8, 0.8, 4.2), Vector3(1.0, 0.4, -0.6), m.stone)
-			p.rotation.y = 0.7
+			var c := Vector3(1.0, 0.4, -0.6)
+			_solid(room, Vector3(0.8, 0.8, 4.2), c, 0.7)
+			var along := Vector3(sin(0.7), 0, cos(0.7))
+			D.cyl(room, 0.36, 3.6, c, D.mat("stone"), 8, -1.0, Vector3(PI / 2, 0.7, 0))
+			for e in [-1, 1]:
+				D.box(room, Vector3(0.8, 0.8, 0.3), c + along * e * 1.95, D.mat("stone"), Vector3(0, 0.7, 0))
+			# its broken stump, and rubble from where it stood
+			D.cyl(room, 0.36, 0.7, Vector3(-0.5, 0.35, -2.0), D.mat("stone"), 8)
+			for r in [Vector3(-0.1, 0.08, -1.4), Vector3(2.2, 0.06, 0.6), Vector3(0.3, 0.05, 0.9), Vector3(-0.9, 0.07, -1.0)]:
+				D.box(room, Vector3(0.22, 0.14, 0.18), r, D.mat("stone_dark"), Vector3(0.3, r.x * 2.0, 0.2))
 			stone_at = Vector3(-2.5, 0, -2.6)
-			_box(room, Vector3(0.6, 0.5, 1.5), Vector3(-3.65, 0.25, 1.0), m.stone)
+			_solid(room, Vector3(0.6, 0.5, 1.5), Vector3(-3.65, 0.25, 1.0))
+			P.tomb(room, Vector3(-3.65, 0.25, 1.0), Vector3(0.6, 0.5, 1.5))
 			_mark("ossuary_a", OSSUARY + Vector3(-3.6, 0.53, 1.0), LAB_CRYPT)
 			_mark("ossuary_b", OSSUARY + Vector3(2.8, 0.06, 3.5), LAB_CRYPT)
 		"pillars":
 			# Two rows of pillars and a narrow aisle down the middle
 			for x in [-1.7, 1.7]:
 				for z in [-2.5, 0.0, 2.5]:
-					_box(room, Vector3(0.7, WALL_H, 0.7), Vector3(x, WALL_H / 2, z), m.stone)
+					_solid(room, Vector3(0.7, WALL_H, 0.7), Vector3(x, WALL_H / 2, z))
+					P.column(room, Vector3(x, WALL_H / 2, z), Vector3(0.7, WALL_H, 0.7))
 			stone_at = Vector3(2.8, 0, -3.8)
-			_box(room, Vector3(0.6, 0.5, 1.5), Vector3(3.65, 0.25, 1.2), m.stone)
+			_solid(room, Vector3(0.6, 0.5, 1.5), Vector3(3.65, 0.25, 1.2))
+			P.tomb(room, Vector3(3.65, 0.25, 1.2), Vector3(0.6, 0.5, 1.5))
 			_mark("ossuary_a", OSSUARY + Vector3(3.6, 0.53, 1.2), LAB_CRYPT)
 			_mark("ossuary_b", OSSUARY + Vector3(-3.0, 0.06, -3.6), LAB_CRYPT)
-	# The cornerstone
-	_box(room, Vector3(1.2, 1.0, 0.8), stone_at + Vector3(0, 0.5, 0), m.stone)
+	# The cornerstone, with candles left on it
+	_solid(room, Vector3(1.2, 1.0, 0.8), stone_at + Vector3(0, 0.5, 0))
+	P.cornerstone(room, stone_at + Vector3(0, 0.5, 0), Vector3(1.2, 1.0, 0.8), Vector3(0, 0, 1))
+	for x in [-0.4, 0.42]:
+		P.candle(room, stone_at + Vector3(x, 1.0, -0.15), 0.18 if x < 0.0 else 0.12)
 	var read_at := OSSUARY + stone_at + Vector3(0, 0, 0.9)
 	_add_interactable(
 		func() -> Vector3: return read_at,
@@ -1506,6 +1642,10 @@ func _build_ossuary() -> void:
 		_read_cornerstone)
 	_light(room, Vector3(0, 2.8, 0), Color(1.0, 0.65, 0.35), 1.0, 9.0, true)
 	_light(room, stone_at + Vector3(0, 1.8, 1.0), Color(1.0, 0.7, 0.4), 0.6, 3.5)
+	# A hanging lamp on a chain, where the main light comes from
+	D.cyl(room, 0.012, 1.0, Vector3(0, 3.5, 0), D.mat("iron"), 4)
+	D.cyl(room, 0.14, 0.22, Vector3(0, 2.95, 0), D.mat("iron"), 6, 0.08)
+	D.cyl(room, 0.06, 0.1, Vector3(0, 2.86, 0), D.flat(Color(1.0, 0.7, 0.35), 2.0), 6)
 
 	var cam_a := _camera(room, Vector3(3.6, 3.4, 4.6), Vector3(-1.0, 0.5, -1.5))
 	var cam_b := _camera(room, Vector3(-3.6, 3.4, -4.6), Vector3(1.0, 0.5, 1.5))
@@ -1527,25 +1667,27 @@ func _read_cornerstone() -> void:
 
 ## The choir that never stops. They don't turn on you unless he tells them to.
 func _build_choir() -> void:
-	var m := _crypt_mats()
-	var room := _room_shell("ChoirNave", CHOIR, 10.0, 14.0, m.floor, m.wall)
-	var wood := _mat(Color(0.18, 0.11, 0.07))
+	var room := _room_shell("ChoirNave", CHOIR, 10.0, 14.0, "floor_crypt", "wall_crypt", "ceil_stone", "none")
 	var spots := []
 	match _variant("Choir Nave", ["stalls", "ring"]):
 		"stalls":
 			# Choir stalls facing each other across the aisle
 			for x in [-4.4, 4.4]:
-				_box(room, Vector3(0.8, 0.9, 9.0), Vector3(x, 0.45, -0.5), wood)
-			_box(room, Vector3(0.6, 1.1, 0.5), Vector3(-4.2, 0.55, -6.0), wood)
+				_solid(room, Vector3(0.8, 0.9, 9.0), Vector3(x, 0.45, -0.5))
+				P.stalls(room, Vector3(x, 0.45, -0.5), Vector3(0.8, 0.9, 9.0), Vector3(-signf(x), 0, 0))
+			_lectern(room, Vector3(-4.2, 0, -6.0), Vector3(0.6, 1.1, 0.5), Vector3(1, 0, 0))
+			_floor_decal(room, Vector2(1.6, 9.0), Vector3(0, 0, -0.5), "runner")
 			spots = [[CHOIR + Vector3(-3.3, 0.05, -3.0), -PI / 2], [CHOIR + Vector3(3.3, 0.05, 0.0), PI / 2], [CHOIR + Vector3(-3.3, 0.05, 3.0), -PI / 2]]
 			_mark("choir_a", CHOIR + Vector3(-4.2, 1.13, -6.0), LAB_CRYPT)
 			_mark("choir_b", CHOIR + Vector3(4.2, 0.06, 5.8), LAB_CRYPT)
 		"ring":
 			# The choir stands in a ring around a dry font
-			_box(room, Vector3(1.6, 1.0, 1.6), Vector3(0, 0.5, 0), m.stone)
+			_solid(room, Vector3(1.6, 1.0, 1.6), Vector3(0, 0.5, 0))
+			P.font(room, Vector3(0, 0.5, 0), Vector3(1.6, 1.0, 1.6))
 			for x in [-2.6, 2.6]:
 				for z in [-3.6, 3.6]:
-					_box(room, Vector3(0.7, WALL_H, 0.7), Vector3(x, WALL_H / 2, z), m.stone)
+					_solid(room, Vector3(0.7, WALL_H, 0.7), Vector3(x, WALL_H / 2, z))
+					P.column(room, Vector3(x, WALL_H / 2, z), Vector3(0.7, WALL_H, 0.7))
 			for p in [Vector3(0, 0, -2.2), Vector3(1.9, 0, 1.1), Vector3(-1.9, 0, 1.1)]:
 				spots.append([CHOIR + p + Vector3(0, 0.05, 0), atan2(p.x, p.z)])
 			_mark("choir_a", CHOIR + Vector3(0.5, 1.03, 0.5), LAB_CRYPT)
@@ -1554,7 +1696,14 @@ func _build_choir() -> void:
 	# Red candles along the walls
 	for z in [-5.0, 0.0, 5.0]:
 		for x in [-4.7, 4.7]:
-			_box(room, Vector3(0.08, 0.35, 0.08), Vector3(x, 1.2, z), _mat(Color(0.7, 0.1, 0.08)), false)
+			_wall_candle(room, Vector3(x, 1.03, z), Vector3(-signf(x), 0, 0))
+	# The sigil over both doors
+	for z in [-6.97, 6.97]:
+		P.sigil(room, Vector3(0, 3.45, z), 0.4, Vector3(0, 0, -signf(z)))
+	for z in [-3.0, 3.5]:
+		D.cyl(room, 0.012, 0.8, Vector3(0, 3.6, z), D.mat("iron"), 4)
+		D.cyl(room, 0.16, 0.24, Vector3(0, 3.1, z), D.mat("iron"), 6, 0.08)
+		D.cyl(room, 0.06, 0.1, Vector3(0, 3.0, z), D.flat(Color(1.0, 0.45, 0.3), 2.0), 6)
 	_light(room, Vector3(0, 3.0, -3.0), Color(1.0, 0.45, 0.3), 1.0, 9.0, true)
 	_light(room, Vector3(0, 3.0, 3.5), Color(1.0, 0.45, 0.3), 0.8, 8.0, true)
 
@@ -1569,32 +1718,28 @@ func _build_choir() -> void:
 
 ## Father Ashgrove's study. Always the same: like the last room of a run, it's a set piece.
 func _build_sanctum() -> void:
-	var m := _crypt_mats()
-	var room := _room_shell("Sanctum", SANCTUM, 8.0, 10.0, m.floor, _mat(Color(0.30, 0.22, 0.18), true))
-	var wood := _mat(Color(0.22, 0.13, 0.08))
-	var paper := _mat(Color(0.86, 0.83, 0.74))
+	var room := _room_shell("Sanctum", SANCTUM, 8.0, 10.0, "floor_sanctum", "wall_sanctum", "ceil_plaster_dark", "none")
 	# His desk, his typewriter, his newspapers
-	_table(room, Vector3(0, 0, -3.0), Vector3(2.0, 0.9, 0.9), wood)
-	_box(room, Vector3(0.5, 0.18, 0.4), Vector3(0.5, 0.99, -3.1), _mat(Color(0.10, 0.10, 0.11)), false)
-	_box(room, Vector3(0.45, 0.04, 0.32), Vector3(-0.5, 0.92, -2.9), paper, false)
-	_chair(room, Vector3(0, 0, -4.0), PI, wood)
+	_solid(room, Vector3(2.0, 0.9, 0.9), Vector3(0, 0.45, -3.0))
+	P.desk(room, Vector3(0, 0, -3.0), Vector3(2.0, 0.9, 0.9), "wood_dark", Vector3(0, 0, -1))
+	P.typewriter(room, Vector3(0.5, 0.9, -3.1), Vector3(0, 0, -1))
+	P.papers(room, Vector3(-0.5, 0.9, -2.9), 0.15, "newspaper")
+	P.papers(room, Vector3(-0.72, 0.92, -3.15), -0.4, "newspaper")
+	_desk_lamp(room, Vector3(-0.85, 0.9, -3.3))
+	P.candle(room, Vector3(0.9, 0.9, -2.7), 0.14)
+	_chair(room, Vector3(0, 0, -4.0), PI, "velvet")
 	for x in [-3.6, 3.6]:
-		_box(room, Vector3(0.6, 2.4, 5.0), Vector3(x, 1.2, -1.0), wood)
-		for y in [0.6, 1.2, 1.8]:
-			_box(room, Vector3(0.1, 0.12, 4.6), Vector3(x - signf(x) * 0.32, y, -1.0), paper, false)
+		_solid(room, Vector3(0.6, 2.4, 5.0), Vector3(x, 1.2, -1.0))
+		P.shelves(room, Vector3(x, 1.2, -1.0), Vector3(0.6, 2.4, 5.0), Vector3(-signf(x), 0, 0), "books", "wood_dark")
 	# The sigil, and a red carpet up to the desk
-	_box(room, Vector3(2.0, 0.02, 6.0), Vector3(0, 0.01, 1.0), _mat(Color(0.40, 0.06, 0.07)), false)
-	var sigil := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.7
-	ring.outer_radius = 0.9
-	ring.rings = 16
-	ring.ring_segments = 6
-	sigil.mesh = ring
-	sigil.material_override = _mat(Color(0.55, 0.05, 0.04))
-	room.add_child(sigil)
-	sigil.position = Vector3(0, 2.7, -4.85)
-	sigil.rotation.x = PI / 2
+	D.box(room, Vector3(2.0, 0.02, 6.0), Vector3(0, 0.01, 1.0), D.mat("velvet", Vector2(2.0, 6.0)))
+	for sx in [-1, 1]:
+		D.box(room, Vector3(0.06, 0.022, 6.0), Vector3(sx * 0.97, 0.011, 1.0), D.mat("gold"))
+	P.sigil(room, Vector3(0, 2.7, -4.97), 0.9, Vector3(0, 0, 1))
+	for x in [-2.4, 2.4]:
+		_wall_candle(room, Vector3(x * 0.6, 1.4, -4.97), Vector3(0, 0, 1))
+		P.picture(room, Vector3(x, 2.3, -4.97), Vector2(0.7, 0.9), "portrait" if x < 0.0 else "painting_b", Vector3(0, 0, 1))
+	P.clock(room, Vector3(-2.6, 3.0, 4.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0.6, 1.5, -3.0), Color(1.0, 0.75, 0.45), 1.2, 6.0)
 	_light(room, Vector3(0, 3.2, 2.5), Color(0.8, 0.4, 0.3), 0.5, 7.0)
 	# Once the story has run, he's gone. The newspaper is still on the desk.
@@ -1608,6 +1753,96 @@ func _build_sanctum() -> void:
 	_zone(room, "Ashgrove's Sanctum", Vector3(-4, -1, -5), Vector3(4, 4, 5), cam_a)
 	_bounds["Ashgrove's Sanctum"] = AABB(SANCTUM + Vector3(-4, -1, -5), Vector3(8, 5, 10))
 	_door(room, Vector3(0, 0, 4.94), CHOIR + Vector3(0, 0.05, -5.9), PI, "Choir Nave", {"style": "crypt"})
+
+
+## A brass post for a velvet rope. `p` is its foot.
+func _stanchion(room: Node3D, p: Vector3) -> void:
+	var brass := D.mat("brass")
+	D.cyl(room, 0.16, 0.04, p + Vector3(0, 0.02, 0), brass, 8)
+	D.cyl(room, 0.03, 0.9, p + Vector3(0, 0.47, 0), brass, 6)
+	D.cyl(room, 0.05, 0.06, p + Vector3(0, 0.94, 0), brass, 6, 0.02)
+
+
+## A velvet rope that sags between two posts.
+func _rope(room: Node3D, a: Vector3, b: Vector3) -> void:
+	var red := D.mat("velvet")
+	var n := maxi(3, int(a.distance_to(b) / 0.5))
+	for i in n:
+		var t0 := float(i) / n
+		var t1 := float(i + 1) / n
+		var p0 := a.lerp(b, t0) - Vector3(0, sin(t0 * PI) * 0.18, 0)
+		var p1 := a.lerp(b, t1) - Vector3(0, sin(t1 * PI) * 0.18, 0)
+		var seg := Node3D.new()
+		room.add_child(seg)
+		seg.position = (p0 + p1) / 2
+		seg.look_at_from_position(seg.position, p1, Vector3.UP if absf((p1 - p0).normalized().y) < 0.99 else Vector3.RIGHT)
+		D.box(seg, Vector3(0.04, 0.04, p0.distance_to(p1) + 0.01), Vector3.ZERO, red)
+
+
+## A rack of monitors against a wall: a steel cabinet, small screens near both ends, bezels
+## where the two live feeds hang (0.7 m either side of the middle), a vent and a run of switches.
+func _monitor_bank(room: Node3D, pos: Vector3, size: Vector3, front: Vector3, ends: Array) -> void:
+	_solid(room, size, pos)
+	D.box(room, size, pos, D.mat("steel_dark"))
+	var along := Vector3(absf(front.z), 0, absf(front.x))
+	var depth := size.x if absf(front.x) > 0.5 else size.z
+	var face := pos + front * (depth / 2)
+	face.y = 0.0
+	var rot := Vector3(0, D.yaw_to(front), 0)
+	var thin := func(w: float, h: float, d: float) -> Vector3:
+		return Vector3(w, h, d) if along.x > 0.5 else Vector3(d, h, w)
+	for o in ends:
+		for y in [1.0, 1.9]:
+			var key := "crt_rec" if (y > 1.5) == (float(o) > 0.0) else "crt"
+			var c: Vector3 = face + along * float(o) + Vector3(0, y, 0)
+			D.box(room, thin.call(0.56, 0.46, 0.06), c + front * 0.03, D.mat("plastic_black"))
+			D.decal(room, Vector2(0.48, 0.38), c + front * 0.065, D.mat(key, Vector2(0.48, 0.38), Color(0.75, 1.0, 0.82), 0.45), rot)
+	for o in [-0.7, 0.7]:
+		D.box(room, thin.call(1.12, 0.86, 0.03), face + along * o + Vector3(0, 1.5, 0) + front * 0.004, D.mat("plastic_black"))
+	D.decal(room, Vector2(1.2, 0.3), face + Vector3(0, 0.4, 0) + front * 0.005, D.mat("grille", Vector2(1.2, 0.3)), rot)
+	D.decal(room, Vector2(2.4, 0.18), face + Vector3(0, 0.82, 0) + front * 0.005, D.mat("telex_keys", Vector2(2.4, 0.18)), rot)
+
+
+## A drip coffee maker with a glass pot. pos is the counter top under it.
+func _coffee_maker(room: Node3D, pos: Vector3) -> void:
+	D.box(room, Vector3(0.26, 0.06, 0.26), pos + Vector3(0, 0.03, 0), D.mat("plastic_black"))
+	D.box(room, Vector3(0.26, 0.4, 0.08), pos + Vector3(0, 0.2, -0.1), D.mat("plastic_black"))
+	D.box(room, Vector3(0.26, 0.1, 0.26), pos + Vector3(0, 0.42, 0), D.mat("plastic_black"))
+	D.cyl(room, 0.08, 0.14, pos + Vector3(0, 0.13, 0.03), D.flat(Color(0.20, 0.12, 0.06)), 6)
+	D.cyl(room, 0.012, 0.012, pos + Vector3(0.09, 0.07, 0.13), D.flat(Color(1.0, 0.2, 0.1), 2.0), 4)
+
+
+## A painted decal flat on the floor (a rug, a drain, a stain). pos is on the floor.
+func _floor_decal(room: Node3D, size: Vector2, pos: Vector3, key: String, yaw := 0.0) -> void:
+	var m := D.cutout(key) if key == "drain" else D.mat(key, Vector2(size.x, size.x) if key == "runner" else size)
+	D.decal(room, size, Vector3(pos.x, 0.012, pos.z), m, Vector3(-PI / 2, yaw, 0))
+
+
+## An iron bracket on a wall with a red candle on it. `front` into the room; pos is the candle's foot.
+func _wall_candle(room: Node3D, pos: Vector3, front: Vector3) -> void:
+	D.box(room, Vector3(0.14, 0.03, 0.14), pos - Vector3(0, 0.015, 0) - front * 0.03, D.mat("iron"))
+	D.box(room, Vector3(0.03, 0.2, 0.03), pos - Vector3(0, 0.12, 0) - front * 0.08, D.mat("iron"))
+	P.candle(room, pos, 0.35, "wax_red")
+	# old wax run down the wall below it
+	D.decal(room, Vector2(0.06, 0.3), pos - Vector3(0, 0.2, 0) - front * 0.095, D.flat(Color(0.45, 0.06, 0.05)), Vector3(0, D.yaw_to(front), 0))
+
+
+## A wooden lectern with a book open on its slanted top. foot is on the floor; size its box.
+func _lectern(room: Node3D, foot: Vector3, size: Vector3, front: Vector3) -> void:
+	_solid(room, size, foot + Vector3(0, size.y / 2, 0))
+	var w := D.mat("wood_dark")
+	D.box(room, Vector3(size.x, 0.08, size.z), foot + Vector3(0, 0.04, 0), w)
+	D.box(room, Vector3(0.18, size.y - 0.2, 0.18), foot + Vector3(0, (size.y - 0.2) / 2, 0), w)
+	D.box(room, Vector3(size.x, 0.06, size.z) if absf(front.z) > 0.5 else Vector3(size.z, 0.06, size.x), foot + Vector3(0, size.y - 0.08, 0), w, Vector3(-0.35, D.yaw_to(front), 0))
+	P.book_open(room, foot + Vector3(0, size.y - 0.04, 0), D.yaw_to(front))
+
+
+## A green banker's lamp on a desk. pos is the desk top.
+func _desk_lamp(room: Node3D, pos: Vector3) -> void:
+	D.cyl(room, 0.08, 0.03, pos + Vector3(0, 0.015, 0), D.mat("brass"), 6)
+	D.cyl(room, 0.012, 0.3, pos + Vector3(0, 0.16, 0), D.mat("brass"), 4)
+	D.box(room, Vector3(0.3, 0.08, 0.12), pos + Vector3(0, 0.33, 0.04), D.flat(Color(0.10, 0.36, 0.20), 0.3))
+	D.box(room, Vector3(0.26, 0.02, 0.08), pos + Vector3(0, 0.285, 0.04), D.flat(Color(1.0, 0.88, 0.6), 2.0))
 
 
 ## Every door should be on screen when you walk up to it. For each door whose room camera can't
