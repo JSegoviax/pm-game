@@ -82,23 +82,27 @@ const ITEMS := {
 	# later reporter starts with it (scripts/hour_keys.gd says which doors).
 	"key_vespers": {
 		"name": "Vespers Key",
-		"desc": "A dark key with an evening star cut through its bow. The tag says: AT DUSK.",
+		"desc": "A dark key with an evening star cut through its bow. The tag says: AT DUSK. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"key_compline": {
 		"name": "Compline Key",
-		"desc": "Its bow is a closed eye. The tag says: BEFORE SLEEP. Doors that save you the long way round.",
+		"desc": "Its bow is a closed eye. The tag says: BEFORE SLEEP. Doors that save you the long way round. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"key_matins": {
 		"name": "Matins Key",
-		"desc": "A bell is stamped on its bow, worn smooth by thumbs. The tag says: IN THE NIGHT.",
+		"desc": "A bell is stamped on its bow, worn smooth by thumbs. The tag says: IN THE NIGHT. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"key_lauds": {
 		"name": "Lauds Key",
-		"desc": "A rising sun on the bow, the only bright metal on it. The tag says: AT FIRST LIGHT.",
+		"desc": "A rising sun on the bow, the only bright metal on it. The tag says: AT FIRST LIGHT. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"seal_word": {
 		"name": "Seal of the Word",
@@ -200,6 +204,34 @@ const ITEMS := {
 		"secret": "Inside the matchbook cover, in a careful hand: THEY RENUMBER THE HYMNAL EVERY NIGHT. READ THE ONE BY THE BOARD, NOT THE ONE YOU REMEMBER.",
 		"kind": "finisher",
 	},
+	# Easter eggs (scripts/easter_eggs.gd)
+	"letter_opener": {
+		"name": "Courier Letter Opener",
+		"desc": "Brass, engraved THE COURIER. Light and quick, and it will never break. The twelve figurines were hollow; this was in the last one.",
+		"kind": "melee",
+		"damage": 1,
+		"uses": 1,
+		"reach": 1.7,
+		"unbreakable": true,
+	},
+	"ring_silas": {
+		"name": "Gold Ring",
+		"desc": "A plain gold wedding band, worn thin. Something is engraved on the inside.",
+		"secret": "Inside the band: S. TO A. 1929. It's the size of a hollow in a clock, not a finger.",
+		"kind": "curio",
+	},
+	"ring_ada": {
+		"name": "Small Gold Ring",
+		"desc": "A narrow gold band, cold as the drawer it came from. Something is engraved on the inside.",
+		"secret": "Inside the band: A. TO S. 1929.",
+		"kind": "curio",
+	},
+	"observer_lenses": {
+		"name": "Spare Spectacles",
+		"desc": "Round wire spectacles with amber lenses. A paper tag on one arm: SPARE. Something is scratched inside the other arm.",
+		"secret": "Scratched inside the arm: FOR LOOKING AT HIM.",
+		"kind": "curio",
+	},
 }
 
 ## Evidence. Leads go in the notebook, not item slots, and only count once sent home.
@@ -259,6 +291,30 @@ const LEADS := {
 		"name": "Shipping slip",
 		"desc": "A courier slip for twelve crates of \"tonic\" to addresses across the city. Dated this week.",
 		"words": "TWELVE CRATES OF TONIC SHIPPING ACROSS CITY THIS WEEK",
+		"channel": 1,
+	},
+	"lead_congregation": {
+		"name": "Congregation photograph",
+		"desc": "The Fellowship on the chapel steps, 1931, from the drawer of the tall clock. Father Ashgrove stands in the middle. It's the same face as the man downstairs. Not younger. The same.",
+		"words": "1931 PHOTOGRAPH SHOWS FOUNDER WITH SAME FACE AS TODAY",
+		"channel": 1,
+	},
+	"lead_sleepless": {
+		"name": "The founder's admission",
+		"desc": "Through the Observer's amber spectacles, Father Ashgrove's eyes were the colour of the tonic. He said he hasn't slept since 1931.",
+		"words": "FOUNDER SAYS HE HAS NOT SLEPT SINCE 1931",
+		"channel": 1,
+	},
+	"lead_roadmap": {
+		"name": "Whiteboard notes",
+		"desc": "Copied from the Staff Lounge whiteboard: the tonic's plan for the quarter. Under risks, \"Obedience: working as intended\" is crossed out and changed to KNOWN ISSUE.",
+		"words": "TONIC PLANNERS LIST OBEDIENCE AS KNOWN ISSUE",
+		"channel": 1,
+	},
+	"lead_loop": {
+		"name": "Clipboard page",
+		"desc": "Pushed under a door in the East Hallway: \"Reporter walked the same hall five times. Did not see the camera in the portrait. The Observer.\"",
+		"words": "OBSERVER WATCHES REPORTERS THROUGH THE PORTRAITS",
 		"channel": 1,
 	},
 }
@@ -675,6 +731,8 @@ func weapon_label() -> String:
 		if debug.infinite_ammo:
 			return "%s: unlimited (debug)" % item_name(equipped)
 		return "%s: %d %s" % [item_name(equipped), ammo, "round" if ammo == 1 else "rounds"]
+	if ITEMS[equipped].get("unbreakable", false):
+		return item_name(equipped)
 	return "%s (%d)" % [item_name(equipped), int(wear.get(equipped, 0))]
 
 

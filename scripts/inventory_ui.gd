@@ -586,6 +586,8 @@ func _use() -> void:
 			_refresh("Use it on a body on the floor, before it gets back up.")
 		"ribbon":
 			_refresh("It fits a typewriter. Each use of one takes a ribbon.")
+		"curio":
+			_refresh("It isn't any use here. Maybe somewhere else. Try examining it.")
 
 
 func _refresh(note: String) -> void:

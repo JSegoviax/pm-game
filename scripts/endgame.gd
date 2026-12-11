@@ -316,6 +316,7 @@ func shuffled_pickups() -> bool:
 		place.call("lamp_oil" + ("" if i == 0 else "#%d" % (i + 1)), anywhere, i == 0 or chance.call(0.5))
 	for i in 3:
 		place.call("bandages" + ("" if i == 0 else "#%d" % (i + 1)), anywhere, i < 2 or chance.call(0.5))
+	main._free_markers = free   # what's left, for the easter eggs
 	place_pickups()
 	return true
 

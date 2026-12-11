@@ -30,6 +30,7 @@ const MENUS_SCRIPT := preload("res://scripts/menus.gd")
 const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
+const EGGS_SCRIPT := preload("res://scripts/easter_eggs.gd")   # nods to the games that made P.M.
 const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const Regions := preload("res://scripts/regions.gd")   # Dead Cells-style random rooms
@@ -115,6 +116,7 @@ var player: CharacterBody3D
 var hud: CanvasLayer
 var inventory_ui: Control
 var puzzles: Node              # the hymn board, the donor wall, the coolant, the niches and the seals
+var eggs: Node                 # the Easter eggs (scripts/easter_eggs.gd)
 var menus: Node   # pause menu, settings, controls
 var endings: CanvasLayer   # the front page and the credits
 var map_screen: CanvasLayer   # the map, on View or M
@@ -138,6 +140,7 @@ var _dead := false
 var _ui_cd := 0.0
 
 var markers: Array = []        # MARKERS plus the spots in tonight's layouts
+var _free_markers: Array = []  # the item spots nothing was placed on tonight
 var _layout := {}              # room name -> tonight's layout, for the rooms that vary
 var _spots := {}               # room name -> [[pos, yaw]]: where residents can stand tonight
 var _slots := {}               # lab side room -> the corridor door it's behind tonight
@@ -227,7 +230,7 @@ func _title_screen() -> String:
 		if not OS.has_feature("web"):
 			opts.append("Quit")   # desktop builds need a way out; a browser tab doesn't
 		var tag := "The story ran. The compound is still there." if GameState.world("story_printed") \
-			else "A reporter. An occult compound.\nIt is not empty."
+			else "A reporter. An occult compound.\nIt is not empty.\n\nA playable post-mortem."
 		var found := ENDINGS_SCRIPT.title_line()
 		if found != "":
 			tag += "\n\n" + found
@@ -279,6 +282,13 @@ func _start(mode: String) -> void:
 	puzzles.main = self
 	add_child(puzzles)
 	puzzles.roll()
+	if eggs:
+		eggs.queue_free()
+	eggs = EGGS_SCRIPT.new()
+	eggs.name = "EasterEggs"
+	eggs.main = self
+	add_child(eggs)
+	eggs.roll()
 	if lore:
 		lore.queue_free()
 	lore = LORE_SCRIPT.new()
@@ -297,6 +307,7 @@ func _start(mode: String) -> void:
 	_build_crypt()
 	_build_random_rooms("residence")
 	puzzles.build()
+	eggs.build()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
 		if c is Node3D and c.has_meta("half"):
@@ -318,6 +329,7 @@ func _start(mode: String) -> void:
 	_spawn_pickups()
 	puzzles.spawn_rewards()
 	_spawn_residents()
+	eggs.spawn()
 	_spawn_wanderers()
 	await lore.spawn()   # after the residents, so no file lies where someone stands
 	var danger := DANGER_SCRIPT.new()
@@ -355,9 +367,16 @@ func _night_intro() -> void:
 	var n: int = GameState.meta.reporter
 	hud.show_message(_night_intro_text(), 4.0)
 	var brief: Array = GameState.briefing()
-	if brief.is_empty():
+	var peace: String = eggs.at_peace_text() if eggs else ""
+	if brief.is_empty() and peace == "":
 		return
 	await get_tree().create_timer(4.5, false).timeout
+	if peace != "":
+		# The first reporter has nothing to read yet but the editor's note. It doesn't stop the night.
+		if not _dead:
+			hud.show_message(peace, 9.0)
+			eggs.find("at_peace")
+		return
 	if _dead or _busy:
 		return
 	_busy = true
@@ -825,7 +844,7 @@ func _pickup(id: String, pos: Vector3) -> void:
 	var look := Node3D.new()
 	node.add_child(look)
 	_item_look(look, item, kind)
-	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book":
+	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book" or kind == "curio":
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "lead" or kind == "melee":
 		look.rotation.y = GameState.rng("dressing").randf() * TAU
@@ -881,6 +900,10 @@ func _item_look(n: Node3D, item: String, kind: String) -> void:
 				D.box(n, Vector3(0.12, 0.022, 0.1), Vector3(0.48, 0.012, 0), iron, Vector3(0, PI / 4, 0))
 				D.cyl(n, 0.05, 0.03, Vector3(-0.45, 0.015, 0), brass, 8)
 				return
+			if item == "letter_opener":
+				D.box(n, Vector3(0.22, 0.006, 0.022), Vector3(0.05, 0.006, 0), brass, Vector3(0, 0.1, 0))
+				D.box(n, Vector3(0.09, 0.018, 0.026), Vector3(-0.1, 0.009, -0.01), D.mat("wood_dark", Vector2(1, 1), Color.WHITE, g), Vector3(0, 0.1, 0))
+				return
 			if item == "fire_axe":
 				D.box(n, Vector3(0.75, 0.035, 0.04), Vector3(0, 0.02, 0), D.mat("wood_light", Vector2(1, 1), Color.WHITE, g))
 				D.box(n, Vector3(0.08, 0.03, 0.2), Vector3(0.33, 0.02, 0.05), D.flat(Color(0.65, 0.10, 0.08), g))
@@ -920,6 +943,23 @@ func _item_look(n: Node3D, item: String, kind: String) -> void:
 			# A typewriter ribbon on its tin spool
 			D.cyl(n, 0.04, 0.02, Vector3(0, 0.01, 0), D.flat(Color(0.55, 0.55, 0.58), g), 8)
 			D.cyl(n, 0.032, 0.022, Vector3(0, 0.012, 0), D.flat(Color(0.08, 0.08, 0.1), g), 8)
+		"curio":
+			if item == "observer_lenses":
+				# Round wire spectacles, amber glass
+				var wire := D.mat("iron", Vector2(1, 1), Color(1.4, 1.4, 1.4), g)
+				var amber := D.flat(Color(0.95, 0.65, 0.2), g + 0.2)
+				for x in [-0.035, 0.035]:
+					D.cyl(n, 0.028, 0.006, Vector3(x, 0.01, 0), amber, 8)
+				D.box(n, Vector3(0.02, 0.006, 0.006), Vector3(0, 0.012, 0), wire)
+				for x in [-0.065, 0.065]:
+					D.box(n, Vector3(0.006, 0.006, 0.09), Vector3(x, 0.01, -0.045), wire)
+			else:
+				# A gold band, standing on its edge so it catches the light
+				var gold := D.mat("gold", Vector2(1, 1), Color.WHITE, g + 0.15)
+				var r := 0.022 if item == "ring_silas" else 0.018
+				for i in 8:
+					var a := TAU * i / 8.0
+					D.box(n, Vector3(0.012, 0.01, 0.008), Vector3(cos(a) * r, 0.025 + sin(a) * r, 0), gold, Vector3(0, 0, a))
 		"book":
 			if item == "bellringer_note":
 				D.box(n, Vector3(0.1, 0.012, 0.1), Vector3(0, 0.006, 0), D.mat("note", Vector2(0.1, 0.1), Color(0.9, 0.85, 0.7), g), Vector3(0, 0.4, 0))
@@ -1773,7 +1813,10 @@ func _build_staff_lounge() -> void:
 		func() -> Vector3: return use_at,
 		1.3,
 		func() -> String: return "Use telex",
-		func() -> void: _save_prompt("The telex")).map = "save"
+		func() -> void:
+			await eggs.telex()
+			_save_prompt("The telex")).map = "save"
+	set_meta("telex_at", LOUNGE + telex_at)
 	P.sign(room, Vector3(2.97, 2.5, -1.4), "sign_staff", 0.3, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0.6, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
 	P.clock(room, Vector3(-0.8, 3.0, 2.97), Vector3(0, 0, -1))
@@ -2464,6 +2507,7 @@ func _spawn_pickups() -> void:
 	# Evidence the office doesn't have yet. Sent leads don't come back.
 	for id in ["lead_code", "lead_ledger", "lead_benefactors", "lead_reel"]:
 		place.call(id, upstairs, unsent.call(id))
+	_free_markers = free
 	endgame.place_pickups()   # ink ribbons (Hardcore), the Clock Hand (endgame)
 
 
@@ -2823,6 +2867,8 @@ const FIRST_LOOK := {
 
 func _on_room_entered(room: String) -> void:
 	GameState.log_event("room", {"room": room})
+	if eggs:
+		eggs.on_room(room)
 	match room:
 		"Records Room":
 			_rouse(1, "entered the Records Room")
@@ -2854,6 +2900,8 @@ func _door_prompt(d: Dictionary) -> String:
 
 
 func _use_door(d: Dictionary) -> void:
+	if eggs and eggs.door_override(d):
+		return
 	if d.has("puzzle") and not GameState.world(d.flag):
 		d.puzzle.call()   # a door that opens by a puzzle, not a key (the Sanctum's seals)
 		return
@@ -3249,7 +3297,7 @@ func _debug_give_gun() -> void:
 
 ## One use off a melee weapon. When it's worn out, it breaks.
 func _wear(w: String) -> void:
-	if not GameState.wear.has(w):
+	if not GameState.wear.has(w) or GameState.ITEMS[w].get("unbreakable", false):
 		return
 	GameState.wear[w] = int(GameState.wear[w]) - 1
 	if GameState.wear[w] <= 0:
@@ -3452,11 +3500,14 @@ func _post_mortem_text(s: Dictionary) -> String:
 	var lines := [
 		"Reporter #%d went missing in the compound after %d:%02d. Last seen: %s." % [s.reporter, t / 60, t % 60, s.cause.trim_prefix("caught in ")],
 		"",
-		"Went well: " + ("sent %s home." % _join(s.sent) if not s.sent.is_empty() else "nothing reached the office."),
-		"Went wrong: " + ("lost %s with them." % _join(s.lost) if not s.lost.is_empty() else "%d %s taken." % [s.hits, "hit" if s.hits == 1 else "hits"]),
+		"What went well: " + ("sent %s home." % _join(s.sent) if not s.sent.is_empty() else "nothing reached the office."),
+		"What didn't: " + ("lost %s with them." % _join(s.lost) if not s.lost.is_empty() else "%d %s taken." % [s.hits, "hit" if s.hits == 1 else "hits"]),
+		"Action items for the next reporter: " + (eggs.action_item(s) if eggs else "send home what you find."),
 	]
 	if not s.opened.is_empty():
 		lines.append("Left open for the next reporter: " + _join(s.opened) + ".")
+	if eggs:
+		lines.append("Compound explored: %.2f%%" % eggs.explored(_bounds.size()))
 	lines.append("")
 	if awake():
 		var rest := put_to_rest()
@@ -3522,6 +3573,7 @@ func _founder_talk(r: Node3D) -> void:
 		await hud.choose(title, ["Go on"], false, open)
 		await hud.choose(title, ["Go on"], false,
 			"\"I want you to print it. All of it. A man who laid that cornerstone in 1931, still preaching. Do you know how many bottles that headline sells?\"")
+	await eggs.founder_lenses(title)
 	var outcome := ""
 	while outcome == "":
 		var i: int = await hud.choose(title, ["Why do you want it printed?", "The story isn't about you living forever.", "Leave"], true,
@@ -3572,7 +3624,7 @@ func _founder_challenge(title: String) -> String:
 ## he is, "choir" when it has part of the trial, "offer" when it has none (he offers his story).
 func _founder_verdict() -> String:
 	var harm := _office_has(["lead_trial", "lead_tapes"])
-	var who := _office_has(["lead_reel", "lead_founding"]) > 0
+	var who := _office_has(["lead_reel", "lead_founding", "lead_congregation"]) > 0
 	if harm == 2 and who:
 		return "expose"
 	if harm > 0:
@@ -3606,6 +3658,7 @@ func _ending_expose() -> void:
 		"Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our reporters one after another, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic.",
 		int(summary.reporter))
 	await endings.credits(CREDITS_CLOSING)
+	await hud.choose("POST-MORTEM", ["Close the file"], false, eggs.filed_page(summary))
 	get_tree().paused = false
 	if GameState.mode == "unbroken":
 		GameState.erase_mode("unbroken")
@@ -3632,8 +3685,9 @@ func _ending_his_story() -> void:
 	var lines := [
 		"Reporter #%d wrote the story Father Ashgrove wanted, and didn't come back." % summary.reporter,
 		"",
-		"Went well: " + ("sent %s home." % _join(summary.sent) if not summary.sent.is_empty() else "nothing new reached the office."),
-		"Went wrong: the office printed his story, not ours. It needs proof of what the trial does, and of who he is.",
+		"What went well: " + ("sent %s home." % _join(summary.sent) if not summary.sent.is_empty() else "nothing new reached the office."),
+		"What didn't: the office printed his story, not ours.",
+		"Action items for the next reporter: bring proof of what the trial does, and of who he is.",
 		"",
 	]
 	if GameState.world("met_observer"):
@@ -3662,7 +3716,7 @@ func open_map() -> void:
 		_ui_cd = 0.3
 
 
-const CREDITS_CLOSING := "Everything the Courier printed was sent home by the reporters before you. The compound is still there, and so are the Kept."
+const CREDITS_CLOSING := "Everything the Courier printed was sent home by the reporters before you. The compound is still there, and so are the Kept.\n\nP.M. stands for post-mortem. Also past midnight. Also product manager."
 
 
 # ---------------------------------------------------------------- tutorial
