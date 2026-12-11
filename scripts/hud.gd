@@ -44,6 +44,7 @@ var _debug_t := 0.0
 var _vp_rid: RID
 
 var _choice_active := false
+var _overlay := false   # a full screen of its own (the item screen) is up: play text stays hidden
 var _options: Array = []
 var _sel := 0
 var _allow_cancel := true
@@ -296,13 +297,18 @@ func _process(delta: float) -> void:
 	if _hint_temp_t > 0.0:
 		_hint_temp_t -= delta
 	_hint.text = keys(_hint_temp if _hint_temp_t > 0.0 else _hint_persist)
-	_hint.visible = not _choice_active
-	_message.visible = not _choice_active
-	_weapon.visible = not _choice_active
+	var quiet := _choice_active or _overlay
+	_hint.visible = not quiet
+	_message.visible = not quiet
+	_weapon.visible = not quiet
+	_prompt.visible = not quiet
+	_condition.visible = not quiet
+	# The version is for bug reports: it shows on menus, not over play
+	_version.visible = _choice_active and not _overlay
 
 	if Input.is_action_just_pressed("debug_toggle"):
 		set_stats(not _debug_on)
-	_debug.visible = _debug_on and not _choice_active
+	_debug.visible = _debug_on and not quiet
 	_debug_t -= delta
 	if _debug_on and _debug_t <= 0.0:
 		_debug_t = 0.25
@@ -310,6 +316,11 @@ func _process(delta: float) -> void:
 
 	if _choice_active:
 		_menu_input()
+
+
+## A full screen of its own is up (or gone): hide what's said over play meanwhile.
+func set_overlay(on: bool) -> void:
+	_overlay = on
 
 
 ## The performance readout in the corner. The setting is remembered.

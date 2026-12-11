@@ -1,0 +1,144 @@
+extends SceneTree
+## Pictures of every screen a player sees, for polish reviews: the title, Settings, Controls,
+## the pause menu, the HUD in a room, the map, the typewriter, the item screen (slots, menu,
+## examine, files, reading), the endgame menu and the post-mortem.
+## Needs a screen (or a virtual one: xvfb-run -a):
+##   godot --path . --rendering-driver opengl3 -s tests/render_screens.gd -- <output folder> [seed]
+## Erases the save, like the tests.
+
+var main
+var out := ""
+
+
+func ticks(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func tap(action: String) -> void:
+	await process_frame
+	Input.action_press(action)
+	await ticks(2)
+	Input.action_release(action)
+	await ticks(3)
+
+
+func shot(name_: String, wait := 14) -> void:
+	await ticks(wait)
+	await RenderingServer.frame_post_draw
+	var img: Image = root.get_texture().get_image()
+	# The game draws at a low resolution; blow it up 3x like the Steam Deck does
+	img.resize(img.get_width() * 3, img.get_height() * 3, Image.INTERPOLATE_NEAREST)
+	img.save_png(out.path_join(name_ + ".png"))
+	print("shot ", name_, " ", img.get_size() / 3, " win ", root.size)
+
+
+func _boot(pending: String) -> void:
+	var gs = root.get_node("GameState")
+	gs.pending = pending
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	out = args[0] if args.size() > 0 else "user://renders"
+	DirAccess.make_dir_recursive_absolute(out)
+	var gs = root.get_node("GameState")
+	gs.reset_all()
+	gs.meta.tutorial_done = true
+	gs.meta["endings"] = {"expose": true}   # so the title shows the endgame and credits
+	gs.save_meta()
+	gs.force_seed = int(args[1]) if args.size() > 1 else 20261211
+
+	# ---- The title and its menus
+	_boot("")
+	await ticks(40)
+	await shot("01_title", 30)
+	# Title options with an ending found and no history: New Game, Endgame, The last edition, Settings, ...
+	for k in 3:
+		await tap("move_back")
+	await tap("interact")
+	await shot("02_settings")
+	await tap("cancel")
+	await ticks(10)
+	await tap("move_forward")
+	await tap("move_forward")
+	await tap("interact")
+	await shot("04_endgame_menu")
+	await tap("cancel")
+	await ticks(10)
+	main.queue_free()
+	await ticks(5)
+
+	# ---- A night
+	gs.meta["endings"] = {}
+	gs.save_meta()
+	_boot("night")
+	for i in 900:
+		if main._started:
+			break
+		await process_frame
+	for r in main.residents:
+		r.say_line = func(_t): pass
+	main.hud.fade(0.0, 0.01)
+	await ticks(60)
+	await shot("05_hud_foyer", 30)
+
+	main.menus.pause()
+	await shot("06_pause")
+	# Resume, Map, Controls: open Controls
+	await tap("move_back")
+	await tap("move_back")
+	await tap("interact")
+	await shot("03_controls")
+	await tap("cancel")
+	await ticks(6)
+	await tap("cancel")
+	await ticks(10)
+
+	main.open_map()
+	await shot("07_map", 20)
+	await tap("cancel")
+	await ticks(10)
+
+	main._save_prompt()
+	await shot("08_typewriter")
+	await tap("cancel")
+	await ticks(10)
+
+	# The item screen
+	gs.inventory.clear()
+	for id in ["pocket_hymnal", "key_crypt", "lamp_oil", "seal_blood", "pipe"]:
+		gs.add_item(id)
+	var inv = main.inventory_ui
+	inv._sel = 0
+	inv.open()
+	await shot("09_items")
+	await tap("interact")
+	await shot("10_item_menu")
+	await tap("move_back")
+	await tap("interact")
+	await shot("11_examine", 20)
+	await tap("cancel")
+	await tap("turn_right")
+	await shot("12_items_key")
+	await tap("move_forward")
+	await shot("13_items_files_slot")
+	inv.open_files()
+	await shot("14_files")
+	inv.read_file(0)
+	await shot("15_reading")
+	inv.close()
+	await ticks(10)
+
+	# The post-mortem
+	var summary := {"reporter": 1, "time": 412, "cause": "caught in Chapel", "sent": [], "lost": ["Donation ledger"], "hits": 3, "opened": ["the Records Room"], "night_seed": 20261211, "rooms": [], "found": 2}
+	main.hud.set_black(true)
+	main.hud.choose("POST-MORTEM", ["Send the next reporter"], false, main._post_mortem_text(summary))
+	await shot("16_post_mortem")
+	await tap("interact")
+	await ticks(10)
+
+	gs.reset_all()
+	quit()

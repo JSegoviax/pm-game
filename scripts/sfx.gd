@@ -295,6 +295,23 @@ func _build_all() -> void:
 		_tone(b, 0.05, 0.07, 587.0, 587.0, 1.0, 5.0)
 		return _wav(b, 0.3))
 
+	_takes("ui_open", 1, func(_i: int) -> AudioStreamWAV:
+		# A case unlatched: a soft knock, then a short rustle
+		var b := _buf(0.22)
+		_tone(b, 0.0, 0.06, 180.0, 120.0, 0.9, 9.0)
+		_noise(b, 0.03, 0.16, 1500.0, 5000.0, 0.25, 10.0)
+		return _wav(b, 0.35))
+	_takes("ui_close", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.16)
+		_noise(b, 0.0, 0.08, 1500.0, 4500.0, 0.2, 12.0)
+		_tone(b, 0.06, 0.07, 150.0, 100.0, 0.9, 9.0)
+		return _wav(b, 0.35))
+	_takes("ui_deny", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.14)
+		_tone(b, 0.0, 0.05, 220.0, 210.0, 0.8, 7.0)
+		_tone(b, 0.06, 0.07, 196.0, 185.0, 0.8, 7.0)
+		return _wav(b, 0.3))
+
 	# Fighting
 	_takes("swing", 2, func(i: int) -> AudioStreamWAV:
 		var b := _buf(0.3)

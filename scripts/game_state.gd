@@ -43,6 +43,18 @@ func _fit_screen() -> void:
 	win.content_scale_size = Vector2i(int(px.x / k), int(px.y / k))
 
 
+## Every label, menu and sign in the game uses P.M.'s own pixel font (pixel_font.gd), so text
+## is as sharp as the picture instead of a smoothed system font blown up 3x.
+func _use_pixel_font() -> void:
+	var pf: FontFile = load("res://scripts/pixel_font.gd").font()
+	ThemeDB.fallback_font = pf
+	ThemeDB.fallback_font_size = 8
+	var t := ThemeDB.get_default_theme()
+	if t:
+		t.default_font = pf
+		t.default_font_size = 8
+
+
 ## Where a 320x240 page goes to sit in the middle of the screen.
 func ui_offset() -> Vector2:
 	return ((ui_size() - Vector2(320, 240)) / 2.0).max(Vector2.ZERO).floor()
@@ -392,6 +404,7 @@ var settings := {
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_use_pixel_font()
 	SAVE_FOLDER.migrate()   # saves from before the folder had its own name come along
 	get_tree().root.size_changed.connect(_fit_screen)
 	_fit_screen()

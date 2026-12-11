@@ -1,27 +1,33 @@
 extends Control
-## The inventory screen. Pauses the game while open.
+## The item screen. Pauses the game while open.
 ## Six slots, like the originals: what you carry is a decision.
 ##
-## Pick an item to use it or examine it. Examining shows it up close, as a model you can turn
-## over in your hands. Some items keep a secret on their other side: turn it to face you and
-## look closer. The description always says when there's something to find.
+## The screen is the reporter's kit laid out: on the left a viewfinder with the selected item
+## turning in it, its name and what it is underneath; on the right a press pass (who's carrying
+## this, in what condition, with how many rounds and ribbons) over the six slots, each showing
+## the item itself; under everything, the description, typed out.
+##
+## Pick an item to use it or examine it. Examining fills the page with the item, as a model you
+## can turn over in your hands. Some items keep a secret on their other side: turn it to face
+## you and look closer. The description always says when there's something to find.
 ##
 ## Under the slots is the Files folder: every letter, log and diary page picked up so far
 ## (scripts/lore.gd). Files take no slot. Pick the folder to see the list, pick a file to
-## read it, and turn its pages left and right.
+## read it on paper, and turn its pages left and right.
 
 signal closed
 
+const UI := preload("res://scripts/ui_skin.gd")
+
 const COLS := 3
-const SLOT_W := 70.0
-const SLOT_H := 34.0
 const FACE := Vector3(0, -1, 0)       # a secret is on an item's underside, the side you can't see
 const TO_CAMERA := Vector3(0, 0.35, 1.0)
 const FILES_SLOT := 6        # the folder, after the six item slots
-const HourKeys := preload("res://scripts/hour_keys.gd")
-const RING_SLOT := 7         # the hour keys on the key ring, beside the folder (they take no slot)
-const RING_W := 38.0
-const LIST_ROWS := 10        # files shown at once in the folder
+const TYPE_RATE := 260.0     # characters a second the description types out at
+const KIND_NAMES := {
+	"key": "Key", "seal": "Seal", "book": "Book", "heal": "Medicine", "melee": "Weapon",
+	"gun": "Firearm", "finisher": "Supply", "ribbon": "Supply", "curio": "Keepsake",
+}
 
 var player: Node  # set by main
 var hud: Node     # set by main
@@ -32,28 +38,53 @@ var _mode := "grid"          # grid, menu (use or examine), examine, files (the 
 var _col := 0                # the column you left the slots from, to come back to it
 var _file_sel := 0
 var _page := 0
-var _folder: Panel
-var _folder_label: Label
-var _list: Label
-var _reader: Label
 var _menu_sel := 0
 var _menu_opts: Array = []
-var _slots: Array = []
-var _header: Label
-var _cond: Label
-var _ring: Array = []        # a small panel for each hour key on the ring
-var _desc: Label
-var _footer: Label
-var _evidence: Label
-var _menu: Panel
-var _menu_labels: Array = []
-var _style := StyleBoxFlat.new()
-var _style_sel := StyleBoxFlat.new()
+var _t := 0.0                # for the selection's slow pulse
+var _lay := {}               # where everything goes on this screen size (see _layout)
 
+# The page and its parts
+var _page_root: Control
+var _header: Label
+var _clock: Label
+var _rule: Control
+var _vf: UI.Frame            # the viewfinder
+var _caption: UI.Frame
+var _name: Label
+var _kind: Label
+var _pass: UI.Frame          # the press pass
+var _pass_title: Label
+var _pass_who: Label
+var _cond_title: Label
+var _cond: Label
+var _slots: Array = []       # {panel, view, vp, pivot, shown, badge, tag}
+var _folder: UI.Frame
+var _folder_icon: Control
+var _folder_label: Label
+var _desc_frame: UI.Frame
+var _desc: Label
+var _evidence: Label
+var _footer: UI.PromptBar
+var _menu: UI.Frame
+var _menu_bar: ColorRect
+var _menu_labels: Array = []
+var _list_frame: UI.Frame
+var _list_bar: ColorRect
+var _list: Label
+var _more: Label
+var _paper: UI.Frame
+var _reader: Label
+var _page_no: Label
+
+# The big view: a small world of its own, with a camera and lamps, where the selected item sits
 var _view: SubViewportContainer
 var _vp: SubViewport
+var _cam: Camera3D
+var _spot: Control          # a soft lamp-lit patch behind the item
+var _vf_note: Label         # what the viewfinder says when there's no item to show
+var _big_folder: Control
 var _pivot: Node3D
-var _shown := ""             # the item the model is of
+var _shown := ""             # the item the big model is of
 var _yaw := 0.0
 var _pitch := 0.0
 
@@ -62,165 +93,278 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.02, 0.03, 0.97)
+	bg.color = Color(0.012, 0.011, 0.013, 0.985)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	var grain := _Grain.new()
+	grain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(grain)
 
-	_header = _text(12, Vector2(16, 12), Vector2(150, 16))
-	_header.text = "ITEMS"
-	_cond = _text(10, Vector2(150, 14), Vector2(154, 16))
+	_page_root = Control.new()
+	_page_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_page_root)
+	var p := _page_root
+
+	_header = UI.label(p, "ITEMS", Vector2.ZERO, Vector2(200, 12), UI.BRASS)
+	_header.clip_text = true
+	_clock = UI.label(p, "", Vector2.ZERO, Vector2(200, 12), UI.DIM)
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_rule = UI.rule(p, Vector2.ZERO, 10)
+
+	# The viewfinder and its caption
+	_vf = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
+	_vf.fill = UI.FILL_DEEP
+	_vf.corners = true
+	_spot = _Spot.new()
+	_vf.add_child(_spot)
+	_build_view()
+	_vf_note = UI.label(_vf, "", Vector2.ZERO, Vector2(10, 11), UI.FAINT)
+	_vf_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_big_folder = _FolderIcon.new()
+	_big_folder.scale = Vector2(4, 4)
+	_vf.add_child(_big_folder)
+	_caption = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
+	_name = UI.label(_caption, "", Vector2(5, 3), Vector2(10, 11), UI.BRASS)
+	_name.clip_text = true
+	_kind = UI.label(_caption, "", Vector2(5, 3), Vector2(10, 11), UI.DIM)
+	_kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	# The press pass
+	_pass = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
+	_pass_title = UI.label(_pass, "THE COURIER  PRESS", Vector2(6, 3), Vector2(10, 11), UI.DIM)
+	_pass_who = UI.label(_pass, "", Vector2(6, 17), Vector2(10, 11), UI.INK)
+	_pass_who.clip_text = true
+	_cond_title = UI.label(_pass, "CONDITION", Vector2(6, 3), Vector2(10, 11), UI.DIM)
+	_cond_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cond = UI.label(_pass, "", Vector2(6, 17), Vector2(10, 11), UI.CONDITION.Fine)
 	_cond.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-	for s in [_style, _style_sel]:
-		s.bg_color = Color(0.10, 0.10, 0.12)
-		s.set_border_width_all(1)
-		s.border_color = Color(0.30, 0.30, 0.34)
-	_style_sel.border_color = Color(0.90, 0.76, 0.45)
-	_style_sel.set_border_width_all(2)
-
-	var left := (GameState.ui_width() - COLS * SLOT_W - (COLS - 1) * 6.0) / 2.0
+	# The six slots, each with the item itself in it
 	for i in GameState.MAX_SLOTS:
-		var p := Panel.new()
-		p.position = Vector2(left + (i % COLS) * (SLOT_W + 6.0), 44 + (i / COLS) * (SLOT_H + 6.0))
-		p.size = Vector2(SLOT_W, SLOT_H)
-		add_child(p)
-		var l := Label.new()
-		l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.add_theme_font_size_override("font_size", 8)
-		p.add_child(l)
-		_slots.append({"panel": p, "label": l})
+		var f := UI.frame(p, Vector2.ZERO, Vector2(10, 10))
+		f.fill = Color(0.035, 0.032, 0.032, 0.96)
+		var w := _small_world()
+		f.add_child(w.view)
+		var badge := UI.label(f, "", Vector2.ZERO, Vector2(10, 11), UI.INK)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var tag := UI.label(f, "", Vector2(4, 2), Vector2(40, 11), UI.BRASS)
+		_slots.append({"panel": f, "view": w.view, "vp": w.vp, "pivot": w.pivot, "shown": "", "badge": badge, "tag": tag})
 
 	# The Files folder, under the slots
-	_folder = Panel.new()
-	_folder.position = Vector2(left, 121)
-	_folder.size = Vector2(COLS * SLOT_W + (COLS - 1) * 6.0, 11)
-	add_child(_folder)
-	_folder_label = Label.new()
-	_folder_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_folder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_folder_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_folder_label.add_theme_font_size_override("font_size", 8)
-	_folder.add_child(_folder_label)
-	for i in HourKeys.KEYS.size():
-		var rp := Panel.new()
-		rp.position = Vector2(left, 121)
-		rp.size = Vector2(RING_W, 11)
-		rp.visible = false
-		add_child(rp)
-		var rl := Label.new()
-		rl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		rl.add_theme_font_size_override("font_size", 8)
-		rp.add_child(rl)
-		_ring.append({"panel": rp, "label": rl})
-	_list = _text(8, Vector2(24, 34), Vector2(GameState.ui_width() - 48, 112))
-	_list.visible = false
-	_reader = _text(8, Vector2(20, 30), Vector2(GameState.ui_width() - 40, 184))
-	_reader.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_reader.visible = false
+	_folder = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
+	_folder_icon = _FolderIcon.new()
+	_folder.add_child(_folder_icon)
+	_folder_label = UI.label(_folder, "Files (0)", Vector2(22, 3), Vector2(160, 11), UI.INK)
 
-	_desc = _text(9, Vector2(20, 134), Vector2(222, 58))
+	# The description
+	_desc_frame = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
+	_desc = UI.label(_desc_frame, "", Vector2(7, 5), Vector2(10, 10), UI.INK)
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_evidence = _text(8, Vector2(20, 194), Vector2(280, 20))
-	_evidence.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_evidence.add_theme_color_override("font_color", Color(0.90, 0.76, 0.45))
-	_footer = _text(8, Vector2(8, 216), Vector2(GameState.ui_width() - 16, 20))
-	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_footer.add_theme_color_override("font_color", Color(0.62, 0.62, 0.66))
+	_evidence = UI.label(_desc_frame, "", Vector2(7, 5), Vector2(10, 11), UI.BRASS)
+	_evidence.clip_text = true
 
-	_build_view()
+	# The Files list and the paper a file is read on
+	_list_frame = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
+	_list_bar = ColorRect.new()
+	_list_bar.color = Color(UI.BRASS, 0.18)
+	_list_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list_frame.add_child(_list_bar)
+	_list = UI.label(_list_frame, "", Vector2(12, 6), Vector2(10, 10), UI.INK)
+	_more = UI.label(_list_frame, "", Vector2.ZERO, Vector2(20, 11), UI.BRASS)
+	_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_paper = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
+	_paper.fill = UI.PAPER
+	_paper.edge = UI.PAPER_EDGE.darkened(0.45)
+	_paper.inner = UI.PAPER_EDGE
+	_reader = UI.label(_paper, "", Vector2(12, 9), Vector2(10, 10), UI.PAPER_INK, 8, false)
+	_reader.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_page_no = UI.label(_paper, "", Vector2.ZERO, Vector2(80, 11), UI.PAPER_EDGE.darkened(0.3), 8, false)
+	_page_no.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	_footer = UI.prompts(p, Vector2.ZERO, Vector2(10, 12))
 
 	# The little menu that opens on an item: use it, or look at it closely
-	_menu = Panel.new()
-	_menu.size = Vector2(64, 42)
-	var ms := StyleBoxFlat.new()
-	ms.bg_color = Color(0.05, 0.05, 0.06)
-	ms.set_border_width_all(1)
-	ms.border_color = Color(0.90, 0.76, 0.45)
-	_menu.add_theme_stylebox_override("panel", ms)
+	_menu = UI.frame(p, Vector2.ZERO, Vector2(64, 42))
+	_menu.fill = Color(0.03, 0.028, 0.028, 0.98)
+	_menu.lit = true
 	_menu.visible = false
-	add_child(_menu)
+	_menu_bar = ColorRect.new()
+	_menu_bar.color = Color(UI.BRASS, 0.20)
+	_menu_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(_menu_bar)
 	for i in 3:
-		var l := Label.new()
-		l.position = Vector2(6, 3 + i * 12)
-		l.size = Vector2(56, 12)
-		l.add_theme_font_size_override("font_size", 8)
-		_menu.add_child(l)
-		_menu_labels.append(l)
+		_menu_labels.append(UI.label(_menu, "", Vector2(10, 4 + i * 12), Vector2(70, 11), UI.INK))
+	_layout()
 
 
-func _text(size: int, pos: Vector2, box: Vector2) -> Label:
-	var l := Label.new()
-	l.position = pos
-	l.size = box
-	l.add_theme_font_size_override("font_size", size)
-	add_child(l)
-	return l
+## Where everything goes. The page is laid out for the screen it's on: 426x266 on the Steam
+## Deck, 320x240 at the smallest.
+func _layout() -> void:
+	var scr: Vector2 = GameState.ui_size()
+	var cw := floorf(minf(scr.x - 12.0, 414.0))
+	var ch := floorf(scr.y - 12.0)
+	var ox := floorf((scr.x - cw) / 2.0)
+	var oy := 6.0
+	var footer_y := oy + ch - 12.0
+	var lines := 5 if ch >= 248.0 else 4
+	var dh := lines * 11.0 + 10.0
+	var desc_y := footer_y - 4.0 - dh
+	var bt := oy + 18.0
+	var uh := desc_y - 4.0 - bt
+	var lw := floorf(cw * 0.40)
+	var rw := cw - lw - 6.0
+	var rx := ox + lw + 6.0
+	var gy := bt + 34.0
+	var cell_w := floorf((rw - 8.0) / 3.0)
+	var cell_h := floorf((uh - 34.0 - 16.0 - 8.0) / 2.0)
+	_lay = {
+		"ox": ox, "cw": cw, "bt": bt, "uh": uh, "lw": lw, "rx": rx, "rw": rw,
+		"desc_y": desc_y, "dh": dh, "footer_y": footer_y,
+	}
+	_header.position = Vector2(ox + 1, oy)
+	_header.size = Vector2(cw * 0.7, 12)
+	_clock.position = Vector2(ox + cw * 0.4, oy)
+	_clock.size = Vector2(cw * 0.6 - 1, 12)
+	_rule.position = Vector2(ox, oy + 13)
+	_rule.size = Vector2(cw, 1)
+
+	_caption.position = Vector2(ox, bt + uh - 16.0)
+	_caption.size = Vector2(lw, 16)
+	_name.size = Vector2(lw - 10, 11)
+	_kind.size = Vector2(lw - 10, 11)
+
+	_pass.position = Vector2(rx, bt)
+	_pass.size = Vector2(rw, 30)
+	_pass_title.size = Vector2(rw - 12, 11)
+	_pass_who.size = Vector2(rw - 70, 11)
+	_cond_title.size = Vector2(rw - 12, 11)
+	_cond.size = Vector2(rw - 12, 11)
+	_pass_who.position.y = 15
+	_cond.position.y = 15
+	for i in _slots.size():
+		var s: Dictionary = _slots[i]
+		var f: UI.Frame = s.panel
+		f.position = Vector2(rx + (i % COLS) * (cell_w + 4.0), gy + (i / COLS) * (cell_h + 4.0))
+		f.size = Vector2(cell_w, cell_h)
+		var v: SubViewportContainer = s.view
+		v.position = Vector2(3, 3)
+		v.size = Vector2(cell_w - 6, cell_h - 6)
+		(s.badge as Label).position = Vector2(3, cell_h - 13)
+		(s.badge as Label).size = Vector2(cell_w - 7, 11)
+	_folder.position = Vector2(rx, bt + uh - 16.0)
+	_folder.size = Vector2(rw, 16)
+	_folder_icon.position = Vector2(6, 4)
+	_folder_label.position = Vector2(22, 3)
+
+	_desc_frame.position = Vector2(ox, desc_y)
+	_desc_frame.size = Vector2(cw, dh)
+	_desc.size = Vector2(cw - 14, dh - 10)
+	_evidence.position = Vector2(7, dh - 15)
+	_evidence.size = Vector2(cw - 14, 11)
+
+	_list_frame.position = Vector2(ox, bt)
+	_list_frame.size = Vector2(cw, uh)
+	_list.size = Vector2(cw - 24, uh - 10)
+	_more.position = Vector2(cw - 26, uh - 14)
+	_paper.position = Vector2(ox + 12, bt)
+	_paper.size = Vector2(cw - 24, footer_y - 6.0 - bt)
+	_reader.size = Vector2(_paper.size.x - 24, _paper.size.y - 26)
+	_page_no.position = Vector2(_paper.size.x - 92, _paper.size.y - 15)
+
+	_footer.position = Vector2(ox, footer_y)
+	_footer.size = Vector2(cw, 12)
+	_place_view(_mode == "examine")
 
 
-## A small world of its own, with a camera and a lamp, where the selected item sits.
-func _build_view() -> void:
-	_view = SubViewportContainer.new()
-	_view.stretch = true
-	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_child(_view)
-	_vp = SubViewport.new()
-	_vp.own_world_3d = true
-	_vp.transparent_bg = true
-	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	_view.add_child(_vp)
+func _place_view(big: bool) -> void:
+	if _lay.is_empty():
+		return
+	_vf.position = Vector2(_lay.ox, _lay.bt)
+	if big:
+		_vf.size = Vector2(_lay.cw, _lay.desc_y - 4.0 - _lay.bt)
+	else:
+		_vf.size = Vector2(_lay.lw, _lay.uh - 20.0)
+	_view.position = Vector2(3, 3)
+	_view.size = _vf.size - Vector2(6, 6)
+	_spot.position = Vector2(3, 3)
+	_spot.size = _vf.size - Vector2(6, 6)
+	_vf_note.position = Vector2(0, floorf(_vf.size.y / 2.0) - 6.0)
+	_vf_note.size = Vector2(_vf.size.x, 11)
+	_big_folder.position = (_vf.size - Vector2(48, 32)) / 2.0
+	if _cam:
+		_cam.fov = 26.0 if big else 32.0   # a closer look when examining
+
+
+## A small world of its own, with a camera and two lamps, where an item sits.
+func _make_world(vp: SubViewport, fov := 32.0) -> Node3D:
+	vp.own_world_3d = true
+	vp.transparent_bg = true
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color(0.45, 0.42, 0.40)
 	env.environment.background_mode = Environment.BG_CLEAR_COLOR
-	_vp.add_child(env)
+	vp.add_child(env)
 	var cam := Camera3D.new()
-	cam.fov = 32.0
-	_vp.add_child(cam)
+	cam.fov = fov
+	vp.add_child(cam)
 	cam.look_at_from_position(TO_CAMERA.normalized() * 3.2, Vector3.ZERO)
 	var key := DirectionalLight3D.new()
 	key.light_color = Color(1.0, 0.9, 0.75)
 	key.light_energy = 1.2
-	_vp.add_child(key)
+	vp.add_child(key)
 	key.look_at_from_position(Vector3(1.5, 2.5, 2.0), Vector3.ZERO)
 	var rim := DirectionalLight3D.new()
 	rim.light_color = Color(0.5, 0.6, 0.9)
 	rim.light_energy = 0.5
-	_vp.add_child(rim)
+	vp.add_child(rim)
 	rim.look_at_from_position(Vector3(-2.0, 0.5, -1.5), Vector3.ZERO)
-	_pivot = Node3D.new()
-	_vp.add_child(_pivot)
-	_layout_view(false)
+	var pivot := Node3D.new()
+	vp.add_child(pivot)
+	return pivot
 
 
-func _layout_view(big: bool) -> void:
-	if big:
-		_view.position = Vector2(40, 30)
-		_view.size = Vector2(GameState.ui_width() - 80, 112)
-	else:
-		_view.position = Vector2(246, 126)
-		_view.size = Vector2(60, 60)
+func _build_view() -> void:
+	_view = SubViewportContainer.new()
+	_view.stretch = true
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vf.add_child(_view)
+	_vp = SubViewport.new()
+	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_view.add_child(_vp)
+	_pivot = _make_world(_vp)
+	for c in _vp.get_children():
+		if c is Camera3D:
+			_cam = c
 
 
-## Puts a model of the item in the little world, sized to fill it.
-func _show_model(id: String) -> void:
-	if id == _shown:
-		return
-	_shown = id
-	for c in _pivot.get_children():
-		_pivot.remove_child(c)
+func _small_world() -> Dictionary:
+	var view := SubViewportContainer.new()
+	view.stretch = true
+	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := SubViewport.new()
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	view.add_child(vp)
+	var pivot := _make_world(vp, 24.0)
+	return {"view": view, "vp": vp, "pivot": pivot}
+
+
+## Puts a model of the item in a little world, sized to fill it.
+func _put_model(pivot: Node3D, id: String) -> void:
+	for c in pivot.get_children():
+		pivot.remove_child(c)
 		c.queue_free()
 	if id == "" or main == null or not main.has_method("_item_look"):
 		return
 	var look := Node3D.new()
-	_pivot.add_child(look)
+	pivot.add_child(look)
 	main._item_look(look, id, str(GameState.ITEMS[id].kind))
 	var box := _bounds(look, Transform3D.IDENTITY)
 	var size := maxf(box.size.x, maxf(box.size.y, box.size.z))
@@ -228,9 +372,29 @@ func _show_model(id: String) -> void:
 		return
 	look.scale = Vector3.ONE * (1.0 / size)
 	look.position = -box.get_center() * look.scale
+
+
+## The big model, for the viewfinder.
+func _show_model(id: String) -> void:
+	if id == _shown:
+		return
+	_shown = id
+	_put_model(_pivot, id)
 	_yaw = 0.4
 	_pitch = 0.9   # most items lie flat: tip them up so you see their face
 	_turn(0.0, 0.0)
+
+
+## Each slot shows what's in it, sat at a three-quarter view, drawn once.
+func _refresh_slot_models() -> void:
+	for i in _slots.size():
+		var s: Dictionary = _slots[i]
+		var id: String = GameState.inventory[i] if i < GameState.inventory.size() else ""
+		if s.shown != id:
+			s.shown = id
+			_put_model(s.pivot, id)
+			(s.pivot as Node3D).basis = Basis(Vector3.RIGHT, 0.85) * Basis(Vector3.UP, 0.55)
+		(s.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _bounds(n: Node, xf: Transform3D) -> AABB:
@@ -276,21 +440,51 @@ func set_angle(yaw: float, pitch: float) -> void:
 func open() -> void:
 	visible = true
 	get_tree().paused = true
-	_sel = clampi(_sel, 0, FILES_SLOT + GameState.key_ring.size())
+	_layout()
+	_sel = clampi(_sel, 0, FILES_SLOT)
 	_set_mode("grid")
 	_refresh("")
+	if hud and hud.has_method("set_overlay"):
+		hud.set_overlay(true)
+	Sfx.play("ui_open", -4.0)
+	# In over a few frames: the page settles from just below
+	modulate.a = 0.0
+	_page_root.position.y = 6.0
+	var tw := create_tween().set_parallel().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(self, "modulate:a", 1.0, 0.12)
+	tw.tween_property(_page_root, "position:y", 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func close() -> void:
 	visible = false
+	modulate.a = 1.0
+	_page_root.position.y = 0.0
 	_set_mode("grid")
 	get_tree().paused = false
+	if hud and hud.has_method("set_overlay"):
+		hud.set_overlay(false)
+	if is_inside_tree():
+		Sfx.play("ui_close", -5.0)
 	closed.emit()
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_t += delta
+	var pulse := 0.5 + 0.5 * sin(_t * 4.0)
+	if _sel < FILES_SLOT:
+		var f: UI.Frame = _slots[_sel].panel
+		f.pulse = pulse
+		f.queue_redraw()
+	else:
+		_folder.pulse = pulse
+		_folder.queue_redraw()
+	# The description types itself out
+	if _desc.visible_characters >= 0:
+		_desc.visible_characters += maxi(1, int(TYPE_RATE * delta))
+		if _desc.visible_characters >= _desc.get_total_character_count():
+			_desc.visible_characters = -1
 	match _mode:
 		"grid": _grid_input(delta)
 		"menu": _menu_input()
@@ -300,9 +494,9 @@ func _process(delta: float) -> void:
 
 
 func _grid_input(delta: float) -> void:
-	_turn(delta * 0.8, 0.0)   # the preview turns slowly by itself
+	_turn(delta * 0.8, 0.0)   # the item in the viewfinder turns slowly by itself
 	var moved := true
-	var n := FILES_SLOT + 1 + GameState.key_ring.size()
+	var n := FILES_SLOT + 1
 	if _sel < FILES_SLOT:
 		_col = _sel % COLS
 	if Input.is_action_just_pressed("turn_left"):
@@ -311,12 +505,23 @@ func _grid_input(delta: float) -> void:
 		_sel = (_sel + 1) % n
 	elif Input.is_action_just_pressed("move_forward"):
 		# Up from the top row is the folder; up from the folder, the bottom row
-		_sel = FILES_SLOT if _sel < COLS else (GameState.MAX_SLOTS - COLS + _col if _sel >= FILES_SLOT else _sel - COLS)
+		if _sel == FILES_SLOT:
+			_sel = GameState.MAX_SLOTS - COLS + _col
+		elif _sel < COLS:
+			_sel = FILES_SLOT
+		else:
+			_sel -= COLS
 	elif Input.is_action_just_pressed("move_back"):
-		_sel = _col if _sel >= FILES_SLOT else (FILES_SLOT if _sel >= GameState.MAX_SLOTS - COLS else _sel + COLS)
+		if _sel == FILES_SLOT:
+			_sel = _col
+		elif _sel >= GameState.MAX_SLOTS - COLS:
+			_sel = FILES_SLOT
+		else:
+			_sel += COLS
 	else:
 		moved = false
 	if moved:
+		Sfx.play("ui_move", -8.0)
 		_refresh("")
 	elif Input.is_action_just_pressed("interact"):
 		if _sel == FILES_SLOT:
@@ -325,6 +530,8 @@ func _grid_input(delta: float) -> void:
 		elif _selected_id() != "":
 			Sfx.play("ui_select", -4.0)
 			open_menu()
+		else:
+			Sfx.play("ui_deny", -8.0)
 	elif Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("inventory"):
 		close()
 
@@ -366,28 +573,35 @@ func _examine_input(delta: float) -> void:
 
 
 func _set_mode(m: String) -> void:
+	var was := _mode
 	_mode = m
 	_menu.visible = m == "menu"
 	var big := m == "examine"
 	var paper := m == "files" or m == "read"
+	var kit := not big and not paper
 	for s in _slots:
-		s.panel.visible = not big and not paper
-	_folder.visible = not big and not paper
-	_evidence.visible = not big and not paper
-	_cond.visible = not big and not paper
-	_list.visible = m == "files"
-	_reader.visible = m == "read"
-	_desc.visible = m != "read"
-	_layout_view(big)
-	if big:
-		_desc.position = Vector2(20, 146)
-		_desc.size = Vector2(280, 66)
-	elif paper:
-		_desc.position = Vector2(24, 152)
-		_desc.size = Vector2(GameState.ui_width() - 48, 50)
+		s.panel.visible = kit
+	_folder.visible = kit
+	_pass.visible = kit
+	_caption.visible = kit
+	_clock.visible = kit
+	_list_frame.visible = m == "files"
+	_paper.visible = m == "read"
+	_desc_frame.visible = m != "read"
+	_vf.visible = not paper
+	_spot.visible = not paper
+	if big != (was == "examine") and not _lay.is_empty() and visible and is_inside_tree():
+		# The viewfinder opens out to fill the page, or closes back to its corner
+		var from_size := _vf.size
+		_place_view(big)
+		var to_size := _vf.size
+		_vf.size = from_size
+		_view.size = from_size - Vector2(6, 6)
+		var tw := create_tween().set_parallel().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		tw.tween_property(_vf, "size", to_size, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_view, "size", to_size - Vector2(6, 6), 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	else:
-		_desc.position = Vector2(20, 134)
-		_desc.size = Vector2(222, 58)
+		_place_view(big)
 
 
 # ---------------------------------------------------------------- the Files folder
@@ -400,6 +614,10 @@ func _lore() -> Node:
 func files() -> Array:
 	var l := _lore()
 	return l.folder() if l else []
+
+
+func _list_rows() -> int:
+	return maxi(4, int((_list_frame.size.y - 12.0) / 11.0))
 
 
 ## Opens the folder: the list of files.
@@ -465,18 +683,25 @@ func _read_input() -> void:
 func _draw_files() -> void:
 	var fs := files()
 	var l := _lore()
-	var first := clampi(_file_sel - LIST_ROWS / 2, 0, maxi(0, fs.size() - LIST_ROWS))
+	var rows := _list_rows()
+	var first := clampi(_file_sel - rows / 2, 0, maxi(0, fs.size() - rows))
 	var lines := []
-	for i in range(first, mini(fs.size(), first + LIST_ROWS)):
-		lines.append(("> " if i == _file_sel else "  ") + str(l.info(fs[i]).title))
-	if first > 0:
-		lines.insert(0, "  ...")
-	if first + LIST_ROWS < fs.size():
-		lines.append("  ...")
+	for i in range(first, mini(fs.size(), first + rows)):
+		lines.append(str(l.info(fs[i]).title))
 	_list.text = "\n".join(lines) if not fs.is_empty() else "Nothing yet."
-	_desc.text = l.byline(fs[_file_sel]) if not fs.is_empty() else ""
+	_list.add_theme_color_override("font_color", UI.INK if not fs.is_empty() else UI.DIM)
+	_list_bar.visible = not fs.is_empty()
+	_list_bar.position = Vector2(4, 6 + (_file_sel - first) * 11 - 1)
+	_list_bar.size = Vector2(_list_frame.size.x - 8, 12)
+	var more := ""
+	if first > 0:
+		more += "▲"
+	if first + rows < fs.size():
+		more += "▼"
+	_more.text = more
+	_set_desc(l.byline(fs[_file_sel]) if not fs.is_empty() else "Letters, logs and pages you pick up go here.")
 	_header.text = "FILES (%d)" % fs.size()
-	_footer.text = hud.keys("[{interact}] Read    [{cancel}] Back")
+	_footer.text = hud.keys("[{interact}] Read    [{cancel}] Back") if not fs.is_empty() else hud.keys("[{cancel}] Back")
 
 
 func _draw_page() -> void:
@@ -485,9 +710,12 @@ func _draw_page() -> void:
 	var ps: Array = l.pages(id)
 	_header.text = str(l.info(id).title).to_upper()
 	_reader.text = (l.byline(id) + "\n\n" if _page == 0 else "") + str(ps[_page])
-	var turn := "Left/Right" if hud.pad else "A/D"
-	var where := "Page %d of %d    [%s] Turn the page    " % [_page + 1, ps.size(), turn] if ps.size() > 1 else ""
-	_footer.text = hud.keys(where + "[{cancel}] Back")
+	_page_no.text = "%d / %d" % [_page + 1, ps.size()] if ps.size() > 1 else ""
+	if ps.size() > 1:
+		var turn := "Left/Right" if hud.pad else "A/D"
+		_footer.text = hud.keys("Page %d of %d    [%s] Turn the page    [{cancel}] Back" % [_page + 1, ps.size(), turn])
+	else:
+		_footer.text = hud.keys("[{cancel}] Back")
 
 
 ## Opens the menu on the selected item: use it (or ready it), examine it, or go back.
@@ -501,20 +729,33 @@ func open_menu() -> void:
 		first = "Put away" if GameState.equipped == id else "Ready"
 	_menu_opts = [first, "Examine", "Back"]
 	_menu_sel = 0
-	var slot: Panel = _slots[_sel].panel if _sel < GameState.MAX_SLOTS else _ring[_sel - RING_SLOT].panel
-	if _sel >= RING_SLOT:
-		_menu_opts = ["Examine", "Back"]   # an hour key opens its doors by itself
-	_menu.position = Vector2(minf(slot.position.x + minf(slot.size.x, SLOT_W) - 18.0, GameState.ui_width() - 68.0), minf(slot.position.y + 14.0, 150.0))
+	var slot: UI.Frame = _slots[_sel].panel
+	var w := 72.0
+	_menu.size = Vector2(w, 6 + _menu_opts.size() * 12 + 2)
+	var x := slot.position.x + slot.size.x - 16.0
+	if x + w > _lay.ox + _lay.cw:
+		x = slot.position.x - w + 16.0
+	var y := slot.position.y + 12.0
+	if y + _menu.size.y > _lay.desc_y:
+		y = _lay.desc_y - _menu.size.y - 2.0
+	_menu.position = Vector2(x, y)
 	_set_mode("menu")
 	_draw_menu()
 	_refresh("")
+	_menu.pivot_offset = Vector2(w / 2.0, 0)
+	_menu.scale = Vector2(1, 0.5)
+	create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(_menu, "scale", Vector2.ONE, 0.08)
 
 
 func _draw_menu() -> void:
 	for i in _menu_labels.size():
 		var l: Label = _menu_labels[i]
-		l.text = (("> " if i == _menu_sel else "  ") + str(_menu_opts[i])) if i < _menu_opts.size() else ""
-		l.add_theme_color_override("font_color", Color(0.90, 0.76, 0.45) if i == _menu_sel else Color(0.92, 0.90, 0.86))
+		var on := i == _menu_sel
+		l.text = (("► " if on else "") + str(_menu_opts[i])) if i < _menu_opts.size() else ""
+		l.position = Vector2(6 if on else 13, 4 + i * 12)
+		l.add_theme_color_override("font_color", UI.BRASS if on else UI.INK)
+	_menu_bar.position = Vector2(3, 4 + _menu_sel * 12)
+	_menu_bar.size = Vector2(_menu.size.x - 6, 11)
 
 
 ## What happens when an option is picked from an item's menu. Public so tests can drive it.
@@ -548,6 +789,7 @@ func look_closer() -> void:
 		_refresh("Nothing you haven't seen.")
 		return
 	if not facing_secret():
+		Sfx.play("ui_move", -8.0, 0.8)
 		_refresh("Nothing new from this side. Turn it over.")
 		return
 	find_secret(id)
@@ -575,8 +817,6 @@ func find_secret(id: String) -> void:
 
 
 func _selected_id() -> String:
-	if _sel >= RING_SLOT:
-		return GameState.key_ring[_sel - RING_SLOT] if _sel - RING_SLOT < GameState.key_ring.size() else ""
 	return GameState.inventory[_sel] if _sel < GameState.MAX_SLOTS and _sel < GameState.inventory.size() else ""
 
 
@@ -589,10 +829,12 @@ func _use() -> void:
 	match item.kind:
 		"heal":
 			if player.health >= player.MAX_HEALTH:
+				Sfx.play("ui_deny", -6.0)
 				_refresh("You don't need this yet.")
 				return
 			player.heal(item.amount)
 			GameState.remove_item(id)
+			Sfx.play("bandage", -4.0)
 			_refresh("You wrap the worst of it. Better.")
 		"key":
 			_refresh("It goes in a lock somewhere. Use doors and it will be used automatically.")
@@ -602,6 +844,7 @@ func _use() -> void:
 			_refresh("You leaf through it. Every page is stuck to the next. Try examining it.")
 		"melee", "gun":
 			GameState.equipped = "" if GameState.equipped == id else id
+			Sfx.play("item", -6.0)
 			_refresh(("Ready: " + GameState.weapon_label() + ". Hold [{aim}] to raise it.") if GameState.equipped != "" else "You put it away.")
 		"finisher":
 			_refresh("Use it on a body on the floor, before it gets back up.")
@@ -611,9 +854,37 @@ func _use() -> void:
 			_refresh("It isn't any use here. Maybe somewhere else. Try examining it.")
 
 
+## What the item is, in a word or two, with how much is left of it.
+func _kind_line(id: String) -> String:
+	if id == "":
+		return ""
+	var item: Dictionary = GameState.ITEMS[id]
+	var k: String = item.kind
+	var ready := GameState.equipped == id
+	if k == "melee":
+		if item.get("unbreakable", false):
+			return "Ready" if ready else "Weapon"
+		var left := int(GameState.wear.get(id, 0))
+		return "%s, %d %s" % ["Ready" if ready else "Weapon", left, "swing" if left == 1 else "swings"]
+	if k == "gun":
+		if GameState.debug.infinite_ammo:
+			return "Ready" if ready else "Firearm"
+		return "%s, %d %s" % ["Ready" if ready else "Firearm", GameState.ammo, "round" if GameState.ammo == 1 else "rounds"]
+	return str(KIND_NAMES.get(k, ""))
+
+
+## Sets the description and types it out from the start, unless it's the same text.
+func _set_desc(t: String) -> void:
+	if t == _desc.text:
+		return
+	_desc.text = t
+	_desc.visible_characters = 0 if visible else -1
+
+
 func _refresh(note: String) -> void:
 	if _mode == "files" or _mode == "read":
-		_view.visible = false
+		_evidence.visible = false
+		_desc.size.y = _lay.get("dh", 60.0) - 10.0
 		if _mode == "files":
 			_draw_files()
 		else:
@@ -621,45 +892,65 @@ func _refresh(note: String) -> void:
 		return
 	var count := files().size()
 	_folder_label.text = "Files (%d)" % count
-	_folder.add_theme_stylebox_override("panel", _style_sel if _sel == FILES_SLOT else _style)
-	var ring: Array = GameState.key_ring
-	var row_w := COLS * SLOT_W + (COLS - 1) * 6.0
-	_folder.size.x = row_w - ring.size() * (RING_W + 4.0)
-	for i in _ring.size():
-		var rp: Panel = _ring[i].panel
-		rp.visible = i < ring.size()
-		if not rp.visible:
-			continue
-		rp.position.x = _folder.position.x + _folder.size.x + 4.0 + i * (RING_W + 4.0)
-		_ring[i].label.text = str(HourKeys.KEYS[ring[i]].hour)
-		rp.add_theme_stylebox_override("panel", _style_sel if _sel == RING_SLOT + i else _style)
+	_folder.lit = _sel == FILES_SLOT and _mode != "examine"
+	_refresh_slot_models()
 	for i in _slots.size():
+		var s: Dictionary = _slots[i]
 		var id: String = GameState.inventory[i] if i < GameState.inventory.size() else ""
-		var label := GameState.item_name(id) if id != "" else "-"
-		if id != "" and GameState.ITEMS[id].kind in ["melee", "gun"]:
-			label = GameState.weapon_label() if id == GameState.equipped else label
-			if id == GameState.equipped:
-				label = "> " + label
-		_slots[i].label.text = label
-		_slots[i].panel.add_theme_stylebox_override("panel", _style_sel if i == _sel else _style)
-	var c: String = player.condition() if player else "Fine"
-	_cond.text = "Condition: " + c
-	var colors := {"Fine": Color(0.55, 0.85, 0.5), "Caution": Color(0.95, 0.75, 0.3), "Danger": Color(0.95, 0.3, 0.25)}
-	_cond.add_theme_color_override("font_color", colors[c])
+		(s.panel as UI.Frame).lit = i == _sel and _mode != "examine"
+		var badge: Label = s.badge
+		var tag: Label = s.tag
+		badge.text = ""
+		tag.text = ""
+		if id != "":
+			var it: Dictionary = GameState.ITEMS[id]
+			if it.kind == "melee" and not it.get("unbreakable", false):
+				badge.text = str(int(GameState.wear.get(id, 0)))
+			elif it.kind == "gun" and not GameState.debug.infinite_ammo:
+				badge.text = str(GameState.ammo)
+			tag.text = "READY" if id == GameState.equipped else ""
+	var c: String = player.condition() if player and player.has_method("condition") else "Fine"
+	_cond.text = c.to_upper()
+	_cond.add_theme_color_override("font_color", UI.CONDITION.get(c, UI.INK))
+	# Rounds and ribbons have no slot: say how many, beside who's carrying them
+	var who := "Reporter #%d" % int(GameState.meta.get("reporter", 1))
+	if GameState.ammo > 0 or GameState.inventory.has("revolver"):
+		who += "   Rounds %d" % GameState.ammo
+	if GameState.ribbons > 0:
+		who += "   Ribbons %d" % GameState.ribbons
+	_pass_who.text = who
+	_clock.text = GameState.clock_time()
 	var id := _selected_id()
 	_show_model(id)
 	_view.visible = id != ""
+	_big_folder.visible = _sel == FILES_SLOT and _mode != "examine"
+	_vf_note.text = "Nothing in this slot" if id == "" and _sel != FILES_SLOT else ""
 	_header.text = GameState.item_name(id).to_upper() if _mode == "examine" and id != "" else "ITEMS"
-	if note != "":
-		_desc.text = hud.keys(note)
-	elif _sel == FILES_SLOT:
-		_desc.text = "Letters, logs and pages you've picked up. They take no room." if count > 0 else "Nothing yet."
+	if _sel == FILES_SLOT:
+		_name.text = "Files"
+		_kind.text = ("%d %s" % [count, "file" if count == 1 else "files"]) if count > 0 else ""
 	elif id == "":
-		_desc.text = "Empty."
+		_name.text = "Empty"
+		_kind.text = ""
 	else:
-		_desc.text = hud.keys(GameState.ITEMS[id].desc)
+		_name.text = GameState.item_name(id)
+		_kind.text = _kind_line(id)
+	_name.add_theme_color_override("font_color", UI.BRASS if id != "" or _sel == FILES_SLOT else UI.FAINT)
+	# The name gets the room the kind line doesn't use
+	_name.size.x = maxf(20.0, _caption.size.x - 12.0 - _kind.get_minimum_size().x)
+	var text := ""
+	if note != "":
+		text = hud.keys(note)
+	elif _sel == FILES_SLOT:
+		text = "Letters, logs and pages you've picked up. They take no room." if count > 0 else "Letters, logs and pages you pick up go here. They take no room."
+	elif id == "":
+		text = "Nothing in this slot."
+	else:
+		text = hud.keys(GameState.ITEMS[id].desc)
 		if GameState.flags.get("secret_" + id, false):
-			_desc.text += " " + hud.keys(str(GameState.ITEMS[id].secret))
+			text += " " + hud.keys(str(GameState.ITEMS[id].secret))
+	_set_desc(text)
+	_desc.add_theme_color_override("font_color", UI.DIM if (id == "" and _sel != FILES_SLOT and note == "") else UI.INK)
 	match _mode:
 		"examine":
 			var turn := "Turn it with the stick" if hud.pad else "Turn it with W A S D"
@@ -667,10 +958,67 @@ func _refresh(note: String) -> void:
 		"menu":
 			_footer.text = hud.keys("[{interact}] Choose    [{cancel}] Back")
 		_:
-			var act := "Open the folder" if _sel == FILES_SLOT else ("Examine" if _sel >= RING_SLOT else "Use or examine")
-			_footer.text = hud.keys("[{interact}] " + act + "    [{inventory}] Close")
+			_footer.text = hud.keys(("[{interact}] Open the folder" if _sel == FILES_SLOT else "[{interact}] Use or examine") + "    [{inventory}] Close")
 	if GameState.leads.is_empty():
 		_evidence.text = ""
 	else:
 		var names := GameState.leads.map(func(l) -> String: return GameState.item_name(l))
 		_evidence.text = "Notebook, not yet sent: " + ", ".join(names)
+	_evidence.visible = _mode in ["grid", "menu"] and _evidence.text != ""
+	# Leave room for the notebook line under the description
+	_desc.size.y = (_lay.get("dh", 60.0) - 10.0) - (13.0 if _evidence.visible else 0.0)
+	_desc.max_lines_visible = maxi(1, int(_desc.size.y / 11.0))
+
+
+## A faint film grain over the dark, so the black isn't flat.
+class _Grain extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1993
+		for i in int(size.x * size.y / 90.0):
+			var p := Vector2(rng.randi_range(0, int(size.x)), rng.randi_range(0, int(size.y)))
+			draw_rect(Rect2(p, Vector2.ONE), Color(1, 1, 1, rng.randf_range(0.012, 0.035)))
+		# A soft dark edge all round
+		for k in 6:
+			var a := 0.10 * (1.0 - k / 6.0)
+			draw_rect(Rect2(Vector2(k, k), size - Vector2(k, k) * 2.0), Color(0, 0, 0, a), false, 1.0)
+
+
+## A manila folder, drawn in a few pixels.
+class _FolderIcon extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2(12, 8)
+
+	func _draw() -> void:
+		var tan_col := Color(0.72, 0.58, 0.34)
+		draw_rect(Rect2(0, 0, 5, 2), tan_col.darkened(0.2))
+		draw_rect(Rect2(0, 1, 12, 7), tan_col)
+		draw_rect(Rect2(0, 3, 12, 1), tan_col.lightened(0.2))
+		draw_rect(Rect2(0, 7, 12, 1), tan_col.darkened(0.35))
+
+
+## Lamp light falling on a cloth, behind the item in the viewfinder.
+class _Spot extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _resized() -> void:
+		queue_redraw()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED:
+			queue_redraw()
+
+	func _draw() -> void:
+		var c := size / 2.0 + Vector2(0, size.y * 0.08)
+		var r := minf(size.x, size.y) * 0.55
+		for k in 10:
+			var t := 1.0 - k / 10.0
+			draw_circle(c, r * t, Color(0.55, 0.42, 0.28, 0.018))
+		# A few dark threads of cloth, so it reads as a surface
+		for y in range(2, int(size.y), 4):
+			draw_rect(Rect2(0, y, size.x, 1), Color(0, 0, 0, 0.18))
