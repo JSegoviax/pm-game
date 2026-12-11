@@ -428,6 +428,11 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"wall_sanctum": return _wall_paneled(Color(0.24, 0.13, 0.08), Color(0.36, 0.08, 0.08), r)
 		"wall_stairs": return _wall_stone(Color(0.34, 0.32, 0.29), Color(0.18, 0.17, 0.15), r, 0.16)
 		"wall_crypt": return _wall_crypt(r)
+		"wall_hedge": return _hedge(Color(0.13, 0.22, 0.11), r)
+		"wall_brick": return _wall_stone(Color(0.42, 0.20, 0.14), Color(0.30, 0.27, 0.24), r, 0.1)
+		"wall_boards": return _planks(Color(0.34, 0.31, 0.27), r)
+		"wall_rock": return _wall_stone(Color(0.26, 0.24, 0.21), Color(0.10, 0.09, 0.08), r, 0.28)
+		"wall_bottling": return _wall_tiled(Color(0.78, 0.74, 0.62), Color(0.36, 0.24, 0.14), Color(0.55, 0.50, 0.40), 30, r)
 		# ---- floors
 		"floor_foyer": return _planks(Color(0.34, 0.22, 0.13), r)
 		"floor_hall": return _planks(Color(0.30, 0.20, 0.12), r)
@@ -443,11 +448,18 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"floor_monitor": return _rubber(r)
 		"floor_lounge": return _shag(Color(0.40, 0.30, 0.18), r)
 		"floor_stone": return _concrete(Color(0.36, 0.34, 0.31), r)
+		"floor_grass": return _grass(Color(0.17, 0.24, 0.12), r)
+		"floor_gravel": return _gravel(Color(0.46, 0.44, 0.40), r)
+		"floor_mud": return _concrete(Color(0.24, 0.18, 0.12), r)
+		"floor_boards_old": return _planks(Color(0.30, 0.28, 0.24), r)
+		"floor_water": return _concrete(Color(0.10, 0.14, 0.13), r)
 		# ---- ceilings
 		"ceil_plaster": return _ceil_plaster(Color(0.62, 0.58, 0.50), r)
 		"ceil_plaster_dark": return _ceil_plaster(Color(0.40, 0.36, 0.32), r)
 		"ceil_lab": return _ceil_drop(r)
 		"ceil_stone": return _ceil_stone(r)
+		"ceil_night": return _night_sky(r)
+		"ceil_beams": return _planks(Color(0.18, 0.12, 0.08), r)
 		# ---- materials for props (tile per metre unless the name says otherwise)
 		"wood": return _wood(Color(0.34, 0.21, 0.12), r)
 		"wood_dark": return _wood(Color(0.20, 0.11, 0.07), r)
@@ -833,6 +845,54 @@ static func _shag(base: Color, r: RandomNumberGenerator) -> Image:
 	_grain(img, r, 0.2)
 	for i in 3:
 		_stain(img, r.randi_range(0, 31), r.randi_range(0, 31), r.randi_range(2, 5), 0.3)
+	return img
+
+
+## Leaves: a dark mass with lighter clumps, darker toward the foot.
+static func _hedge(base: Color, r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 64, base)
+	for i in 140:
+		var c := base * (0.7 + r.randf() * 0.8)
+		c.a = 1.0
+		var x := r.randi_range(0, 31)
+		var y := r.randi_range(0, 63)
+		for dx in 2:
+			for dy in 2:
+				_px(img, x + dx, y + dy, c)
+	_grain(img, r, 0.1)
+	for y in 64:
+		for x in 32:
+			_shade(img, x, y, 1.0 - maxf(0.0, (y - 44) / 20.0) * 0.35)
+	return img
+
+
+static func _grass(base: Color, r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, base)
+	for i in 220:
+		var c := base * (0.7 + r.randf() * 0.7)
+		c.a = 1.0
+		_px(img, r.randi_range(0, 31), r.randi_range(0, 31), c)
+	for i in 3:
+		_stain(img, r.randi_range(0, 31), r.randi_range(0, 31), r.randi_range(3, 6), 0.25)
+	return img
+
+
+static func _gravel(base: Color, r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, base * 0.7)
+	for i in 260:
+		var c := base * (0.75 + r.randf() * 0.5)
+		c.a = 1.0
+		_px(img, r.randi_range(0, 31), r.randi_range(0, 31), c)
+	_grain(img, r, 0.08)
+	return img
+
+
+## Overcast night overhead: near black, a few stars through the cloud.
+static func _night_sky(r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, Color(0.03, 0.04, 0.07))
+	_grain(img, r, 0.2)
+	for i in 5:
+		_px(img, r.randi_range(0, 31), r.randi_range(0, 31), Color(0.55, 0.58, 0.65))
 	return img
 
 
