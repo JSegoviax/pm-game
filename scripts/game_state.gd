@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.3"
+const VERSION := "0.9.4"
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
@@ -147,9 +147,29 @@ const ITEMS := {
 	},
 	"bandages": {
 		"name": "Bandages",
-		"desc": "A clean roll of gauze. Restores your condition a little.",
+		"desc": "A clean roll of gauze. Restores your condition a little. Soaked in iodine, it would do a lot more.",
 		"kind": "heal",
 		"amount": 2,
+	},
+	# Halves of something: put together by hand on the item screen (scripts/combine.gd)
+	"iodine": {
+		"name": "Iodine",
+		"desc": "A small brown bottle of iodine, the cork stained dark. It stings and does little on its own. Poured on bandages, it would make a proper dressing.",
+		"kind": "heal",
+		"amount": 1,
+		"combines": true,
+	},
+	"field_dressing": {
+		"name": "Field Dressing",
+		"desc": "Gauze soaked in iodine and folded into a thick pad. Restores your condition a lot.",
+		"kind": "heal",
+		"amount": 4,
+	},
+	"friction_tape": {
+		"name": "Friction Tape",
+		"desc": "Half a roll of black cloth tape, tacky with age. Wound round a weapon's grip, it would take a few more blows before it gives.",
+		"kind": "mend",
+		"combines": true,
 	},
 	"pipe": {
 		"name": "Lead Pipe",

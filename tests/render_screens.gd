@@ -83,6 +83,11 @@ func _initialize() -> void:
 	main.hud.fade(0.0, 0.01)
 	await ticks(60)
 	await shot("05_hud_foyer", 30)
+	main.hud.show_message("A chain as thick as your wrist, and new. It's hooked on the far side, out of reach. Somewhere below, a choir is singing.", 6.0)
+	main.hud.set_prompt("[{interact}] Pick up")
+	await shot("05b_message", 20)
+	main.hud.show_message("")
+	main.hud.set_prompt("")
 
 	main.menus.pause()
 	await shot("06_pause")
@@ -135,10 +140,36 @@ func _initialize() -> void:
 	await shot("15_reading")
 	inv.close()
 	await ticks(10)
+	# Combining by hand: bandages with iodine, then what it made
+	gs.key_ring.clear()
+	gs.inventory.clear()
+	for id in ["pipe", "bandages", "iodine", "friction_tape"]:
+		gs.add_item(id)
+	inv._sel = 1
+	inv.open()
+	await ticks(20)
+	inv.open_menu()
+	inv._menu_sel = 2
+	inv._draw_menu()
+	await shot("17_item_menu_combine")
+	inv.pick("Combine")
+	await shot("18_combine_pick", 30)
+	inv.combine_with(2)
+	await shot("19_combined", 40)
+	inv.close()
+	await ticks(10)
+	# With a controller: the prompts show its buttons
+	main.hud.pad = true
+	inv.open()
+	await shot("20_items_controller", 30)
+	inv.close()
+	await ticks(10)
+	main.hud.pad = false
 
 	# The post-mortem
 	var summary := {"reporter": 1, "time": 412, "cause": "caught in Chapel", "sent": [], "lost": ["Donation ledger"], "hits": 3, "opened": ["the Records Room"], "night_seed": 20261211, "rooms": [], "found": 2}
 	main.hud.set_black(true)
+	main.hud.paper_next()
 	main.hud.choose("POST-MORTEM", ["Send the next reporter"], false, main._post_mortem_text(summary))
 	await shot("16_post_mortem")
 	await tap("interact")

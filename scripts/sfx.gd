@@ -311,6 +311,14 @@ func _build_all() -> void:
 		_tone(b, 0.0, 0.05, 220.0, 210.0, 0.8, 7.0)
 		_tone(b, 0.06, 0.07, 196.0, 185.0, 0.8, 7.0)
 		return _wav(b, 0.3))
+	_takes("combine", 1, func(_i: int) -> AudioStreamWAV:
+		# Two things fitted together: a rustle, a pull, and a soft click as it sits
+		var b := _buf(0.42)
+		_noise(b, 0.0, 0.22, 900.0, 4500.0, 0.35, 5.0, 0.04)
+		_noise(b, 0.2, 0.12, 400.0, 1800.0, 0.3, 9.0)
+		_tone(b, 0.3, 0.05, 1400.0, 1100.0, 0.6, 12.0)
+		_tone(b, 0.33, 0.06, 240.0, 160.0, 0.8, 9.0)
+		return _wav(b, 0.35))
 
 	# Fighting
 	_takes("swing", 2, func(i: int) -> AudioStreamWAV:

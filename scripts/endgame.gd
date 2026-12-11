@@ -61,13 +61,17 @@ func title_menu() -> String:
 				opts[k[0]] = "%s (Reporter #%d next)" % [k[2], int(mm.reporter) + 1]
 				opts.append("Start %s over" % k[2])
 		opts.append("Back")
-		var lines := [
-			"Long Night: the compound awake, every door open. Hold out until dawn.%s" % _record_line(story, "long_night"),
-			"Unbroken: one reporter, the whole story. Die and it's over.%s" % _record_line(story, "unbroken"),
-			"Hardcore: the story again. The typewriter needs an ink ribbon for each use.%s" % _record_line(story, "hardcore"),
-			"Randomizer: the story again, with the keys, weapons and evidence anywhere. Every key can still be reached.%s" % _record_line(story, "randomizer"),
+		# One line for each mode, shown beside the one you're on
+		var notes := [
+			"The compound awake, every door open. Hold out until dawn.%s" % _record_line(story, "long_night"),
+			"One reporter, the whole story. Die and it's over.%s" % _record_line(story, "unbroken"),
+			"The story again. The typewriter needs an ink ribbon for each use.%s" % _record_line(story, "hardcore"),
+			"The story again, with the keys, weapons and evidence anywhere. Every key can still be reached.%s" % _record_line(story, "randomizer"),
 		]
-		var i: int = await hud.choose("Endgame", opts, true, "\n".join(lines))
+		for o in opts.slice(4):
+			notes.append(("Erase every %s reporter and start it from the first." % str(o).trim_prefix("Start ").trim_suffix(" over")) if str(o).begins_with("Start ") else "")
+		hud.notes_next(notes)
+		var i: int = await hud.choose("Endgame", opts, true, "Ways to play after the story. Each keeps its own reporters.")
 		if i < 0 or opts[i] == "Back":
 			return ""
 		var pick: String = opts[i]

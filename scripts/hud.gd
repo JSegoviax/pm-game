@@ -50,6 +50,9 @@ var _menu_layout := {}
 var _menu_closed_at := -100000
 
 var _message_t := 0.0
+var _message_age := 0.0      # how long the line has been up, for its fade in
+var _message_band: Control   # a soft dark band behind what's said, so it reads over a bright room
+var _typing := false         # the line types itself out (the night's opening caption)
 var _cond_t := 0.0
 var _hint_persist := ""
 var _hint_temp := ""
@@ -80,6 +83,9 @@ func _ready() -> void:
 	_flash = _rect(Color(0.6, 0, 0, 0))
 	_fade = _rect(Color(0, 0, 0, 0))
 
+	_message_band = _Band.new()
+	_message_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_message_band)
 	_message = _label(10, HORIZONTAL_ALIGNMENT_CENTER)
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -194,8 +200,21 @@ func keys(text: String) -> String:
 func show_message(text: String, seconds := 2.5) -> void:
 	if text != "":
 		GameState.log_event("message", {"text": keys(text)})
+	if keys(text) != _message.text:
+		_message_age = 0.0
 	_message.text = keys(text)
 	_message_t = seconds
+	_typing = false
+	_message.visible_characters = -1
+	_message.add_theme_color_override("font_color", TEXT)
+
+
+## The night's opening caption: typed out in brass, then gone.
+func show_caption(text: String, seconds := 4.5) -> void:
+	show_message(text, seconds)
+	_typing = true
+	_message.visible_characters = 0
+	_message.add_theme_color_override("font_color", UI.BRASS)
 
 
 ## Shows one line of dialogue and waits until the player presses the action button.
@@ -204,9 +223,7 @@ var talking := false
 
 func say(text: String) -> void:
 	talking = true
-	GameState.log_event("message", {"text": keys(text)})
-	_message.text = keys(text)
-	_message_t = 0.0
+	show_message(text, 0.0)
 	set_prompt("[{interact}] Continue")
 	# Wait for the button to be let go (the press that started the talk, or the last line's),
 	# then for a fresh press. Holding the button never skips lines.
@@ -265,6 +282,23 @@ func flash_hint(text: String, seconds := 5.0) -> void:
 
 ## Like choose(), with row `sel` selected to start with.
 var _next_sel := 0
+var _notes: Array = []       # a line for each option, shown for the one picked (see notes_next)
+var _next_notes: Array = []
+var _menu_base_sub := ""
+var _paper := false          # this menu is a page: a report, typed on paper (see paper_next)
+var _next_paper := false
+
+
+## The next menu is drawn as a typed page instead of a dark panel: for reports the night leaves
+## behind (the post-mortem, the endings).
+func paper_next() -> void:
+	_next_paper = true
+
+
+## The next menu shows one line under its title for whichever option is picked, from `notes`
+## (one per option; "" shows the menu's own subtitle). For menus whose options need explaining.
+func notes_next(notes: Array) -> void:
+	_next_notes = notes
 
 func choose_at(title: String, options: Array, allow_cancel: bool, subtitle: String, sel: int) -> int:
 	_next_sel = clampi(sel, 0, options.size() - 1)
@@ -281,6 +315,11 @@ func choose(title: String, options: Array, allow_cancel := true, subtitle := "",
 	_menu.color = Color(0, 0, 0, 1.0 if big else 0.72)
 	_menu_big = big
 	_menu_title.text = title
+	_notes = _next_notes
+	_next_notes = []
+	_paper = _next_paper and not big
+	_next_paper = false
+	_menu_base_sub = subtitle
 	_menu_sub.text = subtitle
 	_menu_first = 0
 	_layout_menu()
@@ -316,6 +355,17 @@ func _process(delta: float) -> void:
 		_message_t -= delta
 		if _message_t <= 0.0:
 			_message.text = ""
+	_message_age += delta
+	if _typing and _message.visible_characters >= 0:
+		_message.visible_characters = int(_message_age * 45.0)
+		if _message.visible_characters >= _message.get_total_character_count():
+			_message.visible_characters = -1
+	# Each line comes up quickly and goes gently
+	var a := minf(1.0, _message_age / 0.12)
+	if _message_t > 0.0:
+		a = minf(a, _message_t / 0.35)
+	_message.modulate.a = clampf(a, 0.0, 1.0)
+	_place_band()
 	if _cond_t > 0.0:
 		_cond_t -= delta
 		if _cond_t <= 0.0:
@@ -412,6 +462,11 @@ func _layout_menu() -> void:
 	var n := _options.size()
 	var title := _menu_title.text
 	var sub := _menu_sub.text
+	if not _notes.is_empty():
+		# Room for the longest of the lines, so the panel doesn't change size as you move
+		for t in _notes + [_menu_base_sub]:
+			if str(t).length() > sub.length():
+				sub = str(t)
 	var widest := 0.0
 	for o in _options:
 		widest = maxf(widest, font.get_string_size(str(o), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
@@ -420,6 +475,7 @@ func _layout_menu() -> void:
 	_menu_rule.visible = not _menu_big
 	_menu_logo_line.visible = _menu_big
 	if _menu_big:
+		_menu_style(false)
 		# The title screen: the name, a red line under it, the tagline, and the options
 		_menu_title.add_theme_font_size_override("font_size", 40)
 		_menu_title.add_theme_color_override("font_color", UI.INK)
@@ -452,14 +508,15 @@ func _layout_menu() -> void:
 		_menu_title.add_theme_color_override("font_shadow_color", Color.BLACK)
 		_menu_title.add_theme_constant_override("shadow_offset_x", 1)
 		_menu_title.add_theme_constant_override("shadow_offset_y", 1)
+		_menu_style(_paper)
 		var title_w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		var max_w := minf(scr.x - 20.0, 404.0)
 		var pw := clampf(maxf(widest + 64.0, title_w + 40.0), 176.0, max_w)
 		if long:
 			pw = max_w
 		var sw := pw - 28.0
-		_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if long else HORIZONTAL_ALIGNMENT_CENTER
-		_menu_sub.add_theme_color_override("font_color", UI.INK if long else UI.DIM)
+		_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if long and _notes.is_empty() else HORIZONTAL_ALIGNMENT_CENTER
+		_menu_sub.add_theme_color_override("font_color", UI.PAPER_INK if _paper else (UI.INK if long or not _notes.is_empty() else UI.DIM))
 		var title_h := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_CENTER, pw - 24.0, 16).y
 		var sh := 0.0
 		if sub != "":
@@ -494,6 +551,11 @@ func _layout_menu() -> void:
 			y += sh + 8.0
 		_menu_layout = {"x": px + 10.0, "w": pw - 20.0, "y": y, "help_y": py + ph - 18.0, "help_x": px, "help_w": pw}
 	_menu_sub.visible = sub != ""
+	if not _notes.is_empty():
+		# Two lines at least, so a short line and a long one sit in the same place
+		_menu_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	else:
+		_menu_sub.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_menu_help.position = Vector2(_menu_layout.help_x, _menu_layout.help_y)
 	_menu_help.size = Vector2(_menu_layout.help_w, 12)
 	_refresh_menu()
@@ -504,6 +566,9 @@ func _refresh_menu() -> void:
 		return
 	var n := _options.size()
 	var fit := _menu_fit
+	if not _notes.is_empty() and not _menu_big:
+		var note := str(_notes[_sel]) if _sel >= 0 and _sel < _notes.size() else ""
+		_menu_sub.text = note if note != "" else _menu_base_sub
 	if _sel < _menu_first:
 		_menu_first = _sel
 	elif _sel >= _menu_first + fit:
@@ -525,7 +590,10 @@ func _refresh_menu() -> void:
 		r.text = t
 		r.position = Vector2(x, y0 + i * 12.0)
 		r.size = Vector2(w, 11)
-		r.add_theme_color_override("font_color", UI.BRASS if on else UI.INK)
+		if _paper:
+			r.add_theme_color_override("font_color", UI.BLOOD.darkened(0.25) if on else UI.PAPER_INK)
+		else:
+			r.add_theme_color_override("font_color", UI.BRASS if on else UI.INK)
 	_menu_bar.visible = n > 0
 	_menu_bar.position = Vector2(x, y0 + (_sel - _menu_first) * 12.0 - 1.0)
 	_menu_bar.size = Vector2(w, 12)
@@ -544,6 +612,56 @@ func _refresh_menu() -> void:
 	lines.append("")
 	lines.append(help_text)
 	_menu_opts.text = "\n".join(lines)
+
+
+## A menu's dress: the dark panel with brass, or a page of typed paper with the title stamped red.
+func _menu_style(paper: bool) -> void:
+	var p := _menu_panel as UI.Frame
+	p.fill = UI.PAPER if paper else UI.FILL
+	p.edge = UI.PAPER_EDGE if paper else UI.EDGE
+	p.inner = UI.PAPER.darkened(0.12) if paper else UI.EDGE_LIGHT
+	p.queue_redraw()
+	(_menu_rule as UI.Rule).color = UI.PAPER_EDGE if paper else UI.EDGE
+	_menu_rule.queue_redraw()
+	_menu_bar.color = Color(UI.PAPER_INK, 0.10) if paper else Color(UI.BRASS, 0.16)
+	_menu_title.add_theme_color_override("font_color", UI.BLOOD.darkened(0.15) if paper else UI.BRASS)
+	var shade := Color(0, 0, 0, 0) if paper else Color.BLACK
+	for l: Label in [_menu_title, _menu_sub, _menu_up, _menu_down] + _menu_rows:
+		l.add_theme_color_override("font_shadow_color", shade)
+	_menu_up.add_theme_color_override("font_color", UI.PAPER_INK if paper else UI.BRASS)
+	_menu_down.add_theme_color_override("font_color", UI.PAPER_INK if paper else UI.BRASS)
+	(_menu_help as UI.PromptBar).color = UI.PAPER_INK.lightened(0.25) if paper else UI.DIM
+	_menu_help.queue_redraw()
+
+
+## Fits the band behind what's being said to the lines it takes up.
+func _place_band() -> void:
+	var t := _message.text
+	_message_band.visible = t != "" and _message.visible and not (_choice_active or _overlay)
+	if not _message_band.visible:
+		return
+	var scr: Vector2 = get_viewport().get_visible_rect().size
+	var w := scr.x - 32.0
+	var h := ThemeDB.fallback_font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, w, 10).y
+	var widest := 0.0
+	for line in t.split("\n"):
+		widest = maxf(widest, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
+	var bw := minf(scr.x, minf(widest, w) + 72.0)
+	_message_band.position = Vector2(floorf((scr.x - bw) / 2.0), scr.y - 16.0 - h - 4.0)
+	_message_band.size = Vector2(bw, h + 7.0)
+	_message_band.modulate.a = _message.modulate.a
+	_message_band.queue_redraw()
+
+
+## A soft dark band, darkest in the middle and fading out at both ends.
+class _Band extends Control:
+	func _draw() -> void:
+		# Layers, each a little narrower: where they all overlap, in the middle, it's darkest
+		var steps := 12
+		var edge := minf(36.0, size.x / 3.0)
+		for i in steps:
+			var x0 := floorf(edge * float(i) / steps)
+			draw_rect(Rect2(x0, 0, size.x - x0 * 2.0, size.y), Color(0, 0, 0, 0.6 / steps))
 
 
 ## A dark edge round the screen behind a menu, so the panel sits in a pool of light.

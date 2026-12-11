@@ -187,6 +187,7 @@ func _read(id: String, text := "") -> void:
 		return
 	main._busy = true
 	get_tree().paused = true
+	main.hud.paper_next()
 	await main.hud.choose(DOCUMENTS[id].title if DOCUMENTS.has(id) else id, ["Done"], true, text if text != "" else doc(id))
 	get_tree().paused = false
 	main._busy = false
@@ -1058,6 +1059,7 @@ func last_edition_lost() -> void:
 	var run: Dictionary = LAST.get(GameState.last_edition, LAST.photographer)
 	await get_tree().create_timer(0.8).timeout
 	await main.hud.fade(1.0, 1.6).finished
+	main.hud.paper_next()
 	await main.hud.choose("THE LAST EDITION", ["Back to the title"], false, run.lost)
 	GameState.end_last_edition()
 	GameState.pending = ""

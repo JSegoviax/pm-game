@@ -731,6 +731,7 @@ func read(id: String) -> void:
 		var opts := ["Close"] if last else ["Next page", "Close"]
 		var title := str(info(id).title)
 		var head := byline(id) + ("" if ps.size() == 1 else "   (%d/%d)" % [i + 1, ps.size()])
+		main.hud.paper_next()
 		var c: int = await main.hud.choose(title, opts, true, head + "\n\n" + ps[i])
 		if last or c != 0:
 			break

@@ -70,6 +70,7 @@ class Rule extends Control:
 ## Button prompts. Set `text` like "[E] Choose    [Esc] Back": what's in brackets is drawn as a
 ## key cap, the rest as plain words. `align` is 0 left, 1 centre, 2 right.
 class PromptBar extends Control:
+	const FACE_BUTTONS := ["A", "B", "X", "Y"]
 	var text := "":
 		set(v):
 			if v != text:
@@ -103,6 +104,9 @@ class PromptBar extends Control:
 		var f := get_theme_default_font()
 		var w := 0.0
 		for p in _parts():
+			if p[1] and FACE_BUTTONS.has(p[0]):
+				w += 14.0
+				continue
 			var tw := f.get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 			w += tw + (6.0 if p[1] else 0.0)
 		return w
@@ -115,7 +119,16 @@ class PromptBar extends Control:
 		for p in _parts():
 			var s: String = p[0]
 			var tw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			if p[1]:
+			if p[1] and FACE_BUTTONS.has(s):
+				# A controller's face button: round, its letter in the middle
+				var c := Vector2(x + 6.0, base - 3.0)
+				draw_circle(c, 6.0, Color(0.02, 0.02, 0.02))
+				draw_circle(c, 5.5, Color(0.16, 0.15, 0.14))
+				draw_arc(c, 5.5, PI * 1.1, PI * 1.9, 8, EDGE_LIGHT, 1.0)
+				var lw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+				draw_string(f, Vector2(floorf(c.x - lw / 2.0) + 1.0, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
+				x += 14.0
+			elif p[1]:
 				# A key cap: a raised plate with the key's name on it
 				var cap := Rect2(x, base - 9.0, tw + 5.0, 12.0)
 				draw_rect(cap, Color(0.14, 0.13, 0.12))

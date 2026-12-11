@@ -11,6 +11,9 @@ extends Control
 ## can turn over in your hands. Some items keep a secret on their other side: turn it to face
 ## you and look closer. The description always says when there's something to find.
 ##
+## Some things are only half of something: pick one, choose Combine, then pick what to put it
+## with (scripts/combine.gd says what goes together).
+##
 ## Under the slots is the Files folder: every letter, log and diary page picked up so far
 ## (scripts/lore.gd). Files take no slot. Pick the folder to see the list, pick a file to
 ## read it on paper, and turn its pages left and right.
@@ -24,12 +27,13 @@ const FACE := Vector3(0, -1, 0)       # a secret is on an item's underside, the 
 const TO_CAMERA := Vector3(0, 0.35, 1.0)
 const FILES_SLOT := 6        # the folder, after the six item slots
 const HourKeys := preload("res://scripts/hour_keys.gd")
+const Combine := preload("res://scripts/combine.gd")
 const RING_SLOT := 7         # the hour keys on the key ring, beside the folder (they take no slot)
 const RING_W := 22.0
 const TYPE_RATE := 260.0     # characters a second the description types out at
 const KIND_NAMES := {
 	"key": "Key", "seal": "Seal", "book": "Book", "heal": "Medicine", "melee": "Weapon",
-	"gun": "Firearm", "finisher": "Supply", "ribbon": "Supply", "curio": "Keepsake",
+	"gun": "Firearm", "finisher": "Supply", "ribbon": "Supply", "curio": "Keepsake", "mend": "Supply",
 }
 
 var player: Node  # set by main
@@ -37,7 +41,8 @@ var hud: Node     # set by main
 var main: Node    # set by main: it knows how every item looks
 
 var _sel := 0
-var _mode := "grid"          # grid, menu (use or examine), examine, files (the list) or read
+var _mode := "grid"          # grid, menu (use or examine), combine (pick the other half), examine, files (the list) or read
+var _combine_from := -1      # the slot of the item being combined
 var _col := 0                # the column you left the slots from, to come back to it
 var _file_sel := 0
 var _page := 0
@@ -207,7 +212,7 @@ func _ready() -> void:
 	_menu_bar.color = Color(UI.BRASS, 0.20)
 	_menu_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu.add_child(_menu_bar)
-	for i in 3:
+	for i in 4:
 		_menu_labels.append(UI.label(_menu, "", Vector2(10, 4 + i * 12), Vector2(70, 11), UI.INK))
 	_layout()
 
@@ -498,6 +503,7 @@ func _process(delta: float) -> void:
 	match _mode:
 		"grid": _grid_input(delta)
 		"menu": _menu_input()
+		"combine": _combine_input()
 		"examine": _examine_input(delta)
 		"files": _files_input()
 		"read": _read_input()
@@ -564,6 +570,66 @@ func _menu_input() -> void:
 		_refresh("")
 
 
+## Picking what to put the item with: move among the six slots, pick one, or go back.
+func _combine_input() -> void:
+	var n := GameState.MAX_SLOTS
+	var moved := true
+	if Input.is_action_just_pressed("turn_left"):
+		_sel = (_sel - 1 + n) % n
+	elif Input.is_action_just_pressed("turn_right"):
+		_sel = (_sel + 1) % n
+	elif Input.is_action_just_pressed("move_forward"):
+		_sel = (_sel - COLS + n) % n
+	elif Input.is_action_just_pressed("move_back"):
+		_sel = (_sel + COLS) % n
+	else:
+		moved = false
+	if moved:
+		Sfx.play("ui_move", -8.0)
+		_refresh("")
+	elif Input.is_action_just_pressed("interact"):
+		combine_with(_sel)
+	elif Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("inventory"):
+		Sfx.play("ui_back", -4.0)
+		_sel = _combine_from
+		_combine_from = -1
+		_set_mode("grid")
+		_refresh("")
+
+
+## Starts combining the selected item: the next pick is what to put it with.
+func start_combine() -> void:
+	if _sel >= GameState.MAX_SLOTS or _selected_id() == "":
+		return
+	_combine_from = _sel
+	# Start on the next thing in the case, so one press is usually enough
+	var n := GameState.inventory.size()
+	if n > 1:
+		_sel = (_sel + 1) % n
+	_set_mode("combine")
+	_refresh("")
+
+
+## Puts the item being combined with the one in `slot`. Public so tests can drive it.
+func combine_with(slot: int) -> void:
+	if _combine_from < 0:
+		return
+	if slot == _combine_from or slot >= GameState.inventory.size():
+		Sfx.play("ui_deny", -8.0)
+		_refresh("Pick something else to put it with." if slot == _combine_from else "There's nothing in that slot.")
+		return
+	var out: Dictionary = Combine.combine(_combine_from, slot)
+	if not out.ok:
+		Sfx.play("ui_deny", -6.0)
+		_refresh(str(out.text))
+		return
+	Sfx.play("combine", -4.0)
+	_combine_from = -1
+	_sel = int(out.slot)
+	_set_mode("grid")
+	_refresh(str(out.text))
+
+
 func _examine_input(delta: float) -> void:
 	var t := 2.4 * delta
 	if Input.is_action_pressed("turn_left"):
@@ -589,6 +655,8 @@ func _set_mode(m: String) -> void:
 	var big := m == "examine"
 	var paper := m == "files" or m == "read"
 	var kit := not big and not paper
+	if m != "combine":
+		_combine_from = -1
 	for s in _slots:
 		s.panel.visible = kit
 	_folder.visible = kit
@@ -739,7 +807,7 @@ func open_menu() -> void:
 	var first := "Use"
 	if kind in ["melee", "gun"]:
 		first = "Put away" if GameState.equipped == id else "Ready"
-	_menu_opts = [first, "Examine", "Back"]
+	_menu_opts = [first, "Examine", "Combine", "Back"]
 	if _sel >= RING_SLOT:
 		_menu_opts = ["Examine", "Back"]   # an hour key opens its doors by itself
 	_menu_sel = 0
@@ -777,6 +845,8 @@ func pick(option: String) -> void:
 	match option:
 		"Examine":
 			examine()
+		"Combine":
+			start_combine()
 		"Back":
 			_set_mode("grid")
 			_refresh("")
@@ -851,7 +921,10 @@ func _use() -> void:
 			player.heal(item.amount)
 			GameState.remove_item(id)
 			Sfx.play("bandage", -4.0)
-			_refresh("You wrap the worst of it. Better.")
+			match id:
+				"iodine": _refresh("It stings badly. A little better, and the rest of the bottle is gone.")
+				"field_dressing": _refresh("You press the dressing on and bind it tight. Much better.")
+				_: _refresh("You wrap the worst of it. Better.")
 		"key":
 			_refresh("It goes in a lock somewhere. Use doors and it will be used automatically.")
 		"seal":
@@ -868,6 +941,8 @@ func _use() -> void:
 			_refresh("It fits a typewriter. Each use of one takes a ribbon.")
 		"curio":
 			_refresh("It isn't any use here. Maybe somewhere else. Try examining it.")
+		"mend":
+			_refresh("Not on its own. Choose Combine and pick a weapon to wind it round.")
 
 
 ## What the item is, in a word or two, with how much is left of it.
@@ -916,7 +991,7 @@ func _refresh(note: String) -> void:
 	_folder.size.x = _lay.get("rw", 240.0) - ring.size() * (RING_W + 4.0)
 	for i in _ring.size():
 		var rp: UI.Frame = _ring[i].panel
-		rp.visible = i < ring.size() and _mode in ["grid", "menu"]
+		rp.visible = i < ring.size() and _mode in ["grid", "menu", "combine"]
 		if i >= ring.size():
 			continue
 		rp.position = Vector2(_folder.position.x + _folder.size.x + 4.0 + i * (RING_W + 4.0), _folder.position.y)
@@ -927,7 +1002,7 @@ func _refresh(note: String) -> void:
 	for i in _slots.size():
 		var s: Dictionary = _slots[i]
 		var id: String = GameState.inventory[i] if i < GameState.inventory.size() else ""
-		(s.panel as UI.Frame).lit = i == _sel and _mode != "examine"
+		(s.panel as UI.Frame).lit = (i == _sel or i == _combine_from) and _mode != "examine"
 		var badge: Label = s.badge
 		var tag: Label = s.tag
 		badge.text = ""
@@ -939,6 +1014,8 @@ func _refresh(note: String) -> void:
 			elif it.kind == "gun" and not GameState.debug.infinite_ammo:
 				badge.text = str(GameState.ammo)
 			tag.text = "READY" if id == GameState.equipped else ""
+			if _mode == "combine" and i == _combine_from:
+				tag.text = "WITH"
 	var c: String = player.condition() if player and player.has_method("condition") else "Fine"
 	_cond.text = c.to_upper()
 	_cond.add_theme_color_override("font_color", UI.CONDITION.get(c, UI.INK))
@@ -955,7 +1032,7 @@ func _refresh(note: String) -> void:
 	_view.visible = id != ""
 	_big_folder.visible = _sel == FILES_SLOT and _mode != "examine"
 	_vf_note.text = "Nothing in this slot" if id == "" and _sel != FILES_SLOT else ""
-	_header.text = GameState.item_name(id).to_upper() if _mode == "examine" and id != "" else "ITEMS"
+	_header.text = GameState.item_name(id).to_upper() if _mode == "examine" and id != "" else ("COMBINE" if _mode == "combine" else "ITEMS")
 	if _sel == FILES_SLOT:
 		_name.text = "Files"
 		_kind.text = ("%d %s" % [count, "file" if count == 1 else "files"]) if count > 0 else ""
@@ -969,8 +1046,16 @@ func _refresh(note: String) -> void:
 	# The name gets the room the kind line doesn't use
 	_name.size.x = maxf(20.0, _caption.size.x - 12.0 - _kind.get_minimum_size().x)
 	var text := ""
+	var from_id: String = GameState.inventory[_combine_from] if _mode == "combine" and _combine_from >= 0 and _combine_from < GameState.inventory.size() else ""
 	if note != "":
 		text = hud.keys(note)
+	elif from_id != "":
+		if _sel == _combine_from:
+			text = "Put the %s with what? Pick another item." % GameState.item_name(from_id)
+		elif id == "":
+			text = "Put the %s with what? That slot is empty." % GameState.item_name(from_id)
+		else:
+			text = "The %s with the %s." % [GameState.item_name(from_id), GameState.item_name(id)]
 	elif _sel == FILES_SLOT:
 		text = "Letters, logs and pages you've picked up. They take no room." if count > 0 else "Letters, logs and pages you pick up go here. They take no room."
 	elif id == "":
@@ -987,6 +1072,8 @@ func _refresh(note: String) -> void:
 			_footer.text = hud.keys(turn + "    [{interact}] Look closer    [{cancel}] Back")
 		"menu":
 			_footer.text = hud.keys("[{interact}] Choose    [{cancel}] Back")
+		"combine":
+			_footer.text = hud.keys("[{interact}] Combine with this    [{cancel}] Back")
 		_:
 			var act := "Open the folder" if _sel == FILES_SLOT else ("Examine" if _sel >= RING_SLOT else "Use or examine")
 			_footer.text = hud.keys("[{interact}] " + act + "    [{inventory}] Close")
@@ -995,7 +1082,7 @@ func _refresh(note: String) -> void:
 	else:
 		var names := GameState.leads.map(func(l) -> String: return GameState.item_name(l))
 		_evidence.text = "Notebook, not yet sent: " + ", ".join(names)
-	_evidence.visible = _mode in ["grid", "menu"] and _evidence.text != ""
+	_evidence.visible = _mode in ["grid", "menu", "combine"] and _evidence.text != ""
 	# Leave room for the notebook line under the description
 	_desc.size.y = (_lay.get("dh", 60.0) - 10.0) - (13.0 if _evidence.visible else 0.0)
 	_desc.max_lines_visible = maxi(1, int(_desc.size.y / 11.0))
