@@ -328,7 +328,7 @@ func _initialize() -> void:
 	gs.add_item("key_lauds")
 	inv._sel = 0
 	inv.open()
-	check(inv._ring[0].panel.visible and inv._ring[0].label.text == "Vespers" and inv._ring[1].label.text == "Lauds" and not inv._ring[2].panel.visible, "the key ring shows its hour keys beside the folder")
+	check(inv._ring[0].panel.visible and inv._ring[0].label.text == "V" and inv._ring[1].label.text == "L" and not inv._ring[2].panel.visible, "the key ring shows its hour keys beside the folder")
 	inv._sel = inv.RING_SLOT + 1
 	inv.open_menu()
 	check(inv._menu_opts == ["Examine", "Back"] and inv._selected_id() == "key_lauds", "an hour key on the ring can be examined")

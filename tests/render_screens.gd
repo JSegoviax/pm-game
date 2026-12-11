@@ -113,7 +113,7 @@ func _initialize() -> void:
 	var inv = main.inventory_ui
 	inv._sel = 0
 	inv.open()
-	await shot("09_items")
+	await shot("09_items", 40)
 	await tap("interact")
 	await shot("10_item_menu")
 	await tap("move_back")
@@ -121,7 +121,7 @@ func _initialize() -> void:
 	await shot("11_examine", 20)
 	await tap("cancel")
 	await tap("turn_right")
-	await shot("12_items_key")
+	await shot("12_items_key", 40)
 	await tap("move_forward")
 	await shot("13_items_files_slot")
 	# The hour keys hang beside the folder

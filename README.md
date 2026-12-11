@@ -114,9 +114,15 @@ puzzle says it will.
 - **Choir Nave, the Sanctum door.** Its three hollows take the three seals. Ashgrove's Sanctum stays shut until all three are set.
 - A reward you found but didn't use comes back to where you found it on a later night. The map marks rooms with a puzzle still to work out.
 
-**The item screen.** Press interact on an item for its menu: use it (or ready it) or examine it. Examining shows the item as a model you can turn with the stick or WASD. Some items keep a secret on their other side: their description always hints at it ("there's pencil on the other side of the tag"). Turn it over and look closer. One secret is a hollowed-out hymnal in the dormitory with rounds inside; the others are notes that help with the puzzles or tell the story.
+**The item screen (rebuilt in v0.9.3).** The reporter's kit laid out: a viewfinder with the picked item turning in lamp light, its name and what it is (swings or rounds left), a press pass with the reporter's number, condition, rounds and ribbons, six slots each showing the item itself, the Files folder and any hour keys under them, and the description typed out at the bottom. Press interact on an item for its menu: use it (or ready it) or examine it. Examining fills the page with the item as a model you can turn with the stick or WASD. Some items keep a secret on their other side: their description always hints at it ("there's pencil on the other side of the tag"). Turn it over and look closer. One secret is a hollowed-out hymnal in the dormitory with rounds inside; the others are notes that help with the puzzles or tell the story.
 
-**Files.** Letters, logs, diary pages and notices lie around the compound (`scripts/lore.gd`). Press interact on one to read it; it goes in the Files folder under the item slots, where it can be read again (up from the top row of slots, then turn the pages left and right). Files take no slot. A reporter arrives with two papers: Nell Garrow's letter and the assignment sheet. There are 66 files: at least one in every fixed room, and more for the random rooms (the house rooms now, the grounds, lab and crypt rooms once those regions are built). Some are written fresh each night from what really happened: the Observer's log, the last reporter's notebook (from the second night on), the gate book and the roll of the Kept. The story they tell is in the P.M. story bible. Files follow the typewriter rule: what you read tonight goes home as copies the next time you use a typewriter or the telex, and every reporter after that starts with them. To add a file, add an entry to `FILES` in `scripts/lore.gd` (title, writer, date, room, text); another script can also call `lore.add_file()` and `lore.place()`.
+**Files.** Letters, logs, diary pages and notices lie around the compound (`scripts/lore.gd`). Press interact on one to read it; it goes in the Files folder under the item slots, where it can be read again (up from the top row of slots, then turn the pages left and right). Files are read on paper. Files take no slot. A reporter arrives with two papers: Nell Garrow's letter and the assignment sheet. There are 66 files: at least one in every fixed room, and more for the random rooms (the house rooms now, the grounds, lab and crypt rooms once those regions are built). Some are written fresh each night from what really happened: the Observer's log, the last reporter's notebook (from the second night on), the gate book and the roll of the Kept. The story they tell is in the P.M. story bible. Files follow the typewriter rule: what you read tonight goes home as copies the next time you use a typewriter or the telex, and every reporter after that starts with them. To add a file, add an entry to `FILES` in `scripts/lore.gd` (title, writer, date, room, text); another script can also call `lore.add_file()` and `lore.place()`.
+
+Pictures of the title, menus, map, item screen, files and post-mortem at Steam Deck size (needs a screen):
+
+```
+godot --path . --rendering-driver opengl3 -s tests/render_screens.gd -- ~/Desktop/pm-screens
+```
 
 Pictures of every puzzle and the item screen (needs a screen):
 
@@ -267,6 +273,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Easter eggs (v0.9.1):** 23 nods to the games behind P.M. (see Easter eggs above)
 - [x] **The endgame (v0.9.0):** the Penitent, Mimics, the loose choir and the Shepherd; Long Night, Unbroken, Hardcore and the Randomizer
 - [x] **Steam features (v0.9.2):** achievements, Steam overlay pause, a fixed save folder for Steam Cloud, Steam builds with GodotSteam
+- [x] **Polish pass (v0.9.3):** a pixel font for the whole game, the item screen rebuilt, menus in framed panels that fit and scroll on the Deck, a title screen, map text that fits (the ranked list of what's left is in the P.M. design folder, `polish-review.md`)
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
