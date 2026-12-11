@@ -2384,6 +2384,8 @@ const MARKERS := [
 
 
 func _spawn_pickups() -> void:
+	if endgame.shuffled_pickups():
+		return   # the Randomizer places everything its own way
 	var free := markers.duplicate()
 	var r := GameState.rng("items")
 	# Everything is always drawn in the same order, including chances and things that won't

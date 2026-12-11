@@ -31,7 +31,7 @@ const PENITENT_SPOTS := {
 	"Trial Ward": [Vector3(2.5, 0.05, 1.5), PI],
 	"Cold Storage": [Vector3(-2.0, 0.05, -1.5), PI / 2],
 }
-const MODE_NAMES := {"long_night": "Long Night", "unbroken": "Unbroken", "hardcore": "Hardcore"}
+const MODE_NAMES := {"long_night": "Long Night", "unbroken": "Unbroken", "hardcore": "Hardcore", "randomizer": "Randomizer"}
 
 var _done_lauds_pack := false
 
@@ -52,29 +52,36 @@ func active() -> bool:
 func title_menu() -> String:
 	var hud: CanvasLayer = main.hud
 	while true:
-		var opts := ["Long Night", "Unbroken", "Hardcore"]
+		var opts := ["Long Night", "Unbroken", "Hardcore", "Randomizer"]
 		var story := GameState.story_meta()
-		var hard := _mode_meta("hardcore")
-		if int(hard.get("reporter", 0)) > 0:
-			opts[2] = "Hardcore (Reporter #%d next)" % (int(hard.reporter) + 1)
-			opts.append("Start Hardcore over")
+		# Hardcore and the Randomizer keep going from reporter to reporter, so they can start over
+		for k in [[2, "hardcore", "Hardcore"], [3, "randomizer", "Randomizer"]]:
+			var mm := _mode_meta(k[1])
+			if int(mm.get("reporter", 0)) > 0:
+				opts[k[0]] = "%s (Reporter #%d next)" % [k[2], int(mm.reporter) + 1]
+				opts.append("Start %s over" % k[2])
 		opts.append("Back")
 		var lines := [
 			"Long Night: the compound awake, every door open. Hold out until dawn.%s" % _record_line(story, "long_night"),
 			"Unbroken: one reporter, the whole story. Die and it's over.%s" % _record_line(story, "unbroken"),
 			"Hardcore: the story again. The typewriter needs an ink ribbon for each use.%s" % _record_line(story, "hardcore"),
+			"Randomizer: the story again, with the keys, weapons and evidence anywhere. Every key can still be reached.%s" % _record_line(story, "randomizer"),
 		]
 		var i: int = await hud.choose("Endgame", opts, true, "\n".join(lines))
 		if i < 0 or opts[i] == "Back":
 			return ""
 		var pick: String = opts[i]
-		if pick == "Start Hardcore over":
-			var c: int = await hud.choose("Start Hardcore over?", ["No", "Yes, erase Hardcore"], true,
-				"Every Hardcore reporter and everything they sent will be gone. The story isn't touched.")
+		if pick.begins_with("Start ") and pick.ends_with(" over"):
+			var which: String = pick.trim_prefix("Start ").trim_suffix(" over")
+			var c: int = await hud.choose("Start %s over?" % which, ["No", "Yes, erase %s" % which], true,
+				"Every %s reporter and everything they sent will be gone. The story isn't touched." % which)
 			if c == 1:
-				GameState.erase_mode("hardcore")
+				GameState.erase_mode(which.to_lower())
 			continue
-		var m := "long_night" if pick == "Long Night" else ("unbroken" if pick == "Unbroken" else "hardcore")
+		var m := "long_night"
+		for k in MODE_NAMES:
+			if pick.begins_with(MODE_NAMES[k]):
+				m = k
 		if GameState.has_save():
 			var c: int = await hud.choose("Start a new night?", ["Keep the paused night", "Start anyway"], true,
 				"There's a paused night waiting. Starting this one ends it.")
@@ -101,8 +108,8 @@ func _record_line(story: Dictionary, m: String) -> String:
 			return (" Longest so far: until %s." % hour_at(best).name) if best > 0 else ""
 		"unbroken":
 			return " Done once." if story.get("unbroken_won", false) else ""
-		"hardcore":
-			return " Done once." if story.get("hardcore_won", false) else ""
+		"hardcore", "randomizer":
+			return " Done once." if story.get(m + "_won", false) else ""
 	return ""
 
 
@@ -251,6 +258,67 @@ func on_finished(r: Node) -> void:
 
 
 # ---------------------------------------------------------------- pickups
+
+# ---------------------------------------------------------------- the Randomizer
+
+## The keys that open the story's locked doors, and the lock each opens. The Infirmary Key isn't
+## here: the chapel's hymn board gives it, and nothing about that is locked.
+const RANDOM_KEYS := {"key_east": "door_records_open", "key_keycard": "door_monitor_open", "key_crypt": "door_crypt_open"}
+
+## The Randomizer's pickups: the story's items, anywhere in the compound. The keys go first, in a
+## random order, each on a spot reachable with the locks already open; that's the solver, and it
+## means every key can always be reached before its door. Returns false outside the Randomizer.
+func shuffled_pickups() -> bool:
+	if GameState.mode != "randomizer":
+		return false
+	var free: Array = main.markers.duplicate()
+	var r := GameState.rng("items")
+	var opened := ["door_infirmary_open", "lab", "gate_open"]
+	for lock in RANDOM_KEYS.values():
+		if GameState.world(lock):
+			opened.append(lock)
+	var reachable := func(m) -> bool:
+		return (m.needs as Array).all(func(n) -> bool: return opened.has(n))
+	var place := func(id: String, ok: Callable, show: bool) -> void:
+		var m = GameState.pick("items", free.filter(ok))
+		if m == null:
+			return
+		free.erase(m)
+		if show:
+			main._pickup(id, m.pos)
+			Recorder.placed[id] = m.id
+	var keys: Array = RANDOM_KEYS.keys()
+	for i in range(keys.size() - 1, 0, -1):
+		var k := r.randi_range(0, i)
+		var t = keys[i]
+		keys[i] = keys[k]
+		keys[k] = t
+	for key in keys:
+		var lock: String = RANDOM_KEYS[key]
+		place.call(key, reachable, not GameState.world(lock))
+		if not opened.has(lock):
+			opened.append(lock)
+	var anywhere := func(_m) -> bool: return true
+	var unsent := func(id: String) -> bool: return not GameState.is_sent(id) or GameState.flags.get("picked_" + id, false)
+	for id in ["lead_batch", "lead_tapes", "lead_trial", "lead_code", "lead_ledger", "lead_benefactors", "lead_reel"]:
+		place.call(id, anywhere, unsent.call(id))
+	# Something to fight with is still always in the open part of the house
+	place.call("pipe", func(m) -> bool: return (m.needs as Array).is_empty(), true)
+	var chance := func(p: float) -> bool: return r.randf() < p
+	var awake: bool = main.awake()
+	var axe: bool = awake or chance.call(0.5)
+	var gun: bool = awake or chance.call(0.35)
+	place.call("fire_axe", anywhere, axe)
+	place.call("revolver", anywhere, gun)
+	for i in 3:
+		place.call("rounds#%d" % i, anywhere, gun and i < 2 + int(awake))
+	for i in 3:
+		place.call("lamp_oil" + ("" if i == 0 else "#%d" % (i + 1)), anywhere, i == 0 or chance.call(0.5))
+	for i in 3:
+		place.call("bandages" + ("" if i == 0 else "#%d" % (i + 1)), anywhere, i < 2 or chance.call(0.5))
+	place_pickups()
+	return true
+
 
 ## Called after the night's pickups are placed. Ink ribbons in Hardcore, by the typewriters; and once
 ## a Penitent has been put down, his clock hand is left where he used to kneel.

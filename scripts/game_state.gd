@@ -300,7 +300,7 @@ var mode := "story"
 ## Whose compound the night is in. "main" is the story's. Each endgame mode has its own, so a
 ## Long Night or an Unbroken run never touches the reporters and evidence of the story.
 var profile := "main"
-const MODES := ["story", "long_night", "unbroken", "hardcore"]
+const MODES := ["story", "long_night", "unbroken", "hardcore", "randomizer"]
 ## Modes whose saves are put aside with Suspend and are gone once you pick them up again.
 const SUSPEND_MODES := ["long_night", "unbroken"]
 
@@ -465,6 +465,9 @@ func begin_mode(m: String) -> void:
 		"unbroken":
 			meta = _blank_meta()
 			meta.tutorial_done = true
+		"hardcore", "randomizer":
+			if int(meta.get("reporter", 0)) <= 1:
+				meta.tutorial_done = true   # a compound of its own, but you've played the story
 	save_meta()
 
 

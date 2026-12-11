@@ -54,7 +54,7 @@ func _initialize() -> void:
 	await process_frame
 	var gs = root.get_node("GameState")
 	var rec = root.get_node("Recorder")
-	for m in ["long_night", "unbroken", "hardcore"]:
+	for m in ["long_night", "unbroken", "hardcore", "randomizer"]:
 		gs.erase_mode(m)
 	gs.back_to_story()
 	gs.reset_all()
@@ -330,6 +330,45 @@ func _initialize() -> void:
 	gs.erase_mode("unbroken")
 	check(not FileAccess.file_exists("user://meta_unbroken.json"), "a lost Unbroken run is erased")
 
+	# ------------------------------------------------ the Randomizer
+	gs.back_to_story()
+	gs.begin_mode("randomizer")
+	main = await start_night(gs)
+	check(gs.profile == "randomizer" and not main.awake(), "the Randomizer is the story, in a compound of its own")
+	var eg2 = main.endgame
+	var spot_needs := func(id: String) -> Array:
+		var mid = rec.placed.get(id, "")
+		for m in main.markers:
+			if m.id == mid:
+				return m.needs
+		return ["missing"]
+	var ok_nights := 0
+	var moved := {}
+	for n in 25:
+		gs.night_seed = 1000 + n * 7919
+		gs._streams.clear()
+		for id in eg2.RANDOM_KEYS:
+			rec.placed.erase(id)
+		eg2.shuffled_pickups()
+		# Walk the compound from the front door: a key counts once every lock before its spot is open
+		var opened := ["door_infirmary_open", "lab", "gate_open"]
+		var left: Array = eg2.RANDOM_KEYS.keys()
+		var progress := true
+		while progress and not left.is_empty():
+			progress = false
+			for id in left.duplicate():
+				if (spot_needs.call(id) as Array).all(func(x) -> bool: return opened.has(x)):
+					opened.append(eg2.RANDOM_KEYS[id])
+					left.erase(id)
+					progress = true
+		if left.is_empty():
+			ok_nights += 1
+		moved[str(rec.placed.get("key_crypt", ""))] = true
+	check(ok_nights == 25, "every key can be reached before its door, on every night (%d of 25)" % ok_nights)
+	check(moved.size() > 3, "and the keys really move (the crypt key turned up in %d places)" % moved.size())
+	await end(main)
+	gs.erase_mode("randomizer")
+
 	# ------------------------------------------------ records and the title
 	gs.back_to_story()
 	gs.story_record("long_night_won", true)
@@ -338,7 +377,7 @@ func _initialize() -> void:
 	check(eg._record_line(gs.story_meta(), "long_night").contains("dawn"), "and the Endgame menu shows them")
 	eg.free()
 
-	for m in ["long_night", "unbroken", "hardcore"]:
+	for m in ["long_night", "unbroken", "hardcore", "randomizer"]:
 		gs.erase_mode(m)
 	gs.back_to_story()
 	print("FAILS: %d" % fails)

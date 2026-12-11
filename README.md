@@ -156,9 +156,8 @@ Endgame modes, each in a compound of its own (user://meta_<mode>.json), so the s
 - **Long Night:** the awake compound with every door the story opened, and nothing to send. The Tireless are out from Vespers, and the bell rings the hours, each worse: Compline sends the Keeper and lays out Mimics, Matins brings the Penitent, Lauds brings a pack to the lab. Dawn comes 16 minutes in. Dying returns to the title.
 - **Unbroken:** one reporter, from nothing to the true ending. The Keeper only staggers when hurt and never kneels. If they die (or write Father's story), the run is erased.
 - **Hardcore:** the story again with tougher Kept (8 health, back up in 28 s) who still talk first. Each use of a typewriter, sending or pausing, takes an ink ribbon. Two or three lie in each safe room every night; ribbons stack and don't take a slot.
+- **Randomizer:** the story again, in a compound of its own that carries on from reporter to reporter, with the keys, weapons and evidence placed anywhere. The Records key, the keycard and the crypt key go down in a random order, each on a spot you can reach with the doors already open, so every key can be reached before its door. The hymn board still gives the Infirmary Key, and the pipe is still somewhere in the open part of the house. The random rooms between the story rooms change every night as usual; the story rooms' doors stay where they are.
 - **Suspend:** in Long Night and Unbroken, the pause menu can suspend the night. Continuing picks it up once, then the save is gone. Hardcore keeps the story's rule: only a typewriter saves.
-
-Not yet: the **Randomizer** waits for the Dead Cells regions (the dead-cells-regions branch) to reach main.
 
 ## Build-up: the compound starts calm
 
