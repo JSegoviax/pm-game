@@ -10,6 +10,23 @@ Built with Godot 4.7 (Compatibility renderer, GDScript) for desktop browsers fir
 2. Choose this folder's `project.godot`, then **Import & Edit**.
 3. Press **F5** (or the ▶ button, top right) to play.
 
+## Desktop builds (Windows and Linux)
+
+The project includes export settings for Windows and Linux (`export_presets.cfg`). Each build is one file with the game packed inside, and the tests are left out.
+
+1. In Godot, open **Editor > Manage Export Templates** and click **Download and Install** (first time only).
+2. Open **Project > Export**, pick **Windows Desktop** or **Linux**, and click **Export Project**.
+3. Builds land in `build/windows/PM.exe` and `build/linux/PM.x86_64`. The `build/` folder isn't committed.
+
+From a terminal:
+
+```
+godot --headless --path . --export-release "Windows Desktop" build/windows/PM.exe
+godot --headless --path . --export-release "Linux" build/linux/PM.x86_64
+```
+
+The Linux build also runs on Steam Deck. Release builds have no debug menu. The title screen has a **Quit** option in desktop builds.
+
 ## Controls (tank controls)
 
 | Action | Keyboard | Gamepad (Xbox / Steam Deck) |

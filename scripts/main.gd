@@ -160,12 +160,17 @@ func _title_screen() -> String:
 		opts.append("Settings")
 		if GameState.has_history():
 			opts.append("Start over")
+		if not OS.has_feature("web"):
+			opts.append("Quit")   # desktop builds need a way out; a browser tab doesn't
 		var i: int = await hud.choose("P.M.", opts, false, "A reporter. An occult compound.\nIt is not empty.", true)
 		match opts[i]:
 			"Continue the night":
 				return "continue"
 			"Settings":
 				await _settings_menu()
+			"Quit":
+				get_tree().quit()
+				return ""
 			"Start over":
 				var c: int = await hud.choose("Start over from nothing?",
 					["No", "Yes, erase everything"], true,
