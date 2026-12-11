@@ -19,9 +19,9 @@ func tap(action: String) -> void:
 
 var gs
 
-func night(seed: int) -> Node:
+func night(seed: int, mode := "night") -> Node:
 	gs.force_seed = seed
-	gs.pending = "night"
+	gs.pending = mode
 	gs.tutorial_seen = true
 	gs.meta["tutorial_done"] = true
 	var main = load("res://scenes/main.tscn").instantiate()
@@ -88,6 +88,20 @@ func pickup_in(main: Node, room: String):
 		if str(it.prompt.call()) in ["Pick up", "Read"] and main._room_at(it.pos.call()) == room:
 			return it
 	return null
+
+## Rooms the reporter can walk to from `from` through doors that open tonight.
+func walkable(main: Node, from: String) -> Dictionary:
+	var seen := {from: true}
+	var todo := [from]
+	while not todo.is_empty():
+		var at: String = todo.pop_back()
+		for e in main.doors:
+			if e.flag == "never_open" or (e.flag != "" and not gs.world(e.flag)):
+				continue
+			if main._room_at(e.pos + e.inward * 0.6) == at and e.to_room != "" and not seen.has(e.to_room):
+				seen[e.to_room] = true
+				todo.append(e.to_room)
+	return seen
 
 ## Answers whatever page is up, one press at a time, until the call finishes.
 func answer_pages(n: int) -> void:
@@ -337,6 +351,90 @@ func _initialize() -> void:
 	await frames(10)
 	var woke: Array = main.residents.filter(func(r) -> bool: return is_instance_valid(r) and str(r.resident_id).begins_with("bearer_"))
 	check(woke.size() == 4 and main.residents.size() == res_before + 4 and gs.world("egg_procession"), "touching it wakes all four")
+	await gone(main)
+
+	# 10. The drop-in: a Kept on the Basement Stairs some nights, and the landing to jump from
+	gs.meta.reporter = 3
+	gs.meta.world.erase("egg_drop_in")   # section 6 marked every egg found
+	var dropped := false
+	for i in 12:
+		main = await night(8600 + i)
+		if main.eggs.drop_night:
+			break
+		await gone(main)
+	eg = main.eggs
+	check(eg.drop_night and eg.drop_kept != null, "some nights a Kept waits on the Basement Stairs")
+	if eg.drop_kept:
+		await frames(40)
+		check(main._room_at(eg.drop_kept.global_position) == "Basement Stairs" and absf(wrapf(eg.drop_kept.rotation.y, -PI, PI)) < 0.2, "on the steps, with its back to the landing")
+		check(reachable(main, eg.entries.drop_in) or str(eg.entries.drop_in.prompt.call()) == "", "the landing's edge can be stood on")
+		main.player.global_position = eg.DROP_EDGE
+		main._room = "Basement Stairs"
+		await frames(1)
+		check(eg.can_drop() and str(eg.entries.drop_in.prompt.call()) == "Jump down onto it", "from the top, you can jump down onto it")
+		await eg.drop_in()
+		check(eg.drop_kept.is_down() and gs.world("egg_drop_in"), "it folds onto the steps, a free hit")
+		check(not eg.can_drop(), "and you can't do it twice")
+		var pm2: String = main._post_mortem_text({"reporter": 3, "time": 200, "cause": "caught in Basement Stairs", "sent": [], "lost": [], "hits": 0, "opened": [], "night_seed": 1})
+		check(pm2.contains("Reporter landed on a resident. Recommended."), "the post-mortem recommends it, the first time")
+		dropped = true
+	await gone(main)
+	if dropped:
+		main = await night(8700)
+		var pm3: String = main._post_mortem_text({"reporter": 4, "time": 200, "cause": "caught in Foyer", "sent": [], "lost": [], "hits": 0, "opened": [], "night_seed": 1})
+		check(not pm3.contains("Recommended"), "and only the first time")
+		await gone(main)
+
+	# 11. The last edition: after the true ending, a run from the Sanctum to the front doors
+	gs.meta["endings"] = {"expose": 1}
+	gs.meta.world.erase("egg_last_edition_photographer")
+	gs.save_meta()
+	var disk := FileAccess.get_file_as_string(gs.META_PATH)
+	var reporters: int = gs.meta.reporter
+	main = await night(8800)
+	var got := [""]
+	var pick := func() -> void: got[0] = await main.eggs.last_edition_menu(main.hud)
+	pick.call()
+	await answer_pages(1)
+	check(got[0] == "photographer", "the title's Last edition offers the photographer first")
+	await gone(main)
+	disk = FileAccess.get_file_as_string(gs.META_PATH)
+	main = await night(8801, "last_photographer")
+	eg = main.eggs
+	check(gs.last_edition == "photographer", "the photographer's run starts")
+	check(main._room_at(main.player.global_position) == "Ashgrove's Sanctum", "in Ashgrove's Sanctum")
+	check(gs.equipped == "revolver" and gs.ammo == 12 and gs.inventory.count("bandages") == 2, "with a revolver, twelve rounds and two bandages")
+	check(main.player._body.has_node("PressCamera"), "and a camera on the strap")
+	var no_files := true
+	for it in main.interactables:
+		if str(it.prompt.call()) in ["Pick up", "Read"] and not str(it.prompt.call()).begins_with("Read the"):
+			no_files = false
+	check(no_files, "nothing to pick up on the way: the kit is all there is")
+	await main._save_prompt()
+	check(not gs.has_save() and not paused, "no typewriter tonight")
+	var reach := walkable(main, "Ashgrove's Sanctum")
+	check(reach.has("Foyer"), "every door between the Sanctum and the Foyer opens (%d rooms)" % reach.size())
+	check(eg.entries.has("front_doors") and reachable(main, eg.entries.front_doors), "the Foyer has its front doors back, in reach")
+	check(FileAccess.get_file_as_string(gs.META_PATH) == disk, "nothing about the run is saved")
+	gs.end_last_edition(true)
+	await gone(main)
+	check(gs.meta.reporter == reporters + 1 and gs.world("egg_last_edition_photographer"), "after it, the real game is as it was, and remembers the run")
+	main = await night(8802)
+	got = [""]
+	pick = func() -> void: got[0] = await main.eggs.last_edition_menu(main.hud)
+	pick.call()
+	await ticks(8)
+	await tap("move_back")
+	await answer_pages(1)
+	check(got[0] == "bottle", "then the tonic bottle")
+	await gone(main)
+	var reporters2: int = gs.meta.reporter
+	main = await night(8803, "last_bottle")
+	check(main.player.has_node("TonicBottle") and not main.player._body.visible, "the bottle walks on its own two feet")
+	check(gs.inventory == ["letter_opener"] and gs.equipped == "letter_opener", "with a letter opener and nothing else")
+	await gone(main)
+	main = await night(8804)
+	check(gs.last_edition == "" and gs.meta.reporter == reporters2 + 1 and not gs.world("egg_last_edition_bottle"), "leaving a run without its front page puts the real game back")
 	await gone(main)
 
 	print("FAILS: %d" % fails)

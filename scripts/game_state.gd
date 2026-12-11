@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.8.6"
+const VERSION := "0.8.7"
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
 const PLAYTEST := true
@@ -324,6 +324,10 @@ var run_file := ""              # the Recorder's file for this night
 
 ## Set before reloading the scene: "continue", "night" (new reporter) or "reset" skips the title.
 var pending := ""
+## "photographer" or "bottle" while a Last edition run is on (an Easter egg, scripts/easter_eggs.gd).
+## Nothing is saved during one: the real game's meta waits in _kept_meta and comes back after.
+var last_edition := ""
+var _kept_meta := {}
 ## Survives within a session so the tutorial doesn't repeat after every death.
 var tutorial_seen := false
 
@@ -441,6 +445,8 @@ func load_meta() -> void:
 
 
 func save_meta() -> bool:
+	if last_edition != "":
+		return true   # a Last edition run leaves the real game as it was
 	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
 	if f == null:
 		return false
@@ -460,6 +466,27 @@ func reset_all() -> void:
 
 
 # ---------------------------------------------------------------- nights
+
+## Starts a Last edition run: the real meta is put aside, and the run plays on a copy of it.
+func begin_last_edition(who: String) -> void:
+	if last_edition == "":
+		_kept_meta = meta.duplicate(true)
+	last_edition = who
+
+
+## Ends a Last edition run and puts the real game back. A finished run is remembered, so the
+## title can offer the next one.
+func end_last_edition(finished := false) -> void:
+	if last_edition == "":
+		return
+	var who := last_edition
+	last_edition = ""
+	meta = _kept_meta
+	_kept_meta = {}
+	if finished:
+		meta.world["egg_last_edition_" + who] = true
+	save_meta()
+
 
 ## Begins a fresh night with the next reporter.
 func new_night() -> void:
@@ -733,12 +760,14 @@ func has_save() -> bool:
 
 
 func clear_save() -> void:
-	if has_save():
+	if last_edition == "" and has_save():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 
 
 ## Pauses the night so you can stop and pick it up later. It never protects you from death.
 func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
+	if last_edition != "":
+		return false
 	health = hp
 	var data := {
 		"version": VERSION,

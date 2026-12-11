@@ -189,6 +189,8 @@ func _ready() -> void:
 	hud.set_black(true)
 	var mode := GameState.pending
 	GameState.pending = ""
+	if GameState.last_edition != "":
+		GameState.end_last_edition()   # a Last edition run ended without its front page: put the real game back
 	if mode == "":
 		mode = await _title_screen()
 	_start(mode)
@@ -203,6 +205,7 @@ func _title_screen() -> String:
 		opts.append("Send the next reporter" if GameState.has_history() else "New Game")
 		opts.append("Settings")
 		if ENDINGS_SCRIPT.found().has("expose"):
+			opts.append("The last edition")
 			opts.append("Credits")
 		if GameState.has_history():
 			opts.append("Start over")
@@ -219,6 +222,10 @@ func _title_screen() -> String:
 				return "continue"
 			"Settings":
 				await menus.settings()
+			"The last edition":
+				var who: String = await eggs_last_edition_menu()
+				if who != "":
+					return "last_" + who
 			"Credits":
 				hud.set_black(true)
 				await endings.credits(CREDITS_CLOSING)
@@ -239,10 +246,15 @@ func _title_screen() -> String:
 func _start(mode: String) -> void:
 	if mode == "reset":
 		GameState.reset_all()
+	if mode.begins_with("last_"):
+		GameState.begin_last_edition(mode.trim_prefix("last_"))
+	var last := GameState.last_edition != ""
 	var loaded := mode == "continue" and GameState.load_game()
 	if not loaded:
 		GameState.new_night()
 	player.dress(int(GameState.meta.reporter))   # tonight's reporter, in their own clothes
+	if last:
+		GameState.remember("story_printed")   # on the run's copy of the game, never the real one
 	# Tonight's seed exists now: draw every room's layout, then frame every room
 	markers = MARKERS.duplicate()
 	if puzzles:
@@ -278,6 +290,8 @@ func _start(mode: String) -> void:
 	_build_random_rooms("residence")
 	puzzles.build()
 	eggs.build()
+	if last:
+		eggs.build_last_edition()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
 		if c is Node3D and c.has_meta("half"):
@@ -288,6 +302,9 @@ func _start(mode: String) -> void:
 		var p: Array = GameState.spawn.pos
 		player.global_position = Vector3(p[0], p[1], p[2])
 		player.face(GameState.spawn.yaw)
+	elif last:
+		player.global_position = EGGS_SCRIPT.LAST_START
+		player.face(PI)
 	else:
 		player.global_position = START_POS
 		player.face(0.0)
@@ -296,12 +313,15 @@ func _start(mode: String) -> void:
 		Recorder.resume(self)
 	else:
 		Recorder.begin(self)
-	_spawn_pickups()
-	puzzles.spawn_rewards()
+	if not last:
+		_spawn_pickups()
+		puzzles.spawn_rewards()
 	_spawn_residents()
-	eggs.spawn()
+	if not last:
+		eggs.spawn()
 	_spawn_wanderers()
-	await lore.spawn()   # after the residents, so no file lies where someone stands
+	if not last:
+		await lore.spawn()   # after the residents, so no file lies where someone stands
 	var danger := DANGER_SCRIPT.new()
 	danger.name = "Danger"
 	danger.main = self
@@ -317,13 +337,20 @@ func _start(mode: String) -> void:
 	hud.fade(0.0, 2.0)
 	if loaded:
 		hud.show_message("You pick up where you left off.", 3.0)
+	elif last:
+		hud.show_message(eggs.last_intro(), 7.0)
 	else:
 		_night_intro()
-	if not GameState.tutorial_seen and not GameState.meta.get("tutorial_done", false):
+	if not last and not GameState.tutorial_seen and not GameState.meta.get("tutorial_done", false):
 		_tut_step = 0
 		_tut_t = -3.0
 		_tut_from = player.global_position
 	player.frozen = false
+
+
+## The title's Last edition choice (an Easter egg, scripts/easter_eggs.gd): who runs, or "".
+func eggs_last_edition_menu() -> String:
+	return await EGGS_SCRIPT.last_edition_menu(hud)
 
 
 func _night_intro_text() -> String:
@@ -3312,6 +3339,9 @@ func _cabinet_action() -> void:
 
 
 func _save_prompt(title := "The typewriter") -> void:
+	if GameState.last_edition != "":
+		hud.show_message(EGGS_SCRIPT.NO_TYPEWRITER, 3.5)
+		return
 	_busy = true
 	get_tree().paused = true
 	var can_send := GameState.sendable()
@@ -3357,6 +3387,9 @@ func _on_player_died() -> void:
 	hud.set_hint("")
 	var summary := GameState.end_night("caught in " + _room)
 	Recorder.finish("missing", summary)
+	if GameState.last_edition != "":
+		await eggs.last_edition_lost()
+		return
 	await get_tree().create_timer(0.8).timeout
 	await hud.fade(1.0, 1.6).finished
 	hud.show_message("The meeting will begin without you.", 4.0)
@@ -3372,7 +3405,7 @@ func _post_mortem_text(s: Dictionary) -> String:
 	var lines := [
 		"Reporter #%d went missing in the compound after %d:%02d. Last seen: %s." % [s.reporter, t / 60, t % 60, s.cause.trim_prefix("caught in ")],
 		"",
-		"What went well: " + ("sent %s home." % _join(s.sent) if not s.sent.is_empty() else "nothing reached the office."),
+		"What went well: " + ("sent %s home." % _join(s.sent) if not s.sent.is_empty() else "nothing reached the office.") + (eggs.went_well_extra() if eggs else ""),
 		"What didn't: " + ("lost %s with them." % _join(s.lost) if not s.lost.is_empty() else "%d %s taken." % [s.hits, "hit" if s.hits == 1 else "hits"]),
 		"Action items for the next reporter: " + (eggs.action_item(s) if eggs else "send home what you find."),
 	]
