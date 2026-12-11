@@ -201,6 +201,7 @@ func _start(mode: String) -> void:
 	var loaded := mode == "continue" and GameState.load_game()
 	if not loaded:
 		GameState.new_night()
+	player.dress(int(GameState.meta.reporter))   # tonight's reporter, in their own clothes
 	# Tonight's seed exists now: draw every room's layout, then frame every room
 	markers = MARKERS.duplicate()
 	_build_foyer()

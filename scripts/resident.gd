@@ -29,6 +29,8 @@ enum State { IDLE, TALKING, STALKING, WINDUP, LUNGE, RECOVER, STUNNED, ASLEEP, S
 ## Said when a sleeping resident starts to wake because you came too close.
 @export var stir_line := "In the bunk beside you, someone stirs."
 
+const MODEL := preload("res://scripts/character_model.gd")
+
 const MAX_HP := 6
 const RISE_HP := 4          # they come back weaker, but they come back
 const DOWN_TIME := 40.0     # seconds on the floor before getting back up
@@ -80,6 +82,7 @@ var _hit_this_lunge := false
 var _knock := Vector3.ZERO
 var _body: Node3D
 var _bob := 0.0
+var _walk := 0.0
 
 
 func _ready() -> void:
@@ -91,73 +94,22 @@ func _ready() -> void:
 	cs.position.y = 0.9
 	add_child(cs)
 
-	_body = Node3D.new()
+	_body = MODEL.new()
+	_body.name = "Model"
 	add_child(_body)
-	var robe := Color(0.72, 0.70, 0.64)
-	match kind:
-		"benefactor": robe = Color(0.12, 0.11, 0.14)   # a good dark suit
-		"nurse": robe = Color(0.80, 0.82, 0.84)
-		"worshipper": robe = Color(0.55, 0.12, 0.10)   # vestments for the Quiet Hour
-		"subject": robe = Color(0.70, 0.80, 0.86)      # a hospital gown
-		"observer": robe = Color(0.93, 0.93, 0.92)     # a lab coat
-		"reporter": robe = Color(0.42, 0.36, 0.26)     # a raincoat
-		"choir": robe = Color(0.28, 0.05, 0.07)
-		"founder": robe = Color(0.06, 0.06, 0.07)      # a black cassock
-	_body.add_child(_part(_capsule(0.32, 1.5), Vector3(0, 0.75, 0), robe))
-	if kind == "benefactor":
-		# A gold pin: the inner circle
-		var pin := BoxMesh.new()
-		pin.size = Vector3(0.07, 0.07, 0.03)
-		var gold := _part(pin, Vector3(0.14, 1.25, -0.3), Color(0.95, 0.75, 0.25))
-		(gold.material_override as StandardMaterial3D).emission_enabled = true
-		(gold.material_override as StandardMaterial3D).emission = Color(0.5, 0.35, 0.1)
-		_body.add_child(gold)
 	if kind == "reporter":
-		var badge := BoxMesh.new()
-		badge.size = Vector3(0.12, 0.08, 0.03)
-		_body.add_child(_part(badge, Vector3(-0.14, 1.2, -0.3), Color(0.95, 0.95, 0.9)))
-	if kind == "founder":
-		var collar := BoxMesh.new()
-		collar.size = Vector3(0.12, 0.04, 0.03)
-		_body.add_child(_part(collar, Vector3(0, 1.42, -0.3), Color(0.95, 0.95, 0.95)))
-	# Head
-	var head := SphereMesh.new()
-	head.radius = 0.17
-	head.height = 0.34
-	head.radial_segments = 8
-	head.rings = 4
-	var skin := Color(0.80, 0.70, 0.62)
-	if kind == "founder":
-		skin = Color(0.86, 0.84, 0.80)   # very old, and very pale
-	_body.add_child(_part(head, Vector3(0, 1.62, 0), skin))
-	# The smile and the eyes, so you can see when it's looking at you
-	var eye := BoxMesh.new()
-	eye.size = Vector3(0.05, 0.03, 0.02)
-	for x in [-0.06, 0.06]:
-		_body.add_child(_part(eye, Vector3(x, 1.67, -0.16), Color(0.02, 0.02, 0.02)))
-	var smile := BoxMesh.new()
-	smile.size = Vector3(0.16, 0.025, 0.02)
-	_body.add_child(_part(smile, Vector3(0, 1.55, -0.16), Color(0.35, 0.05, 0.05)))
+		# One who came before you: the last reporter, wearing what they wore, and the smile
+		_body.build_reporter(maxi(1, int(GameState.meta.reporter) - 1), true)
+	else:
+		_body.build_kind(kind, resident_id, she)
 
 
-func _capsule(r: float, h: float) -> CapsuleMesh:
-	var c := CapsuleMesh.new()
-	c.radius = r
-	c.height = h
-	c.radial_segments = 8
-	c.rings = 2
-	return c
-
-
-func _part(mesh: Mesh, pos: Vector3, color: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = pos
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 1.0
-	mi.material_override = m
-	return mi
+func _process(delta: float) -> void:
+	var moving := state == State.STALKING and Vector2(velocity.x, velocity.z).length() > 0.1
+	if moving:
+		_walk += delta * 4.5
+	var reach := state in [State.STALKING, State.WINDUP, State.LUNGE, State.RECOVER]
+	_body.animate(_walk, moving, reach, delta)
 
 
 # ---------------------------------------------------------------- public
@@ -245,9 +197,7 @@ func finish(how: String) -> void:
 	_body.rotation.x = -PI / 2
 	_body.position.y = 0.32
 	if how == "burned":
-		for mi in _body.get_children():
-			if mi is MeshInstance3D:
-				(mi.material_override as StandardMaterial3D).albedo_color = Color(0.08, 0.07, 0.06)
+		_body.scorch()
 		var fire := OmniLight3D.new()
 		fire.light_color = Color(1.0, 0.5, 0.15)
 		fire.light_energy = 2.0
