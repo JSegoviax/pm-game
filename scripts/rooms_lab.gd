@@ -6,6 +6,7 @@ extends RefCounted
 
 const P := preload("res://scripts/props.gd")
 const D := preload("res://scripts/dressing.gd")
+const PL := preload("res://scripts/plants.gd")
 
 const FLUORO := Color(0.86, 0.95, 0.9)
 const COLD := Color(0.7, 0.85, 1.0)
@@ -223,7 +224,7 @@ static func build_cold_press(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 	else:
 		# Idle: sacks of pulp slumped on the floor, one tube still lit
 		for i in 3:
-			D.box(room, Vector3(0.6, 0.35, 0.45), Vector3(2.2 + (i % 2) * 0.5, 0.17 + (i / 2) * 0.33, -2.3), D.flat(Color(0.36, 0.42, 0.26)), Vector3(0, i * 0.4, 0))
+			PL.sack(room, Vector3(2.2 + (i % 2) * 0.5 + (i / 2) * 0.25, (i / 2) * 0.3, -2.3), Vector3(0.55, 0.42, 0.45), Color(0.62, 0.68, 0.46), i * 0.4, i)
 		m._light(room, Vector3(0, 3.3, 0.0), COLD, 0.7, 8.0, true)
 		m.tpl_mark(c, "drum", drum + Vector3(-0.1, 0.93, 0.1))
 	m.tpl_mark(c, "floor", Vector3(1.6, 0.06, 1.8))

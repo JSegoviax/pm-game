@@ -5,6 +5,7 @@ extends RefCounted
 
 const P := preload("res://scripts/props.gd")
 const D := preload("res://scripts/dressing.gd")
+const PL := preload("res://scripts/plants.gd")
 
 const WARM := Color(1.0, 0.78, 0.5)
 const DIM := Color(0.85, 0.7, 0.5)
@@ -729,8 +730,7 @@ static func build_boiler_room(m: Node3D, room: Node3D, v: String, c: Dictionary)
 	D.box(room, Vector3(0.14, 0.14, 4.0), Vector3(-3.3, 3.1, 1.0), D.mat("steel_dark"))
 	var coal := Vector3(-2.4, 0, -2.5)
 	m._solid(room, Vector3(1.4, 0.6, 1.2), coal + Vector3(0, 0.3, 0))
-	D.box(room, Vector3(1.4, 0.4, 1.2), coal + Vector3(0, 0.2, 0), D.flat(Color(0.06, 0.06, 0.07)))
-	D.box(room, Vector3(0.9, 0.3, 0.8), coal + Vector3(0, 0.5, 0), D.flat(Color(0.05, 0.05, 0.06)), Vector3(0, 0.5, 0))
+	PL.coal_heap(room, coal, Vector3(1.4, 0.65, 1.2), 3)
 	D.box(room, Vector3(0.06, 1.1, 0.04), coal + Vector3(0.75, 0.55, 0.7), D.mat("wood_old"), Vector3(0, 0, 0.3))
 	m._table(room, Vector3(2.8, 0, 2.0), Vector3(0.6, 0.9, 1.2), "wood")
 	P.sign(room, Vector3(-3.47, 1.8, -1.6), "sign_staff", 0.3, Vector3(1, 0, 0))

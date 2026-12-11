@@ -5,6 +5,7 @@ extends RefCounted
 
 const P := preload("res://scripts/props.gd")
 const D := preload("res://scripts/dressing.gd")
+const PL := preload("res://scripts/plants.gd")
 
 const WARM := Color(1.0, 0.78, 0.5)
 const DIM := Color(0.85, 0.7, 0.5)
@@ -183,9 +184,27 @@ static func build_conservatory(m: Node3D, room: Node3D, v: String, c: Dictionary
 	for i in planters.size():
 		var p: Vector3 = planters[i]
 		m._solid(room, Vector3(1.2, 0.7, 1.2), p)
-		D.box(room, Vector3(1.2, 0.7, 1.2), p, D.mat("wood_old"))
-		var green := Color(0.25, 0.42, 0.2) if v == "overgrown" else Color(0.32, 0.5, 0.26)
-		D.box(room, Vector3(1.0, 0.5 if v == "overgrown" else 0.3, 1.0), p + Vector3(0, 0.5, 0), D.flat(green))
+		var soil := PL.planter(room, p, Vector3(1.2, 0.7, 1.2))
+		# The planter by the far wall holds a pickup: its plants keep to the back corners
+		var spots := [Vector3(-0.4, 0, -0.4), Vector3(0.4, 0, -0.38)] if i == 1 \
+			else [Vector3(-0.25, 0, -0.2), Vector3(0.28, 0, 0.05), Vector3(-0.1, 0, 0.3)]
+		for k in spots.size():
+			var at: Vector3 = soil + spots[k]
+			var sd := i * 10 + k
+			if v == "overgrown" and i == 1:
+				PL.herb(room, at, 0.45, sd, "broad")
+			elif v == "overgrown":
+				PL.shrub(room, at, 0.34, 0.75 + 0.2 * (k % 2), sd, "broad")
+			elif k == 0:
+				PL.fern(room, PL.pot(room, at, 0.15, 0.26), 0.8, sd)
+			else:
+				PL.herb(room, at, 0.46, sd, "bitter" if k == 1 else "herb")
+		if v == "overgrown":
+			# Ivy has come off the planters and up the glass
+			if i < 2:
+				PL.vine(room, p + Vector3(0.4, -0.35, -1.1), 2.6, Vector3(0, 0, 1), i, 0.5)
+			else:
+				PL.vine(room, p + Vector3(1.1, -0.35, -0.3), 2.6, Vector3(-1, 0, 0), i, 0.5)
 	m._table(room, Vector3(0.0, 0, -0.4), Vector3(1.4, 0.8, 0.7), "wood_light")
 	m._light(room, Vector3(0, 3.3, -0.5), Color(0.8, 0.95, 1.0), 1.1, 8.0)
 	m.tpl_mark(c, "garden_table", Vector3(0.2, 0.83, -0.4))

@@ -8,6 +8,7 @@ extends RefCounted
 
 const P := preload("res://scripts/props.gd")
 const D := preload("res://scripts/dressing.gd")
+const PL := preload("res://scripts/plants.gd")
 
 const CANDLE := Color(1.0, 0.68, 0.38)
 const WARM := Color(1.0, 0.78, 0.5)
@@ -228,20 +229,24 @@ static func build_root_tunnel(m: Node3D, room: Node3D, v: String, c: Dictionary)
 	# Something up in the grounds has its roots through the roof.
 	var mass := Vector3(1.55, 0.4, -1.0)
 	m._solid(room, Vector3(0.7, 0.8, 2.2), mass)
-	D.box(room, Vector3(0.7, 0.8, 2.2), mass, D.flat(Color(0.22, 0.16, 0.1)))
-	var root := D.flat(Color(0.3, 0.22, 0.14))
+	PL.root_knot(room, mass, Vector3(0.7, 0.8, 2.2), 2)
+	var root := D.mat("wood_old", Vector2.ONE, Color(0.9, 0.78, 0.66))
 	var hang := [Vector3(-0.8, 0, -3.0), Vector3(0.5, 0, -2.2), Vector3(-0.3, 0, 0.4), Vector3(0.9, 0, 2.6), Vector3(-1.0, 0, 3.4)]
 	for i in hang.size():
 		var p: Vector3 = hang[i]
-		var len := 0.9 + (i % 3) * 0.5
-		D.box(room, Vector3(0.06, len, 0.06), p + Vector3(0, 3.6 - len / 2, 0), root, Vector3(0.15 * (i % 2), i, 0.1))
+		var span := 0.9 + (i % 3) * 0.5
+		# Thick where it comes through the roof, a thread at the tip
+		D.cyl(room, 0.015, span, p + Vector3(0, 3.6 - span / 2, 0), root, 5, 0.06, Vector3(0.15 * (i % 2), i, 0.1))
+		D.cyl(room, 0.008, span * 0.5, p + Vector3(0.12, 3.6 - span * 0.25, 0.05), root, 4, 0.03, Vector3(0.4, i, 0.3))
 	for i in 3:
-		D.box(room, Vector3(0.08, 0.08, 2.6), Vector3(1.2 - i * 0.12, 0.7 + i * 0.6, -1.0), root, Vector3(0.2 * i, 0, 0.3))
+		D.cyl(room, 0.05, 2.6, Vector3(1.2 - i * 0.12, 0.7 + i * 0.6, -1.0), root, 5, 0.025, Vector3(PI / 2 + 0.2 * i, 0, 0.3))
 	if v == "weeping":
 		# The roots sweat green where they drink. The tonic's herb, gone wild.
 		var green := D.flat(Color(0.35, 0.8, 0.4), 0.8)
 		for p: Vector3 in [Vector3(0.5, 2.3, -2.2), Vector3(-0.3, 2.0, 0.4), Vector3(1.4, 0.82, -0.6)]:
-			D.box(room, Vector3(0.1, 0.12, 0.1), p, green)
+			D.cyl(room, 0.045, 0.1, p, green, 6, 0.0, Vector3(PI, 0, 0))
+			PL.spill(room, Vector3(p.x, 0, p.z), 0.18, int(p.x * 10.0), 0.6)
+		PL.herb(room, Vector3(1.15, 0, 0.35), 0.32, 3, "bitter", false, 0.5)
 		m._light(room, Vector3(0.4, 1.6, -1.0), Color(0.55, 1.0, 0.6), 0.7, 5.0, true)
 		m._light(room, Vector3(0, 3.0, 3.0), BLUE, 0.4, 6.0)
 		m.tpl_mark(c, "roots", Vector3(1.5, 0.83, -1.6))

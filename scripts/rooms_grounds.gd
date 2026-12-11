@@ -7,6 +7,7 @@ extends RefCounted
 
 const P := preload("res://scripts/props.gd")
 const D := preload("res://scripts/dressing.gd")
+const PL := preload("res://scripts/plants.gd")
 
 const MOON := Color(0.55, 0.62, 0.8)
 const LAMP := Color(1.0, 0.72, 0.42)
@@ -206,7 +207,7 @@ static func _tonic_crate(room: Node3D, pos: Vector3, size := Vector3(1.1, 0.6, 1
 
 ## Broken glass and a green spill that still glows a little.
 static func _spill(room: Node3D, pos: Vector3, radius := 0.5) -> void:
-	D.cyl(room, radius, 0.01, Vector3(pos.x, 0.012, pos.z), D.flat(Color(0.25, 0.6, 0.25), 0.7), 8)
+	PL.spill(room, pos, radius, int(pos.x * 13.0 + pos.z * 7.0))
 	for i in 4:
 		var a := i * 1.7
 		D.box(room, Vector3(0.06, 0.02, 0.04), Vector3(pos.x + cos(a) * radius * 0.7, 0.02, pos.z + sin(a) * radius * 0.7), D.mat("tonic", Vector2.ONE, Color.WHITE, 0.5), Vector3(0, a, 0))
@@ -265,13 +266,16 @@ static func build_gravel_drive(m: Node3D, room: Node3D, v: String, c: Dictionary
 ## A narrow walk between tall hedges. Kept trim by someone, or let go.
 static func build_hedge_walk(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:
 	_moon(m, room, Vector3(0, 3.3, 0), 0.6, 10.0)
-	var hedge := D.mat("wall_hedge")
 	if v == "clipped":
 		# A topiary ball in a stone tub, and a stone bench in an alcove
 		m._solid(room, Vector3(0.7, 1.6, 0.7), Vector3(-1.05, 0.8, -2.6))
-		D.box(room, Vector3(0.7, 0.5, 0.7), Vector3(-1.05, 0.25, -2.6), D.mat("stone"))
-		D.box(room, Vector3(0.62, 0.62, 0.62), Vector3(-1.05, 0.85, -2.6), hedge)
-		D.box(room, Vector3(0.4, 0.4, 0.4), Vector3(-1.05, 1.35, -2.6), hedge, Vector3(0, 0.7, 0))
+		var tub := Vector3(-1.05, 0, -2.6)
+		D.cyl(room, 0.3, 0.42, tub + Vector3(0, 0.21, 0), D.mat("stone"), 8, 0.35)
+		D.cyl(room, 0.38, 0.08, tub + Vector3(0, 0.46, 0), D.mat("stone"), 8)
+		D.cyl(room, 0.33, 0.02, tub + Vector3(0, 0.5, 0), PL.body_mat("soil"), 8)
+		D.cyl(room, 0.04, 0.25, tub + Vector3(0, 0.6, 0), D.mat("wood_old"), 5)
+		PL.topiary(room, tub + Vector3(0, 0.86, 0), 0.32, 1)
+		PL.topiary(room, tub + Vector3(0, 1.36, 0), 0.2, 2)
 		m._solid(room, Vector3(0.5, 0.45, 1.4), Vector3(-1.15, 0.225, 0.6))
 		P.bench(room, Vector3(-1.15, 0, 0.6), Vector3(0.5, 0.45, 1.4), "stone")
 		_post_lantern(m, room, Vector3(-1.1, 0, 2.6))
@@ -279,9 +283,9 @@ static func build_hedge_walk(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 	else:
 		# The hedges have grown into the walk; the bench is in pieces under them
 		m._solid(room, Vector3(0.8, 1.8, 1.4), Vector3(-1.1, 0.9, -1.8))
-		D.box(room, Vector3(0.8, 1.8, 1.4), Vector3(-1.1, 0.9, -1.8), hedge)
+		PL.hedge_mass(room, Vector3(-1.1, 0.9, -1.8), Vector3(0.8, 1.8, 1.4), 3)
 		m._solid(room, Vector3(0.8, 1.4, 1.0), Vector3(1.1, 0.7, 2.6))
-		D.box(room, Vector3(0.8, 1.4, 1.0), Vector3(1.1, 0.7, 2.6), hedge)
+		PL.hedge_mass(room, Vector3(1.1, 0.7, 2.6), Vector3(0.8, 1.4, 1.0), 4)
 		for i in 3:
 			D.box(room, Vector3(0.45, 0.08, 0.5), Vector3(-1.05, 0.04, 0.2 + i * 0.5), D.mat("stone"), Vector3(0, i * 0.5, 0.1))
 		for i in 6:
@@ -419,29 +423,54 @@ static func build_greenhouse(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 	var bench := Vector3(0.6, 0, -0.4)
 	m._table(room, bench, Vector3(3.0, 0.8, 1.0), "wood_light")
 	m._solid(room, Vector3(5.0, 0.7, 0.8), Vector3(0, 0.35, -3.4))
-	D.box(room, Vector3(5.0, 0.7, 0.8), Vector3(0, 0.35, -3.4), D.mat("wood_old"))
+	var north := PL.planter(room, Vector3(0, 0.35, -3.4), Vector3(5.0, 0.7, 0.8))
 	m._solid(room, Vector3(0.8, 0.7, 4.0), Vector3(3.4, 0.35, 0.6))
-	D.box(room, Vector3(0.8, 0.7, 4.0), Vector3(3.4, 0.35, 0.6), D.mat("wood_old"))
-	var green := Color(0.22, 0.38, 0.18) if wild else Color(0.32, 0.52, 0.26)
-	var tall := 0.9 if wild else 0.3
-	for i in 5:
-		D.box(room, Vector3(0.7, tall, 0.5), Vector3(-2.0 + i, 0.7 + tall / 2, -3.4), D.flat(green), Vector3(0, i * 0.4, 0))
-	for i in 4:
-		D.box(room, Vector3(0.5, tall, 0.6), Vector3(3.4, 0.7 + tall / 2, -1.0 + i), D.flat(green), Vector3(0, i * 0.6, 0))
+	var east := PL.planter(room, Vector3(3.4, 0.35, 0.6), Vector3(0.8, 0.7, 4.0))
+	# Pickups lie on the troughs, so nothing grows right where they go
+	var clear := Vector3(3.4, 0, -0.5) if wild else Vector3(-1.0, 0, -3.4)
+	var kinds := ["herb", "bitter", "lavender"]
+	for i in 9:
+		var at := Vector3(-2.2 + i * 0.55, north.y, north.z + (0.1 if i % 2 == 0 else -0.1))
+		if Vector2(at.x - clear.x, at.z - clear.z).length() < 0.4:
+			continue
+		if wild:
+			if i % 2 == 0:
+				PL.shrub(room, at, 0.4, 1.1 + 0.25 * (i % 3), i, "broad")
+		elif i % 3 == 1:
+			PL.fern(room, at, 0.75, i, 6)
+		else:
+			PL.herb(room, at, 0.55, i, kinds[i % 3])
+	for i in 7:
+		var at := Vector3(east.x + (0.08 if i % 2 == 0 else -0.08), east.y, -1.0 + i * 0.55)
+		if Vector2(at.x - clear.x, at.z - clear.z).length() < 0.4 or (wild and at.z > 1.2):
+			continue
+		if wild:
+			if i % 2 == 1:
+				PL.shrub(room, at, 0.36, 1.0, 10 + i, "broad")
+		elif i % 3 == 2:
+			PL.fern(room, at, 0.7, 10 + i, 6)
+		else:
+			PL.herb(room, at, 0.55, 10 + i, kinds[(i + 1) % 3])
 	for i in 4:
 		var pot := bench + Vector3(-1.2 + i * 0.5, 0.8, 0.25)
 		if wild and i == 2:
+			# Knocked off the bench
+			PL.pot(room, bench + Vector3(-0.2, 0, 0.9), 0.12, 0.2, true)
+			PL.herb(room, bench + Vector3(-0.05, 0, 0.95), 0.25, 20, "dead", true)
 			continue
-		D.cyl(room, 0.12, 0.18, pot + Vector3(0, 0.09, 0), D.flat(Color(0.55, 0.30, 0.18)), 6, 0.15)
-		D.box(room, Vector3(0.18, 0.12, 0.18), pot + Vector3(0, 0.24, 0), D.flat(green))
+		var soil := PL.pot(room, pot, 0.12, 0.2)
+		if i % 2 == 0:
+			PL.fern(room, soil, 0.42, 20 + i, 6)
+		else:
+			PL.herb(room, soil, 0.32, 20 + i, "dead" if wild else "bitter")
 	_moon(m, room, Vector3(0, 3.3, 0), 0.7 if wild else 0.9, 12.0)
 	if wild:
 		# Vines up the glazing bars and glass on the floor. One plant glows; it was fed tonic.
 		for i in 4:
-			D.box(room, Vector3(0.14, 2.2, 0.14), Vector3(-2.0 + i * 1.3, 1.9, -3.86), D.flat(Color(0.16, 0.30, 0.14)))
+			PL.vine(room, Vector3(-2.0 + i * 1.3, 0.7, -3.86), 2.6, Vector3(0, 0, 1), 30 + i, 0.5)
 		for i in 6:
 			D.box(room, Vector3(0.12, 0.01, 0.08), Vector3(-1.8 + i * 0.3, 0.012, -2.4 + (i % 2) * 0.3), D.flat(Color(0.6, 0.7, 0.8), 0.3), Vector3(0, i, 0))
-		D.box(room, Vector3(0.5, 0.6, 0.5), Vector3(3.4, 1.0, 1.6), D.flat(Color(0.35, 0.75, 0.3), 0.6))
+		PL.shrub(room, Vector3(east.x, east.y, 1.6), 0.3, 0.75, 40, "bitter", 0.6)
 		m._light(room, Vector3(3.0, 1.0, 1.6), TONIC, 0.6, 4.0, true)
 		_lantern_body(room, bench + Vector3(1.1, 0.91, -0.2), false)
 		m.tpl_mark(c, "garden_trough", Vector3(3.4, 0.73, -0.5))
@@ -468,12 +497,13 @@ static func build_herb_garden(m: Node3D, room: Node3D, v: String, c: Dictionary)
 		D.box(room, Vector3(1.08, 0.02, 2.08), b + Vector3(0, 0.41, 0), D.mat("floor_mud", Vector2(1.08, 2.08)))
 		for i in 6:
 			var at := b + Vector3(-0.3 + (i % 2) * 0.6, 0.42, -0.75 + int(i / 2) * 0.75)
+			var sd := i + (0 if b.x < -1.0 else 6)
 			if v == "dug_up" and i % 3 != 0:
 				# Pulled up and thrown down
-				D.box(room, Vector3(0.22, 0.06, 0.12), Vector3(b.x + 0.9 + (i % 2) * 0.2, 0.03, at.z), D.flat(Color(0.28, 0.36, 0.18)), Vector3(0, i, 0))
-				D.box(room, Vector3(0.3, 0.12, 0.3), at + Vector3(0, 0.06, 0), D.mat("floor_mud"), Vector3(0, i, 0))
+				PL.herb(room, Vector3(b.x + 0.9 + (i % 2) * 0.2, 0.0, at.z), 0.28, sd, "bitter", true)
+				PL.mound(room, at - Vector3(0, 0.02, 0), Vector3(0.34, 0.1, 0.3), sd)
 			else:
-				D.box(room, Vector3(0.22, 0.2, 0.22), at + Vector3(0, 0.1, 0), D.flat(Color(0.30, 0.46, 0.24)), Vector3(0, i * 0.7, 0))
+				PL.herb(room, at, 0.42, sd, ["bitter", "herb", "lavender"][sd % 3])
 				D.box(room, Vector3(0.02, 0.18, 0.06), at + Vector3(0.18, 0.09, 0), D.mat("paper"))
 	# The sundial
 	m._solid(room, Vector3(0.4, 0.9, 0.4), Vector3(1.6, 0.45, -1.9))
@@ -484,7 +514,7 @@ static func build_herb_garden(m: Node3D, room: Node3D, v: String, c: Dictionary)
 		# Someone dug for something, with a spade, in a hurry
 		D.box(room, Vector3(0.05, 1.0, 0.05), Vector3(-0.2, 0.9, 1.2), D.mat("wood_old"), Vector3(0.3, 0, 0.2))
 		D.box(room, Vector3(0.22, 0.28, 0.03), Vector3(-0.2, 0.42, 1.08), D.mat("steel_dark"), Vector3(0.3, 0, 0.2))
-		D.box(room, Vector3(0.9, 0.18, 0.7), Vector3(-1.0, 0.09, 1.9), D.mat("floor_mud"), Vector3(0, 0.5, 0))
+		PL.mound(room, Vector3(-1.0, 0.0, 1.9), Vector3(0.9, 0.2, 0.7), 9)
 		m.tpl_mark(c, "garden_bed", Vector3(-0.2, 0.43, 1.0))
 		m.tpl_mark(c, "garden_spoil", Vector3(-1.0, 0.06, 2.8))
 	else:
@@ -634,13 +664,15 @@ static func build_stables(m: Node3D, room: Node3D, v: String, c: Dictionary) -> 
 	for x: float in [-2.0, 0.0, 2.0]:
 		m._solid(room, Vector3(0.8, 1.2, 0.4), Vector3(x, 0.6, -2.8))
 		D.box(room, Vector3(0.8, 0.4, 0.4), Vector3(x, 1.0, -2.8), D.mat("wood_old"))
-		D.box(room, Vector3(0.7, 0.1, 0.3), Vector3(x, 1.22, -2.8), D.flat(Color(0.55, 0.47, 0.22)))
+		D.box(room, Vector3(0.7, 0.1, 0.3), Vector3(x, 1.22, -2.8), PL.body_mat("straw", Color.WHITE, 0.5))
+		PL.tuft(room, Vector3(x - 0.15, 1.26, -2.8), 0.18, int(x * 3.0) + 5)
+		PL.tuft(room, Vector3(x + 0.2, 1.26, -2.75), 0.14, int(x * 3.0) + 6)
 		# Stall gate: shut on its latch, or swung out and hanging
 		if empty:
 			D.box(room, Vector3(0.06, 1.0, 1.0), Vector3(x + 0.95, 0.7, -0.7), wood, Vector3(0, 0.3, 0.1))
 		else:
 			D.box(room, Vector3(1.8, 1.0, 0.06), Vector3(x, 0.7, -1.2), wood)
-		D.box(room, Vector3(1.6, 0.01, 1.5), Vector3(x, 0.013, -2.1), D.flat(Color(0.50, 0.42, 0.20)))
+		PL.straw(room, Vector3(x, 0, -2.1), Vector2(1.7, 1.6), 0.0, true)
 	_window(room, Vector3(-4.0, 2.4, -2.97), Vector3(0, 0, 1), Vector2(0.8, 0.5))
 	_moon(m, room, Vector3(-4.0, 2.4, -2.5), 0.35, 7.0)
 	m._solid(room, Vector3(1.6, 0.6, 0.6), Vector3(-2.0, 0.3, 2.5))
@@ -650,13 +682,13 @@ static func build_stables(m: Node3D, room: Node3D, v: String, c: Dictionary) -> 
 		_hang_lantern(m, room, Vector3(-2.5, 2.5, 0.2), 0.8, true)
 		D.box(room, Vector3(1.4, 0.03, 1.0), Vector3(1.5, 0.016, 0.8), D.mat("blanket_red"), Vector3(0, 0.5, 0))
 		for i in 5:
-			D.box(room, Vector3(0.5, 0.06, 0.3), Vector3(-0.5 + i * 0.4, 0.03, 1.2 - (i % 2) * 0.5), D.flat(Color(0.55, 0.47, 0.22)), Vector3(0, i, 0))
+			PL.straw(room, Vector3(-0.5 + i * 0.4, 0, 1.2 - (i % 2) * 0.5), Vector2(0.7, 0.55), i * 1.3)
 		m.tpl_mark(c, "stall", Vector3(2.0, 0.06, -2.2))
 		m.tpl_mark(c, "trough", Vector3(-3.6, 0.06, 2.4))
 	else:
 		_hang_lantern(m, room, Vector3(0, 2.5, 0.2))
 		m._solid(room, Vector3(1.0, 0.6, 0.6), Vector3(0.0, 0.3, 1.0))
-		D.box(room, Vector3(1.0, 0.6, 0.6), Vector3(0.0, 0.3, 1.0), D.flat(Color(0.58, 0.50, 0.25)))
+		PL.bale(room, Vector3(0.0, 0.3, 1.0), Vector3(1.0, 0.6, 0.6), 0.0, 7)
 		D.box(room, Vector3(0.5, 0.25, 0.6), Vector3(1.0, 1.4, -1.4), D.mat("leather"))
 		m.tpl_mark(c, "stall", Vector3(-2.0, 0.06, -2.2))
 		m.tpl_mark(c, "bale", Vector3(0.2, 0.63, 1.0))
