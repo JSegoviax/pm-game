@@ -217,6 +217,16 @@ Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Ni
 
 Still to come, once the grounds have random rooms: the strays' crawl-through shortcut to the Gatehouse.
 
+## Steam (v0.9.2)
+
+P.M. is ready to connect to Steam through [GodotSteam](https://godotsteam.com) once it has a Steam App ID. Without Steam (the editor, the plain Steam Deck build) it runs exactly as before. [docs/steam.md](docs/steam.md) has the details and the lists to enter in Steamworks.
+
+- **Achievements:** 19, for the endings, the puzzles, the gate, the endgame modes, the secrets and more (`scripts/achievements.gd`).
+- **Steam overlay:** opening it during a night brings up the pause menu.
+- **Steam Cloud:** saves live in a folder of their own, `PM-Postmortem`, for Steam's Auto-Cloud. Saves from the old folder are copied over the first time.
+- **Steam builds:** `tools/steam/build_steam.sh` downloads GodotSteam's official templates, checks them and builds `build/steam/linux` and `build/steam/windows`.
+- **The App ID:** `APP_ID` in `scripts/steam_service.gd`, `0` until Steamworks gives one.
+
 ## Settings
 
 On the title screen. Settings are saved separately, so **Start over** never resets them.
@@ -256,6 +266,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Lore (v0.8.4):** 66 readable files across the compound, kept in a Files folder on the item screen
 - [x] **Easter eggs (v0.9.1):** 23 nods to the games behind P.M. (see Easter eggs above)
 - [x] **The endgame (v0.9.0):** the Penitent, Mimics, the loose choir and the Shepherd; Long Night, Unbroken, Hardcore and the Randomizer
+- [x] **Steam features (v0.9.2):** achievements, Steam overlay pause, a fixed save folder for Steam Cloud, Steam builds with GodotSteam
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
@@ -277,6 +288,7 @@ godot --headless --path . -s tests/test_endgame.gd
 godot --headless --path . -s tests/test_enemies.gd
 godot --headless --path . -s tests/test_lore.gd
 godot --headless --path . -s tests/test_easter_eggs.gd
+godot --headless --path . -s tests/test_steam.gd
 ```
 
 To picture files (one in a room, read where it lies, the Files folder and a file reread): `godot --path . --rendering-driver opengl3 -s tests/render_lore.gd -- <folder>`.

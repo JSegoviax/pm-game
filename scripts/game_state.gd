@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.1"
+const VERSION := "0.9.2"
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
 const PLAYTEST := true
@@ -371,6 +371,9 @@ var meta := {}
 
 ## Player settings. Saved on their own, so "Start over" never resets them.
 const SETTINGS_PATH := "user://settings.json"
+const SAVE_FOLDER := preload("res://scripts/save_folder.gd")
+## The compound's memory was just written (achievements.gd checks it for what it has earned).
+signal meta_saved
 var settings := {
 	"aim_assist": false,   # raising a weapon turns you toward the nearest hostile resident
 	"direct_move": true,   # the left stick moves you the way you push it; off: tank controls on the stick too
@@ -387,6 +390,7 @@ var settings := {
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	SAVE_FOLDER.migrate()   # saves from before the folder had its own name come along
 	get_tree().root.size_changed.connect(_fit_screen)
 	_fit_screen()
 	for bus in ["Music", "SFX"]:
@@ -487,6 +491,8 @@ func save_meta() -> bool:
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(meta))
+	f.close()
+	meta_saved.emit()
 	return true
 
 
@@ -559,6 +565,8 @@ func story_record(key: String, value) -> void:
 	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(out))
+		f.close()
+		meta_saved.emit()
 
 
 ## Erases an endgame mode's own compound.
