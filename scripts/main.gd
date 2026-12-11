@@ -557,7 +557,7 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 
 	var d := {"pos": p, "to": to, "yaw": yaw, "room": to_room}
 	d.merge(lock)
-	doors.append({"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", ""))})
+	doors.append({"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", "")), "key": str(lock.get("key", ""))})
 	_add_interactable(
 		func() -> Vector3: return p,
 		DOOR_REACH,
@@ -654,6 +654,7 @@ func _pickup(id: String, pos: Vector3) -> void:
 		1.5,
 		func() -> String: return "Read" if is_lead else "Pick up",
 		Callable())
+	entry.map = "item"
 	entry.action = func() -> void: _take(id, node, entry)
 
 
@@ -885,7 +886,7 @@ func _build_records_room() -> void:
 		func() -> Vector3: return RECORDS + desk + Vector3(0, 0, 0.5),
 		1.3,
 		func() -> String: return "Use typewriter",
-		_save_prompt)
+		_save_prompt).map = "save"
 	# A chain across the filing shelves and a three-digit brass padlock
 	var face := -2.43 * side
 	for i in 12:
@@ -1554,7 +1555,7 @@ func _build_staff_lounge() -> void:
 		func() -> Vector3: return use_at,
 		1.3,
 		func() -> String: return "Use telex",
-		func() -> void: _save_prompt("The telex"))
+		func() -> void: _save_prompt("The telex")).map = "save"
 	P.sign(room, Vector3(2.97, 2.5, -1.4), "sign_staff", 0.3, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0.6, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
 	P.clock(room, Vector3(-0.8, 3.0, 2.97), Vector3(0, 0, -1))
