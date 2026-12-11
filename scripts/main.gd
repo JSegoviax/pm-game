@@ -6,6 +6,7 @@ const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
+const MENUS_SCRIPT := preload("res://scripts/menus.gd")
 
 const WALL_H := 4.0
 const WALL_T := 0.3
@@ -82,6 +83,7 @@ const SEALED_LOCK := {
 var player: CharacterBody3D
 var hud: CanvasLayer
 var inventory_ui: Control
+var menus: Node   # pause menu, settings, controls
 
 var zones: Array = []          # { box, camera, room }
 var interactables: Array = []  # { pos: Callable, range, prompt: Callable, action: Callable }
@@ -125,6 +127,9 @@ func _ready() -> void:
 	inventory_ui = INVENTORY_SCRIPT.new()
 	hud.add_child(inventory_ui)
 	inventory_ui.closed.connect(func() -> void: _ui_cd = 0.25)
+	menus = MENUS_SCRIPT.new()
+	menus.main = self
+	add_child(menus)
 	_setup_audio()
 
 	player = CharacterBody3D.new()
@@ -167,7 +172,7 @@ func _title_screen() -> String:
 			"Continue the night":
 				return "continue"
 			"Settings":
-				await _settings_menu()
+				await menus.settings()
 			"Quit":
 				get_tree().quit()
 				return ""
@@ -180,19 +185,6 @@ func _title_screen() -> String:
 			_:
 				return "night"
 	return "night"
-
-
-func _settings_menu() -> void:
-	while true:
-		var aim: bool = GameState.settings.aim_assist
-		var opts := ["Aim assist: " + ("On" if aim else "Off"), "Back"]
-		var i: int = await hud.choose("Settings", opts, true,
-			"Aim assist: raising a weapon turns you toward the nearest resident who is already after you.")
-		if i == 0:
-			GameState.settings.aim_assist = not aim
-			GameState.save_settings()
-		else:
-			return
 
 
 func _start(mode: String) -> void:
@@ -2084,10 +2076,12 @@ func _setup_audio() -> void:
 	_music_dread = AudioStreamPlayer.new()
 	_music_dread.stream = _make_loop([41.0, 55.0, 58.5, 110.5], [0.22, 0.32, 0.24, 0.10], 1.0 / 3.0, 0.5, 0.02)
 	_music_dread.volume_db = -80.0
+	_music_dread.bus = "Music"
 	add_child(_music_dread)
 	_music_calm = AudioStreamPlayer.new()
 	_music_calm.stream = _make_loop([110.0, 220.0, 277.0, 329.5], [0.14, 0.16, 0.10, 0.10], 0.5, 0.35, 0.0)
 	_music_calm.volume_db = -80.0
+	_music_calm.bus = "Music"
 	add_child(_music_calm)
 
 
@@ -2156,6 +2150,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("debug_menu") and OS.is_debug_build() and _ui_cd <= 0.0 and not player.aiming:
 		_debug_menu()
+		return
+	if Input.is_action_just_pressed("pause") and _ui_cd <= 0.0:
+		hud.set_prompt("")
+		menus.pause()
 		return
 	if Input.is_action_just_pressed("inventory") and _ui_cd <= 0.0 and player.can_act() and not player.aiming:
 		hud.set_prompt("")
@@ -2616,6 +2614,7 @@ func _gunshot() -> void:
 		wav.data = data
 		_shot_sound.stream = wav
 		_shot_sound.volume_db = -4.0
+		_shot_sound.bus = "SFX"
 		add_child(_shot_sound)
 	_shot_sound.play()
 	var flash := OmniLight3D.new()
@@ -2690,12 +2689,7 @@ func _save_prompt(title := "The typewriter") -> void:
 		var c: int = await hud.choose("Pause here and return to the title?", ["Pause", "Keep going"], true,
 			"You can pick up from this spot later. It won't save you if you die.")
 		if c == 0:
-			GameState.log_event("paused", {})
-			GameState.save_game(player.global_position, player.rotation.y, player.health)
-			Recorder.finish("paused")
-			get_tree().paused = false
-			await hud.fade(1.0, 0.8).finished
-			get_tree().reload_current_scene()
+			await menus.suspend()
 			return
 	get_tree().paused = false
 	_busy = false
@@ -2922,7 +2916,7 @@ func _tutorial_tick(delta: float) -> void:
 			hud.set_hint("[{interact}] Open doors, talk to people, pick things up")
 			done = _interacted or _tut_t > 12.0
 		3:
-			hud.set_hint("[{inventory}] Items    [{debug}] Performance stats")
+			hud.set_hint("[{inventory}] Items    [{pause}] Pause")
 			done = _tut_t > 6.0
 	if done:
 		_tut_step += 1

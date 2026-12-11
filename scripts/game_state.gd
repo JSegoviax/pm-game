@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.6.1"
+const VERSION := "0.7.0"
 const SAVE_PATH := "user://save.json"   # a paused night
 const META_PATH := "user://meta.json"   # everything that carries over
 const MAX_SLOTS := 6
@@ -174,12 +174,55 @@ var meta := {}
 const SETTINGS_PATH := "user://settings.json"
 var settings := {
 	"aim_assist": false,   # raising a weapon turns you toward the nearest hostile resident
+	"master": 8,           # volumes, 0 (off) to 10
+	"music": 8,
+	"effects": 8,
+	"brightness": 5,       # 0 to 10; 5 is as designed
+	"rumble": true,        # controller vibration when you're hit or fire
+	"show_stats": false,   # the FPS / frame time readout in the corner
+	"record_runs": false,  # write run reports to ~/PMRuns (always on in test builds)
 }
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for bus in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus) == -1:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus)
+			AudioServer.set_bus_send(i, "Master")
 	load_meta()
 	load_settings()
+	apply_settings()
+
+
+## Puts the settings into effect: volumes, and the brightness of whatever is on screen.
+func apply_settings() -> void:
+	var vol := func(v) -> float: return -80.0 if int(v) <= 0 else linear_to_db(float(v) / 10.0)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), vol.call(settings.master))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), vol.call(settings.music))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), vol.call(settings.effects))
+	if get_tree() == null:
+		return
+	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+		var env: Environment = (we as WorldEnvironment).environment
+		if env != null:
+			env.adjustment_enabled = true
+			env.adjustment_brightness = 1.0 + (float(settings.brightness) - 5.0) * 0.1
+
+
+## Run reports are written in test builds always, and in release builds only if switched on.
+func recording() -> bool:
+	return OS.is_debug_build() or bool(settings.record_runs)
+
+
+## A short buzz on every connected controller, unless rumble is switched off.
+func rumble(weak: float, strong: float, seconds: float) -> void:
+	if not settings.rumble:
+		return
+	for pad in Input.get_connected_joypads():
+		Input.start_joy_vibration(pad, weak, strong, seconds)
 
 
 func load_settings() -> void:

@@ -37,7 +37,19 @@ var _last_states := {}   # resident id -> last state seen
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	folder = _pick_folder()
+
+
+## Release builds record nothing (and make no folder) unless "Save run reports" is switched on.
+func _off() -> bool:
+	if GameState.recording():
+		if folder == "":
+			folder = _pick_folder()
+		return false
+	_active = false
+	run_name = ""
+	placed = {}
+	trail = []
+	return true
 
 
 func _pick_folder() -> String:
@@ -56,6 +68,8 @@ func _pick_folder() -> String:
 ## A new night has started. Call after GameState.new_night().
 func begin(main: Node) -> void:
 	_main = main
+	if _off():
+		return
 	placed = {}
 	trail = []
 	flags = 0
@@ -75,6 +89,8 @@ func begin(main: Node) -> void:
 ## A paused night is being picked up again. Reopens the same record and keeps adding to it.
 func resume(main: Node) -> void:
 	_main = main
+	if _off():
+		return
 	_active = true
 	_last_states = {}
 	placed = {}
@@ -190,6 +206,8 @@ func _held() -> String:
 
 ## Marks this moment for review: logs it and saves a screenshot next to the run.
 func flag() -> void:
+	if not _active:
+		return
 	flags += 1
 	var shot := "%s_flag%d.png" % [run_name, flags]
 	GameState.log_event("flag", {"n": flags, "screenshot": shot})

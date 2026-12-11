@@ -7,10 +7,12 @@ signal _picked(index: int)
 const KEYS := {
 	"move": "W/S", "turn": "A/D", "run": "Shift", "interact": "E",
 	"inventory": "Tab", "cancel": "Esc", "debug": "F3", "debug_menu": "F4 or `", "aim": "Q / Right-click",
+	"pause": "Esc", "map": "M", "adjust": "A/D",
 }
 const PAD := {
 	"move": "Stick up/down", "turn": "Stick left/right", "run": "B", "interact": "A",
-	"inventory": "Y", "cancel": "B", "debug": "Back", "aim": "R1",
+	"inventory": "Y", "cancel": "B", "debug": "F3", "aim": "R1",
+	"pause": "Menu", "map": "View", "adjust": "Left/Right",
 }
 const TEXT := Color(0.92, 0.90, 0.86)
 const GOLD := Color(0.90, 0.76, 0.45)
@@ -37,7 +39,7 @@ var _cond_t := 0.0
 var _hint_persist := ""
 var _hint_temp := ""
 var _hint_temp_t := 0.0
-var _debug_on := true
+var _debug_on := false
 var _debug_t := 0.0
 var _vp_rid: RID
 
@@ -46,6 +48,9 @@ var _options: Array = []
 var _sel := 0
 var _allow_cancel := true
 var _arm := 0
+## Set while a menu has values to change with left/right (Settings): called with the selected
+## row and -1 or 1, returns the new option labels.
+var adjuster := Callable()
 
 
 func _ready() -> void:
@@ -120,6 +125,7 @@ func _ready() -> void:
 	_menu_opts.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_menu_opts.offset_top = 140
 
+	_debug_on = bool(GameState.settings.get("show_stats", false))
 	_vp_rid = get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
 
@@ -227,10 +233,19 @@ func flash_hint(text: String, seconds := 5.0) -> void:
 	_hint_temp_t = seconds
 
 
+## Like choose(), with row `sel` selected to start with.
+var _next_sel := 0
+
+func choose_at(title: String, options: Array, allow_cancel: bool, subtitle: String, sel: int) -> int:
+	_next_sel = clampi(sel, 0, options.size() - 1)
+	return await choose(title, options, allow_cancel, subtitle)
+
+
 ## Shows a menu and waits for a pick. Returns the option index, or -1 if cancelled.
 func choose(title: String, options: Array, allow_cancel := true, subtitle := "", big := false) -> int:
 	_options = options
-	_sel = 0
+	_sel = _next_sel
+	_next_sel = 0
 	_allow_cancel = allow_cancel
 	_arm = 2
 	_menu.color = Color(0, 0, 0, 1.0 if big else 0.75)
@@ -282,7 +297,7 @@ func _process(delta: float) -> void:
 	_weapon.visible = not _choice_active
 
 	if Input.is_action_just_pressed("debug_toggle"):
-		_debug_on = not _debug_on
+		set_stats(not _debug_on)
 	_debug.visible = _debug_on and not _choice_active
 	_debug_t -= delta
 	if _debug_on and _debug_t <= 0.0:
@@ -291,6 +306,14 @@ func _process(delta: float) -> void:
 
 	if _choice_active:
 		_menu_input()
+
+
+## The performance readout in the corner. The setting is remembered.
+func set_stats(on: bool) -> void:
+	_debug_on = on
+	if GameState.settings.get("show_stats", false) != on:
+		GameState.settings.show_stats = on
+		GameState.save_settings()
 
 
 func _update_debug() -> void:
@@ -321,6 +344,12 @@ func _menu_input() -> void:
 	elif Input.is_action_just_pressed("move_back"):
 		_sel = (_sel + 1) % n
 		_refresh_menu()
+	elif adjuster.is_valid() and (Input.is_action_just_pressed("turn_left") or Input.is_action_just_pressed("turn_right")):
+		var dir := -1 if Input.is_action_just_pressed("turn_left") else 1
+		var labels = adjuster.call(_sel, dir)
+		if labels is Array and labels.size() == _options.size():
+			_options = labels
+			_refresh_menu()
 	elif Input.is_action_just_pressed("interact"):
 		_picked.emit(_sel)
 	elif _allow_cancel and Input.is_action_just_pressed("cancel"):
@@ -332,5 +361,6 @@ func _refresh_menu() -> void:
 	for i in _options.size():
 		lines.append(("> %s <" if i == _sel else "%s") % _options[i])
 	lines.append("")
-	lines.append(keys("[{interact}] Select" + ("    [{cancel}] Back" if _allow_cancel else "")))
+	var help := "[{adjust}] Change    " if adjuster.is_valid() else "[{interact}] Select    "
+	lines.append(keys(help.strip_edges() + ("    [{cancel}] Back" if _allow_cancel else "")))
 	_menu_opts.text = "\n".join(lines)
