@@ -134,6 +134,10 @@ Pictures of every puzzle and the item screen (needs a screen):
 godot --path . --rendering-driver opengl3 -s tests/render_puzzles.gd -- ~/Desktop/pm-puzzles
 ```
 
+## Plants and soft things (v0.9.9)
+
+Plants, straw, roots, sacks and coal are built in code by `scripts/plants.gd`, PS1 style: crossed leaf cards cut from one small painted atlas (fronds, broad leaves, herbs, lavender, the bitter herb, dead leaves, ivy and straw), lumpy textured bodies, clay pots, plank planters, ivy up the walls, topiary balls, hedge masses, straw beds and bales, the root knot under the crypt, feed sacks and coal heaps. Each one grows the same way every night from a seed, so a room looks the same each time it's built. Leaves use alpha scissor, so they merge into the room's cells like everything else and cost a few draw calls per room. `tests/test_plants.gd` builds every layout of the garden rooms, stables, root tunnel, cold press and boiler room and checks that no plain green block is left and no leaves cover a pickup. `tests/render_cameras.gd -- <folder> [seed]` pictures every room from its cameras on contact sheets.
+
 ## The people (v0.6.2)
 
 Everyone is built in code from chunky, flat-shaded blocks, like a PS1 model: a head with a face, a body, arms and legs that swing when they walk. Each person is five meshes with one shared material, about the same cost as the old capsules.
@@ -293,6 +297,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Steam features (v0.9.2):** achievements, Steam overlay pause, a fixed save folder for Steam Cloud, Steam builds with GodotSteam
 - [x] **Hand-combining and more polish (v0.9.4):** Combine on the item screen, a line for each endgame mode, reports and files typed on paper, a band behind what's said in play, the night's caption typed in brass, round face buttons in controller prompts
 - [x] **Y opens the item screen on the Deck (v0.9.8):** the item screen no longer shuts in the frame it opens, so Y on the pad and Tab on the keyboard open it
+- [x] **Real plants and soft things (v0.9.9):** the green blocks in the conservatory, greenhouse, herb garden and hedge walk are real plants, pots, planters, ivy and hedges; straw, roots, sacks and coal have real shapes
 - [x] **Sound on the Steam Deck (v0.9.6):** a silent start tries once more without Steam's runtime libraries, and every start logs which sound output it got
 - [x] **Puzzle close-ups and credits (v0.9.5):** the hymn board, the donor wall and the coolant panel drawn beside their menus and changing as you work them; credits roll over the compound at night; prompts in play drawn as key caps and Deck buttons (face, shoulder, Menu and View)
 - [x] **Polish pass (v0.9.3):** a pixel font for the whole game, the item screen rebuilt, menus in framed panels that fit and scroll on the Deck, a title screen, map text that fits (the ranked list of what's left is in the P.M. design folder, `polish-review.md`)
