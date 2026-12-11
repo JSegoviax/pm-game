@@ -1,0 +1,26 @@
+# The web build (for an iPad, or any browser)
+
+`tools/web/build_web.sh` exports P.M. with the **Web** preset in `export_presets.cfg` (Godot 4.7.2
+web export templates needed) and writes two folders:
+
+- `build/web`: the plain export. Thread support is off, so it runs from any static host without
+  cross-origin isolation headers.
+- `build/web-small`: the same build for hosts that cap file sizes or file types (a claude.ai
+  artifact takes files up to 32 MB and no `.pck`). `index.wasm` (39 MB) and `index.pck` are
+  gzipped and stored as base64 text (`index.wasm.txt`, `index.pck.txt`); a loader that
+  `tools/web/small_loader.py` adds to `index.html` turns them back into bytes in the browser.
+
+What's different on the web, and only there:
+
+- **No Steam.** Plain Godot has no `Steam` singleton, so `SteamService` stays off by itself, as in
+  the editor: no achievements, overlay or Steam Cloud. Nothing in the code is cut out for it.
+- **Touch buttons** (`scripts/touch_controls.gd`, autoload `TouchControls`): on a touchscreen,
+  the first touch shows a d-pad and A, B, X, Y buttons laid out like a pad (so the game's pad
+  prompts match), plus MAP and MENU. A keyboard or Bluetooth controller hides them again. Off in
+  every desktop build.
+- **Music** builds one piece a frame (`music.gd`), because the web build has no worker threads.
+  Expect short stutters in the first half minute while it builds.
+- **Saves** (typewriter only, as everywhere) go to the browser's storage for that page. Clearing
+  the browser's website data deletes them, and Safari can clear a site's storage after weeks
+  without a visit.
+- The title menu has no Quit there (a tab doesn't need one).

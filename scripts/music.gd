@@ -65,6 +65,7 @@ var intensity := 0.0           # 0 calm .. 1 as bad as it gets, for tests and th
 var _players := {}             # layer -> AudioStreamPlayer
 var _sting: AudioStreamPlayer
 var _stings := {}              # name -> AudioStreamWAV
+var _web_queue: Array = []     # web build only: pieces still to build, one a frame
 var _pending: Array = []       # stems built on the worker, waiting to be handed to a player
 var _mutex := Mutex.new()
 var _task := -1
@@ -87,7 +88,12 @@ func _ready() -> void:
 	_setup_bus()
 	_gs = get_node("/root/GameState")   # by path, so tests can preload this script before autoloads exist
 	_gs.logged.connect(_on_event)
-	_task = WorkerThreadPool.add_task(_build_all, false, "Build the score")
+	if OS.has_feature("web"):
+		# The web build has no worker threads, so a task here would run all at once and hold the
+		# page on a black screen while the whole score builds. Build one piece a frame instead.
+		_web_queue = BUILD_ORDER.duplicate()
+	else:
+		_task = WorkerThreadPool.add_task(_build_all, false, "Build the score")
 
 
 func _exit_tree() -> void:
@@ -306,6 +312,9 @@ static func intensity_of(t: Dictionary) -> float:
 # ---------------------------------------------------------------- each frame
 
 func _process(delta: float) -> void:
+	if not _web_queue.is_empty():
+		var name: String = _web_queue.pop_front()
+		_pending.append([name, to_pcm(build(name))])
 	_take_pending()
 	_combat = maxf(0.0, _combat - delta)
 	_chase = maxf(0.0, _chase - delta)

@@ -375,6 +375,8 @@ func choose(title: String, options: Array, allow_cancel := true, subtitle := "",
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
 		pad = true
+	elif event is InputEventScreenTouch:
+		pad = true   # the web build's touch buttons are laid out like a pad (A, B, X, Y)
 	elif event is InputEventKey or event is InputEventMouseButton:
 		pad = false
 
