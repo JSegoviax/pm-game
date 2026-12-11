@@ -167,6 +167,7 @@ func controls() -> void:
 		["Quick turn", "Hold back, tap {run}"],
 		["Use, talk, pick up, shove", "{interact}"],
 		["Raise a weapon", "Hold {aim}"],
+		["Fire or swing (weapon raised)", "{fire}"],
 		["Items and notebook", "{inventory}"],
 	]
 	if main.has_method("open_map"):

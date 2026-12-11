@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.8.0"
+const VERSION := "0.8.1"
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
 const PLAYTEST := true
@@ -83,7 +83,7 @@ const ITEMS := {
 	},
 	"pipe": {
 		"name": "Lead Pipe",
-		"desc": "Heavy enough. It won't hold up for long. Hold [{aim}] to ready it, [{interact}] to swing.",
+		"desc": "Heavy enough. It won't hold up for long. Hold [{aim}] to ready it, [{fire}] to swing.",
 		"kind": "melee",
 		"damage": 2,
 		"uses": 6,
@@ -99,7 +99,7 @@ const ITEMS := {
 	},
 	"revolver": {
 		"name": "Revolver",
-		"desc": "Six chambers, mostly empty. Loud: anyone asleep in the room will wake. Hold [{aim}], then [{interact}] to fire.",
+		"desc": "Six chambers, mostly empty. Loud: anyone asleep in the room will wake. Hold [{aim}], then [{fire}] to fire.",
 		"kind": "gun",
 		"damage": 3,
 	},
