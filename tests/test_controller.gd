@@ -23,6 +23,24 @@ func has_button(action: String, index: int) -> bool:
 			return true
 	return false
 
+func stick(axis: int, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 0
+	e.axis = axis
+	e.axis_value = value
+	Input.parse_input_event(e)
+
+func button(index: int) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = 0
+		e.button_index = index
+		e.pressed = down
+		await physics_frame
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await frames(3)
+
 func _initialize() -> void:
 	# Bindings
 	check(has_axis("aim", JOY_AXIS_TRIGGER_LEFT, 1.0), "L2 raises a weapon")
@@ -86,5 +104,44 @@ func _initialize() -> void:
 	main.hud._picked.emit(0)
 	await frames(3)
 
+	# The item screen, with the Deck's own controls: Y opens it, A picks, the stick turns the item
+	for i in 20: await process_frame
+	main._ui_cd = 0.0
+	await button(JOY_BUTTON_Y)
+	check(main.inventory_ui.visible, "Y opens the items")
+	var slot: int = gs.inventory.find("revolver")
+	main.inventory_ui._sel = slot
+	main.inventory_ui._refresh("")
+	await button(JOY_BUTTON_A)
+	check(main.inventory_ui._mode == "menu", "A opens the item's menu")
+	main.inventory_ui.examine()
+	await frames(2)
+	check(main.inventory_ui._mode == "examine" and main.inventory_ui._footer.text.contains("stick"), "Examine says to turn it with the stick (%s)" % main.inventory_ui._footer.text)
+	var yaw0: float = main.inventory_ui._yaw
+	stick(JOY_AXIS_LEFT_X, 1.0); await frames(20); stick(JOY_AXIS_LEFT_X, 0.0); await frames(2)
+	check(absf(main.inventory_ui._yaw - yaw0) > 0.2, "the stick turns the item (%.2f)" % (main.inventory_ui._yaw - yaw0))
+	var pitch0: float = main.inventory_ui._pitch
+	stick(JOY_AXIS_LEFT_Y, 1.0); await frames(20); stick(JOY_AXIS_LEFT_Y, 0.0); await frames(2)
+	check(absf(main.inventory_ui._pitch - pitch0) > 0.2, "the stick tips it over too")
+	await button(JOY_BUTTON_B)
+	await button(JOY_BUTTON_B)
+	check(not main.inventory_ui.visible, "B backs out and closes the items")
+
+	# The hymn board: the D-pad changes a number
+	await frames(30)
+	main._ui_cd = 0.0
+	gs.flags["hymn_0"] = 0
+	main.puzzles._use_hymn_board()
+	await frames(5)
+	check(main.hud._choice_active and main.hud._menu_sub.text != "", "the hymn board opens")
+	await button(JOY_BUTTON_DPAD_RIGHT)
+	await button(JOY_BUTTON_DPAD_RIGHT)
+	check(int(gs.flags.get("hymn_0", 0)) == 2, "D-pad right turns the first number up (%s)" % gs.flags.get("hymn_0", 0))
+	stick(JOY_AXIS_LEFT_X, -1.0); await frames(4); stick(JOY_AXIS_LEFT_X, 0.0); await frames(4)
+	check(int(gs.flags.get("hymn_0", 0)) == 1, "the stick turns it down again (%s)" % gs.flags.get("hymn_0", 0))
+	check(main.hud._menu_opts.text.contains("Left/Right") or main.hud._menu_sub.text.contains("Left and right"), "the board says how to change it")
+	await button(JOY_BUTTON_B)
+	await frames(5)
+	check(not main.hud._choice_active, "B leaves the board")
 	print("RESULT: %d failure(s)" % fails)
 	quit(1 if fails > 0 else 0)
