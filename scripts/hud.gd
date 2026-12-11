@@ -25,7 +25,7 @@ var pad := false
 var _flash: ColorRect
 var _fade: ColorRect
 var _message: Label
-var _prompt: Label
+var _prompt: UI.PromptBar   # what you can do here, bottom right: key caps and buttons drawn
 var _condition: Label
 var _version: Label
 var _debug: Label
@@ -94,12 +94,14 @@ func _ready() -> void:
 	_message.offset_right = -16
 	_message.offset_bottom = -16
 
-	_prompt = _label(9, HORIZONTAL_ALIGNMENT_RIGHT, GOLD)
+	_prompt = UI.prompts(self, Vector2.ZERO, Vector2(10, 12), 2)
+	_prompt.color = GOLD
+	_prompt.shadow = true
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	_prompt.offset_left = -200
+	_prompt.offset_left = -260
 	_prompt.offset_right = -6
-	_prompt.offset_top = -14
-	_prompt.offset_bottom = -2
+	_prompt.offset_top = -15
+	_prompt.offset_bottom = -3
 
 	_weapon = _label(9, HORIZONTAL_ALIGNMENT_LEFT, GOLD)
 	_weapon.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -143,6 +145,8 @@ func _ready() -> void:
 	_menu_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_menu_logo_line = _label(8, HORIZONTAL_ALIGNMENT_CENTER, UI.BLOOD.lightened(0.15), _menu)
 	_menu_rule = UI.rule(_menu, Vector2.ZERO, 10)
+	_picture_frame = UI.frame(_menu, Vector2.ZERO, Vector2(10, 10))
+	_picture_frame.visible = false
 	_menu_sub = _label(8, HORIZONTAL_ALIGNMENT_CENTER, DIM, _menu)
 	_menu_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_menu_bar = ColorRect.new()
@@ -287,6 +291,9 @@ var _next_notes: Array = []
 var _menu_base_sub := ""
 var _paper := false          # this menu is a page: a report, typed on paper (see paper_next)
 var _next_paper := false
+var _picture: Control = null       # drawn beside this menu (see picture_next)
+var _next_picture: Control = null
+var _picture_frame: Control
 
 
 ## The next menu is drawn as a typed page instead of a dark panel: for reports the night leaves
@@ -295,10 +302,22 @@ func paper_next() -> void:
 	_next_paper = true
 
 
+## The next menu shows `picture` (a Control that draws itself, `size` set) in a frame to the left
+## of the panel: the puzzle boards, so you see the thing you're working on. The caller keeps the
+## picture: it's taken out of the menu when the menu closes, and the caller frees it when done.
+func picture_next(picture: Control) -> void:
+	_next_picture = picture
+
+
 ## The next menu shows one line under its title for whichever option is picked, from `notes`
 ## (one per option; "" shows the menu's own subtitle). For menus whose options need explaining.
 func notes_next(notes: Array) -> void:
 	_next_notes = notes
+
+## Which option the open menu has picked (for pictures that light the matching part).
+func menu_sel() -> int:
+	return _sel if _choice_active else -1
+
 
 func choose_at(title: String, options: Array, allow_cancel: bool, subtitle: String, sel: int) -> int:
 	_next_sel = clampi(sel, 0, options.size() - 1)
@@ -319,6 +338,11 @@ func choose(title: String, options: Array, allow_cancel := true, subtitle := "",
 	_next_notes = []
 	_paper = _next_paper and not big
 	_next_paper = false
+	_picture = _next_picture if not big else null
+	_next_picture = null
+	if _picture != null and _picture.get_parent() == null:
+		_picture_frame.add_child(_picture)
+	_picture_frame.visible = _picture != null
 	_menu_base_sub = subtitle
 	_menu_sub.text = subtitle
 	_menu_first = 0
@@ -338,6 +362,11 @@ func choose(title: String, options: Array, allow_cancel := true, subtitle := "",
 	_choice_active = false
 	_menu.visible = false
 	_menu_closed_at = Time.get_ticks_msec()
+	if _picture != null:
+		if _picture.get_parent() == _picture_frame:
+			_picture_frame.remove_child(_picture)
+		_picture = null
+		_picture_frame.visible = false
 	return picked
 
 
@@ -510,7 +539,8 @@ func _layout_menu() -> void:
 		_menu_title.add_theme_constant_override("shadow_offset_y", 1)
 		_menu_style(_paper)
 		var title_w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var max_w := minf(scr.x - 20.0, 404.0)
+		var pic_w := 0.0 if _picture == null else _picture.size.x + 8.0
+		var max_w := minf(scr.x - 20.0 - (pic_w + 8.0 if pic_w > 0.0 else 0.0), 404.0)
 		var pw := clampf(maxf(widest + 64.0, title_w + 40.0), 176.0, max_w)
 		if long:
 			pw = max_w
@@ -534,8 +564,16 @@ func _layout_menu() -> void:
 		var rows_room := room - sh - (8.0 if sh > 0.0 else 0.0)
 		_menu_fit = clampi(int(rows_room / row_h), 1, mini(n, _menu_rows.size()))
 		var ph := fixed + sh + (8.0 if sh > 0.0 else 0.0) + _menu_fit * row_h
-		var px := floorf((scr.x - pw) / 2.0)
+		if _picture != null:
+			ph = maxf(ph, _picture.size.y + 8.0)
+		var px := floorf((scr.x - pw - (pic_w + 8.0 if pic_w > 0.0 else 0.0)) / 2.0)
 		var py := floorf((scr.y - ph) / 2.0)
+		if _picture != null:
+			# The picture on the left, the panel beside it, the same height, both centered together
+			_picture_frame.position = Vector2(px, py)
+			_picture_frame.size = Vector2(pic_w, ph)
+			_picture.position = Vector2(4.0, floorf((ph - _picture.size.y) / 2.0))
+			px += pic_w + 8.0
 		_menu_panel.position = Vector2(px, py)
 		_menu_panel.size = Vector2(pw, ph)
 		var y := py + 8.0

@@ -78,6 +78,7 @@ class PromptBar extends Control:
 				queue_redraw()
 	var align := 1
 	var color := DIM
+	var shadow := false
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,15 +101,98 @@ class PromptBar extends Control:
 			i = c + 1
 		return out
 
+	## How a key or button inside [brackets] is drawn. "R2 / A" is two glyphs with a slash.
+	static func _glyphs(s: String) -> Array:
+		return s.split(" / ") if s.contains(" / ") else [s]
+
+	static func _shape(s: String) -> String:
+		if FACE_BUTTONS.has(s):
+			return "face"
+		if s in ["L1", "L2", "R1", "R2"]:
+			return "shoulder"
+		if s in ["Menu", "View"]:
+			return "system"
+		return "cap"
+
+	func _glyph_w(f: Font, s: String) -> float:
+		match _shape(s):
+			"face", "system":
+				return 13.0
+			"shoulder":
+				return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 7.0
+		return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 5.0
+
+	func _key_w(f: Font, s: String) -> float:
+		var w := 0.0
+		var gs := _glyphs(s)
+		for i in gs.size():
+			w += _glyph_w(f, gs[i])
+			if i < gs.size() - 1:
+				w += f.get_string_size("/", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 2.0
+		return w + 1.0
+
 	func measure() -> float:
 		var f := get_theme_default_font()
 		var w := 0.0
 		for p in _parts():
-			if p[1] and FACE_BUTTONS.has(p[0]):
-				w += 14.0
-				continue
-			var tw := f.get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			w += tw + (6.0 if p[1] else 0.0)
+			if p[1]:
+				w += _key_w(f, p[0])
+			else:
+				w += f.get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		return w
+
+	func _text(f: Font, pos: Vector2, s: String, c: Color) -> void:
+		if shadow:
+			draw_string(f, pos + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0, 0, 0, 0.9))
+		draw_string(f, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, c)
+
+	func _draw_glyph(f: Font, s: String, x: float, base: float) -> float:
+		var w := _glyph_w(f, s)
+		var tw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var dark := Color(0.02, 0.02, 0.02)
+		var face := Color(0.16, 0.15, 0.14)
+		match _shape(s):
+			"face":
+				# A face button: round, its letter in the middle
+				var c := Vector2(x + 6.0, base - 3.0)
+				draw_circle(c, 6.0, dark)
+				draw_circle(c, 5.5, face)
+				draw_arc(c, 5.5, PI * 1.1, PI * 1.9, 8, EDGE_LIGHT, 1.0)
+				draw_string(f, Vector2(floorf(c.x - tw / 2.0) + 1.0, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
+			"shoulder":
+				# A shoulder button or trigger: a plate rounded on top
+				var r := Rect2(x, base - 9.0, w - 1.0, 12.0)
+				draw_rect(Rect2(r.position + Vector2(0, 3), r.size - Vector2(0, 3)), dark)
+				draw_rect(Rect2(r.position + Vector2(3, 0), Vector2(r.size.x - 6, 3)), dark)
+				draw_circle(r.position + Vector2(3, 3), 3.0, dark)
+				draw_circle(r.position + Vector2(r.size.x - 3, 3), 3.0, dark)
+				var i := r.grow(-0.5)
+				draw_rect(Rect2(i.position + Vector2(0, 3), i.size - Vector2(0, 3.5)), face)
+				draw_rect(Rect2(i.position + Vector2(3, 0), Vector2(i.size.x - 6, 3)), face)
+				draw_circle(i.position + Vector2(3, 3), 2.5, face)
+				draw_circle(i.position + Vector2(i.size.x - 3, 3), 2.5, face)
+				draw_rect(Rect2(i.position + Vector2(3, 0), Vector2(i.size.x - 6, 1)), EDGE_LIGHT)
+				draw_string(f, Vector2(x + 3.0, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
+			"system":
+				# Menu: three lines. View: two overlapping windows. Both on a small round button.
+				var c := Vector2(x + 6.0, base - 3.0)
+				draw_circle(c, 6.0, dark)
+				draw_circle(c, 5.5, face)
+				draw_arc(c, 5.5, PI * 1.1, PI * 1.9, 8, EDGE_LIGHT, 1.0)
+				if s == "Menu":
+					for k in 3:
+						draw_rect(Rect2(c.x - 3.0, c.y - 3.0 + k * 2.0, 6.0, 1.0), INK)
+				else:
+					draw_rect(Rect2(c.x - 3.0, c.y - 3.0, 4.0, 4.0), INK, false, 1.0)
+					draw_rect(Rect2(c.x - 1.0, c.y - 1.0, 4.0, 4.0), face)
+					draw_rect(Rect2(c.x - 1.0, c.y - 1.0, 4.0, 4.0), INK, false, 1.0)
+			_:
+				# A key cap: a raised plate with the key's name on it
+				var cap := Rect2(x, base - 9.0, tw + 5.0, 12.0)
+				draw_rect(cap, Color(0.14, 0.13, 0.12))
+				draw_rect(Rect2(cap.position + Vector2(0, cap.size.y - 1), Vector2(cap.size.x, 1)), dark)
+				draw_rect(Rect2(cap.position, Vector2(cap.size.x, 1)), EDGE_LIGHT)
+				draw_string(f, Vector2(x + 3.0, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
 		return w
 
 	func _draw() -> void:
@@ -118,27 +202,18 @@ class PromptBar extends Control:
 		var base := floorf((size.y - 11.0) / 2.0) + 8.0
 		for p in _parts():
 			var s: String = p[0]
-			var tw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			if p[1] and FACE_BUTTONS.has(s):
-				# A controller's face button: round, its letter in the middle
-				var c := Vector2(x + 6.0, base - 3.0)
-				draw_circle(c, 6.0, Color(0.02, 0.02, 0.02))
-				draw_circle(c, 5.5, Color(0.16, 0.15, 0.14))
-				draw_arc(c, 5.5, PI * 1.1, PI * 1.9, 8, EDGE_LIGHT, 1.0)
-				var lw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-				draw_string(f, Vector2(floorf(c.x - lw / 2.0) + 1.0, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
-				x += 14.0
-			elif p[1]:
-				# A key cap: a raised plate with the key's name on it
-				var cap := Rect2(x, base - 9.0, tw + 5.0, 12.0)
-				draw_rect(cap, Color(0.14, 0.13, 0.12))
-				draw_rect(Rect2(cap.position + Vector2(0, cap.size.y - 1), Vector2(cap.size.x, 1)), Color(0.02, 0.02, 0.02))
-				draw_rect(Rect2(cap.position, Vector2(cap.size.x, 1)), EDGE_LIGHT)
-				draw_string(f, Vector2(x + 3.0, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK)
-				x += tw + 6.0
+			if p[1]:
+				var gs := _glyphs(s)
+				for i in gs.size():
+					x += _draw_glyph(f, gs[i], x, base)
+					if i < gs.size() - 1:
+						x += 1.0
+						_text(f, Vector2(x, base), "/", color)
+						x += f.get_string_size("/", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 1.0
+				x += 1.0
 			else:
-				draw_string(f, Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, color)
-				x += tw
+				_text(f, Vector2(x, base), s, color)
+				x += f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 
 
 static func label(parent: Node, text: String, pos: Vector2, box: Vector2, color := INK, size := 8, shadow := true) -> Label:

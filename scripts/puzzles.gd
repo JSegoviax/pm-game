@@ -20,6 +20,7 @@ extends Node
 
 const D := preload("res://scripts/dressing.gd")
 const P := preload("res://scripts/props.gd")
+const Art := preload("res://scripts/puzzle_art.gd")
 
 const HYMNS_DONE := "hymns_set"
 const DONOR_DONE := "donor_open"
@@ -309,13 +310,16 @@ func _use_hymn_board() -> void:
 	main.hud.adjuster = func(row: int, dir: int) -> Array:
 		bump.call(row, dir)
 		return rows.call()
+	var art := Art.HymnBoard.new(func() -> Dictionary: return {"nums": board(), "sel": main.hud.menu_sel()}, Vector2(110, 132))
 	var sel := 0
 	while true:
+		main.hud.picture_next(art)
 		var i: int = await main.hud.choose_at("The hymn board", rows.call(), true, "Left and right change a number. Wooden numbers in a rack beside it, 1 to 12.", sel)
 		if i < 0 or i >= 3:
 			break
 		bump.call(i, 1)
 		sel = i
+	art.queue_free()
 	main.hud.adjuster = Callable()
 	get_tree().paused = false
 	_show_board()
@@ -379,7 +383,9 @@ func _use_donor_wall() -> void:
 	get_tree().paused = true
 	var pressed := []
 	var intro := "THOSE NEAREST HIM GAVE MOST: HIS RIGHT HAND, HIS LEFT, THE NEXT."
+	var art := Art.DonorWall.new(func() -> Dictionary: return {"names": donor.wall, "pressed": pressed, "sel": main.hud.menu_sel()}, Vector2(140, 136))
 	while pressed.size() < 3:
+		main.hud.picture_next(art)
 		var opts: Array = donor.wall.map(func(n) -> String: return n + ("  (pressed)" if pressed.has(n) else ""))
 		opts.append("Step back")
 		var i: int = await main.hud.choose("The donor wall", opts, true, intro)
@@ -390,6 +396,7 @@ func _use_donor_wall() -> void:
 			continue
 		pressed.append(n)
 		Sfx.play("ui_select", -4.0)
+	art.queue_free()
 	get_tree().paused = false
 	main._ui_cd = 0.3
 	main._busy = false
@@ -469,13 +476,16 @@ func _use_coolant() -> void:
 	main.hud.adjuster = func(row: int, dir: int) -> Array:
 		turn.call(row, dir)
 		return rows.call()
+	var art := Art.CoolantPanel.new(func() -> Dictionary: return {"temp": temperature(), "valves": [valve(0), valve(1), valve(2)], "sel": main.hud.menu_sel()}, Vector2(116, 132))
 	var sel := 1
 	while true:
+		main.hud.picture_next(art)
 		var i: int = await main.hud.choose_at("Coolant panel", rows.call(), true, coolant_placard(), sel)
 		if i < 1 or i > 3:
 			break
 		turn.call(i, 1 if valve(i - 1) < 3 else -3)
 		sel = i
+	art.queue_free()
 	main.hud.adjuster = Callable()
 	get_tree().paused = false
 	main._ui_cd = 0.3

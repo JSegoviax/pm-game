@@ -84,10 +84,17 @@ func _initialize() -> void:
 	await ticks(60)
 	await shot("05_hud_foyer", 30)
 	main.hud.show_message("A chain as thick as your wrist, and new. It's hooked on the far side, out of reach. Somewhere below, a choir is singing.", 6.0)
+	# Hold the game still so the prompt it sets each frame stays as set here
+	main.set_physics_process(false)
 	main.hud.set_prompt("[{interact}] Pick up")
 	await shot("05b_message", 20)
 	main.hud.show_message("")
+	main.hud.pad = true
+	main.hud.set_prompt("[{aim}] Aim    [{interact}] Pick up    [{map}] Map")
+	await shot("05c_prompt_controller", 10)
+	main.hud.pad = false
 	main.hud.set_prompt("")
+	main.set_physics_process(true)
 
 	main.menus.pause()
 	await shot("06_pause")
@@ -166,6 +173,27 @@ func _initialize() -> void:
 	await ticks(10)
 	main.hud.pad = false
 
+	# The puzzles, each with its close-up beside the menu
+	gs.flags["hymn_0"] = 7
+	gs.flags["hymn_1"] = 3
+	main.puzzles._use_hymn_board()
+	await shot("22_hymn_board", 20)
+	await tap("cancel")
+	await ticks(20)
+	main.puzzles._use_donor_wall()
+	await ticks(10)
+	await tap("interact")
+	await ticks(6)
+	await tap("move_back")
+	await shot("23_donor_wall", 20)
+	await tap("cancel")
+	await ticks(20)
+	gs.flags["valve_1"] = 2
+	main.puzzles._use_coolant()
+	await shot("24_coolant", 20)
+	await tap("cancel")
+	await ticks(20)
+
 	# The post-mortem
 	var summary := {"reporter": 1, "time": 412, "cause": "caught in Chapel", "sent": [], "lost": ["Donation ledger"], "hits": 3, "opened": ["the Records Room"], "night_seed": 20261211, "rooms": [], "found": 2}
 	main.hud.set_black(true)
@@ -174,6 +202,12 @@ func _initialize() -> void:
 	await shot("16_post_mortem")
 	await tap("interact")
 	await ticks(10)
+
+	# The credits, a few seconds in, over the compound at night
+	gs.meta["history"] = [{"reporter": 1, "time": 412, "cause": "caught in Chapel"}, {"reporter": 2, "time": 1283, "cause": "caught in Infirmary"}]
+	main.endings.credits("The compound is still there, and so are the Kept.")
+	await ticks(400)
+	await shot("21_credits", 1)
 
 	gs.reset_all()
 	quit()

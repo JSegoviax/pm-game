@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal _pressed
 
+const NightSky := preload("res://scripts/night_sky.gd")
 const PAPER := Color(0.86, 0.82, 0.72)
 const INK := Color(0.10, 0.09, 0.08)
 const FADED := Color(0.32, 0.29, 0.25)
@@ -140,8 +141,21 @@ func credits(closing: String) -> void:
 	var o := GameState.ui_offset()
 	root.position = o
 	_rect(root, Color.BLACK, -o, GameState.ui_size())
+	# The compound at night behind the names, with a shade over the sky so the text reads
+	var night := NightSky.new()
+	night.position = -o
+	night.size = GameState.ui_size()
+	root.add_child(night)
+	_rect(root, Color(0, 0, 0, 0.30), -o, GameState.ui_size())
+	# The names roll inside a window that stops just above the hint line, so they never cross it
+	var clip := Control.new()
+	clip.position = Vector2(0, -o.y)
+	clip.size = Vector2(320, GameState.ui_size().y - 16.0)
+	clip.clip_contents = true
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(clip)
 	var roll := Control.new()
-	root.add_child(roll)
+	clip.add_child(roll)
 	var y := 0.0
 	for pair in MADE_BY:
 		if pair[1] == "":
@@ -160,14 +174,23 @@ func credits(closing: String) -> void:
 	y += 30.0
 	var last := _label(roll, closing, 9, Color(0.92, 0.90, 0.86), Vector2(30, y), 260, HORIZONTAL_ALIGNMENT_CENTER)
 	last.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for l in roll.get_children():
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		l.add_theme_constant_override("shadow_offset_x", 1)
+		l.add_theme_constant_override("shadow_offset_y", 1)
 	var height := y + 40.0
-	roll.position.y = 240.0 + o.y
-	var hint := _label(root, "", 7, Color(0.5, 0.5, 0.54), Vector2(0, 230), 316, HORIZONTAL_ALIGNMENT_RIGHT)
-	var stop := -(height - 150.0)   # the closing line rests mid-screen
+	var start := clip.size.y
+	roll.position.y = start
+	var hint := _label(root, "", 7, Color(0.5, 0.5, 0.54), Vector2(0, 240.0 + o.y - 12.0), 316.0 + o.x, HORIZONTAL_ALIGNMENT_RIGHT)
+	hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	hint.add_theme_constant_override("shadow_offset_x", 1)
+	hint.add_theme_constant_override("shadow_offset_y", 1)
+	var stop := -(height - 150.0) + o.y   # the closing line rests mid-screen
 	while roll.position.y > stop:
 		var fast := Input.is_action_pressed("interact") or Input.is_action_pressed("run")
 		hint.text = "" if fast else "Hold to roll faster"
 		roll.position.y -= get_process_delta_time() * (90.0 if fast else 18.0)
+		night.drift = clampf((start - roll.position.y) / maxf(start - stop, 1.0), 0.0, 1.0)
 		await get_tree().process_frame
 	roll.position.y = stop
 	await _wait_press(hint, 0.8)
