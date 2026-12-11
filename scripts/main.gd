@@ -8,6 +8,7 @@ const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
 const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
+const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
 const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
@@ -89,6 +90,7 @@ var hud: CanvasLayer
 var inventory_ui: Control
 var menus: Node   # pause menu, settings, controls
 var endings: CanvasLayer   # the front page and the credits
+var map_screen: CanvasLayer   # the map, on View or M
 
 var zones: Array = []          # { box, camera, room }
 var interactables: Array = []  # { pos: Callable, range, prompt: Callable, action: Callable }
@@ -140,6 +142,9 @@ func _ready() -> void:
 	add_child(soundscape)
 	endings = ENDINGS_SCRIPT.new()
 	add_child(endings)
+	map_screen = MAP_SCRIPT.new()
+	map_screen.main = self
+	add_child(map_screen)
 	_setup_audio()
 
 	player = CharacterBody3D.new()
@@ -539,7 +544,7 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 
 	var d := {"pos": p, "to": to, "yaw": yaw, "room": to_room}
 	d.merge(lock)
-	doors.append({"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false)})
+	doors.append({"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", ""))})
 	_add_interactable(
 		func() -> Vector3: return p,
 		DOOR_REACH,
@@ -2409,6 +2414,10 @@ func _physics_process(delta: float) -> void:
 		hud.set_prompt("")
 		menus.pause()
 		return
+	if Input.is_action_just_pressed("map") and _ui_cd <= 0.0:
+		hud.set_prompt("")
+		open_map()
+		return
 	if Input.is_action_just_pressed("inventory") and _ui_cd <= 0.0 and player.can_act() and not player.aiming:
 		hud.set_prompt("")
 		GameState.log_event("inventory", {})
@@ -3158,6 +3167,18 @@ func _ending_his_story() -> void:
 	await hud.choose("POST-MORTEM", ["Send the next reporter"], false, "\n".join(lines))
 	GameState.pending = "night"
 	get_tree().reload_current_scene()
+
+
+## The map stops the night while it's open, like the pause menu.
+func open_map() -> void:
+	var was_paused := get_tree().paused
+	_busy = true
+	get_tree().paused = true
+	await map_screen.show_map()
+	if not was_paused:
+		get_tree().paused = false
+		_busy = false
+		_ui_cd = 0.3
 
 
 const CREDITS_CLOSING := "Everything the Courier printed was sent home by the reporters before you. The compound is still there, and so are the Kept."
