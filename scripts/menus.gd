@@ -7,7 +7,7 @@ var main: Node   # set by main.gd
 ## How each setting reads in the menu, in order.
 const ROWS := [
 	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"],
-	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
+	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
 	["show_stats", "Performance stats"], ["record_runs", "Save run reports"],
 ]
 
@@ -33,6 +33,8 @@ func pause() -> void:
 		opts.append_array(["Controls", "Settings"])
 		if GameState.debug_tools() and main.has_method("_debug_menu"):
 			opts.append("Debug")
+		if GameState.mode in GameState.SUSPEND_MODES:
+			opts.append("Suspend the night")   # the endgame's own save: picked up once
 		opts.append("Quit to title")
 		var i: int = await hud.choose("Paused", opts, true, _status())
 		var pick: String = opts[i] if i >= 0 else "Resume"
@@ -45,6 +47,12 @@ func pause() -> void:
 				await settings()
 			"Debug":
 				await main._debug_menu(true)
+			"Suspend the night":
+				var c: int = await hud.choose("Suspend and return to the title?", ["Keep playing", "Suspend"], true,
+					"You can pick up from here once. The suspended night is gone as soon as you continue it.")
+				if c == 1:
+					await suspend()
+					return
 			"Quit to title":
 				# Only a typewriter saves: it's how the reporter sends word home. Quitting from
 				# here keeps nothing from after the last typewriter.
@@ -68,6 +76,10 @@ func _status() -> String:
 		"Reporter #%d    %s    %s" % [int(GameState.meta.reporter), main._room, GameState.clock_time()],
 		"Condition: %s" % main.player.condition(),
 	]
+	if GameState.mode == "long_night":
+		lines.append("The Long Night: it's %s. Dawn in about %d minutes." % [main.endgame.hour_name(), ceili(maxf(0.0, 960.0 - GameState.night_time) / 60.0)])
+	elif GameState.mode == "hardcore":
+		lines.append("Ink ribbons: %d" % GameState.ribbons)
 	var carried: int = GameState.leads.size()
 	if carried > 0:
 		lines.append("%d %s in your notebook, not sent yet." % [carried, "lead" if carried == 1 else "leads"])
@@ -98,8 +110,13 @@ func leave() -> void:
 
 # ---------------------------------------------------------------- settings
 
+## On/off settings whose two states read better as words.
+const CHOICES := {"direct_move": ["Tank", "Direct"]}
+
 func _label(key: String, title: String) -> String:
 	var v = GameState.settings[key]
+	if CHOICES.has(key):
+		return "%s: %s" % [title, CHOICES[key][1 if v else 0]]
 	if typeof(v) == TYPE_BOOL:
 		return "%s: %s" % [title, "On" if v else "Off"]
 	return "%s: %d" % [title, int(v)]
@@ -165,6 +182,12 @@ func controls() -> void:
 		["Turn", "{turn}"],
 		["Run", "Hold {run}"],
 		["Quick turn", "Hold back, tap {run}"],
+	]
+	if hud.pad:
+		rows.append(["Left stick", "walk the way you push" if GameState.settings.get("direct_move", false) else "tank, like the D-pad"])
+		rows.append(["Right stick", "turn in place, or turn your aim"])
+		rows.append(["Flick right stick down", "quick turn"])
+	rows += [
 		["Use, talk, pick up, shove", "{interact}"],
 		["Raise a weapon", "Hold {aim}"],
 		["Fire or swing (weapon raised)", "{fire}"],

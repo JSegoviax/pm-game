@@ -116,6 +116,8 @@ puzzle says it will.
 
 **The item screen.** Press interact on an item for its menu: use it (or ready it) or examine it. Examining shows the item as a model you can turn with the stick or WASD. Some items keep a secret on their other side: their description always hints at it ("there's pencil on the other side of the tag"). Turn it over and look closer. One secret is a hollowed-out hymnal in the dormitory with rounds inside; the others are notes that help with the puzzles or tell the story.
 
+**Files.** Letters, logs, diary pages and notices lie around the compound (`scripts/lore.gd`). Press interact on one to read it; it goes in the Files folder under the item slots, where it can be read again (up from the top row of slots, then turn the pages left and right). Files take no slot. A reporter arrives with two papers: Nell Garrow's letter and the assignment sheet. There are 66 files: at least one in every fixed room, and more for the random rooms (the house rooms now, the grounds, lab and crypt rooms once those regions are built). Some are written fresh each night from what really happened: the Observer's log, the last reporter's notebook (from the second night on), the gate book and the roll of the Kept. The story they tell is in the P.M. story bible. Files follow the typewriter rule: what you read tonight goes home as copies the next time you use a typewriter or the telex, and every reporter after that starts with them. To add a file, add an entry to `FILES` in `scripts/lore.gd` (title, writer, date, room, text); another script can also call `lore.add_file()` and `lore.place()`.
+
 Pictures of every puzzle and the item screen (needs a screen):
 
 ```
@@ -139,6 +141,25 @@ To see them without playing, render pictures of the whole cast (needs a screen):
 ```
 godot --path . -s tests/render_characters.gd -- ~/Desktop/pm-cast
 ```
+
+## The endgame (v0.9.0)
+
+Once the true ending is found (the story runs), the awake nights get new Kept, and the title screen gets an **Endgame** menu. Saving in the story is still typewriter-only.
+
+New Kept on the awake nights (scripts/penitent.gd, mimic.gd, choir_pack.gd, shepherd.gd; placed by scripts/endgame.gd from its own random stream, so the story's placements never shift):
+
+- **The Penitent:** the old bell-ringer, the tower clock's iron face bolted over his chest and head, the pendulum chained to his ankles. The first awake night he kneels in the Choir Nave with his back to you; after that he's in the Choir Nave, Trial Ward or Cold Storage on about 60% of nights. Blows on the clock face do nothing: hit his back (+1 damage). Stand in front and a chime rings, then the slam takes two health and leaves him stuck for 1.5 s. Linger behind him and he sweeps. Each wound that doesn't drop him makes him faster; at three marks he only sweeps. He doesn't reel from shoves. About three axe blows or three rounds to the back put him down. Burn him or axe him on the floor and he leaves the **Clock Hand** (4 damage, 8 uses, 2.4 m reach, cracks his face so front hits land) and his confession. Once one is put down, the Clock Hand waits where he knelt on later awake nights. His dragging chain covers your walking steps from the blind Kept in the same room.
+- **Mimics:** bodies laid out in two of the Chapel, Trial Ward and Welcome Hall. One in each room is a Kept playing dead: close by you hear it take a breath and hold it. Walk past and it gets up behind you; stand over it and it gets up in your face. Stomp a body you don't trust, or burn it, but some really are only bodies, and oil spent on those is gone.
+- **The loose choir:** the choir hunts as a pack now, quicker for every packmate near it. Two more join it in the Nave, and from the second awake night three hunt the Lab Corridor. When the pack is close, the humming stops: a second later they all charge.
+- **The Shepherd:** a trial nurse with a lantern of green tonic, in the Trial Ward on some nights without the Penitent. The Kept in her light are quicker and get up sooner. She keeps her distance and shoves when cornered. Put her down and her flock reels, lost.
+
+Endgame modes, each in a compound of its own (user://meta_<mode>.json), so the story's reporters and evidence are never touched. Their records (dawn seen, longest Long Night, Unbroken and Hardcore done) are kept in the story's memory and shown in the menu.
+
+- **Long Night:** the awake compound with every door the story opened, and nothing to send. The Tireless are out from Vespers, and the bell rings the hours, each worse: Compline sends the Keeper and lays out Mimics, Matins brings the Penitent, Lauds brings a pack to the lab. Dawn comes 16 minutes in. Dying returns to the title.
+- **Unbroken:** one reporter, from nothing to the true ending. The Keeper only staggers when hurt and never kneels. If they die (or write Father's story), the run is erased.
+- **Hardcore:** the story again with tougher Kept (8 health, back up in 28 s) who still talk first. Each use of a typewriter, sending or pausing, takes an ink ribbon. Two or three lie in each safe room every night; ribbons stack and don't take a slot.
+- **Randomizer:** the story again, in a compound of its own that carries on from reporter to reporter, with the keys, weapons and evidence placed anywhere. The Records key, the keycard and the crypt key go down in a random order, each on a spot you can reach with the doors already open, so every key can be reached before its door. The hymn board still gives the Infirmary Key, and the pipe is still somewhere in the open part of the house. The random rooms between the story rooms change every night as usual; the story rooms' doors stay where they are.
+- **Suspend:** in Long Night and Unbroken, the pause menu can suspend the night. Continuing picks it up once, then the save is gone. Hardcore keeps the story's rule: only a typewriter saves.
 
 ## Build-up: the compound starts calm
 
@@ -166,6 +187,31 @@ Two Kept who don't behave like the rest.
 - **He hunts in stretches**, not all night. None of it starts until someone has been below at least once. Then: **the house**, once the compound is Roused and you're above ground, until you go down to the lab; **the lab**, once you have the Trial Keycard, reach the Monitor Room or have been down there a while, until you go down into the crypt; **the crypt**, once you reach the Choir Nave or have been there a while, until the Sanctum; and **the way out**, once you come back out of the Sanctum or the story runs, for the rest of the night. Between stretches he's gone.
 - **Losing him** inside a stretch: he won't enter the Records Room or the Staff Lounge (he waits outside about 25 seconds, then leaves), the lift won't take his weight, he won't follow you into the Sanctum, and if you keep ahead of him for over a minute he gives up for a while. Each time he catches up, he follows sooner and walks a little faster.
 - Both get tougher and quicker after the story runs (hard mode). `GameState.chase` (0 to 1) says how hard you're being hunted, for the music.
+
+## Easter eggs (v0.8.6, spoilers)
+
+Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Night, Super Metroid, Dead Cells, Blasphemous, P.T., and the day job behind the title. Each one alludes to a moment or a mechanic in P.M.'s own words and looks; nothing copies another game's names, lines, art or music. They live in `scripts/easter_eggs.gd`, with their documents in its `DOCUMENTS` table. The paper ones (the Door Book, the notebook, the sticky note) go in the Files folder once read, as `egg_<id>`. The full plan, with sources, is the Claude Doc "P.M. Easter egg plan".
+
+- **Keeper's log** (Dormitory, the nightstand in the corner): the doorkeeper's book from 1931, his hand getting worse with every entry.
+- **The first turn** (reporter 1 only): someone in the East Hallway is crouched over the stringer the Courier sent before you.
+- **At peace** (reporter 1's briefing): the city editor's note says the city can sleep easy.
+- **Little Ashgroves**: one plaster figurine of the founder a night, on a free item spot. Smash it with any weapon. After all twelve, the **Courier Letter Opener** waits on the Foyer desk: a quick weapon that never breaks.
+- **Observer's lenses**: once you've met the Observer, his spare spectacles are in the Monitor Room. Carry them to Father Ashgrove for one more thing to see, and a lead.
+- **Thirteen bells** (Welcome Hall): a tall clock with two ring hollows. The first wedding ring is in the Infirmary or the Chapel; once it's set, the second turns up in the Ossuary (the jar in Cold Storage says where). Both: the clock strikes thirteen and its drawer gives up a 1931 photograph, which also counts as proof of who he is.
+- **Subject Zero's jar** (Cold Storage): the lid was pushed off from inside.
+- **Ticket 1152** (Cold Storage, from reporter 2): the last reporter's notebook, written up as a bug report.
+- **The tonic's roadmap** (Staff Lounge whiteboard) and the **sticky note** on the telex.
+- **Eleven fifty-two**: some nights the telex prints 1152 on its own.
+- **The long hallway** and **Behind you**: one night in eight after the story runs, the East Hallway's far door brings you back to the near end four times, one thing different each pass.
+- **Post-mortem template**: What went well, What didn't, and an Action item for the next reporter. **Compound explored** counts every room any reporter has entered, and goes past 100% (to 111.52%) as eggs are found.
+- **Filed in record time**: after the true ending, the file's last page has a photograph that depends on how long the whole investigation took.
+- **Keep it or lose it**: turn an hour key over on the item screen.
+- **Pressed flat** (Trophy Room, from reporter 2, some nights): the door locks and a false ceiling comes down. The crank under the plaques stops it; left alone, it stops a hat's height over your head with one knock. Someone scratched a note about it by the south door.
+- **The strays** (Kennel, on its shut layout, once the grounds have random rooms): three dogs in the pens. Lift the latch and they slip out under the back boards, and the true ending's file remembers them.
+- **The procession** (Old Chapel, after the story runs, once the crypt has random rooms): the 1931 founding-day float, with four of the Kept still at its poles. Touch it and they wake.
+- The title screen and the credits say what P.M. stands for.
+
+Still to come, once their rooms or modes exist: the drop-in (needs a balcony or stairs to drop from), the Penitent and his confession under the float (the endgame enemy), What you left behind and the ink ribbon line (Hardcore mode), the strays' crawl-through shortcut to the Gatehouse (grounds regions), and The last edition (its own mode).
 
 ## Settings
 
@@ -203,6 +249,9 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The people (v0.6.2):** recognizable character models, and every reporter dressed differently
 - [ ] Night Director (Adaptive / Classic setting)
 - [x] **Puzzles (v0.8.3):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
+- [x] **Lore (v0.8.4):** 66 readable files across the compound, kept in a Files folder on the item screen
+- [x] **Easter eggs (v0.8.6):** 19 nods to the games behind P.M. (see Easter eggs above)
+- [x] **The endgame (v0.9.0):** the Penitent, Mimics, the loose choir and the Shepherd; Long Night, Unbroken, Hardcore and the Randomizer
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
@@ -220,11 +269,16 @@ godot --headless --path . -s tests/test_door_cameras.gd
 godot --headless --path . -s tests/test_lab_and_crypt.gd
 godot --headless --path . -s tests/test_characters.gd
 godot --headless --path . -s tests/test_puzzles.gd
+godot --headless --path . -s tests/test_endgame.gd
 godot --headless --path . -s tests/test_enemies.gd
+godot --headless --path . -s tests/test_lore.gd
+godot --headless --path . -s tests/test_easter_eggs.gd
 ```
+
+To picture files (one in a room, read where it lies, the Files folder and a file reread): `godot --path . --rendering-driver opengl3 -s tests/render_lore.gd -- <folder>`.
 
 To render both new enemies (needs a screen, or `xvfb-run -a`): `godot --path . --rendering-driver opengl3 -s tests/render_enemies.gd -- <folder>`.
 
-`test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_puzzles` builds nights until every layout of the puzzle rooms has come up, checks that each night's clues add up to exactly one answer and that every puzzle can be stood at and used, solves each one with the menu buttons alone, and turns items over on the item screen to find their secrets. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.
+`test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_puzzles` builds nights until every layout of the puzzle rooms has come up, checks that each night's clues add up to exactly one answer and that every puzzle can be stood at and used, solves each one with the menu buttons alone, and turns items over on the item screen to find their secrets. `test_lore` checks that every file fits its pages and lies in its room, out of doorways and reachable, on many nights, then reads one, reads it again in the Files folder, and checks that its copy carries to the next reporter. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.
 
 A night paused in v0.5 may come back with different rooms below the gate.

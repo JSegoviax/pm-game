@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.8.3"
+const VERSION := "0.9.0"
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
@@ -84,23 +84,27 @@ const ITEMS := {
 	# later reporter starts with it (scripts/hour_keys.gd says which doors).
 	"key_vespers": {
 		"name": "Vespers Key",
-		"desc": "A dark key with an evening star cut through its bow. The tag says: AT DUSK.",
+		"desc": "A dark key with an evening star cut through its bow. The tag says: AT DUSK. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"key_compline": {
 		"name": "Compline Key",
-		"desc": "Its bow is a closed eye. The tag says: BEFORE SLEEP. Doors that save you the long way round.",
+		"desc": "Its bow is a closed eye. The tag says: BEFORE SLEEP. Doors that save you the long way round. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"key_matins": {
 		"name": "Matins Key",
-		"desc": "A bell is stamped on its bow, worn smooth by thumbs. The tag says: IN THE NIGHT.",
+		"desc": "A bell is stamped on its bow, worn smooth by thumbs. The tag says: IN THE NIGHT. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"key_lauds": {
 		"name": "Lauds Key",
-		"desc": "A rising sun on the bow, the only bright metal on it. The tag says: AT FIRST LIGHT.",
+		"desc": "A rising sun on the bow, the only bright metal on it. The tag says: AT FIRST LIGHT. Something is stamped on the back of the tag.",
 		"kind": "key",
+		"secret": "Stamped on the back of the tag, very small: KEPT AFTER THE REPORTER IS GONE. SOME THINGS THE COMPOUND CAN'T TAKE BACK.",
 	},
 	"seal_word": {
 		"name": "Seal of the Word",
@@ -162,6 +166,25 @@ const ITEMS := {
 		"kind": "ammo",
 		"amount": 3,
 	},
+	"clock_hand": {
+		"name": "Clock Hand",
+		"desc": "The minute hand of the tower clock, iron, longer than your arm. It takes both hands. Swung at a clock face, it cracks it.",
+		"kind": "melee",
+		"damage": 4,
+		"uses": 8,
+		"reach": 2.4,
+	},
+	"ink_ribbon": {
+		"name": "Ink Ribbon",
+		"desc": "A typewriter ribbon on a tin spool. Good for one use of a typewriter.",
+		"kind": "ribbon",
+	},
+	"bellringer_note": {
+		"name": "Bell-ringer's Confession",
+		"desc": "A square of paper folded small and kept somewhere warm. There is careful handwriting on the inside.",
+		"kind": "book",
+		"secret": "\"I stopped the clock at eight minutes to midnight so the Hour would never come. Father said the Hour would come anyway, and that I must carry it until it did. I have carried it. It is heavier every time someone runs from me.\"",
+	},
 	"rounds_box": {
 		"name": "Box of Rounds",
 		"desc": "A full card box of revolver rounds, the lid stamped with the compound's sigil.",
@@ -182,6 +205,34 @@ const ITEMS := {
 		"desc": "A tin of lamp oil and a book of matches. Enough to burn one body, so it doesn't get back up. The matchbook is from somewhere: its cover is printed on the inside too.",
 		"secret": "Inside the matchbook cover, in a careful hand: THEY RENUMBER THE HYMNAL EVERY NIGHT. READ THE ONE BY THE BOARD, NOT THE ONE YOU REMEMBER.",
 		"kind": "finisher",
+	},
+	# Easter eggs (scripts/easter_eggs.gd)
+	"letter_opener": {
+		"name": "Courier Letter Opener",
+		"desc": "Brass, engraved THE COURIER. Light and quick, and it will never break. The twelve figurines were hollow; this was in the last one.",
+		"kind": "melee",
+		"damage": 1,
+		"uses": 1,
+		"reach": 1.7,
+		"unbreakable": true,
+	},
+	"ring_silas": {
+		"name": "Gold Ring",
+		"desc": "A plain gold wedding band, worn thin. Something is engraved on the inside.",
+		"secret": "Inside the band: S. TO A. 1929. It's the size of a hollow in a clock, not a finger.",
+		"kind": "curio",
+	},
+	"ring_ada": {
+		"name": "Small Gold Ring",
+		"desc": "A narrow gold band, cold as the drawer it came from. Something is engraved on the inside.",
+		"secret": "Inside the band: A. TO S. 1929.",
+		"kind": "curio",
+	},
+	"observer_lenses": {
+		"name": "Spare Spectacles",
+		"desc": "Round wire spectacles with amber lenses. A paper tag on one arm: SPARE. Something is scratched inside the other arm.",
+		"secret": "Scratched inside the arm: FOR LOOKING AT HIM.",
+		"kind": "curio",
 	},
 }
 
@@ -244,6 +295,30 @@ const LEADS := {
 		"words": "TWELVE CRATES OF TONIC SHIPPING ACROSS CITY THIS WEEK",
 		"channel": 1,
 	},
+	"lead_congregation": {
+		"name": "Congregation photograph",
+		"desc": "The Fellowship on the chapel steps, 1931, from the drawer of the tall clock. Father Ashgrove stands in the middle. It's the same face as the man downstairs. Not younger. The same.",
+		"words": "1931 PHOTOGRAPH SHOWS FOUNDER WITH SAME FACE AS TODAY",
+		"channel": 1,
+	},
+	"lead_sleepless": {
+		"name": "The founder's admission",
+		"desc": "Through the Observer's amber spectacles, Father Ashgrove's eyes were the colour of the tonic. He said he hasn't slept since 1931.",
+		"words": "FOUNDER SAYS HE HAS NOT SLEPT SINCE 1931",
+		"channel": 1,
+	},
+	"lead_roadmap": {
+		"name": "Whiteboard notes",
+		"desc": "Copied from the Staff Lounge whiteboard: the tonic's plan for the quarter. Under risks, \"Obedience: working as intended\" is crossed out and changed to KNOWN ISSUE.",
+		"words": "TONIC PLANNERS LIST OBEDIENCE AS KNOWN ISSUE",
+		"channel": 1,
+	},
+	"lead_loop": {
+		"name": "Clipboard page",
+		"desc": "Pushed under a door in the East Hallway: \"Reporter walked the same hall five times. Did not see the camera in the portrait. The Observer.\"",
+		"words": "OBSERVER WATCHES REPORTERS THROUGH THE PORTRAITS",
+		"channel": 1,
+	},
 }
 
 # ---------------------------------------------------------------- night state
@@ -252,6 +327,7 @@ var inventory: Array[String] = []
 var equipped := ""      # the weapon in hand, or ""
 var wear := {}          # uses left per melee weapon: {"pipe": 4}
 var ammo := 0           # revolver rounds carried
+var ribbons := 0        # ink ribbons carried (Hardcore: one per use of a typewriter)
 
 ## Debug switches (F4, debug builds only). Kept for the session, not saved; every run report
 ## records which were on, so a debug night is never mistaken for a real one.
@@ -275,6 +351,17 @@ var tutorial_seen := false
 
 var _streams := {}
 
+## Which way the night is played. "story" is the game. The rest are the endgame modes, open once
+## the true ending is found: "long_night" (survive until dawn), "unbroken" (one reporter for the
+## whole story) and "hardcore" (ink ribbons). See scripts/endgame.gd.
+var mode := "story"
+## Whose compound the night is in. "main" is the story's. Each endgame mode has its own, so a
+## Long Night or an Unbroken run never touches the reporters and evidence of the story.
+var profile := "main"
+const MODES := ["story", "long_night", "unbroken", "hardcore", "randomizer"]
+## Modes whose saves are put aside with Suspend and are gone once you pick them up again.
+const SUSPEND_MODES := ["long_night", "unbroken"]
+
 # ---------------------------------------------------------------- meta state
 
 var meta := {}
@@ -284,6 +371,7 @@ var meta := {}
 const SETTINGS_PATH := "user://settings.json"
 var settings := {
 	"aim_assist": false,   # raising a weapon turns you toward the nearest hostile resident
+	"direct_move": true,   # the left stick moves you the way you push it; off: tank controls on the stick too
 	"master": 8,           # volumes, 0 (off) to 10
 	"music": 8,
 	"effects": 8,
@@ -374,11 +462,16 @@ func _blank_meta() -> Dictionary:
 	}
 
 
+## Where the compound's memory lives for the current profile.
+func meta_path() -> String:
+	return META_PATH if profile == "main" else "user://meta_%s.json" % profile
+
+
 func load_meta() -> void:
 	meta = _blank_meta()
-	if not FileAccess.file_exists(META_PATH):
+	if not FileAccess.file_exists(meta_path()):
 		return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(meta_path()))
 	if typeof(data) == TYPE_DICTIONARY:
 		meta.merge(data, true)
 		meta.reporter = int(meta.reporter)
@@ -386,7 +479,7 @@ func load_meta() -> void:
 
 
 func save_meta() -> bool:
-	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(meta_path(), FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(meta))
@@ -404,6 +497,83 @@ func reset_all() -> void:
 	clear_save()
 
 
+# ---------------------------------------------------------------- endgame modes
+
+## Back to the story's compound (the title screen always starts here).
+func back_to_story() -> void:
+	if mode == "story" and profile == "main":
+		return
+	mode = "story"
+	profile = "main"
+	load_meta()
+
+
+## Starts an endgame mode in its own compound. Long Night is the awake compound with every door
+## the story opened; Unbroken starts from nothing; Hardcore carries on from its last reporter.
+func begin_mode(m: String) -> void:
+	var story_world: Dictionary = meta.get("world", {}).duplicate() if profile == "main" else {}
+	mode = m
+	profile = "main" if m == "story" else m
+	load_meta()
+	match m:
+		"long_night":
+			meta = _blank_meta()
+			meta.world = story_world
+			meta.world["story_printed"] = true
+			meta.tutorial_done = true
+		"unbroken":
+			meta = _blank_meta()
+			meta.tutorial_done = true
+		"hardcore", "randomizer":
+			if int(meta.get("reporter", 0)) <= 1:
+				meta.tutorial_done = true   # a compound of its own, but you've played the story
+	save_meta()
+
+
+## The story's own memory, read without leaving the current profile (records the modes keep).
+func story_meta() -> Dictionary:
+	if profile == "main":
+		return meta
+	var out := _blank_meta()
+	if FileAccess.file_exists(META_PATH):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+		if typeof(data) == TYPE_DICTIONARY:
+			out.merge(data, true)
+	return out
+
+
+## Writes a record into the story's memory, whichever profile is current.
+func story_record(key: String, value) -> void:
+	if profile == "main":
+		meta[key] = value
+		save_meta()
+		return
+	var out := story_meta()
+	out[key] = value
+	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(out))
+
+
+## Erases an endgame mode's own compound.
+func erase_mode(m: String) -> void:
+	var path := "user://meta_%s.json" % m
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if save_mode() == m:
+		clear_save()
+
+
+## The mode of the paused night, or "" if there isn't one.
+func save_mode() -> String:
+	if not has_save():
+		return ""
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(data) != TYPE_DICTIONARY:
+		return ""
+	return str(data.get("mode", "story"))
+
+
 # ---------------------------------------------------------------- nights
 
 ## Begins a fresh night with the next reporter.
@@ -415,6 +585,7 @@ func new_night() -> void:
 	equipped = ""
 	wear = {}
 	ammo = 0
+	ribbons = 0
 	flags = {}
 	health = MAX_HEALTH
 	spawn = {}
@@ -545,6 +716,9 @@ func add_item(id: String) -> bool:
 	if ITEMS.get(id, {}).get("kind", "") == "ammo":
 		ammo += int(ITEMS[id].amount)
 		return true
+	if ITEMS.get(id, {}).get("kind", "") == "ribbon":
+		ribbons += 1
+		return true
 	# A second revolver is only worth its rounds.
 	if ITEMS.get(id, {}).get("kind", "") == "gun" and inventory.has(id):
 		ammo += 2
@@ -574,6 +748,8 @@ func weapon_label() -> String:
 		if debug.infinite_ammo:
 			return "%s: unlimited (debug)" % item_name(equipped)
 		return "%s: %d %s" % [item_name(equipped), ammo, "round" if ammo == 1 else "rounds"]
+	if ITEMS[equipped].get("unbreakable", false):
+		return item_name(equipped)
 	return "%s (%d)" % [item_name(equipped), int(wear.get(equipped, 0))]
 
 
@@ -712,6 +888,9 @@ func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 		"equipped": equipped,
 		"wear": wear.duplicate(),
 		"ammo": ammo,
+		"ribbons": ribbons,
+		"mode": mode,
+		"profile": profile,
 		"flags": flags.duplicate(),
 		"night_seed": night_seed,
 		"leads": leads.duplicate(),
@@ -734,6 +913,13 @@ func load_game() -> bool:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if typeof(data) != TYPE_DICTIONARY or not data.has("night_seed"):
 		return false  # saves from before v0.4 can't be resumed
+	var m := str(data.get("mode", "story"))
+	var prof := str(data.get("profile", "main"))
+	if m != mode or prof != profile:
+		mode = m if m in MODES else "story"
+		profile = prof
+		load_meta()
+	ribbons = int(data.get("ribbons", 0))
 	inventory.assign(data.get("inventory", []))
 	key_ring.assign(data.get("key_ring", []))
 	equipped = str(data.get("equipped", ""))
@@ -751,4 +937,6 @@ func load_game() -> bool:
 	night_time = float(data.get("night_time", 0.0))
 	run_file = str(data.get("run_file", ""))
 	_streams = {}
+	if mode in SUSPEND_MODES:
+		clear_save()   # a suspended night is picked up once
 	return true

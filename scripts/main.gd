@@ -5,6 +5,15 @@ extends Node3D
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
 const LISTENER_SCRIPT := preload("res://scripts/listener.gd")   # blind, hunts by sound
+# The endgame's Kept (after the story runs) and its modes: scripts/endgame.gd
+const PENITENT_SCRIPT := preload("res://scripts/penitent.gd")
+const MIMIC_SCRIPT := preload("res://scripts/mimic.gd")
+const CHOIR_PACK_SCRIPT := preload("res://scripts/choir_pack.gd")
+const SHEPHERD_SCRIPT := preload("res://scripts/shepherd.gd")
+const ENDGAME_SCRIPT := preload("res://scripts/endgame.gd")
+## Hardcore's Kept take a little more and get up sooner, but still talk as they do in the story.
+const HARDCORE_HP := 8
+const HARDCORE_DOWN_TIME := 28.0
 const TIRELESS_SCRIPT := preload("res://scripts/tireless.gd")   # fast, leaps; in its room
 const KEEPER_SCRIPT := preload("res://scripts/keeper.gd")       # follows you from room to room
 const DANGER_SCRIPT := preload("res://scripts/danger.gd")       # GameState.chase, for the music
@@ -21,6 +30,8 @@ const MENUS_SCRIPT := preload("res://scripts/menus.gd")
 const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
+const EGGS_SCRIPT := preload("res://scripts/easter_eggs.gd")   # nods to the games that made P.M.
+const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const Regions := preload("res://scripts/regions.gd")   # Dead Cells-style random rooms
 const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://scripts/rooms_residence_2.gd"),
@@ -105,15 +116,18 @@ var player: CharacterBody3D
 var hud: CanvasLayer
 var inventory_ui: Control
 var puzzles: Node              # the hymn board, the donor wall, the coolant, the niches and the seals
+var eggs: Node                 # the Easter eggs (scripts/easter_eggs.gd)
 var menus: Node   # pause menu, settings, controls
 var endings: CanvasLayer   # the front page and the credits
 var map_screen: CanvasLayer   # the map, on View or M
+var endgame: Node   # the endgame's Kept and modes
 
 var zones: Array = []          # { box, camera, room }
 var interactables: Array = []  # { pos: Callable, range, prompt: Callable, action: Callable }
 var _flicker_lights: Array = []
 var _bounds := {}               # room name -> AABB, so residents stay in their room
 var residents: Array = []
+var lore: Node                 # the files lying around tonight (lore.gd)
 var keeper: Node3D             # the Keeper, who follows you (keeper.gd)
 var _was_aiming := false
 var _locked_lamps: Array = []  # {flag, bulb, light}: red until the lock is open for good
@@ -126,6 +140,7 @@ var _dead := false
 var _ui_cd := 0.0
 
 var markers: Array = []        # MARKERS plus the spots in tonight's layouts
+var _free_markers: Array = []  # the item spots nothing was placed on tonight
 var _layout := {}              # room name -> tonight's layout, for the rooms that vary
 var _spots := {}               # room name -> [[pos, yaw]]: where residents can stand tonight
 var _slots := {}               # lab side room -> the corridor door it's behind tonight
@@ -163,6 +178,10 @@ func _ready() -> void:
 	map_screen = MAP_SCRIPT.new()
 	map_screen.main = self
 	add_child(map_screen)
+	endgame = ENDGAME_SCRIPT.new()
+	endgame.name = "Endgame"
+	endgame.main = self
+	add_child(endgame)
 
 	player = CharacterBody3D.new()
 	player.set_script(PLAYER_SCRIPT)
@@ -191,11 +210,18 @@ func _ready() -> void:
 
 func _title_screen() -> String:
 	Music.title()
+	GameState.back_to_story()
 	while true:
 		var opts := []
+		var paused_mode := GameState.save_mode()
+		var cont := "Continue the night"
+		if paused_mode in ENDGAME_SCRIPT.MODE_NAMES:
+			cont = "Continue: " + ENDGAME_SCRIPT.MODE_NAMES[paused_mode]
 		if GameState.has_save():
-			opts.append("Continue the night")
+			opts.append(cont)
 		opts.append("Send the next reporter" if GameState.has_history() else "New Game")
+		if ENDINGS_SCRIPT.found().has("expose"):
+			opts.append("Endgame")
 		opts.append("Settings")
 		if ENDINGS_SCRIPT.found().has("expose"):
 			opts.append("Credits")
@@ -204,14 +230,20 @@ func _title_screen() -> String:
 		if not OS.has_feature("web"):
 			opts.append("Quit")   # desktop builds need a way out; a browser tab doesn't
 		var tag := "The story ran. The compound is still there." if GameState.world("story_printed") \
-			else "A reporter. An occult compound.\nIt is not empty."
+			else "A reporter. An occult compound.\nIt is not empty.\n\nA playable post-mortem."
 		var found := ENDINGS_SCRIPT.title_line()
 		if found != "":
 			tag += "\n\n" + found
 		var i: int = await hud.choose("P.M.", opts, false, tag, true)
+		if opts[i] == cont:
+			return "continue"
 		match opts[i]:
 			"Continue the night":
 				return "continue"
+			"Endgame":
+				var m: String = await endgame.title_menu()
+				if m != "":
+					return "mode:" + m
 			"Settings":
 				await menus.settings()
 			"Credits":
@@ -232,6 +264,9 @@ func _title_screen() -> String:
 
 
 func _start(mode: String) -> void:
+	if mode.begins_with("mode:"):
+		GameState.begin_mode(mode.trim_prefix("mode:"))
+		mode = "night"
 	if mode == "reset":
 		GameState.reset_all()
 	var loaded := mode == "continue" and GameState.load_game()
@@ -247,6 +282,19 @@ func _start(mode: String) -> void:
 	puzzles.main = self
 	add_child(puzzles)
 	puzzles.roll()
+	if eggs:
+		eggs.queue_free()
+	eggs = EGGS_SCRIPT.new()
+	eggs.name = "EasterEggs"
+	eggs.main = self
+	add_child(eggs)
+	eggs.roll()
+	if lore:
+		lore.queue_free()
+	lore = LORE_SCRIPT.new()
+	lore.name = "Lore"
+	lore.main = self
+	add_child(lore)
 	_build_foyer()
 	_build_hallway()
 	_build_records_room()
@@ -260,6 +308,7 @@ func _start(mode: String) -> void:
 	for region in Regions.REGIONS:
 		_build_random_rooms(region)
 	puzzles.build()
+	eggs.build()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
 		if c is Node3D and c.has_meta("half"):
@@ -281,7 +330,9 @@ func _start(mode: String) -> void:
 	_spawn_pickups()
 	puzzles.spawn_rewards()
 	_spawn_residents()
+	eggs.spawn()
 	_spawn_wanderers()
+	await lore.spawn()   # after the residents, so no file lies where someone stands
 	var danger := DANGER_SCRIPT.new()
 	danger.name = "Danger"
 	danger.main = self
@@ -307,8 +358,9 @@ func _start(mode: String) -> void:
 
 
 func _night_intro_text() -> String:
-	return "Reporter #%d\nCompound of the Quiet Hour, 11:52 P.M." % int(GameState.meta.reporter) \
-		+ ("\nThe story ran. The Kept are awake." if awake() else "")
+	var mode := ENDGAME_SCRIPT.mode_name()
+	return "Reporter #%d%s\nCompound of the Quiet Hour, 11:52 P.M." % [int(GameState.meta.reporter), ("    " + mode) if mode != "" else ""] \
+		+ ("\nHold out until dawn." if GameState.mode == "long_night" else ("\nThe story ran. The Kept are awake." if awake() else ""))
 
 
 ## The opening beat of a night: who you are, and what the earlier reporters sent home.
@@ -316,9 +368,16 @@ func _night_intro() -> void:
 	var n: int = GameState.meta.reporter
 	hud.show_message(_night_intro_text(), 4.0)
 	var brief: Array = GameState.briefing()
-	if brief.is_empty():
+	var peace: String = eggs.at_peace_text() if eggs else ""
+	if brief.is_empty() and peace == "":
 		return
 	await get_tree().create_timer(4.5, false).timeout
+	if peace != "":
+		# The first reporter has nothing to read yet but the editor's note. It doesn't stop the night.
+		if not _dead:
+			hud.show_message(peace, 9.0)
+			eggs.find("at_peace")
+		return
 	if _dead or _busy:
 		return
 	_busy = true
@@ -798,7 +857,7 @@ func _pickup(id: String, pos: Vector3) -> void:
 	var look := Node3D.new()
 	node.add_child(look)
 	_item_look(look, item, kind)
-	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book":
+	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book" or kind == "curio":
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "lead" or kind == "melee":
 		look.rotation.y = GameState.rng("dressing").randf() * TAU
@@ -847,6 +906,17 @@ func _item_look(n: Node3D, item: String, kind: String) -> void:
 			D.box(n, Vector3(0.22, 0.008, 0.28), Vector3(0, 0.004, 0), D.mat("note", Vector2(0.22, 0.28), Color.WHITE, g))
 			D.box(n, Vector3(0.2, 0.008, 0.26), Vector3(0.03, 0.012, 0.02), D.mat("note", Vector2(0.2, 0.26), Color.WHITE, g), Vector3(0, 0.25, 0.03))
 		"melee":
+			if item == "clock_hand":
+				# The tower clock's minute hand: long black iron with a pierced tip
+				var iron := D.mat("iron", Vector2(1, 1), Color(1.2, 1.2, 1.2), g)
+				D.box(n, Vector3(0.9, 0.02, 0.05), Vector3(0, 0.012, 0), iron)
+				D.box(n, Vector3(0.12, 0.022, 0.1), Vector3(0.48, 0.012, 0), iron, Vector3(0, PI / 4, 0))
+				D.cyl(n, 0.05, 0.03, Vector3(-0.45, 0.015, 0), brass, 8)
+				return
+			if item == "letter_opener":
+				D.box(n, Vector3(0.22, 0.006, 0.022), Vector3(0.05, 0.006, 0), brass, Vector3(0, 0.1, 0))
+				D.box(n, Vector3(0.09, 0.018, 0.026), Vector3(-0.1, 0.009, -0.01), D.mat("wood_dark", Vector2(1, 1), Color.WHITE, g), Vector3(0, 0.1, 0))
+				return
 			if item == "fire_axe":
 				D.box(n, Vector3(0.75, 0.035, 0.04), Vector3(0, 0.02, 0), D.mat("wood_light", Vector2(1, 1), Color.WHITE, g))
 				D.box(n, Vector3(0.08, 0.03, 0.2), Vector3(0.33, 0.02, 0.05), D.flat(Color(0.65, 0.10, 0.08), g))
@@ -882,7 +952,31 @@ func _item_look(n: Node3D, item: String, kind: String) -> void:
 				D.cyl(n, 0.018, 0.008, Vector3(-0.03 + i * 0.015, 0.02, 0), steel, 6, 0.012, Vector3(0, 0, PI / 2))
 		"seal":
 			PUZZLES_SCRIPT.seal_look(n, item, g)
+		"ribbon":
+			# A typewriter ribbon on its tin spool
+			D.cyl(n, 0.04, 0.02, Vector3(0, 0.01, 0), D.flat(Color(0.55, 0.55, 0.58), g), 8)
+			D.cyl(n, 0.032, 0.022, Vector3(0, 0.012, 0), D.flat(Color(0.08, 0.08, 0.1), g), 8)
+		"curio":
+			if item == "observer_lenses":
+				# Round wire spectacles, amber glass
+				var wire := D.mat("iron", Vector2(1, 1), Color(1.4, 1.4, 1.4), g)
+				var amber := D.flat(Color(0.95, 0.65, 0.2), g + 0.2)
+				for x in [-0.035, 0.035]:
+					D.cyl(n, 0.028, 0.006, Vector3(x, 0.01, 0), amber, 8)
+				D.box(n, Vector3(0.02, 0.006, 0.006), Vector3(0, 0.012, 0), wire)
+				for x in [-0.065, 0.065]:
+					D.box(n, Vector3(0.006, 0.006, 0.09), Vector3(x, 0.01, -0.045), wire)
+			else:
+				# A gold band, standing on its edge so it catches the light
+				var gold := D.mat("gold", Vector2(1, 1), Color.WHITE, g + 0.15)
+				var r := 0.022 if item == "ring_silas" else 0.018
+				for i in 8:
+					var a := TAU * i / 8.0
+					D.box(n, Vector3(0.012, 0.01, 0.008), Vector3(cos(a) * r, 0.025 + sin(a) * r, 0), gold, Vector3(0, 0, a))
 		"book":
+			if item == "bellringer_note":
+				D.box(n, Vector3(0.1, 0.012, 0.1), Vector3(0, 0.006, 0), D.mat("note", Vector2(0.1, 0.1), Color(0.9, 0.85, 0.7), g), Vector3(0, 0.4, 0))
+				return
 			# A small hymnal, its spine cracked
 			D.box(n, Vector3(0.11, 0.03, 0.16), Vector3(0, 0.015, 0), D.flat(Color(0.30, 0.08, 0.07), g))
 			D.box(n, Vector3(0.1, 0.022, 0.006), Vector3(0, 0.015, 0.08), D.mat("paper", Vector2(1, 1), Color.WHITE, g))
@@ -1738,7 +1832,10 @@ func _build_staff_lounge() -> void:
 		func() -> Vector3: return use_at,
 		1.3,
 		func() -> String: return "Use telex",
-		func() -> void: _save_prompt("The telex")).map = "save"
+		func() -> void:
+			await eggs.telex()
+			_save_prompt("The telex")).map = "save"
+	set_meta("telex_at", LOUNGE + telex_at)
 	P.sign(room, Vector3(2.97, 2.5, -1.4), "sign_staff", 0.3, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0.6, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
 	P.clock(room, Vector3(-0.8, 3.0, 2.97), Vector3(0, 0, -1))
@@ -2358,6 +2455,8 @@ const MARKERS := [
 
 
 func _spawn_pickups() -> void:
+	if endgame.shuffled_pickups():
+		return   # the Randomizer places everything its own way
 	var free := markers.duplicate()
 	var r := GameState.rng("items")
 	# Everything is always drawn in the same order, including chances and things that won't
@@ -2448,6 +2547,8 @@ func _spawn_pickups() -> void:
 	# Evidence the office doesn't have yet. Sent leads don't come back.
 	for id in ["lead_code", "lead_ledger", "lead_benefactors", "lead_reel"]:
 		place.call(id, upstairs, unsent.call(id))
+	_free_markers = free
+	endgame.place_pickups()   # ink ribbons (Hardcore), the Clock Hand (endgame)
 
 
 ## Who is where tonight. Each room has a few spots and a chance; the hallway always has someone.
@@ -2540,6 +2641,7 @@ func _spawn_residents() -> void:
 			continue
 		taken.append(spot)
 		_spawn_resident(c, spot[0], spot[1])
+	endgame.spawn_extras()   # the Penitent, the Mimics, the loose choir, the Shepherd
 
 
 ## Who the random rooms hold tonight: each region's own Kept, in the rooms tagged for a fight,
@@ -2568,22 +2670,35 @@ func _spawn_wanderers() -> void:
 
 func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	var r := CharacterBody3D.new()
-	r.set_script(RESIDENT_SCRIPTS.get(c.kind, RESIDENT_SCRIPT))
+	var script: Script = RESIDENT_SCRIPTS.get(c.kind, RESIDENT_SCRIPT)
+	match c.kind:
+		"penitent": script = PENITENT_SCRIPT
+		"mimic": script = MIMIC_SCRIPT
+		"shepherd": script = SHEPHERD_SCRIPT
+		"choir": script = CHOIR_PACK_SCRIPT if awake() else RESIDENT_SCRIPT   # the loose choir
+	r.set_script(script)
 	if c.kind == "keeper":
 		r.main = self
+		r.never_kneels = GameState.mode == "unbroken"   # the endgame's Unbroken: he only staggers
 		keeper = r
 	r.name = "Resident_" + c.id
 	r.kind = c.kind
 	r.resident_id = c.id
 	r.threshold = int(c.threshold)
+	for k in c.get("props", {}):
+		r.set(k, c.props[k])
 	if awake() and c.kind not in AWAKE_CALM:
 		r.threshold = 0
 		r.fury = AWAKE_FURY
 		r.hp = AWAKE_HP
 		r.down_time = AWAKE_DOWN_TIME
+	elif GameState.mode == "hardcore" and c.kind not in AWAKE_CALM and c.kind not in ["founder", "tireless", "keeper"]:
+		r.hp = HARDCORE_HP
+		r.down_time = HARDCORE_DOWN_TIME
 	r.turn_line = c.turn
-	r.lines = PackedStringArray(TALK[c.kind].notice)
-	r.talk_lines = PackedStringArray(TALK[c.kind].talk)
+	var talk: Dictionary = TALK.get(c.kind, {"notice": [], "talk": []})
+	r.lines = PackedStringArray(talk.notice)
+	r.talk_lines = PackedStringArray(talk.talk)
 	r.she = c.get("she", false)
 	match c.kind:
 		"subject":
@@ -2623,6 +2738,8 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 		r.start_hostile()
 	elif c.kind in ["sleeper", "subject"]:
 		r.start_asleep()
+	elif c.get("kneel", false):
+		r.start_kneeling()
 
 	_add_interactable(
 		func() -> Vector3: return r.global_position,
@@ -2653,6 +2770,7 @@ func _physics_process(delta: float) -> void:
 
 	if not _dead:
 		GameState.night_time += delta
+		endgame.tick(delta)
 	_update_camera()
 	_tutorial_tick(delta)
 
@@ -2789,6 +2907,8 @@ const FIRST_LOOK := {
 
 func _on_room_entered(room: String) -> void:
 	GameState.log_event("room", {"room": room})
+	if eggs:
+		eggs.on_room(room)
 	match room:
 		"Records Room":
 			_rouse(1, "entered the Records Room")
@@ -2820,6 +2940,8 @@ func _door_prompt(d: Dictionary) -> String:
 
 
 func _use_door(d: Dictionary) -> void:
+	if eggs and eggs.door_override(d):
+		return
 	if d.has("puzzle") and not GameState.world(d.flag):
 		d.puzzle.call()   # a door that opens by a puzzle, not a key (the Sanctum's seals)
 		return
@@ -2913,6 +3035,8 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 
 func _resident_prompt(r: Node3D) -> String:
 	var d := r.global_position.distance_to(player.global_position)
+	if r.has_method("custom_active") and r.custom_active():
+		return r.custom_prompt(d)
 	if r.is_dead() or r.state in [r.State.ASLEEP, r.State.STIRRING, r.State.RISING]:
 		return ""
 	if r.is_down():
@@ -2935,6 +3059,9 @@ func _resident_prompt(r: Node3D) -> String:
 
 
 func _resident_action(r: Node3D) -> void:
+	if r.has_method("custom_active") and r.custom_active():
+		r.custom_action(self)
+		return
 	if r.kind == "founder":
 		_founder_talk(r)
 		return
@@ -2974,6 +3101,7 @@ func _finish_body(r: Node3D) -> void:
 	else:
 		hud.show_message(r.words("{He} isn't breathing. {He} wasn't breathing before, either. {He} won't stay down."), 4.0)
 		return
+	endgame.on_finished(r)
 	if awake():
 		_check_room_cleared(r)
 
@@ -3086,10 +3214,10 @@ func _attack() -> void:
 		var t := _aim_target(11.0, 0.93)
 		GameState.log_event("shot", {"hit": t.resident_id if t else "", "rounds_left": GameState.ammo})
 		if t:
-			var down: bool = t.damage(int(item.damage) + GameState.gun_bonus(), player.global_position)
+			var down: bool = _strike(t, int(item.damage) + GameState.gun_bonus(), w)
 			_hit_flash(t)
 			if not down:
-				hud.show_message(t.words("{He} jerks back. {He} keeps coming."), 1.5)
+				hud.show_message(t.hit_line() if t.has_method("hit_line") else t.words("{He} jerks back. {He} keeps coming."), 1.5)
 		if GameState.ammo == 0 and not GameState.debug.infinite_ammo:
 			hud.flash_hint("That was the last round.", 3.0)
 		return
@@ -3100,11 +3228,20 @@ func _attack() -> void:
 	if t == null:
 		return
 	var stunned: bool = t.state == t.State.STUNNED
-	t.damage(int(item.damage), player.global_position)
+	var down := _strike(t, int(item.damage), w)
 	_hit_flash(t)
 	if stunned and w == "fire_axe" and t.is_down():
 		hud.show_message(t.words("While {he} reels, you bring the axe down."), 2.0)
+	elif not down and t.has_method("hit_line"):
+		hud.show_message(t.hit_line(), 1.5)
 	_wear(w)
+
+
+## A blow that lands. Some of the Kept care what hit them (the Clock Hand cracks the Penitent's face).
+func _strike(t: Node3D, amount: int, weapon: String) -> bool:
+	if t.has_method("damage_with"):
+		return t.damage_with(amount, player.global_position, weapon)
+	return t.damage(amount, player.global_position)
 
 
 ## Leaving the game (the Steam button, another window, the Deck going to sleep) pauses it,
@@ -3201,7 +3338,7 @@ func _debug_give_gun() -> void:
 
 ## One use off a melee weapon. When it's worn out, it breaks.
 func _wear(w: String) -> void:
-	if not GameState.wear.has(w):
+	if not GameState.wear.has(w) or GameState.ITEMS[w].get("unbreakable", false):
 		return
 	GameState.wear[w] = int(GameState.wear[w]) - 1
 	if GameState.wear[w] <= 0:
@@ -3298,6 +3435,13 @@ func _cabinet_action() -> void:
 func _save_prompt(title := "The typewriter") -> void:
 	_busy = true
 	get_tree().paused = true
+	var blocked: String = endgame.typewriter_block()
+	if blocked != "":
+		await hud.choose(title, ["Leave it"], true, blocked)
+		get_tree().paused = false
+		_busy = false
+		_ui_cd = 0.3
+		return
 	var can_send := GameState.sendable()
 	var opts := []
 	if not can_send.is_empty():
@@ -3306,9 +3450,15 @@ func _save_prompt(title := "The typewriter") -> void:
 	opts.append("Leave it")
 	var sub := "Nothing to send yet. Evidence you find goes in your notebook until you send it." if can_send.is_empty() \
 		else "Ready to send: %s.\nOnce sent, it's safe even if you don't make it out. The night goes on." % ", ".join(can_send.map(func(id) -> String: return GameState.item_name(id)))
+	# Copies of the files you've read go down the line too, so the next reporter has them
+	var copies: int = lore.send_copies() if lore else 0
+	if copies > 0:
+		sub += "\nYou type up the files you've read (%d). The office will keep copies." % copies
+	sub += endgame.typewriter_note()
 	var i: int = await hud.choose(title, opts, true, sub)
 	var pick: String = opts[i] if i >= 0 else "Leave it"
 	if pick.begins_with("Send"):
+		endgame.typewriter_used()
 		var lines: Array = GameState.send_leads()
 		await hud.choose("Dispatch sent", ["Keep going"], false,
 			lines[0] + "\n\n" + "\n".join(lines.slice(1)) + "\n\nSafe now, even if you don't come back.")
@@ -3316,6 +3466,7 @@ func _save_prompt(title := "The typewriter") -> void:
 		var c: int = await hud.choose("Pause here and return to the title?", ["Pause", "Keep going"], true,
 			"You can pick up from this spot later. It won't save you if you die.")
 		if c == 0:
+			endgame.typewriter_used()
 			await menus.suspend()
 			return
 	get_tree().paused = false
@@ -3335,6 +3486,7 @@ func _on_player_died() -> void:
 	_dead = true
 	hud.set_prompt("")
 	hud.set_hint("")
+	var hour: String = endgame.hour_name()
 	var summary := GameState.end_night("caught in " + _room)
 	Recorder.finish("missing", summary)
 	await get_tree().create_timer(0.8).timeout
@@ -3342,8 +3494,45 @@ func _on_player_died() -> void:
 	hud.show_message("The meeting will begin without you.", 4.0)
 	await get_tree().create_timer(3.5).timeout
 	hud.show_message("")
-	await hud.choose("POST-MORTEM", ["Send the next reporter"], false, _post_mortem_text(summary))
-	GameState.pending = "night"
+	match GameState.mode:
+		"long_night":
+			# The Long Night is one reporter, once: back to the title
+			var best := maxi(int(GameState.story_meta().get("best_long_night", 0)), int(summary.time))
+			GameState.story_record("best_long_night", best)
+			var rest := put_to_rest()
+			await hud.choose("THE LONG NIGHT", ["Back to the title"], false,
+				"Reporter #%d didn't see the dawn. They held out until %s, %s, and were last seen in the %s.\n\nPut to rest: %d of %d Kept.\nLongest so far: until %s." % [
+					summary.reporter, hour, GameState.clock_time(), _room, rest.x, rest.y, ENDGAME_SCRIPT.hour_at(best).name])
+			GameState.pending = ""
+		"unbroken":
+			await hud.choose("POST-MORTEM", ["Back to the title"], false,
+				_post_mortem_text(summary) + "\n\nUnbroken ends with one reporter. The next run starts from nothing.")
+			GameState.erase_mode("unbroken")
+			GameState.pending = ""
+		_:
+			await hud.choose("POST-MORTEM", ["Send the next reporter"], false, _post_mortem_text(summary))
+			GameState.pending = "night"
+	get_tree().reload_current_scene()
+
+
+## The Long Night is over: the reporter saw the dawn.
+func _long_night_dawn() -> void:
+	if _dead:
+		return
+	_dead = true
+	hud.set_prompt("")
+	GameState.story_record("long_night_won", true)
+	GameState.story_record("best_long_night", maxi(int(GameState.story_meta().get("best_long_night", 0)), int(GameState.night_time)))
+	var rest := put_to_rest()
+	var summary := GameState.end_night("saw the dawn")
+	Recorder.finish("dawn", summary)
+	get_tree().paused = true
+	Sfx.play("bell", -4.0)
+	await hud.fade(1.0, 2.5).finished
+	await hud.choose("DAWN", ["Back to the title"], false,
+		"Grey light comes in under the doors. The Kept stop where they stand, and one by one they lie down.\n\nReporter #%d saw the dawn. %d of %d Kept put to rest." % [summary.reporter, rest.x, rest.y])
+	get_tree().paused = false
+	GameState.pending = ""
 	get_tree().reload_current_scene()
 
 
@@ -3352,11 +3541,14 @@ func _post_mortem_text(s: Dictionary) -> String:
 	var lines := [
 		"Reporter #%d went missing in the compound after %d:%02d. Last seen: %s." % [s.reporter, t / 60, t % 60, s.cause.trim_prefix("caught in ")],
 		"",
-		"Went well: " + ("sent %s home." % _join(s.sent) if not s.sent.is_empty() else "nothing reached the office."),
-		"Went wrong: " + ("lost %s with them." % _join(s.lost) if not s.lost.is_empty() else "%d %s taken." % [s.hits, "hit" if s.hits == 1 else "hits"]),
+		"What went well: " + ("sent %s home." % _join(s.sent) if not s.sent.is_empty() else "nothing reached the office."),
+		"What didn't: " + ("lost %s with them." % _join(s.lost) if not s.lost.is_empty() else "%d %s taken." % [s.hits, "hit" if s.hits == 1 else "hits"]),
+		"Action items for the next reporter: " + (eggs.action_item(s) if eggs else "send home what you find."),
 	]
 	if not s.opened.is_empty():
 		lines.append("Left open for the next reporter: " + _join(s.opened) + ".")
+	if eggs:
+		lines.append("Compound explored: %.2f%%" % eggs.explored(_bounds.size()))
 	lines.append("")
 	if awake():
 		var rest := put_to_rest()
@@ -3364,6 +3556,7 @@ func _post_mortem_text(s: Dictionary) -> String:
 		GameState.meta["best_rest"] = best
 		GameState.save_meta()
 		lines.append("Put to rest: %d of %d Kept. Best night so far: %d." % [rest.x, rest.y, best])
+	lines.append_array(endgame.post_mortem_lines())
 	if GameState.world("met_observer"):
 		lines.append("Filed by the Observer, Monitor Room.")
 	lines.append("Night seed %d" % s.night_seed)
@@ -3421,6 +3614,7 @@ func _founder_talk(r: Node3D) -> void:
 		await hud.choose(title, ["Go on"], false, open)
 		await hud.choose(title, ["Go on"], false,
 			"\"I want you to print it. All of it. A man who laid that cornerstone in 1931, still preaching. Do you know how many bottles that headline sells?\"")
+	await eggs.founder_lenses(title)
 	var outcome := ""
 	while outcome == "":
 		var i: int = await hud.choose(title, ["Why do you want it printed?", "The story isn't about you living forever.", "Leave"], true,
@@ -3471,7 +3665,7 @@ func _founder_challenge(title: String) -> String:
 ## he is, "choir" when it has part of the trial, "offer" when it has none (he offers his story).
 func _founder_verdict() -> String:
 	var harm := _office_has(["lead_trial", "lead_tapes"])
-	var who := _office_has(["lead_reel", "lead_founding"]) > 0
+	var who := _office_has(["lead_reel", "lead_founding", "lead_congregation"]) > 0
 	if harm == 2 and who:
 		return "expose"
 	if harm > 0:
@@ -3494,6 +3688,8 @@ func _ending_expose() -> void:
 	GameState.remember("story_printed")
 	GameState.meta["ending"] = "expose"
 	ENDINGS_SCRIPT.record("expose")
+	if GameState.mode != "story":
+		GameState.story_record(GameState.mode + "_won", true)
 	var summary := GameState.end_night("came back with the story")
 	Recorder.finish("ending_expose", summary)
 	get_tree().paused = true
@@ -3503,7 +3699,10 @@ func _ending_expose() -> void:
 		"Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our reporters one after another, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic.",
 		int(summary.reporter))
 	await endings.credits(CREDITS_CLOSING)
+	await hud.choose("POST-MORTEM", ["Close the file"], false, eggs.filed_page(summary))
 	get_tree().paused = false
+	if GameState.mode == "unbroken":
+		GameState.erase_mode("unbroken")
 	GameState.pending = ""
 	get_tree().reload_current_scene()
 
@@ -3527,15 +3726,22 @@ func _ending_his_story() -> void:
 	var lines := [
 		"Reporter #%d wrote the story Father Ashgrove wanted, and didn't come back." % summary.reporter,
 		"",
-		"Went well: " + ("sent %s home." % _join(summary.sent) if not summary.sent.is_empty() else "nothing new reached the office."),
-		"Went wrong: the office printed his story, not ours. It needs proof of what the trial does, and of who he is.",
+		"What went well: " + ("sent %s home." % _join(summary.sent) if not summary.sent.is_empty() else "nothing new reached the office."),
+		"What didn't: the office printed his story, not ours.",
+		"Action items for the next reporter: bring proof of what the trial does, and of who he is.",
 		"",
 	]
 	if GameState.world("met_observer"):
 		lines.append("Filed by the Observer, Monitor Room.")
 	lines.append("Night seed %d" % summary.night_seed)
-	await hud.choose("POST-MORTEM", ["Send the next reporter"], false, "\n".join(lines))
-	GameState.pending = "night"
+	if GameState.mode == "unbroken":
+		lines.append("Unbroken ends with one reporter. The next run starts from nothing.")
+		await hud.choose("POST-MORTEM", ["Back to the title"], false, "\n".join(lines))
+		GameState.erase_mode("unbroken")
+		GameState.pending = ""
+	else:
+		await hud.choose("POST-MORTEM", ["Send the next reporter"], false, "\n".join(lines))
+		GameState.pending = "night"
 	get_tree().reload_current_scene()
 
 
@@ -3551,7 +3757,7 @@ func open_map() -> void:
 		_ui_cd = 0.3
 
 
-const CREDITS_CLOSING := "Everything the Courier printed was sent home by the reporters before you. The compound is still there, and so are the Kept."
+const CREDITS_CLOSING := "Everything the Courier printed was sent home by the reporters before you. The compound is still there, and so are the Kept.\n\nP.M. stands for post-mortem. Also past midnight. Also product manager."
 
 
 # ---------------------------------------------------------------- tutorial

@@ -1,5 +1,8 @@
 extends CharacterBody3D
-## The reporter. Classic tank controls: turn in place, walk where you face.
+## The reporter. Classic tank controls: turn in place, walk where you face. With a controller the
+## left stick can instead move the reporter the way you push it on screen ("Direct", a setting):
+## the D-pad and keyboard stay tank. The right stick turns in place (and turns your aim), and a
+## flick down on it is the quick 180.
 
 signal hurt(health: int)
 signal healed(health: int)
@@ -23,6 +26,10 @@ const SWING_TIME := 0.45
 const WALK_STRIDE := 4.2
 const RUN_STRIDE := 3.3
 const RUN_BLEND_TIME := 0.25   # seconds to go from a walk into a full run, or back
+## Direct movement: how fast the reporter turns to face where you push, and how far the stick may
+## swing after a camera cut before the new camera's view takes over.
+const DIRECT_TURN := 11.0
+const CUT_HOLD := 40.0   # degrees
 
 var frozen := false
 var aiming := false     # holding Aim with a weapon ready: feet planted, turning only
@@ -37,6 +44,11 @@ var _body: Node3D
 var _walk := 0.0
 var _run := 0.0     # 0 walking, 1 running: eases between the two so the change isn't a snap
 var _brace := 0.0   # forward tilt while aiming
+## Direct movement keeps using the view of the camera you started walking in until you change
+## direction or let go, so a camera cut doesn't send you back the way you came.
+var _held_cam: Camera3D = null
+var _held_basis := Basis()
+var _held_stick := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -105,10 +117,21 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	# Quick turn: hold back and tap run, like the originals' 180.
-	if Input.is_action_pressed("move_back") and Input.is_action_just_pressed("run"):
+	# Quick turn: hold back and tap run, like the originals' 180, or flick the right stick down.
+	# With direct movement the left stick pulled down means "walk toward the camera", so there
+	# back-and-run is just a run.
+	var stick := Input.get_vector("stick_left", "stick_right", "stick_up", "stick_down")
+	var direct: bool = GameState.settings.get("direct_move", false) and stick != Vector2.ZERO
+	var back_run := Input.is_action_pressed("move_back") and Input.is_action_just_pressed("run") and not direct
+	if back_run or Input.is_action_just_pressed("quick_turn"):
+		_held_cam = null
 		_quick_turn()
 		return
+
+	if direct:
+		_direct(stick, delta)
+		return
+	_held_cam = null
 
 	var turn := Input.get_axis("turn_right", "turn_left")
 	rotation.y += turn * TURN_SPEED * delta
@@ -121,6 +144,41 @@ func _physics_process(delta: float) -> void:
 	var dir := -global_transform.basis.z * forward * speed
 	velocity.x = dir.x
 	velocity.z = dir.z
+	move_and_slide()
+
+
+## Moves the way the stick points on screen. Across a camera cut the old view holds until the stick
+## swings more than CUT_HOLD degrees or is let go.
+func _direct(stick: Vector2, delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		if _held_cam == null or not is_instance_valid(_held_cam):
+			_held_cam = cam
+		if cam == _held_cam:
+			_held_basis = cam.global_basis
+			_held_stick = stick
+		elif rad_to_deg(absf(stick.angle_to(_held_stick))) > CUT_HOLD:
+			_held_cam = cam
+			_held_basis = cam.global_basis
+			_held_stick = stick
+	var fwd := -_held_basis.z
+	fwd.y = 0.0
+	var right := _held_basis.x
+	right.y = 0.0
+	if fwd.length() < 0.01 or right.length() < 0.01:
+		fwd = Vector3.FORWARD
+		right = Vector3.RIGHT
+	var dir := (right.normalized() * stick.x - fwd.normalized() * stick.y).normalized()
+	var target := atan2(-dir.x, -dir.z)
+	rotation.y = rotate_toward(rotation.y, target, DIRECT_TURN * delta)
+	var push := minf(1.0, stick.length())
+	var speed := RUN_SPEED if Input.is_action_pressed("run") else WALK_SPEED * clampf(push / 0.8, 0.4, 1.0)
+	running = speed == RUN_SPEED
+	# Turn first, then walk: no sliding sideways
+	var facing := maxf(0.0, cos(angle_difference(rotation.y, target)))
+	var v := -global_transform.basis.z * speed * facing
+	velocity.x = v.x
+	velocity.z = v.z
 	move_and_slide()
 
 
