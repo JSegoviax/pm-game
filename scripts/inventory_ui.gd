@@ -4,8 +4,9 @@ extends Control
 ##
 ## The screen is the reporter's kit laid out: on the left a viewfinder with the selected item
 ## turning in it, its name and what it is underneath; on the right a press pass (who's carrying
-## this, in what condition, with how many rounds and ribbons) over the six slots, each showing
-## the item itself; under everything, the description, typed out.
+## this, in what condition, with how many ribbons) over the six slots, each showing the item
+## itself; under everything, the description, typed out. Revolver rounds lie together in one
+## slot, with how many there are (GameState.ROUNDS).
 ##
 ## Pick an item to use it or examine it. Examining fills the page with the item, as a model you
 ## can turn over in your hands. Some items keep a secret on their other side: turn it to face
@@ -34,6 +35,7 @@ const TYPE_RATE := 260.0     # characters a second the description types out at
 const KIND_NAMES := {
 	"key": "Key", "seal": "Seal", "book": "Book", "heal": "Medicine", "melee": "Weapon",
 	"gun": "Firearm", "finisher": "Supply", "ribbon": "Supply", "curio": "Keepsake", "mend": "Supply",
+	"ammo": "Ammunition",
 }
 
 var player: Node  # set by main
@@ -384,7 +386,10 @@ func _put_model(pivot: Node3D, id: String) -> void:
 		return
 	var look := Node3D.new()
 	pivot.add_child(look)
-	main._item_look(look, id, str(GameState.ITEMS[id].kind))
+	if id == GameState.ROUNDS:
+		main._item_look(look, id, "ammo", GameState.ammo)   # as many rounds as there are
+	else:
+		main._item_look(look, id, str(GameState.ITEMS[id].kind))
 	var box := _bounds(look, Transform3D.IDENTITY)
 	var size := maxf(box.size.x, maxf(box.size.y, box.size.z))
 	if size <= 0.0:
@@ -395,9 +400,10 @@ func _put_model(pivot: Node3D, id: String) -> void:
 
 ## The big model, for the viewfinder.
 func _show_model(id: String) -> void:
-	if id == _shown:
+	var key := _model_key(id)
+	if key == _shown:
 		return
-	_shown = id
+	_shown = key
 	_put_model(_pivot, id)
 	_yaw = 0.4
 	_pitch = 0.9   # most items lie flat: tip them up so you see their face
@@ -409,11 +415,16 @@ func _refresh_slot_models() -> void:
 	for i in _slots.size():
 		var s: Dictionary = _slots[i]
 		var id: String = GameState.inventory[i] if i < GameState.inventory.size() else ""
-		if s.shown != id:
-			s.shown = id
+		if s.shown != _model_key(id):
+			s.shown = _model_key(id)
 			_put_model(s.pivot, id)
 			(s.pivot as Node3D).basis = Basis(Vector3.RIGHT, 0.85) * Basis(Vector3.UP, 0.55)
 		(s.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## What a slot's model was built from: the item, and for rounds how many (they're drawn one by one).
+func _model_key(id: String) -> String:
+	return "%s:%d" % [id, mini(GameState.ammo, 7)] if id == GameState.ROUNDS else id
 
 
 func _bounds(n: Node, xf: Transform3D) -> AABB:
@@ -814,6 +825,8 @@ func open_menu() -> void:
 	var first := "Use"
 	if kind in ["melee", "gun"]:
 		first = "Put away" if GameState.equipped == id else "Ready"
+	elif kind == "ammo":
+		first = "Load"
 	_menu_opts = [first, "Examine", "Combine", "Back"]
 	if _sel >= RING_SLOT:
 		_menu_opts = ["Examine", "Back"]   # an hour key opens its doors by itself
@@ -896,13 +909,16 @@ func find_secret(id: String) -> void:
 	if item.has("gives"):
 		var given := str(item.gives)
 		var slot := GameState.inventory.find(id)
+		var had: bool = GameState.inventory.has(given)   # rounds may already have their slot
 		GameState.remove_item(id)
 		GameState.add_item(given)
-		if GameState.ITEMS[given].kind != "ammo" and slot >= 0:
+		if not had and slot >= 0 and GameState.inventory.has(given):
 			# The new thing takes the old one's slot
 			GameState.inventory.erase(given)
 			GameState.inventory.insert(mini(slot, GameState.inventory.size()), given)
-		# What you held is gone (or is something else now): back to the list, with what you found
+		# What you held is gone (or is something else now): back to the list, on what you found
+		if GameState.inventory.has(given):
+			_sel = GameState.inventory.find(given)
 		_set_mode("grid")
 	_refresh(text)
 
@@ -946,6 +962,8 @@ func _use() -> void:
 			_refresh("Use it on a body on the floor, before it gets back up.")
 		"ribbon":
 			_refresh("It fits a typewriter. Each use of one takes a ribbon.")
+		"ammo":
+			_refresh(Combine.load_gun())
 		"curio":
 			_refresh("It isn't any use here. Maybe somewhere else. Try examining it.")
 		"mend":
@@ -970,6 +988,8 @@ func _kind_line(id: String) -> String:
 		if GameState.debug.infinite_ammo:
 			return "Ready" if ready else "Firearm"
 		return "%s, %d %s" % ["Ready" if ready else "Firearm", GameState.ammo, "round" if GameState.ammo == 1 else "rounds"]
+	if k == "ammo":
+		return "%d %s" % [GameState.ammo, "round" if GameState.ammo == 1 else "rounds"]
 	return str(KIND_NAMES.get(k, ""))
 
 
@@ -1018,17 +1038,20 @@ func _refresh(note: String) -> void:
 			var it: Dictionary = GameState.ITEMS[id]
 			if it.kind == "melee" and not it.get("unbreakable", false):
 				badge.text = str(int(GameState.wear.get(id, 0)))
-			elif it.kind == "gun" and not GameState.debug.infinite_ammo:
+			elif it.kind == "ammo":
 				badge.text = str(GameState.ammo)
+			elif it.kind == "gun" and not GameState.debug.infinite_ammo and not GameState.inventory.has(GameState.ROUNDS):
+				badge.text = str(GameState.ammo)   # empty (0), or rounds that have no slot yet
 			tag.text = "READY" if id == GameState.equipped else ""
 			if _mode == "combine" and i == _combine_from:
 				tag.text = "WITH"
 	var c: String = player.condition() if player and player.has_method("condition") else "Fine"
 	_cond.text = c.to_upper()
 	_cond.add_theme_color_override("font_color", UI.CONDITION.get(c, UI.INK))
-	# Rounds and ribbons have no slot: say how many, beside who's carrying them
+	# Ribbons have no slot: say how many, beside who's carrying them. Rounds have a slot of
+	# their own; only ones a full case had no room for (an older paused night) are counted here.
 	var who := "Reporter #%d" % int(GameState.meta.get("reporter", 1))
-	if GameState.ammo > 0 or GameState.inventory.has("revolver"):
+	if GameState.ammo > 0 and not GameState.inventory.has(GameState.ROUNDS):
 		who += "   Rounds %d" % GameState.ammo
 	if GameState.ribbons > 0:
 		who += "   Ribbons %d" % GameState.ribbons

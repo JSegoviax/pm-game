@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.10"
+const VERSION := "0.9.11"
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
@@ -67,6 +67,8 @@ func ui_margin() -> float:
 const SAVE_PATH := "user://save.json"   # a paused night
 const META_PATH := "user://meta.json"   # everything that carries over
 const MAX_SLOTS := 6
+## The item every round carried lies under: one slot of rounds, with a count (see add_rounds).
+const ROUNDS := "rounds"
 var key_ring: Array = []   # hour keys: they open several doors each and take no slot
 const MAX_HEALTH := 5
 
@@ -194,9 +196,10 @@ const ITEMS := {
 		"kind": "gun",
 		"damage": 3,
 	},
+	# Every round you carry shares this one slot, however it was found (see add_rounds)
 	"rounds": {
 		"name": "Revolver Rounds",
-		"desc": "A few loose rounds in a paper sleeve.",
+		"desc": "Loose revolver rounds on their paper sleeve. Every round you find ends up here, and the revolver loads from them.",
 		"kind": "ammo",
 		"amount": 3,
 	},
@@ -360,7 +363,12 @@ const LEADS := {
 var inventory: Array[String] = []
 var equipped := ""      # the weapon in hand, or ""
 var wear := {}          # uses left per melee weapon: {"pipe": 4}
-var ammo := 0           # revolver rounds carried
+## Revolver rounds carried. They lie together in one slot of the case, as the item ROUNDS:
+## setting this puts that item in the case, or takes it out when the last round is gone.
+var ammo := 0:
+	set(v):
+		ammo = maxi(0, v)
+		_sort_rounds()
 var ribbons := 0        # ink ribbons carried (Hardcore: one per use of a typewriter)
 
 ## Debug switches (F4, debug builds only). Kept for the session, not saved; every run report
@@ -798,17 +806,15 @@ func add_item(id: String) -> bool:
 		if not key_ring.has(id):
 			key_ring.append(id)
 		return true
-	# Rounds go in the revolver's box, not a slot of their own.
+	# Rounds, loose or boxed, all go in the one slot of rounds
 	if ITEMS.get(id, {}).get("kind", "") == "ammo":
-		ammo += int(ITEMS[id].amount)
-		return true
+		return add_rounds(int(ITEMS[id].amount))
 	if ITEMS.get(id, {}).get("kind", "") == "ribbon":
 		ribbons += 1
 		return true
 	# A second revolver is only worth its rounds.
 	if ITEMS.get(id, {}).get("kind", "") == "gun" and inventory.has(id):
-		ammo += 2
-		return true
+		return add_rounds(2)
 	if inventory.size() >= MAX_SLOTS:
 		return false
 	inventory.append(id)
@@ -820,10 +826,33 @@ func add_item(id: String) -> bool:
 
 
 func remove_item(id: String) -> void:
+	if id == ROUNDS:
+		ammo = 0
+		return
 	inventory.erase(id)
 	wear.erase(id)
 	if equipped == id:
 		equipped = ""
+	_sort_rounds()   # rounds that had no slot take the one that just emptied
+
+
+## Adds rounds to the slot of rounds, as the originals did: they all lie together and take one
+## slot. False when there's no slot of rounds yet and no room to start one.
+func add_rounds(n: int) -> bool:
+	if not inventory.has(ROUNDS) and inventory.size() >= MAX_SLOTS:
+		return false
+	ammo += n
+	return true
+
+
+## Keeps the slot of rounds in step with how many are carried. A night paused before v0.9.11
+## with a full case and rounds has no slot for them: they still fire, and take the first slot
+## that empties.
+func _sort_rounds() -> void:
+	if ammo <= 0:
+		inventory.erase(ROUNDS)
+	elif not inventory.has(ROUNDS) and inventory.size() < MAX_SLOTS:
+		inventory.append(ROUNDS)
 
 
 ## The equipped weapon's name with its state, e.g. "Lead Pipe (4)" or "Revolver: 3 rounds".

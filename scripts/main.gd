@@ -928,7 +928,8 @@ func _pickup(id: String, pos: Vector3) -> void:
 
 
 ## The shape of an item lying where you find it. It glows a little, as the boxes did.
-func _item_look(n: Node3D, item: String, kind: String) -> void:
+## `count` is how many of it to show, for the rounds in the item screen (0: what one pickup holds).
+func _item_look(n: Node3D, item: String, kind: String, count := 0) -> void:
 	var g := 0.45
 	var brass := D.mat("brass", Vector2(1, 1), Color.WHITE, g)
 	var steel := D.mat("steel", Vector2(1, 1), Color.WHITE, g)
@@ -977,6 +978,27 @@ func _item_look(n: Node3D, item: String, kind: String) -> void:
 			D.box(n, Vector3(0.08, 0.03, 0.025), Vector3(-0.06, 0.03, 0), dark)
 			D.box(n, Vector3(0.035, 0.025, 0.1), Vector3(-0.1, 0.02, 0.05), D.mat("wood_dark", Vector2(1, 1), Color.WHITE, g), Vector3(0, 0.3, 0))
 		"ammo":
+			if item == GameState.ROUNDS:
+				# Loose rounds on the brown paper sleeve they came in: as many as there are, up to
+				# six in a row, with a card box behind them when there are more than that
+				var have := count if count > 0 else int(GameState.ITEMS[item].amount)
+				var shown := clampi(have, 1, 6)
+				var lead := D.flat(Color(0.62, 0.62, 0.66), g)
+				var case_m := D.flat(Color(0.95, 0.74, 0.22), g)
+				var wide := 0.04 * shown + 0.03
+				D.box(n, Vector3(wide, 0.004, 0.12), Vector3(0, 0.002, 0), D.flat(Color(0.50, 0.37, 0.22), g), Vector3(0, 0.12, 0))
+				for i in shown:
+					var x := (i - (shown - 1) / 2.0) * 0.04
+					var z := 0.006 * (1 if i % 2 == 0 else -1)
+					# The brass case, its rim, and the grey nose of the bullet
+					D.cyl(n, 0.014, 0.05, Vector3(x, 0.018, z + 0.012), case_m, 6, -1.0, Vector3(PI / 2, 0, 0))
+					D.cyl(n, 0.017, 0.006, Vector3(x, 0.018, z + 0.04), brass, 6, -1.0, Vector3(PI / 2, 0, 0))
+					D.cyl(n, 0.013, 0.024, Vector3(x, 0.018, z - 0.025), lead, 6, 0.006, Vector3(-PI / 2, 0, 0))
+				if have > 6:
+					D.box(n, Vector3(0.14, 0.06, 0.07), Vector3(0, 0.03, -0.11), D.mat("cardboard", Vector2(1, 1), Color(0.9, 0.45, 0.35), g))
+					D.box(n, Vector3(0.08, 0.03, 0.002), Vector3(0, 0.032, -0.074), D.flat(Color(0.86, 0.80, 0.66), g))
+				return
+			# A full card box of rounds, three spilled beside it
 			D.box(n, Vector3(0.1, 0.05, 0.07), Vector3(0, 0.025, 0), D.mat("cardboard", Vector2(1, 1), Color(0.9, 0.45, 0.35), g))
 			for i in 3:
 				D.cyl(n, 0.006, 0.02, Vector3(-0.065, 0.006, -0.02 + i * 0.02), brass, 6, -1.0, Vector3(0, 0, PI / 2))
@@ -3111,6 +3133,8 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 	node.queue_free()
 	if spare_gun:
 		hud.show_message("You already have a revolver. You take the rounds from this one.", 3.0)
+	elif GameState.ITEMS[id].kind == "ammo":
+		hud.show_message("Picked up the %s. You have %d now." % [GameState.item_name(id).to_lower() if id != "rounds" else "rounds", GameState.ammo], 2.5)
 	else:
 		hud.show_message("Picked up the %s." % GameState.item_name(id), 2.5)
 	var kind: String = GameState.ITEMS[id].kind

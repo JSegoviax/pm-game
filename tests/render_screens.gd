@@ -176,8 +176,39 @@ func _initialize() -> void:
 	await shot("19_combined", 40)
 	inv.close()
 	await ticks(10)
-	# With a controller: the prompts show its buttons
+	# Rounds lie together in one slot, with how many: found in the hollow hymnal, then with a
+	# revolver and a box of rounds
+	gs.inventory.clear()
+	gs.ammo = 0
+	gs.flags.erase("secret_pocket_hymnal")
+	for id in ["fire_axe", "ring_silas", "bandages", "pipe", "pocket_hymnal"]:
+		gs.add_item(id)
+	gs.equipped = "pipe"
 	main.hud.pad = true
+	inv._sel = 4
+	inv.open()
+	await ticks(10)
+	inv.find_secret("pocket_hymnal")
+	await shot("19b_rounds_found", 60)
+	inv.open_menu()
+	await shot("19c_rounds_menu")
+	inv.pick("Back")
+	gs.add_item("revolver")
+	gs.add_item("rounds_box")
+	inv._refresh("")
+	await shot("19d_rounds_and_revolver", 30)
+	inv.pick("Examine")
+	await shot("19e_rounds_examine", 30)
+	inv._set_mode("grid")
+	inv.close()
+	await ticks(10)
+	gs.inventory.clear()
+	gs.ammo = 0
+	gs.equipped = ""
+	for id in ["pipe", "field_dressing", "friction_tape"]:
+		gs.add_item(id)
+	# With a controller: the prompts show its buttons
+	inv._sel = 1
 	inv.open()
 	await shot("20_items_controller", 30)
 	inv.close()

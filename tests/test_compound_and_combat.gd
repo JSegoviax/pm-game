@@ -165,7 +165,7 @@ func _initialize() -> void:
 	check(sl.state_name() == "asleep", "dormitory sleeper starts asleep")
 	gs.add_item("revolver"); gs.add_item("rounds")
 	gs.equipped = "revolver"
-	check(gs.ammo == 3 and gs.inventory.count("rounds") == 0, "rounds go in the box, not a slot")
+	check(gs.ammo == 3 and gs.inventory.count("rounds") == 1, "rounds take one slot of their own")
 	main.player.global_position = main.DORM + Vector3(4.5, 0.05, -3.0)
 	main.player.face(PI / 2)
 	main._update_camera(true)

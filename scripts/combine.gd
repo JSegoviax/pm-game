@@ -1,8 +1,10 @@
 extends RefCounted
 ## Hand-combining, on the item screen: pick an item, choose Combine, then pick what to put it
-## with. Most things still sort themselves out when you pick them up (rounds go in the box,
-## parts go on the revolver, ribbons go with the others); these are the things that are only
-## half of something until you put them together yourself.
+## with. Most things still sort themselves out when you pick them up (rounds go with the other
+## rounds, parts go on the revolver, ribbons go with the others); these are the things that are
+## only half of something until you put them together yourself.
+##
+## Rounds put with the revolver load it: nothing is used up, the revolver is readied.
 ##
 ## A recipe joins two items. `makes` is what you get, in the first item's slot; without
 ## `makes`, the second item is changed and the first is used up (tape wound round a weapon).
@@ -47,6 +49,11 @@ static func combine(i: int, j: int) -> Dictionary:
 		return {"ok": false, "text": "Pick something else to put it with.", "slot": i}
 	var a: String = inv[i]
 	var b: String = inv[j]
+	# Rounds with the revolver: loaded and readied, and both keep their slots
+	var kinds := [str(GameState.ITEMS.get(a, {}).get("kind", "")), str(GameState.ITEMS.get(b, {}).get("kind", ""))]
+	if kinds.has("ammo") and kinds.has("gun"):
+		GameState.log_event("combine", {"a": a, "b": b, "loaded": GameState.ammo})
+		return {"ok": true, "text": load_gun(), "slot": i if kinds[0] == "gun" else j}
 	var r := recipe(a, b)
 	if r.is_empty():
 		return {"ok": false, "text": "The %s and the %s don't go together." % [GameState.item_name(a), GameState.item_name(b)], "slot": i}
@@ -76,3 +83,18 @@ static func combine(i: int, j: int) -> Dictionary:
 	GameState.log_event("combine", {"a": tape, "b": weapon, "swings": added})
 	var text := str(r.say).replace("{name}", GameState.item_name(weapon)).replace("{n}", str(added))
 	return {"ok": true, "text": text, "slot": keep if gone > keep else keep - 1}
+
+
+## Loads the revolver from the rounds carried, and readies it. Returns what to say. The revolver
+## fires as long as there's a round in the case, so this never uses anything up.
+static func load_gun() -> String:
+	var n: int = GameState.ammo
+	var gun := ""
+	for id in GameState.inventory:
+		if GameState.ITEMS.get(id, {}).get("kind", "") == "gun":
+			gun = id
+	if gun == "":
+		return "%s for a revolver, and you don't have one. Keep them: they're no use until you do." % ("One round" if n == 1 else "%d rounds" % n)
+	GameState.equipped = gun
+	Sfx.play("item", -6.0)
+	return "You thumb the rounds into the %s and snap it shut. Ready: %s. Hold [{aim}] to raise it." % [GameState.item_name(gun).to_lower(), GameState.weapon_label()]
