@@ -7,3 +7,6 @@ export_presets.cfg.bak
 /build/
 .DS_Store
 PM/
+
+# GodotSteam downloads (tools/steam/build_steam.sh)
+/tools/steam/cache/

@@ -182,6 +182,7 @@ func _ready() -> void:
 	endgame.name = "Endgame"
 	endgame.main = self
 	add_child(endgame)
+	SteamService.overlay_toggled.connect(_on_steam_overlay)
 
 	player = CharacterBody3D.new()
 	player.set_script(PLAYER_SCRIPT)
@@ -3131,6 +3132,24 @@ func _finish_body(r: Node3D) -> void:
 	endgame.on_finished(r)
 	if awake():
 		_check_room_cleared(r)
+
+
+## The Steam overlay opened or closed. Opening it in the middle of a night brings up the pause
+## menu, which stays open when the overlay closes. If something else has the screen (a dialog, a
+## cutscene), the night is held still while the overlay is up instead.
+var _overlay_held := false
+
+func _on_steam_overlay(active: bool) -> void:
+	if active:
+		if _started and not _busy and not _dead:
+			hud.set_prompt("")
+			menus.pause()
+		elif not get_tree().paused:
+			_overlay_held = true
+			get_tree().paused = true
+	elif _overlay_held:
+		_overlay_held = false
+		get_tree().paused = false
 
 
 ## After the story runs, the compound is awake: tougher Kept, more of them, and they turn on sight.
