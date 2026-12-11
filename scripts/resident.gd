@@ -76,6 +76,8 @@ var down_time := DOWN_TIME
 ## How much faster and meaner than usual. 1.0 is a normal night; after the story runs, the Kept
 ## are awake and it goes up (see main.gd, "the Kept are awake").
 var fury := 1.0
+## How much one of its hits takes off you (the Penitent's slam takes two).
+var blow := 1
 var _warned := false
 var provoked := false     # attacked or shot at: hostile whatever the alert
 var _talked := false      # said his piece; won't start talking on his own again

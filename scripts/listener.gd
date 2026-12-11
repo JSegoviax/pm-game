@@ -88,7 +88,12 @@ func _loudness() -> float:
 	var speed := Vector2(v.x, v.z).length()
 	if speed < 0.2:
 		return 0.0
-	return (HEAR_RUN if target.get("running") == true else HEAR_WALK) * fury
+	var running: bool = target.get("running") == true
+	# The Penitent's chain drags loud enough to cover a walking step (endgame)
+	for p in get_tree().get_nodes_in_group("penitents"):
+		if is_instance_valid(p) and p.bounds == bounds and p.is_hostile():
+			return HEAR_RUN * fury * 0.5 if running else 0.0
+	return (HEAR_RUN if running else HEAR_WALK) * fury
 
 
 func _physics_process(delta: float) -> void:

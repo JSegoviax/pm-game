@@ -437,6 +437,8 @@ func _use() -> void:
 			_refresh(("Ready: " + GameState.weapon_label() + ". Hold [{aim}] to raise it.") if GameState.equipped != "" else "You put it away.")
 		"finisher":
 			_refresh("Use it on a body on the floor, before it gets back up.")
+		"ribbon":
+			_refresh("It fits a typewriter. Each use of one takes a ribbon.")
 
 
 func _refresh(note: String) -> void:

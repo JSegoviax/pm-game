@@ -140,6 +140,26 @@ To see them without playing, render pictures of the whole cast (needs a screen):
 godot --path . -s tests/render_characters.gd -- ~/Desktop/pm-cast
 ```
 
+## The endgame (v0.9.0)
+
+Once the true ending is found (the story runs), the awake nights get new Kept, and the title screen gets an **Endgame** menu. Saving in the story is still typewriter-only.
+
+New Kept on the awake nights (scripts/penitent.gd, mimic.gd, choir_pack.gd, shepherd.gd; placed by scripts/endgame.gd from its own random stream, so the story's placements never shift):
+
+- **The Penitent:** the old bell-ringer, the tower clock's iron face bolted over his chest and head, the pendulum chained to his ankles. The first awake night he kneels in the Choir Nave with his back to you; after that he's in the Choir Nave, Trial Ward or Cold Storage on about 60% of nights. Blows on the clock face do nothing: hit his back (+1 damage). Stand in front and a chime rings, then the slam takes two health and leaves him stuck for 1.5 s. Linger behind him and he sweeps. Each wound that doesn't drop him makes him faster; at three marks he only sweeps. He doesn't reel from shoves. About three axe blows or three rounds to the back put him down. Burn him or axe him on the floor and he leaves the **Clock Hand** (4 damage, 8 uses, 2.4 m reach, cracks his face so front hits land) and his confession. Once one is put down, the Clock Hand waits where he knelt on later awake nights. His dragging chain covers your walking steps from the blind Kept in the same room.
+- **Mimics:** bodies laid out in two of the Chapel, Trial Ward and Welcome Hall. One in each room is a Kept playing dead: close by you hear it take a breath and hold it. Walk past and it gets up behind you; stand over it and it gets up in your face. Stomp a body you don't trust, or burn it, but some really are only bodies, and oil spent on those is gone.
+- **The loose choir:** the choir hunts as a pack now, quicker for every packmate near it. Two more join it in the Nave, and from the second awake night three hunt the Lab Corridor. When the pack is close, the humming stops: a second later they all charge.
+- **The Shepherd:** a trial nurse with a lantern of green tonic, in the Trial Ward on some nights without the Penitent. The Kept in her light are quicker and get up sooner. She keeps her distance and shoves when cornered. Put her down and her flock reels, lost.
+
+Endgame modes, each in a compound of its own (user://meta_<mode>.json), so the story's reporters and evidence are never touched. Their records (dawn seen, longest Long Night, Unbroken and Hardcore done) are kept in the story's memory and shown in the menu.
+
+- **Long Night:** the awake compound with every door the story opened, and nothing to send. The bell rings the hours and each brings worse: Compline lays out Mimics, Matins brings the Penitent, Lauds brings a pack to the lab. Dawn comes 16 minutes in. Dying returns to the title.
+- **Unbroken:** one reporter, from nothing to the true ending. If they die (or write Father's story), the run is erased.
+- **Hardcore:** the story again with tougher Kept (8 health, back up in 28 s) who still talk first. Each use of a typewriter, sending or pausing, takes an ink ribbon. Two or three lie in each safe room every night; ribbons stack and don't take a slot.
+- **Suspend:** in Long Night and Unbroken, the pause menu can suspend the night. Continuing picks it up once, then the save is gone. Hardcore keeps the story's rule: only a typewriter saves.
+
+Not yet: the **Randomizer** waits for the Dead Cells regions (the dead-cells-regions branch) to reach main. The Long Night's Vespers and Compline were planned to bring the Tireless and the Keeper, and Unbroken's Keeper never kneels; those wait for the more-enemies branch.
+
 ## Build-up: the compound starts calm
 
 Every night starts **Calm**: residents talk to you, watch you and let you pass. They only attack if you attack them (or fire near them). Story beats raise the alert for the rest of the night:
@@ -192,6 +212,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The people (v0.6.2):** recognizable character models, and every reporter dressed differently
 - [ ] Night Director (Adaptive / Classic setting)
 - [x] **Puzzles (v0.8.3):** five puzzles with clues in documents, three seals for the Sanctum, an item screen with secrets
+- [x] **The endgame (v0.9.0):** the Penitent, Mimics, the loose choir and the Shepherd; Long Night, Unbroken and Hardcore
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
@@ -209,6 +230,7 @@ godot --headless --path . -s tests/test_door_cameras.gd
 godot --headless --path . -s tests/test_lab_and_crypt.gd
 godot --headless --path . -s tests/test_characters.gd
 godot --headless --path . -s tests/test_puzzles.gd
+godot --headless --path . -s tests/test_endgame.gd
 ```
 
 `test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_puzzles` builds nights until every layout of the puzzle rooms has come up, checks that each night's clues add up to exactly one answer and that every puzzle can be stood at and used, solves each one with the menu buttons alone, and turns items over on the item screen to find their secrets. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.
