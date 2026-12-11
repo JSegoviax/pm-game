@@ -19,6 +19,10 @@ extends Node
 ## - Keep it or lose it (Staff Lounge): a sticky note on the telex.
 ## - Eleven fifty-two (the telex): sometimes it prints on its own.
 ## - The long hallway and Behind you (East Hallway, rare nights after the story runs).
+## - Under the float (Old Chapel, once the bearers are up): the bell-ringer's first confession,
+##   from Founding Day 1931. He became the Penitent.
+## - What you left behind (Hardcore): a reporter who goes missing with ink ribbons leaves them in
+##   a satchel where they fell, for the next reporter only.
 ## - Drop-in (Basement Stairs, some nights from reporter 2): a Kept on the steps with its back to
 ##   you. Jump down onto it from the top landing and it goes down for a free hit.
 ## - Past one hundred: the post-mortem's "Compound explored" can pass 100%.
@@ -46,9 +50,14 @@ const FILED := {
 	"keepers_log": {"by": "The doorkeeper", "date": "1931"},
 	"ticket_1152": {"by": "The reporter before you", "date": "Last night"},
 	"sticky_note": {"by": "Unsigned", "date": "Undated"},
+	"float_confession": {"by": "The bell-ringer", "date": "Founding Day, 1931"},
 }
 
 const DOCUMENTS := {
+	"float_confession": {
+		"title": "Under the float",
+		"text": "Pushed under the float's platform, where the bearers' feet would hide it: a page torn from the Founding Day order of service, written on the back.\n\nFounding Day, 1931. I carried the front left pole, and at the chapel door I let it dip. Father's likeness leaned toward the floor and every face turned to me. Nobody said a word.\n\nI asked for a penance before anyone could give me one. I will ring the hours, every one of them, for as long as there are hours.\n\nThe bell-ringer",
+	},
 	"keepers_log": {
 		"title": "The Door Book",
 		"text": "Kept by the doorkeeper of the Perennial Fellowship.\n\nSept. 3, 1931. Locked every door at ten. Father blessed the keys. Forty-one keys, and I know each by feel.\n\nSept. 9. Took my first spoon of the tonic with the others. Slept well. Swept the chapel.\n\nOct. 2. Two spoons. Walked the rounds twice and did not need the bed.\n\n(No date.) Rounds. Rounds. The keys are heavier. I have more of them now. I don't know where the new ones came from.\n\n(No date.) Someone is in the house who isn't a member. I can hear their shoes.\n\n(No date.) LOCKED LOCKED LOCKED\n\n(The last page, in letters an inch high.) BELL RANG. NOT FOR ME. WAITING FOR THE BELL.",
@@ -132,6 +141,7 @@ func spawn() -> void:
 	_first_turn()
 	_observer_aside()
 	_spawn_drop()
+	_spawn_satchel()
 
 
 func found(id: String) -> bool:
@@ -255,6 +265,9 @@ func _first_turn() -> void:
 ## Called when the reporter walks into a room.
 func on_room(room: String) -> void:
 	GameState.remember("seen_" + room.to_snake_case())
+	if not main.random_rooms.has(room) and main._bounds.has(room):
+		_story_room = room   # tonight's random rooms move every night; story rooms stay put
+		_story_pos = main.player.global_position
 	if room == press_room and press_state == "armed":
 		_start_press()
 	if room == "East Hallway" and GameState.flags.get("egg_first_turn_due", false):
@@ -655,6 +668,9 @@ var _slab: Node3D
 var _press_cam: Camera3D
 var _dogs: Array = []
 var _bearers: Array = []
+var _float_woken := false
+var _story_room := ""        # the last story room walked into, and where
+var _story_pos := Vector3.ZERO    # the bearers are up: what they stood on can be looked under
 
 
 ## Called from build(), once the random rooms are up.
@@ -884,8 +900,13 @@ func _build_procession(n: String) -> void:
 		b.rotation = Vector3(0.18, PI if p.z < 0 else 0.0, 0)
 		_bearers.append(b)
 	_add("procession", at + c + Vector3(0, 0, 0.95), 1.0,
-		func() -> String: return "" if _bearers.is_empty() else "Touch the float",
-		_touch_float.bind(n))
+		func() -> String: return "Touch the float" if not _bearers.is_empty() else ("Look under the float" if _float_woken else ""),
+		func() -> void:
+			if not _bearers.is_empty():
+				_touch_float(n)
+			elif _float_woken:
+				find("float_confession")
+				await _read("float_confession"))
 
 
 func _touch_float(n: String) -> void:
@@ -906,6 +927,7 @@ func _touch_float(n: String) -> void:
 			r.start_hostile()
 		i += 1
 	_bearers.clear()
+	_float_woken = true
 
 
 # ---------------------------------------------------------------- The last edition
@@ -1105,3 +1127,60 @@ func drop_in() -> void:
 ## Added to the post-mortem's "What went well" the night it first happens.
 func went_well_extra() -> String:
 	return " Reporter landed on a resident. Recommended." if GameState.flags.get("egg_drop_in_first", false) else ""
+
+
+# ---------------------------------------------------------------- What you left behind
+
+## Hardcore only. A reporter who goes missing with ink ribbons leaves their satchel where they
+## fell. The next reporter can walk back for it; if they go missing first, it's gone.
+func leave_satchel(pos: Vector3, room: String) -> void:
+	if GameState.mode != "hardcore" or GameState.last_edition != "":
+		return
+	if GameState.ribbons <= 0:
+		GameState.meta.erase("egg_satchel")
+		return
+	if main.random_rooms.has(room) or not main._bounds.has(room):
+		if _story_room == "":
+			GameState.meta.erase("egg_satchel")
+			return
+		room = _story_room   # dropped where the next reporter can find it: the last fixed room
+		pos = _story_pos
+	GameState.meta["egg_satchel"] = {"pos": [pos.x, pos.y, pos.z], "room": room,
+		"ribbons": GameState.ribbons, "reporter": int(GameState.meta.reporter)}
+
+
+func _spawn_satchel() -> void:
+	var sat = GameState.meta.get("egg_satchel", null)
+	if GameState.mode != "hardcore" or typeof(sat) != TYPE_DICTIONARY:
+		return
+	if int(sat.get("reporter", 0)) != int(GameState.meta.reporter) - 1:
+		GameState.meta.erase("egg_satchel")   # it was only ever for the next reporter
+		GameState.save_meta()
+		return
+	var p: Array = sat.pos
+	var at := Vector3(float(p[0]), float(p[1]), float(p[2]))
+	var bag := Node3D.new()
+	bag.name = "Satchel"
+	main.add_child(bag)
+	bag.global_position = Vector3(at.x, at.y - 0.03, at.z)
+	var leather := D.flat(Color(0.32, 0.2, 0.11))
+	D.box(bag, Vector3(0.42, 0.28, 0.14), Vector3(0, 0.14, 0), leather, Vector3(0, 0.4, 0))
+	D.box(bag, Vector3(0.44, 0.12, 0.15), Vector3(0, 0.24, 0.0), leather.duplicate(), Vector3(0.2, 0.4, 0))
+	_add("satchel", at, 1.2,
+		func() -> String: return "Open the satchel" if GameState.meta.has("egg_satchel") else "",
+		func() -> void: _open_satchel(bag))
+
+
+func _open_satchel(bag: Node3D) -> void:
+	var sat = GameState.meta.get("egg_satchel", null)
+	if typeof(sat) != TYPE_DICTIONARY:
+		return
+	var n := int(sat.ribbons)
+	GameState.ribbons += n
+	GameState.meta.erase("egg_satchel")
+	find("left_behind")
+	GameState.save_meta()   # so a paused night can't open it twice
+	GameState.log_event("satchel", {"ribbons": n, "from": int(sat.reporter)})
+	if is_instance_valid(bag):
+		bag.queue_free()
+	main.hud.show_message("Reporter #%d's satchel, where they fell. %d %s, still dry." % [int(sat.reporter), n, "ink ribbon" if n == 1 else "ink ribbons"], 4.0)

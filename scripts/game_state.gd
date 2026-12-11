@@ -174,7 +174,7 @@ const ITEMS := {
 	},
 	"ink_ribbon": {
 		"name": "Ink Ribbon",
-		"desc": "A typewriter ribbon on a tin spool. Good for one use of a typewriter.",
+		"desc": "A typewriter ribbon on a tin spool. Good for one use of a typewriter. The spool's paper band reads: \"Every word typed here costs something. Choose them well.\"",
 		"kind": "ribbon",
 	},
 	"bellringer_note": {

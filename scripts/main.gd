@@ -3476,6 +3476,8 @@ func _on_player_died() -> void:
 	hud.set_prompt("")
 	hud.set_hint("")
 	var hour: String = endgame.hour_name()
+	if eggs:
+		eggs.leave_satchel(player.global_position, _room)   # Hardcore: the ribbons stay where you fell
 	var summary := GameState.end_night("caught in " + _room)
 	Recorder.finish("missing", summary)
 	if GameState.last_edition != "":

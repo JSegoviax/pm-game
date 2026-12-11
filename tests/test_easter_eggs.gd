@@ -351,6 +351,11 @@ func _initialize() -> void:
 	await frames(10)
 	var woke: Array = main.residents.filter(func(r) -> bool: return is_instance_valid(r) and str(r.resident_id).begins_with("bearer_"))
 	check(woke.size() == 4 and main.residents.size() == res_before + 4 and gs.world("egg_procession"), "touching it wakes all four")
+	check(str(eg.entries.procession.prompt.call()) == "Look under the float", "then there's something under the float")
+	eg.entries.procession.action.call()
+	await answer_pages(main.lore.world_pages("egg_float_confession").size())
+	await ticks(8)
+	check(gs.world("egg_float_confession") and main.lore.has_file("egg_float_confession") and not paused, "the bell-ringer's confession, filed with the rest")
 	await gone(main)
 
 	# 10. The drop-in: a Kept on the Basement Stairs some nights, and the landing to jump from
@@ -436,6 +441,47 @@ func _initialize() -> void:
 	main = await night(8804)
 	check(gs.last_edition == "" and gs.meta.reporter == reporters2 + 1 and not gs.world("egg_last_edition_bottle"), "leaving a run without its front page puts the real game back")
 	await gone(main)
+
+	# 12. Hardcore: the ribbons a reporter carried stay where they fell, for the next one only
+	check(str(gs.ITEMS.ink_ribbon.desc).contains("Every word typed here costs something. Choose them well."), "the ink ribbon's band has its line")
+	main = await night(9000, "mode:hardcore")
+	check(gs.mode == "hardcore", "a Hardcore night")
+	gs.ribbons = 2
+	var fell: Vector3 = main.player.global_position
+	main.eggs.leave_satchel(fell, "Foyer")
+	gs.save_meta()
+	check(typeof(gs.meta.get("egg_satchel")) == TYPE_DICTIONARY and int(gs.meta.egg_satchel.ribbons) == 2, "going missing with two ribbons leaves a satchel")
+	var rand_room := ""
+	for n in main.random_rooms:
+		rand_room = n
+	main.eggs.on_room("Foyer")
+	if rand_room != "":
+		main.eggs.leave_satchel(Vector3(999, 0, 999), rand_room)
+		check(gs.meta.egg_satchel.room == "Foyer", "in a room that moves every night, it's left in the last fixed room instead")
+		main.eggs.leave_satchel(fell, "Foyer")
+		gs.save_meta()
+	await gone(main)
+	main = await night(9001, "mode:hardcore")
+	check(main.has_node("Satchel") and main.eggs.entries.has("satchel"), "the next reporter finds it")
+	if main.eggs.entries.has("satchel"):
+		check(reachable(main, main.eggs.entries.satchel), "where it can be reached")
+		var had: int = gs.ribbons
+		main.eggs.entries.satchel.action.call()
+		await frames(2)
+		check(gs.ribbons == had + 2 and gs.world("egg_left_behind") and str(main.eggs.entries.satchel.prompt.call()) == "", "with both ribbons still in it")
+	gs.ribbons = 0
+	main.eggs.leave_satchel(main.player.global_position, "Foyer")
+	check(not gs.meta.has("egg_satchel"), "going missing with none leaves nothing")
+	gs.ribbons = 1
+	main.eggs.leave_satchel(main.player.global_position, "Foyer")
+	gs.save_meta()
+	await gone(main)
+	gs.meta.reporter = int(gs.meta.reporter) + 1   # a reporter goes missing without walking back
+	gs.save_meta()
+	main = await night(9002, "mode:hardcore")
+	check(not main.has_node("Satchel") and not gs.meta.has("egg_satchel"), "and one reporter later it's gone")
+	await gone(main)
+	gs.back_to_story()
 
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
