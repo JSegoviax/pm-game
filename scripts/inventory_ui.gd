@@ -18,6 +18,9 @@ const SLOT_H := 34.0
 const FACE := Vector3(0, -1, 0)       # a secret is on an item's underside, the side you can't see
 const TO_CAMERA := Vector3(0, 0.35, 1.0)
 const FILES_SLOT := 6        # the folder, after the six item slots
+const HourKeys := preload("res://scripts/hour_keys.gd")
+const RING_SLOT := 7         # the hour keys on the key ring, beside the folder (they take no slot)
+const RING_W := 38.0
 const LIST_ROWS := 10        # files shown at once in the folder
 
 var player: Node  # set by main
@@ -38,6 +41,7 @@ var _menu_opts: Array = []
 var _slots: Array = []
 var _header: Label
 var _cond: Label
+var _ring: Array = []        # a small panel for each hour key on the ring
 var _desc: Label
 var _footer: Label
 var _evidence: Label
@@ -102,6 +106,19 @@ func _ready() -> void:
 	_folder_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_folder_label.add_theme_font_size_override("font_size", 8)
 	_folder.add_child(_folder_label)
+	for i in HourKeys.KEYS.size():
+		var rp := Panel.new()
+		rp.position = Vector2(left, 121)
+		rp.size = Vector2(RING_W, 11)
+		rp.visible = false
+		add_child(rp)
+		var rl := Label.new()
+		rl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		rl.add_theme_font_size_override("font_size", 8)
+		rp.add_child(rl)
+		_ring.append({"panel": rp, "label": rl})
 	_list = _text(8, Vector2(24, 34), Vector2(GameState.ui_width() - 48, 112))
 	_list.visible = false
 	_reader = _text(8, Vector2(20, 30), Vector2(GameState.ui_width() - 40, 184))
@@ -259,7 +276,7 @@ func set_angle(yaw: float, pitch: float) -> void:
 func open() -> void:
 	visible = true
 	get_tree().paused = true
-	_sel = clampi(_sel, 0, FILES_SLOT)
+	_sel = clampi(_sel, 0, FILES_SLOT + GameState.key_ring.size())
 	_set_mode("grid")
 	_refresh("")
 
@@ -285,7 +302,7 @@ func _process(delta: float) -> void:
 func _grid_input(delta: float) -> void:
 	_turn(delta * 0.8, 0.0)   # the preview turns slowly by itself
 	var moved := true
-	var n := FILES_SLOT + 1
+	var n := FILES_SLOT + 1 + GameState.key_ring.size()
 	if _sel < FILES_SLOT:
 		_col = _sel % COLS
 	if Input.is_action_just_pressed("turn_left"):
@@ -294,9 +311,9 @@ func _grid_input(delta: float) -> void:
 		_sel = (_sel + 1) % n
 	elif Input.is_action_just_pressed("move_forward"):
 		# Up from the top row is the folder; up from the folder, the bottom row
-		_sel = FILES_SLOT if _sel < COLS else (GameState.MAX_SLOTS - COLS + _col if _sel == FILES_SLOT else _sel - COLS)
+		_sel = FILES_SLOT if _sel < COLS else (GameState.MAX_SLOTS - COLS + _col if _sel >= FILES_SLOT else _sel - COLS)
 	elif Input.is_action_just_pressed("move_back"):
-		_sel = _col if _sel == FILES_SLOT else (FILES_SLOT if _sel >= GameState.MAX_SLOTS - COLS else _sel + COLS)
+		_sel = _col if _sel >= FILES_SLOT else (FILES_SLOT if _sel >= GameState.MAX_SLOTS - COLS else _sel + COLS)
 	else:
 		moved = false
 	if moved:
@@ -484,8 +501,10 @@ func open_menu() -> void:
 		first = "Put away" if GameState.equipped == id else "Ready"
 	_menu_opts = [first, "Examine", "Back"]
 	_menu_sel = 0
-	var slot: Panel = _slots[_sel].panel
-	_menu.position = Vector2(minf(slot.position.x + SLOT_W - 18.0, GameState.ui_width() - 68.0), slot.position.y + 14.0)
+	var slot: Panel = _slots[_sel].panel if _sel < GameState.MAX_SLOTS else _ring[_sel - RING_SLOT].panel
+	if _sel >= RING_SLOT:
+		_menu_opts = ["Examine", "Back"]   # an hour key opens its doors by itself
+	_menu.position = Vector2(minf(slot.position.x + minf(slot.size.x, SLOT_W) - 18.0, GameState.ui_width() - 68.0), minf(slot.position.y + 14.0, 150.0))
 	_set_mode("menu")
 	_draw_menu()
 	_refresh("")
@@ -556,6 +575,8 @@ func find_secret(id: String) -> void:
 
 
 func _selected_id() -> String:
+	if _sel >= RING_SLOT:
+		return GameState.key_ring[_sel - RING_SLOT] if _sel - RING_SLOT < GameState.key_ring.size() else ""
 	return GameState.inventory[_sel] if _sel < GameState.MAX_SLOTS and _sel < GameState.inventory.size() else ""
 
 
@@ -601,6 +622,17 @@ func _refresh(note: String) -> void:
 	var count := files().size()
 	_folder_label.text = "Files (%d)" % count
 	_folder.add_theme_stylebox_override("panel", _style_sel if _sel == FILES_SLOT else _style)
+	var ring: Array = GameState.key_ring
+	var row_w := COLS * SLOT_W + (COLS - 1) * 6.0
+	_folder.size.x = row_w - ring.size() * (RING_W + 4.0)
+	for i in _ring.size():
+		var rp: Panel = _ring[i].panel
+		rp.visible = i < ring.size()
+		if not rp.visible:
+			continue
+		rp.position.x = _folder.position.x + _folder.size.x + 4.0 + i * (RING_W + 4.0)
+		_ring[i].label.text = str(HourKeys.KEYS[ring[i]].hour)
+		rp.add_theme_stylebox_override("panel", _style_sel if _sel == RING_SLOT + i else _style)
 	for i in _slots.size():
 		var id: String = GameState.inventory[i] if i < GameState.inventory.size() else ""
 		var label := GameState.item_name(id) if id != "" else "-"
@@ -635,7 +667,8 @@ func _refresh(note: String) -> void:
 		"menu":
 			_footer.text = hud.keys("[{interact}] Choose    [{cancel}] Back")
 		_:
-			_footer.text = hud.keys(("[{interact}] Open the folder" if _sel == FILES_SLOT else "[{interact}] Use or examine") + "    [{inventory}] Close")
+			var act := "Open the folder" if _sel == FILES_SLOT else ("Examine" if _sel >= RING_SLOT else "Use or examine")
+			_footer.text = hud.keys("[{interact}] " + act + "    [{inventory}] Close")
 	if GameState.leads.is_empty():
 		_evidence.text = ""
 	else:

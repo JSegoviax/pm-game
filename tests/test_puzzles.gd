@@ -310,8 +310,10 @@ func _initialize() -> void:
 		if not gs.ITEMS[id].has("secret") or gs.ITEMS[id].has("gives"):
 			continue
 		gs.inventory.clear()
+		gs.key_ring.clear()
 		gs.add_item(id)
-		inv._sel = 0
+		# An hour key goes on the key ring, beside the folder, not in a slot
+		inv._sel = inv.RING_SLOT + gs.key_ring.find(id) if gs.key_ring.has(id) else 0
 		inv.open()
 		inv.examine()
 		inv.set_angle(0.0, -PI / 2)
@@ -320,6 +322,18 @@ func _initialize() -> void:
 			missed.append(id)
 		inv.close()
 	check(missed.is_empty(), "every item's secret can be found and is shown in its description %s" % [missed])
+	gs.inventory.clear()
+	gs.key_ring.clear()
+	gs.add_item("key_vespers")
+	gs.add_item("key_lauds")
+	inv._sel = 0
+	inv.open()
+	check(inv._ring[0].panel.visible and inv._ring[0].label.text == "Vespers" and inv._ring[1].label.text == "Lauds" and not inv._ring[2].panel.visible, "the key ring shows its hour keys beside the folder")
+	inv._sel = inv.RING_SLOT + 1
+	inv.open_menu()
+	check(inv._menu_opts == ["Examine", "Back"] and inv._selected_id() == "key_lauds", "an hour key on the ring can be examined")
+	inv.close()
+	gs.key_ring.clear()
 	await gone(main)
 
 	print("FAILS: %d" % fails)

@@ -248,7 +248,11 @@ func _initialize() -> void:
 		flock.start_hostile()
 		flock.global_position = sh.global_position + Vector3(1.0, 0, 0)
 		var f0: float = flock.fury
-		await secs(0.4)
+		# Her lantern looks every quarter second of physics time; a heavy frame can run behind the clock
+		for i in 60:
+			await physics_frame
+			if flock.has_meta("lit"):
+				break
 		check(flock.has_meta("lit") and is_equal_approx(flock.fury, f0 * sh.LIT_FURY), "the Kept in her lantern light are quicker")
 		sh.start_hostile()
 		sh.hp = 1
