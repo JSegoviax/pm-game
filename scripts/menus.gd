@@ -7,7 +7,7 @@ var main: Node   # set by main.gd
 ## How each setting reads in the menu, in order.
 const ROWS := [
 	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"],
-	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
+	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
 	["show_stats", "Performance stats"], ["record_runs", "Save run reports"],
 ]
 
@@ -98,8 +98,13 @@ func leave() -> void:
 
 # ---------------------------------------------------------------- settings
 
+## On/off settings whose two states read better as words.
+const CHOICES := {"direct_move": ["Tank", "Direct"]}
+
 func _label(key: String, title: String) -> String:
 	var v = GameState.settings[key]
+	if CHOICES.has(key):
+		return "%s: %s" % [title, CHOICES[key][1 if v else 0]]
 	if typeof(v) == TYPE_BOOL:
 		return "%s: %s" % [title, "On" if v else "Off"]
 	return "%s: %d" % [title, int(v)]
@@ -165,6 +170,12 @@ func controls() -> void:
 		["Turn", "{turn}"],
 		["Run", "Hold {run}"],
 		["Quick turn", "Hold back, tap {run}"],
+	]
+	if hud.pad:
+		rows.append(["Left stick", "walk the way you push" if GameState.settings.get("direct_move", false) else "tank, like the D-pad"])
+		rows.append(["Right stick", "turn in place, or turn your aim"])
+		rows.append(["Flick right stick down", "quick turn"])
+	rows += [
 		["Use, talk, pick up, shove", "{interact}"],
 		["Raise a weapon", "Hold {aim}"],
 		["Fire or swing (weapon raised)", "{fire}"],

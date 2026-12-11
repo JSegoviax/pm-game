@@ -10,7 +10,7 @@ const KEYS := {
 	"fire": "E / Left-click", "pause": "Esc", "map": "M", "adjust": "A/D",
 }
 const PAD := {
-	"move": "Stick up/down", "turn": "Stick left/right", "run": "B", "interact": "A",
+	"move": "D-pad up/down", "turn": "D-pad left/right", "run": "B", "interact": "A",
 	"inventory": "Y", "cancel": "B", "debug": "F3", "aim": "L2 / R1",
 	"fire": "R2 / A", "pause": "Menu", "map": "View", "adjust": "Left/Right",
 }

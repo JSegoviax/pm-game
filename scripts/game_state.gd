@@ -282,6 +282,7 @@ var meta := {}
 const SETTINGS_PATH := "user://settings.json"
 var settings := {
 	"aim_assist": false,   # raising a weapon turns you toward the nearest hostile resident
+	"direct_move": true,   # the left stick moves you the way you push it; off: tank controls on the stick too
 	"master": 8,           # volumes, 0 (off) to 10
 	"music": 8,
 	"effects": 8,

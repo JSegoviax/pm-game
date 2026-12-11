@@ -143,5 +143,79 @@ func _initialize() -> void:
 	await button(JOY_BUTTON_B)
 	await frames(5)
 	check(not main.hud._choice_active, "B leaves the board")
+
+	# Movement: the right stick turns, a flick down turns you round, the left stick walks
+	check(has_axis("turn_left", JOY_AXIS_RIGHT_X, -1.0) and has_axis("turn_right", JOY_AXIS_RIGHT_X, 1.0), "right stick left and right turn")
+	check(has_axis("quick_turn", JOY_AXIS_RIGHT_Y, 1.0), "right stick down is the quick turn")
+	check(gs.settings.direct_move == true, "the left stick walks where you push by default")
+	await frames(20)
+	var p = main.player
+	p.global_position = main.FOYER + Vector3(0, 0.05, 2)
+	p.rotation.y = 0.0
+	await frames(5)
+	stick(JOY_AXIS_RIGHT_X, 1.0); await frames(20); stick(JOY_AXIS_RIGHT_X, 0.0); await frames(2)
+	check(p.rotation.y < -0.5, "the right stick turns him in place (%.2f)" % p.rotation.y)
+	var before: float = p.rotation.y
+	stick(JOY_AXIS_RIGHT_Y, 1.0); await frames(3); stick(JOY_AXIS_RIGHT_Y, 0.0); await frames(40)
+	check(absf(angle_difference(p.rotation.y, before + PI)) < 0.1, "a flick down on the right stick turns him round (%.2f to %.2f)" % [before, p.rotation.y])
+	# Direct: push right on screen and he walks screen-right
+	var cam: Camera3D = main.get_viewport().get_camera_3d()
+	check(cam != null, "a camera is showing the room")
+	var right := cam.global_basis.x; right.y = 0.0; right = right.normalized()
+	var start: Vector3 = p.global_position
+	stick(JOY_AXIS_LEFT_X, 1.0); await frames(40)
+	var moved: Vector3 = p.global_position - start; moved.y = 0.0
+	check(moved.length() > 0.3 and moved.normalized().dot(right) > 0.8, "direct: pushing right walks him right on screen (%.2f m, %.2f)" % [moved.length(), moved.normalized().dot(right) if moved.length() > 0 else 0.0])
+	# A camera cut mid-walk: he keeps going the same way until you change direction
+	stick(JOY_AXIS_LEFT_X, 0.0); await frames(3)
+	p.global_position = main.FOYER + Vector3(0, 0.05, 2)
+	await frames(3)
+	stick(JOY_AXIS_LEFT_X, 1.0); await frames(10)
+	var other := Camera3D.new()
+	main.add_child(other)
+	other.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * cam.global_basis, p.global_position + Vector3(0, 2, 0))
+	other.make_current()
+	var right2 := other.global_basis.x; right2.y = 0.0; right2 = right2.normalized()
+	start = p.global_position
+	await frames(12)
+	moved = p.global_position - start; moved.y = 0.0
+	check(main.get_viewport().get_camera_3d() == other and absf(right.dot(right2)) < 0.5, "the view has cut to a camera facing another way")
+	check(moved.length() > 0.1 and moved.normalized().dot(right) > 0.8, "across a camera cut he keeps walking the same way (%.2f)" % (moved.normalized().dot(right) if moved.length() > 0 else 0.0))
+	stick(JOY_AXIS_LEFT_X, 0.0); await frames(3)
+	p.global_position = main.FOYER + Vector3(0, 0.05, 2)
+	await frames(3)
+	other.make_current()
+	start = p.global_position
+	stick(JOY_AXIS_LEFT_X, 1.0); await frames(25); stick(JOY_AXIS_LEFT_X, 0.0); await frames(2)
+	moved = p.global_position - start; moved.y = 0.0
+	check(moved.length() > 0.2 and moved.normalized().dot(right2) > 0.8, "let go and push again: the new camera's right (%.2f m, %.2f)" % [moved.length(), moved.normalized().dot(right2) if moved.length() > 0 else 0.0])
+	other.queue_free(); await frames(2)
+	# Direct mode: pulling down and running is a run toward the camera, not a quick turn
+	p.global_position = main.FOYER + Vector3(0, 0.05, 2)
+	stick(JOY_AXIS_LEFT_Y, 1.0); await frames(15)
+	Input.action_press("run"); await frames(3)
+	check(not p._quick_turning, "direct: down plus run doesn't spin him round")
+	Input.action_release("run"); stick(JOY_AXIS_LEFT_Y, 0.0); await frames(40)
+	# Tank on the stick when the setting is off
+	gs.settings.direct_move = false
+	p.global_position = main.FOYER + Vector3(0, 0.05, 2)
+	p.rotation.y = 0.0
+	await frames(3)
+	start = p.global_position
+	stick(JOY_AXIS_LEFT_X, 1.0); await frames(20); stick(JOY_AXIS_LEFT_X, 0.0); await frames(2)
+	moved = p.global_position - start; moved.y = 0.0
+	check(p.rotation.y < -0.5 and moved.length() < 0.05, "tank: stick right turns him in place (%.2f, %.2f m)" % [p.rotation.y, moved.length()])
+	main.menus.settings()
+	await frames(3)
+	check(main.hud._menu_opts.text.contains("Stick movement: Tank"), "Settings shows Stick movement")
+	main.hud._picked.emit(-1)
+	await frames(3)
+	gs.settings.direct_move = true
+	main.hud.pad = true
+	main.menus.controls()
+	await frames(3)
+	check(main.hud._menu_sub.text.contains("Right stick") and main.hud._menu_sub.text.contains("quick turn"), "the Controls screen explains the right stick")
+	main.hud._picked.emit(0)
+	await frames(3)
 	print("RESULT: %d failure(s)" % fails)
 	quit(1 if fails > 0 else 0)
