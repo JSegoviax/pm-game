@@ -23,6 +23,10 @@ const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
 const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
+const Regions := preload("res://scripts/regions.gd")   # Dead Cells-style random rooms
+const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://scripts/rooms_residence_2.gd"),
+	preload("res://scripts/rooms_grounds.gd"), preload("res://scripts/rooms_lab.gd"), preload("res://scripts/rooms_lab_2.gd"),
+	preload("res://scripts/rooms_crypt.gd")]
 const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
 const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
 
@@ -128,6 +132,9 @@ var _layout := {}              # room name -> tonight's layout, for the rooms th
 var _spots := {}               # room name -> [[pos, yaw]]: where residents can stand tonight
 var _slots := {}               # lab side room -> the corridor door it's behind tonight
 var _feeds: Array = []         # the Monitor Room's live screens
+var _link_doors := {}          # link id -> {"a": door, "b": door}: story-room doors random rooms go between
+var room_graph := {}           # region -> tonight's plan (regions.gd), for the map and the tests
+var random_rooms := {}         # room name -> {"region", "tags", "id"}: tonight's random rooms
 var _feed_t := 0.0
 var _feed_i := 0
 
@@ -258,6 +265,7 @@ func _start(mode: String) -> void:
 	_build_stairs()
 	_build_lab()
 	_build_crypt()
+	_build_random_rooms("residence")
 	puzzles.build()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
@@ -280,6 +288,7 @@ func _start(mode: String) -> void:
 	_spawn_pickups()
 	puzzles.spawn_rewards()
 	_spawn_residents()
+	_spawn_wanderers()
 	await lore.spawn()   # after the residents, so no file lies where someone stands
 	var danger := DANGER_SCRIPT.new()
 	danger.name = "Danger"
@@ -547,7 +556,7 @@ func _add_interactable(pos: Callable, range_: float, prompt: Callable, action: C
 ## It can also carry "prompt" (what using it is called), "style" ("steel", "lift", "gate", "crypt"),
 ## "ride" (a line shown on arrival instead of the room name) and "bar" (a door you open from this
 ## side without a key: the prompt until it's open; "text" is then the line shown when you open it).
-func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: String, lock := {}) -> void:
+func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: String, lock := {}) -> Dictionary:
 	var p := room.global_position + local_pos
 	# A door is on a side wall (x = ±half width) when it's closer to one than to an end wall.
 	var half: Vector2 = room.get_meta("half", Vector2(absf(local_pos.x), absf(local_pos.z)))
@@ -582,12 +591,139 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 
 	var d := {"pos": p, "to": to, "yaw": yaw, "room": to_room}
 	d.merge(lock)
-	doors.append({"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", "")), "key": str(lock.get("key", "")), "style": style})
+	var entry := {"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", "")),
+		"key": str(lock.get("key", "")), "bar": lock.has("bar"), "style": style}
+	doors.append(entry)
 	_add_interactable(
 		func() -> Vector3: return p,
 		DOOR_REACH,
 		func() -> String: return _door_prompt(d),
 		func() -> void: _use_door(d))
+	d["_inward"] = inward
+	d["_entry"] = entry
+	return d
+
+
+## A story room's door that tonight's random rooms may stand behind (regions.gd LINKS). Where it
+## leads is filled in by _build_random_rooms, once every room exists.
+func _ldoor(room: Node3D, room_name: String, local_pos: Vector3, link: String, side: String, lock := {}) -> Dictionary:
+	var d := _door(room, local_pos, Vector3.ZERO, 0.0, "", lock)
+	d["_from"] = room_name
+	if not _link_doors.has(link):
+		_link_doors[link] = {}
+	_link_doors[link][side] = d
+	return d
+
+
+## Points door `d` at door `e`: you come out just inside `e`, facing into its room.
+func _wire_one(d: Dictionary, e: Dictionary) -> void:
+	var inward: Vector3 = e._inward
+	var p: Vector3 = e.pos
+	d.to = Vector3(p.x, p.y + 0.05, p.z) + inward * 0.95
+	d.yaw = atan2(-inward.x, -inward.z)
+	d.room = e._from
+	d._entry.to_room = e._from
+
+
+func _wire(d: Dictionary, e: Dictionary) -> void:
+	_wire_one(d, e)
+	_wire_one(e, d)
+
+
+# ---------------------------------------------------------------- random rooms
+
+## Builds tonight's random rooms for `region` (Dead Cells style, see regions.gd) and joins every
+## story room's linked door to them, or straight to its partner when tonight puts nothing between.
+func _build_random_rooms(region: String) -> void:
+	var templates := []
+	var kit_of := {}
+	for kit in ROOM_KITS:
+		for t in kit.TEMPLATES:
+			templates.append(t)
+			kit_of[t.id] = kit
+	var plan: Dictionary = Regions.plan(GameState.rng("regions"), templates, region)
+	room_graph[region] = plan
+	var socket_doors := {}   # "room:socket" -> door
+	for i in plan.rooms.size():
+		var r: Dictionary = plan.rooms[i]
+		var t: Dictionary = r.tpl
+		var size: Vector2 = t.size
+		var room := _room_shell(str(t.id).to_pascal_case(), r.center, size.x, size.y, t.floor, t.wall, t.get("ceil", "ceil_plaster"), t.get("fixture", "pendant"))
+		var name_: String = r.name
+		random_rooms[name_] = {"region": region, "tags": t.tags, "id": t.id, "index": i}
+		_spots[name_] = []
+		var v := _variant(name_, t.variants)
+		var c := {"id": t.id, "name": name_, "center": r.center, "needs": r.needs}
+		kit_of[t.id].call(t.build, self, room, v, c)
+		# Two cameras from opposite corners, split along the long side; the planner fixes the rest
+		var hx := size.x / 2.0
+		var hz := size.y / 2.0
+		var along_x := size.x > size.y
+		var a := Vector3(hx - 0.4, 3.3, hz - 0.4)
+		var b := Vector3(-hx + 0.4, 3.3, -hz + 0.4)
+		var cam_a := _camera(room, a, Vector3(-hx * 0.5, 0.5, -hz * 0.5) if not along_x else Vector3(-hx * 0.5, 0.5, 0.0), 62.0)
+		var cam_b := _camera(room, b, Vector3(hx * 0.5, 0.5, hz * 0.5) if not along_x else Vector3(hx * 0.5, 0.5, 0.0), 62.0)
+		if along_x:
+			_zone(room, name_, Vector3(-hx, -1, -hz), Vector3(0, 4, hz), cam_a)
+			_zone(room, name_, Vector3(0, -1, -hz), Vector3(hx, 4, hz), cam_b)
+		else:
+			_zone(room, name_, Vector3(-hx, -1, -hz), Vector3(hx, 4, 0), cam_a)
+			_zone(room, name_, Vector3(-hx, -1, 0), Vector3(hx, 4, hz), cam_b)
+		_bounds[name_] = AABB(r.center + Vector3(-hx, -1, -hz), Vector3(size.x, 5, size.y))
+		var style := "steel" if region == "lab" else ("crypt" if region == "crypt" else "")
+		for k in r.used:
+			var d := _door(room, t.sockets[k], Vector3.ZERO, 0.0, "", {"style": style} if style != "" else {})
+			d["_from"] = name_
+			socket_doors["%d:%d" % [i, k]] = d
+	var door_of := func(e: Dictionary) -> Dictionary:
+		if e.has("link"):
+			return _link_doors[e.link][e.side]
+		return socket_doors["%d:%d" % [e.room, e.socket]]
+	for w in plan.wires:
+		_wire(door_of.call(w[0]), door_of.call(w[1]))
+
+
+## Where a room sits on the map, in map cells (a story room's cell is its 40 m grid square).
+## Random rooms sit along the line between the story rooms they join; side rooms off to one side.
+func map_cell(name_: String) -> Vector2:
+	if not random_rooms.has(name_):
+		var c := (_bounds[name_] as AABB).get_center()
+		return Vector2(roundf(c.x / 40.0), roundf(c.z / 40.0))
+	var info: Dictionary = random_rooms[name_]
+	var plan: Dictionary = room_graph[info.region]
+	var r: Dictionary = plan.rooms[info.index]
+	if r.link != "":
+		var l: Dictionary = Regions._link(r.link)
+		var chain: Array = []
+		for i in plan.rooms.size():
+			if plan.rooms[i].link == r.link:
+				chain.append(i)
+		var t := float(chain.find(info.index) + 1) / float(chain.size() + 1)
+		return map_cell(l.a).lerp(map_cell(l.b), t)
+	var parent: Dictionary = plan.rooms[r.parent]
+	var from := map_cell(parent.name)
+	# Which way is "aside" from the parent: across the line it sits on
+	var dir := Vector2.RIGHT
+	if parent.link != "":
+		var pl: Dictionary = Regions._link(parent.link)
+		dir = (map_cell(pl.b) - map_cell(pl.a)).normalized()
+	var kids := []
+	for i in plan.rooms.size():
+		if plan.rooms[i].parent == r.parent:
+			kids.append(i)
+	var k := kids.find(info.index)
+	var side := 1.0 if k % 2 == 0 else -1.0
+	return from + Vector2(-dir.y, dir.x) * side * (0.32 + 0.12 * int(k / 2)) + dir * 0.12 * int(k / 2)
+
+
+## An item spot in a random room, for _spawn_pickups. Ids carry the template's id.
+func tpl_mark(c: Dictionary, suffix: String, local_pos: Vector3) -> void:
+	_mark("%s_%s" % [c.id, suffix], (c.center as Vector3) + local_pos, c.needs)
+
+
+## Somewhere a resident can stand in a random room.
+func tpl_stand(c: Dictionary, local_pos: Vector3, yaw: float) -> void:
+	(_spots[c.name] as Array).append([(c.center as Vector3) + local_pos + Vector3(0, 0.05, 0), yaw])
 
 
 ## What a door looks like. Frame, leaf and handle; the lamp above it is _door's.
@@ -825,8 +961,8 @@ func _build_foyer() -> void:
 	_zone(foyer, "Foyer", Vector3(-6, -1, -5), Vector3(6, 4, 0.5), cam_north)
 	_bounds["Foyer"] = AABB(FOYER + Vector3(-6, -1, -5), Vector3(12, 5, 10))
 
-	_door(foyer, Vector3(3.5, 0, -4.94), HALL + Vector3(0, 0.05, 6.5), 0.0, "East Hallway")
-	_door(foyer, Vector3(-5.94, 0, -2.5), WELCOME + Vector3(4.0, 0.05, 2.0), PI / 2, "Welcome Hall")
+	_ldoor(foyer, "Foyer", Vector3(3.5, 0, -4.94), "foyer_hall", "a")
+	_ldoor(foyer, "Foyer", Vector3(-5.94, 0, -2.5), "foyer_welcome", "a")
 
 
 func _build_hallway() -> void:
@@ -873,9 +1009,9 @@ func _build_hallway() -> void:
 	_zone(hall, "East Hallway", Vector3(-2, -1, -8), Vector3(2, 4, 0), cam_north)
 	_bounds["East Hallway"] = AABB(HALL + Vector3(-2, -1, -8), Vector3(4, 5, 16))
 
-	_door(hall, Vector3(0, 0, 7.94), FOYER + Vector3(3.5, 0.05, -3.9), PI, "Foyer")
-	_door(hall, Vector3(-1.94, 0, 5.2), DORM + Vector3(3.0, 0.05, 2.9), 0.0, "Dormitory")
-	_door(hall, Vector3(0, 0, -7.94), RECORDS + Vector3(0, 0.05, 2.0), 0.0, "Records Room", {
+	_ldoor(hall, "East Hallway", Vector3(0, 0, 7.94), "foyer_hall", "b")
+	_ldoor(hall, "East Hallway", Vector3(-1.94, 0, 5.2), "hall_dorm", "a")
+	_ldoor(hall, "East Hallway", Vector3(0, 0, -7.94), "hall_records", "a", {
 		"key": "key_east",
 		"flag": "door_records_open",
 		"label": "the Records Room door",
@@ -917,7 +1053,7 @@ func _build_records_room() -> void:
 	_zone(room, "Records Room", Vector3(-3, -1, 0), Vector3(3, 4, 3), cam_b)
 	_bounds["Records Room"] = AABB(RECORDS + Vector3(-3, -1, -3), Vector3(6, 5, 6))
 
-	_door(room, Vector3(0, 0, 2.94), HALL + Vector3(0, 0.05, -7.0), PI, "East Hallway")
+	_ldoor(room, "Records Room", Vector3(0, 0, 2.94), "hall_records", "b")
 	_door(room, Vector3(-2.94, 0, 1.0), STAIRS + Vector3(0, 0.05, 2.8), 0.0, "Basement Stairs")
 	_add_interactable(
 		func() -> Vector3: return RECORDS + desk + Vector3(0, 0, 0.5),
@@ -998,8 +1134,8 @@ func _build_welcome_hall() -> void:
 	_zone(room, "Welcome Hall", Vector3(-5, -1, -6), Vector3(5, 4, -1), cam_b)
 	_bounds["Welcome Hall"] = AABB(WELCOME + Vector3(-5, -1, -6), Vector3(10, 5, 12))
 
-	_door(room, Vector3(4.94, 0, 2.0), FOYER + Vector3(-5.0, 0.05, -2.5), -PI / 2, "Foyer")
-	_door(room, Vector3(0, 0, -5.94), CHAPEL + Vector3(0, 0.05, 6.8), 0.0, "Chapel")
+	_ldoor(room, "Welcome Hall", Vector3(4.94, 0, 2.0), "foyer_welcome", "b")
+	_ldoor(room, "Welcome Hall", Vector3(0, 0, -5.94), "welcome_chapel", "a")
 
 
 ## Where the Quiet Hour is held. The front pews are roped off for the benefactors.
@@ -1066,8 +1202,8 @@ func _build_chapel() -> void:
 	_zone(room, "Chapel", Vector3(-5, -1, -8), Vector3(5, 4, -1), cam_b)
 	_bounds["Chapel"] = AABB(CHAPEL + Vector3(-5, -1, -8), Vector3(10, 5, 16))
 
-	_door(room, Vector3(0, 0, 7.94), WELCOME + Vector3(0, 0.05, -5.0), PI, "Welcome Hall")
-	_door(room, Vector3(4.94, 0, -4.0), INFIRMARY + Vector3(-3.2, 0.05, 0.0), -PI / 2, "Infirmary", INFIRMARY_LOCK)
+	_ldoor(room, "Chapel", Vector3(0, 0, 7.94), "welcome_chapel", "b")
+	_ldoor(room, "Chapel", Vector3(4.94, 0, -4.0), "chapel_infirmary", "a", INFIRMARY_LOCK)
 	_mark("chapel_altar", CHAPEL + Vector3(0.9, 1.03, -6.2), [])
 
 
@@ -1116,8 +1252,8 @@ func _build_infirmary() -> void:
 	_zone(room, "Infirmary", Vector3(-4, -1, -4), Vector3(4, 4, 0), cam_a)
 	_bounds["Infirmary"] = AABB(INFIRMARY + Vector3(-4, -1, -4), Vector3(8, 5, 8))
 
-	_door(room, Vector3(-3.94, 0, 0), CHAPEL + Vector3(4.2, 0.05, -4.0), PI / 2, "Chapel", INFIRMARY_LOCK)
-	_door(room, Vector3(3.94, 0, 1.6), DORM + Vector3(-5.0, 0.05, -2.0), -PI / 2, "Dormitory", INFIRMARY_LOCK)
+	_ldoor(room, "Infirmary", Vector3(-3.94, 0, 0), "chapel_infirmary", "b", INFIRMARY_LOCK)
+	_ldoor(room, "Infirmary", Vector3(3.94, 0, 1.6), "infirmary_dorm", "a", INFIRMARY_LOCK)
 	# The freight lift the tonic crates go down in
 	_door(room, Vector3(-1.5, 0, 3.94), LAB_HALL + Vector3(0, 0.05, 8.9), 0.0, "Lab Corridor", LIFT_DOWN)
 
@@ -1162,8 +1298,8 @@ func _build_dormitory() -> void:
 	_zone(room, "Dormitory", Vector3(-6, -1, -4), Vector3(-1, 4, 4), cam_a)
 	_bounds["Dormitory"] = AABB(DORM + Vector3(-6, -1, -4), Vector3(12, 5, 8))
 
-	_door(room, Vector3(3.0, 0, 3.94), HALL + Vector3(-1.2, 0.05, 5.2), -PI / 2, "East Hallway")
-	_door(room, Vector3(-5.94, 0, -2.0), INFIRMARY + Vector3(3.2, 0.05, 1.6), PI / 2, "Infirmary", INFIRMARY_LOCK)
+	_ldoor(room, "Dormitory", Vector3(3.0, 0, 3.94), "hall_dorm", "b")
+	_ldoor(room, "Dormitory", Vector3(-5.94, 0, -2.0), "infirmary_dorm", "b", INFIRMARY_LOCK)
 
 
 ## Off the Records Room: stairs down to a chained gate. Someone is singing below.
@@ -1926,7 +2062,8 @@ const DOOR_ZONE_WIDTH := 2.6
 static var _plan_cache := {}   # "room:layout" -> [{box, xform, fov, room}]
 
 func _room_key(room: String) -> String:
-	return "%s:%s" % [room, _layout.get(room, "")]
+	# Random rooms move from night to night, so where the room stands is part of the key
+	return "%s:%s:%s" % [room, _layout.get(room, ""), (_bounds[room] as AABB).position if _bounds.has(room) else Vector3.ZERO]
 
 
 func _plan_cameras() -> void:
@@ -2262,6 +2399,10 @@ func _spawn_pickups() -> void:
 	place.call("lamp_oil", above_crypt, true)
 	place.call("lamp_oil#2", above_crypt, extra_oil)
 	place.call("bandages", above_crypt, true)
+	# Each region's garden room keeps its healing together, as Resident Evil's herb gardens do
+	var garden := func(m) -> bool: return (m.id as String).contains("_garden")
+	place.call("bandages#g", garden, true)
+	place.call("bandages#g2", garden, chance.call(0.5))
 	# The lab is a long way from anything; there's always a little help down there.
 	place.call("bandages#2", lab_open, true)
 	place.call("rounds#2", lab_open, chance.call(0.4))
@@ -2367,6 +2508,30 @@ func _spawn_residents() -> void:
 		if not here or spot == null:
 			continue
 		taken.append(spot)
+		_spawn_resident(c, spot[0], spot[1])
+
+
+## Who the random rooms hold tonight: each region's own Kept, in the rooms tagged for a fight,
+## about as often as Resident Evil's rooms hold an enemy on first entry (regions.gd ENEMIES).
+func _spawn_wanderers() -> void:
+	var r := GameState.rng("wanderers")
+	var names: Array = random_rooms.keys()
+	names.sort()
+	for name_ in names:
+		var info: Dictionary = random_rooms[name_]
+		var spec: Dictionary = Regions.ENEMIES.get(info.region, {})
+		var chance: float = float(spec.get("chance", 0.0))
+		if "corridor" in info.tags:
+			chance += float(spec.get("corridor_bonus", 0.0))
+		var roll := r.randf()
+		var she := r.randf() < 0.5
+		var spot = GameState.pick("wanderers", _spots.get(name_, []))
+		var here: bool = ("combat" in info.tags and roll < chance) or (awake() and "combat" in info.tags)
+		if not here or spot == null:
+			continue
+		var kind: String = spec.get("kind", "member")
+		var c := {"id": "wander_" + str(info.id), "kind": kind, "room": name_, "threshold": int(spec.get("threshold", 1)),
+			"turn": (spec.get("turn_she", "") if she else spec.get("turn", "")), "she": she}
 		_spawn_resident(c, spot[0], spot[1])
 
 
@@ -2519,8 +2684,9 @@ func _physics_process(delta: float) -> void:
 ## shared layer. It also keeps each room under the renderer's limit on lights, so no lamp drops out.
 func _layer_rooms() -> void:
 	var names: Array = _bounds.keys()
-	if names.size() > 19:
-		return  # out of layers: leave everything visible
+	# 19 layers to share out. With more rooms than that, rooms far apart share one: a camera
+	# never looks far enough to see the other room, so it only costs a little culling.
+	var layer_of := func(n: String) -> int: return names.find(n) % 19 + 1
 	var boxes := {}
 	for n in names:
 		boxes[n] = (_bounds[n] as AABB).grow(1.5)
@@ -2533,11 +2699,10 @@ func _layer_rooms() -> void:
 			box = v.global_transform * v.get_aabb()
 		var hits := names.filter(func(n) -> bool: return (boxes[n] as AABB).intersects(box) or (boxes[n] as AABB).has_point(v.global_position))
 		if hits.size() == 1:
-			v.layers = 1 << (names.find(hits[0]) + 1)
+			v.layers = 1 << layer_of.call(hits[0])
 	for z in zones:
-		var i := names.find(z.room)
-		if i >= 0:
-			(z.camera as Camera3D).cull_mask = 1 | (1 << (i + 1))
+		if names.has(z.room):
+			(z.camera as Camera3D).cull_mask = 1 | (1 << layer_of.call(z.room))
 
 
 func _update_camera(force := false) -> void:
