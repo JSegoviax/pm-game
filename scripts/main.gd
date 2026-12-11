@@ -98,7 +98,7 @@ var _busy := false
 var _dead := false
 var _ui_cd := 0.0
 
-var markers: Array = []        # MARKERS plus tonight's spots in the lab and crypt
+var markers: Array = []        # MARKERS plus the spots in tonight's layouts
 var _layout := {}              # room name -> tonight's layout, for the rooms that vary
 var _spots := {}               # room name -> [[pos, yaw]]: where residents can stand tonight
 var _slots := {}               # lab side room -> the corridor door it's behind tonight
@@ -119,15 +119,6 @@ var _interacted := false
 
 func _ready() -> void:
 	_build_environment()
-	_build_foyer()
-	_build_hallway()
-	_build_records_room()
-	_build_welcome_hall()
-	_build_chapel()
-	_build_infirmary()
-	_build_dormitory()
-	_build_stairs()
-	markers = MARKERS.duplicate()
 
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
@@ -205,7 +196,16 @@ func _start(mode: String) -> void:
 	var loaded := mode == "continue" and GameState.load_game()
 	if not loaded:
 		GameState.new_night()
-	# Tonight's seed exists now: draw the lab and crypt layouts, then frame every room
+	# Tonight's seed exists now: draw every room's layout, then frame every room
+	markers = MARKERS.duplicate()
+	_build_foyer()
+	_build_hallway()
+	_build_records_room()
+	_build_welcome_hall()
+	_build_chapel()
+	_build_infirmary()
+	_build_dormitory()
+	_build_stairs()
 	_build_lab()
 	_build_crypt()
 	await _plan_cameras()
@@ -641,13 +641,44 @@ func _build_foyer() -> void:
 	var stone := _mat(Color(0.50, 0.48, 0.44), true)
 	for x in [-3.0, 3.0]:
 		_box(foyer, Vector3(0.6, WALL_H, 0.6), Vector3(x, WALL_H / 2, -1.0), stone)
-	# Meeting table with chairs pushed back in a hurry
-	_table(foyer, Vector3(0, 0, -2.6), Vector3(3.2, 0.9, 1.1), wood)
-	_chair(foyer, Vector3(-1.2, 0, -1.6), PI + 0.5, wood)
-	_chair(foyer, Vector3(1.4, 0, -3.7), -0.3, wood)
-	_chair(foyer, Vector3(2.2, 0, -1.2), PI, wood, true)
-	# Reception desk by the entrance
-	_box(foyer, Vector3(2.0, 1.0, 0.7), Vector3(-4.2, 0.5, 3.0), wood)
+	match _variant("Foyer", ["meeting", "pushed", "rows"]):
+		"meeting":
+			# Meeting table with chairs pushed back in a hurry
+			_table(foyer, Vector3(0, 0, -2.6), Vector3(3.2, 0.9, 1.1), wood)
+			_chair(foyer, Vector3(-1.2, 0, -1.6), PI + 0.5, wood)
+			_chair(foyer, Vector3(1.4, 0, -3.7), -0.3, wood)
+			_chair(foyer, Vector3(2.2, 0, -1.2), PI, wood, true)
+			# Reception desk by the entrance
+			_box(foyer, Vector3(2.0, 1.0, 0.7), Vector3(-4.2, 0.5, 3.0), wood)
+			_mark("foyer_desk", FOYER + Vector3(-4.2, 1.05, 3.0), [])
+			_mark("foyer_table", FOYER + Vector3(0.8, 0.93, -2.6), [])
+			_mark("foyer_floor", FOYER + Vector3(4.6, 0.06, 1.5), [])
+		"pushed":
+			# The table shoved against the east wall, as if to bar a door that isn't there
+			_table(foyer, Vector3(4.9, 0, 0.0), Vector3(1.1, 0.9, 3.2), wood)
+			_chair(foyer, Vector3(3.8, 0, -1.2), PI / 2, wood, true)
+			_chair(foyer, Vector3(-1.5, 0, -3.4), 0.6, wood)
+			_chair(foyer, Vector3(1.8, 0, 1.4), 2.4, wood, true)
+			_box(foyer, Vector3(2.0, 1.0, 0.7), Vector3(4.0, 0.5, 3.6), wood)
+			for c in [Vector3(-4.6, 0.3, -4.2), Vector3(-3.9, 0.3, -4.4)]:
+				_box(foyer, Vector3(0.6, 0.6, 0.6), c, _mat(Color(0.40, 0.30, 0.19)))
+			_mark("foyer_desk", FOYER + Vector3(4.0, 1.05, 3.6), [])
+			_mark("foyer_table", FOYER + Vector3(4.9, 0.93, 0.6), [])
+			_mark("foyer_floor", FOYER + Vector3(-4.6, 0.66, -4.2), [])
+		"rows":
+			# Folding chairs in rows facing the sigil: a meeting that never started
+			for row in 3:
+				for i in 4:
+					var x := -1.8 + i * 1.0
+					if row == 1 and i == 2:
+						_chair(foyer, Vector3(x, 0, -2.6 + row * 1.3), 0.0, wood, true)
+					else:
+						_chair(foyer, Vector3(x, 0, -2.6 + row * 1.3), 0.0, wood)
+			_table(foyer, Vector3(3.0, 0, 0.8), Vector3(1.6, 0.9, 0.8), wood)
+			_box(foyer, Vector3(2.0, 1.0, 0.7), Vector3(-4.2, 0.5, 3.6), wood)
+			_mark("foyer_desk", FOYER + Vector3(-4.2, 1.05, 3.6), [])
+			_mark("foyer_table", FOYER + Vector3(3.3, 0.93, 0.8), [])
+			_mark("foyer_floor", FOYER + Vector3(5.0, 0.06, -2.0), [])
 	# The sigil on the north wall
 	var sigil := MeshInstance3D.new()
 	var ring := TorusMesh.new()
@@ -678,10 +709,26 @@ func _build_foyer() -> void:
 func _build_hallway() -> void:
 	var hall := _room_shell("EastHallway", HALL, 4.0, 16.0, _mat(Color(0.22, 0.24, 0.22), true), _mat(Color(0.34, 0.33, 0.30), true))
 	var wood := _mat(Color(0.24, 0.15, 0.10))
-	_box(hall, Vector3(0.6, 0.5, 2.4), Vector3(-1.6, 0.25, 2.0), wood)
-	_box(hall, Vector3(0.6, 0.5, 2.4), Vector3(1.6, 0.25, -3.5), wood)
-	for i in 3:
-		_box(hall, Vector3(0.35, 1.3, 0.12), Vector3(1.75, 1.35, 3.0 + i * 0.5), _mat(Color(0.12, 0.12, 0.14)), false)
+	var frames := _mat(Color(0.12, 0.12, 0.14))
+	match _variant("East Hallway", ["benches", "toppled"]):
+		"benches":
+			_box(hall, Vector3(0.6, 0.5, 2.4), Vector3(-1.6, 0.25, 2.0), wood)
+			_box(hall, Vector3(0.6, 0.5, 2.4), Vector3(1.6, 0.25, -3.5), wood)
+			for i in 3:
+				_box(hall, Vector3(0.35, 1.3, 0.12), Vector3(1.75, 1.35, 3.0 + i * 0.5), frames, false)
+			_mark("hall_bench_n", HALL + Vector3(1.55, 0.53, -3.5), [])
+			_mark("hall_bench_s", HALL + Vector3(-1.55, 0.53, 2.6), [])
+			_spots["East Hallway"] = [[HALL + Vector3(0.6, 0.05, -5.8), 0.0], [HALL + Vector3(-1.3, 0.05, -1.0), PI / 2], [HALL + Vector3(1.2, 0.05, -1.8), -PI / 2]]
+		"toppled":
+			# A cabinet has gone over across half the hall; squeeze past on the east side
+			_box(hall, Vector3(2.3, 0.9, 0.6), Vector3(-0.85, 0.45, -0.4), wood)
+			_box(hall, Vector3(0.6, 0.5, 2.4), Vector3(1.6, 0.25, 3.2), wood)
+			_box(hall, Vector3(0.6, 0.5, 2.0), Vector3(-1.6, 0.25, -4.6), wood)
+			for i in 3:
+				_box(hall, Vector3(0.12, 1.3, 0.35), Vector3(-0.6 + i * 0.5, 0.65, 1.4), frames, false)
+			_mark("hall_bench_n", HALL + Vector3(-1.55, 0.53, -4.6), [])
+			_mark("hall_bench_s", HALL + Vector3(1.55, 0.53, 3.6), [])
+			_spots["East Hallway"] = [[HALL + Vector3(0.6, 0.05, -5.8), 0.0], [HALL + Vector3(1.2, 0.05, -2.2), -PI / 2], [HALL + Vector3(-1.0, 0.05, 2.6), PI / 2]]
 	for z in [-6.0, -4.5, -1.0, 1.5]:
 		_box(hall, Vector3(0.05, 0.5, 0.4), Vector3(-1.95, 2.0, z), _mat(Color(0.65, 0.60, 0.50)), false)
 
@@ -707,16 +754,22 @@ func _build_hallway() -> void:
 func _build_records_room() -> void:
 	var room := _room_shell("RecordsRoom", RECORDS, 6.0, 6.0, _mat(Color(0.30, 0.20, 0.13), true), _mat(Color(0.30, 0.34, 0.28), true))
 	var wood := _mat(Color(0.32, 0.20, 0.12))
-	# Desk and typewriter
-	_table(room, Vector3(-1.6, 0, -2.2), Vector3(1.6, 0.8, 0.8), wood)
-	_chair(room, Vector3(-1.6, 0, -1.4), 0.2, wood)
-	_box(room, Vector3(0.5, 0.18, 0.4), Vector3(-1.6, 0.89, -2.2), _mat(Color(0.10, 0.10, 0.11)), false)
-	_box(room, Vector3(0.28, 0.02, 0.2), Vector3(-1.6, 1.06, -2.32), _mat(Color(0.92, 0.9, 0.84)), false).rotation.x = -0.9
+	# The desk and typewriter sit on one side, the filing shelves on the other. Which side is
+	# tonight's layout; side is -1 for the desk on the west.
+	var side := -1.0 if _variant("Records Room", ["west_desk", "east_desk"]) == "west_desk" else 1.0
+	var desk := Vector3(1.6 * side, 0, -2.2)
+	_table(room, desk, Vector3(1.6, 0.8, 0.8), wood)
+	_chair(room, desk + Vector3(0, 0, 0.8), 0.2 * -side, wood)
+	_box(room, Vector3(0.5, 0.18, 0.4), desk + Vector3(0, 0.89, 0), _mat(Color(0.10, 0.10, 0.11)), false)
+	_box(room, Vector3(0.28, 0.02, 0.2), desk + Vector3(0, 1.06, -0.12), _mat(Color(0.92, 0.9, 0.84)), false).rotation.x = -0.9
 	# Filing shelves and a cot
-	_box(room, Vector3(0.5, 2.2, 2.2), Vector3(2.7, 1.1, -1.5), wood)
+	var shelf := Vector3(-2.7 * side, 1.1, -1.5)
+	_box(room, Vector3(0.5, 2.2, 2.2), shelf, wood)
 	_bed(room, Vector3(2.4, 0, 1.6), _mat(Color(0.30, 0.30, 0.32)), _mat(Color(0.45, 0.42, 0.36)))
+	_mark("records_desk", RECORDS + desk + Vector3(0.6 * -side, 0.83, 0.1), [LOCK_RECORDS])
+	_mark("records_cot", RECORDS + Vector3(2.4, 0.43, 1.4), [LOCK_RECORDS])
 
-	_light(room, Vector3(-1.4, 2.0, -1.6), Color(1.0, 0.76, 0.45), 1.7, 7.0)
+	_light(room, Vector3(1.4 * side, 2.0, -1.6), Color(1.0, 0.76, 0.45), 1.7, 7.0)
 	_light(room, Vector3(1.5, 3.2, 1.5), Color(1.0, 0.85, 0.65), 0.6, 6.0)
 
 	var cam_a := _camera(room, Vector3(2.6, 3.2, 2.6), Vector3(-1.2, 0.6, -1.6), 60.0)
@@ -728,14 +781,14 @@ func _build_records_room() -> void:
 	_door(room, Vector3(0, 0, 2.94), HALL + Vector3(0, 0.05, -7.0), PI, "East Hallway")
 	_door(room, Vector3(-2.94, 0, 1.0), STAIRS + Vector3(0, 0.05, 2.8), 0.0, "Basement Stairs")
 	_add_interactable(
-		func() -> Vector3: return RECORDS + Vector3(-1.6, 0, -1.7),
+		func() -> Vector3: return RECORDS + desk + Vector3(0, 0, 0.5),
 		1.3,
 		func() -> String: return "Use typewriter",
 		_save_prompt)
 	# A chain and a three-digit padlock on the filing shelves
-	_box(room, Vector3(0.06, 0.12, 0.1), Vector3(2.42, 1.0, -1.5), _mat(Color(0.6, 0.6, 0.62)), false)
+	_box(room, Vector3(0.06, 0.12, 0.1), Vector3(-2.42 * side, 1.0, -1.5), _mat(Color(0.6, 0.6, 0.62)), false)
 	_add_interactable(
-		func() -> Vector3: return RECORDS + Vector3(2.0, 0, -1.5),
+		func() -> Vector3: return RECORDS + Vector3(-2.0 * side, 0, -1.5),
 		1.2,
 		_cabinet_prompt,
 		_cabinet_action)
@@ -753,10 +806,26 @@ func _build_welcome_hall() -> void:
 	_box(room, Vector3(2.0, 0.02, 11.6), Vector3(0, 0.01, 0), _mat(Color(0.45, 0.06, 0.07)), false)
 	for x in [-1.05, 1.05]:
 		_box(room, Vector3(0.08, 0.025, 11.6), Vector3(x, 0.012, 0), gold, false)
-	# Leather armchairs around a low table
-	for c in [Vector3(-3.0, 0, 0.6), Vector3(-3.0, 0, -1.6), Vector3(-1.9, 0, -0.5)]:
-		_box(room, Vector3(0.9, 0.9, 0.9), c + Vector3(0, 0.45, 0), leather)
-	_table(room, Vector3(-3.0, 0, -0.5), Vector3(0.9, 0.4, 1.4), wood)
+	# Leather armchairs around a low table, and a check-in lectern
+	var seats := Vector3(-3.0, 0, -0.5)
+	var lectern := Vector3(3.0, 0, 3.5)
+	match _variant("Welcome Hall", ["lounge", "reception"]):
+		"lounge":
+			_mark("welcome_floor", WELCOME + Vector3(3.8, 0.06, -4.6), [])
+			_spots["Welcome Hall"] = [[WELCOME + Vector3(0.0, 0.05, -3.4), PI], [WELCOME + Vector3(-3.6, 0.05, -2.8), PI / 2]]
+		"reception":
+			# The seats moved across the hall; the lectern stands by the chapel doors
+			seats = Vector3(3.0, 0, -1.6)
+			lectern = Vector3(-3.4, 0, -4.4)
+			for c in [Vector3(-3.8, 0.9, 3.2), Vector3(-3.8, 0.9, 4.2)]:
+				_box(room, Vector3(0.5, 1.8, 0.6), c, wood)  # a coat check
+			_mark("welcome_floor", WELCOME + Vector3(-3.0, 0.06, 4.9), [])
+			_spots["Welcome Hall"] = [[WELCOME + Vector3(0.0, 0.05, -3.4), PI], [WELCOME + Vector3(3.6, 0.05, -3.4), -PI / 2]]
+	for c in [Vector3(0, 0, 1.1), Vector3(0, 0, -1.1), Vector3(1.1 * -signf(seats.x), 0, 0)]:
+		_box(room, Vector3(0.9, 0.9, 0.9), seats + c + Vector3(0, 0.45, 0), leather)
+	_table(room, seats, Vector3(0.9, 0.4, 1.4), wood)
+	_mark("welcome_table", WELCOME + seats + Vector3(0, 0.43, 0), [])
+	_mark("welcome_lectern", WELCOME + lectern + Vector3(0, 1.13, 0), [])
 	# The donor wall: plaques by tier
 	for row in 3:
 		for i in 5 - row:
@@ -767,7 +836,7 @@ func _build_welcome_hall() -> void:
 	# Velvet rope posts and a check-in lectern
 	for x in [-1.6, 1.6]:
 		_box(room, Vector3(0.12, 1.0, 0.12), Vector3(x, 0.5, -4.2), gold, false)
-	_box(room, Vector3(0.7, 1.1, 0.5), Vector3(3.0, 0.55, 3.5), wood)
+	_box(room, Vector3(0.7, 1.1, 0.5), lectern + Vector3(0, 0.55, 0), wood)
 
 	_light(room, Vector3(0, 3.6, 0), Color(1.0, 0.82, 0.5), 2.0, 10.0)
 	_light(room, Vector3(-4.0, 2.2, -2.0), Color(1.0, 0.75, 0.45), 1.0, 5.0, true)
@@ -788,14 +857,42 @@ func _build_chapel() -> void:
 	var wood := _mat(Color(0.20, 0.12, 0.08))
 	var velvet := _mat(Color(0.40, 0.05, 0.08))
 	var gold := _mat(Color(0.85, 0.66, 0.24))
-	# Pews either side of the aisle; the first two rows are padded velvet
-	for i in 6:
-		var z := -2.5 + i * 1.6
-		var m: Material = velvet if i < 2 else wood
-		for x in [-2.6, 2.6]:
-			_box(room, Vector3(3.2, 0.5, 0.5), Vector3(x, 0.25, z), m)
-			_box(room, Vector3(3.2, 0.6, 0.1), Vector3(x, 0.8, z + 0.25), m, false)
-	_box(room, Vector3(8.0, 0.06, 0.06), Vector3(0, 0.9, -0.6), gold, false)  # the rope
+	match _variant("Chapel", ["aisle", "center", "circle"]):
+		"aisle":
+			# Pews either side of the aisle; the first two rows are padded velvet
+			for i in 6:
+				var z := -2.5 + i * 1.6
+				var m: Material = velvet if i < 2 else wood
+				for x in [-2.6, 2.6]:
+					_box(room, Vector3(3.2, 0.5, 0.5), Vector3(x, 0.25, z), m)
+					_box(room, Vector3(3.2, 0.6, 0.1), Vector3(x, 0.8, z + 0.25), m, false)
+			_box(room, Vector3(8.0, 0.06, 0.06), Vector3(0, 0.9, -0.6), gold, false)  # the rope
+			_mark("chapel_pew", CHAPEL + Vector3(-3.2, 0.53, 2.3), [])
+			_spots["Chapel"] = [[CHAPEL + Vector3(0.0, 0.05, -5.0), 0.0], [CHAPEL + Vector3(-0.6, 0.05, -1.4), 0.0]]
+		"center":
+			# One block of pews down the middle, aisles along the walls
+			for i in 5:
+				var z := -1.5 + i * 1.6
+				var m: Material = velvet if i < 2 else wood
+				_box(room, Vector3(4.4, 0.5, 0.5), Vector3(0, 0.25, z), m)
+				_box(room, Vector3(4.4, 0.6, 0.1), Vector3(0, 0.8, z + 0.25), m, false)
+			_box(room, Vector3(4.8, 0.06, 0.06), Vector3(0, 0.9, -2.4), gold, false)
+			for x in [-2.4, 2.4]:
+				_box(room, Vector3(0.1, 0.9, 0.1), Vector3(x, 0.45, -2.4), gold, false)
+			_mark("chapel_pew", CHAPEL + Vector3(1.2, 0.53, 1.7), [])
+			_spots["Chapel"] = [[CHAPEL + Vector3(0.0, 0.05, -5.0), 0.0], [CHAPEL + Vector3(3.8, 0.05, -1.2), 0.0]]
+		"circle":
+			# The pews are stacked against the walls. Chairs in a ring in front of the altar.
+			for z in [-2.6, 1.4, 5.4]:
+				_box(room, Vector3(0.5, 0.5, 3.2), Vector3(-4.4, 0.25, z), wood)
+				_box(room, Vector3(0.5, 0.5, 3.2), Vector3(-4.4, 0.75, z + 0.4), wood)
+			for z in [1.4, 5.4]:
+				_box(room, Vector3(0.5, 0.5, 3.2), Vector3(4.4, 0.25, z), wood)
+			for i in 8:
+				var a := TAU * i / 8.0
+				_chair(room, Vector3(sin(a) * 2.2, 0, -2.0 + cos(a) * 2.2), a + PI, velvet if i % 2 == 0 else wood)
+			_mark("chapel_pew", CHAPEL + Vector3(-4.4, 1.03, 1.8), [])
+			_spots["Chapel"] = [[CHAPEL + Vector3(0.0, 0.05, -2.0), 0.0], [CHAPEL + Vector3(-0.6, 0.05, -5.0), 0.0]]
 	# Altar and the sigil
 	_box(room, Vector3(3.0, 1.0, 1.0), Vector3(0, 0.5, -6.3), _mat(Color(0.75, 0.73, 0.68), true))
 	var sigil := MeshInstance3D.new()
@@ -827,6 +924,7 @@ func _build_chapel() -> void:
 
 	_door(room, Vector3(0, 0, 7.94), WELCOME + Vector3(0, 0.05, -5.0), PI, "Welcome Hall")
 	_door(room, Vector3(4.94, 0, -4.0), INFIRMARY + Vector3(-3.2, 0.05, 0.0), -PI / 2, "Infirmary", INFIRMARY_LOCK)
+	_mark("chapel_altar", CHAPEL + Vector3(0.9, 1.03, -6.2), [])
 
 
 ## Where the tonic is made and given.
@@ -834,22 +932,38 @@ func _build_infirmary() -> void:
 	var room := _room_shell("Infirmary", INFIRMARY, 8.0, 8.0, _mat(Color(0.58, 0.60, 0.58), true), _mat(Color(0.52, 0.58, 0.54), true))
 	var steel := _mat(Color(0.55, 0.56, 0.58))
 	var sheet := _mat(Color(0.82, 0.84, 0.82))
+	var beds := [-2.6, -0.4, 1.8]
+	var bench := Vector3(0, 0, 0.6)    # the bottling table
+	var crates := Vector3(2.5, 0, 3.1)
+	match _variant("Infirmary", ["ward", "bottling"]):
+		"ward":
+			_spots["Infirmary"] = [[INFIRMARY + Vector3(0.0, 0.05, -0.4), 0.0], [INFIRMARY + Vector3(-1.5, 0.05, -1.6), PI]]
+		"bottling":
+			# Production has taken over: two beds left, the table against the north wall
+			beds = [-2.6, 2.6]
+			bench = Vector3(0, 0, -2.6)
+			crates = Vector3(1.0, 0, 3.1)
+			_table(room, Vector3(2.9, 0, -0.6), Vector3(0.8, 0.9, 1.4), steel)
+			_spots["Infirmary"] = [[INFIRMARY + Vector3(0.0, 0.05, -1.4), 0.0], [INFIRMARY + Vector3(-2.2, 0.05, 1.2), PI]]
 	# Beds along the north wall
-	for x in [-2.6, -0.4, 1.8]:
+	for x in beds:
 		_bed(room, Vector3(x, 0, -2.8), steel, sheet)
-		_box(room, Vector3(0.05, 1.8, 0.05), Vector3(x + 0.7, 0.9, -2.0), steel, false)  # drip stand
+		_box(room, Vector3(0.05, 1.8, 0.05), Vector3(x + 0.7 * (1.0 if x < 2.0 else -1.0), 0.9, -2.0), steel, false)  # drip stand
 	# The bottling table: rows of green tonic
-	_table(room, Vector3(0, 0, 0.6), Vector3(2.6, 0.9, 1.0), steel)
+	_table(room, bench, Vector3(2.6, 0.9, 1.0), steel)
 	var tonic := _mat(Color(0.25, 0.75, 0.35))
 	tonic.emission_enabled = true
 	tonic.emission = Color(0.08, 0.35, 0.12)
 	for i in 10:
-		_box(room, Vector3(0.08, 0.2, 0.08), Vector3(-1.1 + i * 0.24, 1.0, 0.45 + (i % 2) * 0.25), tonic, false)
-	# Crates stacked by the dormitory door
-	for c in [Vector3(2.8, 0.3, 3.0), Vector3(2.0, 0.3, 3.2), Vector3(2.5, 0.9, 3.1)]:
-		_box(room, Vector3(0.7, 0.6, 0.6), c, _mat(Color(0.42, 0.32, 0.20)))
+		_box(room, Vector3(0.08, 0.2, 0.08), bench + Vector3(-1.1 + i * 0.24, 1.0, -0.15 + (i % 2) * 0.25), tonic, false)
+	# Crates stacked by the wall
+	for c in [Vector3(0.3, 0.3, -0.1), Vector3(-0.5, 0.3, 0.1), Vector3(0.0, 0.9, 0.0)]:
+		_box(room, Vector3(0.7, 0.6, 0.6), crates + c, _mat(Color(0.42, 0.32, 0.20)))
+	_mark("infirmary_table", INFIRMARY + bench + Vector3(0.9, 0.93, 0.0), [LOCK_INFIRMARY])
+	_mark("infirmary_bed", INFIRMARY + Vector3(beds[0], 0.63, -2.8), [LOCK_INFIRMARY])
+	_mark("infirmary_crates", INFIRMARY + crates + Vector3(0, 1.23, 0), [LOCK_INFIRMARY])
 	_light(room, Vector3(0, 3.3, 0), Color(0.8, 1.0, 0.85), 1.2, 8.0, true)
-	_light(room, Vector3(0, 1.4, 0.6), Color(0.35, 1.0, 0.45), 0.6, 3.0)
+	_light(room, bench + Vector3(0, 1.4, 0), Color(0.35, 1.0, 0.45), 0.6, 3.0)
 
 	var cam_a := _camera(room, Vector3(3.6, 3.4, 3.6), Vector3(-1.2, 0.5, -1.2), 62.0)
 	var cam_b := _camera(room, Vector3(-3.6, 3.4, -3.6), Vector3(1.2, 0.5, 1.4), 62.0)
@@ -868,12 +982,30 @@ func _build_dormitory() -> void:
 	var room := _room_shell("Dormitory", DORM, 12.0, 8.0, _mat(Color(0.24, 0.20, 0.16), true), _mat(Color(0.32, 0.30, 0.27), true))
 	var frame := _mat(Color(0.30, 0.30, 0.32))
 	var blanket := _mat(Color(0.36, 0.34, 0.28))
-	for x in [-4.0, -1.8, 0.4, 2.6]:
-		for z in [-2.6, 0.6]:
-			_bed(room, Vector3(x, 0, z), frame, blanket, true)
-	# Lockers along the south wall
-	for i in 6:
-		_box(room, Vector3(0.6, 1.9, 0.5), Vector3(-5.0 + i * 0.65, 0.95, 3.7), _mat(Color(0.28, 0.33, 0.30)))
+	var locker := _mat(Color(0.28, 0.33, 0.30))
+	match _variant("Dormitory", ["rows", "crowded"]):
+		"rows":
+			for x in [-4.0, -1.8, 0.4, 2.6]:
+				for z in [-2.6, 0.6]:
+					_bed(room, Vector3(x, 0, z), frame, blanket, true)
+			# Lockers along the south wall
+			for i in 6:
+				_box(room, Vector3(0.6, 1.9, 0.5), Vector3(-5.0 + i * 0.65, 0.95, 3.7), locker)
+			_mark("dorm_locker", DORM + Vector3(-1.2, 0.06, 3.1), [])
+			_mark("dorm_bunk", DORM + Vector3(2.6, 1.56, -2.6), [])
+			_spots["Dormitory"] = [[DORM + Vector3(-1.8, 0.05, -2.6), 0.0], [DORM + Vector3(0.4, 0.05, 0.6), 0.0], [DORM + Vector3(-4.0, 0.05, 0.6), 0.0], [DORM + Vector3(2.6, 0.05, 0.6), 0.0]]
+		"crowded":
+			# More beds than room: bunks along the north wall, singles squeezed in front
+			for x in [-3.6, -1.4, 0.8, 3.0]:
+				_bed(room, Vector3(x, 0, -2.6), frame, blanket, true)
+			for x in [-1.4, 0.8]:
+				_bed(room, Vector3(x, 0, 1.0), frame, blanket)
+			# Lockers along the east wall
+			for i in 4:
+				_box(room, Vector3(0.5, 1.9, 0.6), Vector3(5.7, 0.95, -0.6 + i * 0.65), locker)
+			_mark("dorm_locker", DORM + Vector3(5.0, 0.06, 2.6), [])
+			_mark("dorm_bunk", DORM + Vector3(-1.4, 1.56, -2.6), [])
+			_spots["Dormitory"] = [[DORM + Vector3(-1.4, 0.05, -2.6), 0.0], [DORM + Vector3(0.8, 0.05, 1.0), 0.0], [DORM + Vector3(-3.6, 0.05, -2.6), 0.0], [DORM + Vector3(3.0, 0.05, -2.6), 0.0]]
 	_light(room, Vector3(0, 3.0, -1.0), Color(1.0, 0.85, 0.6), 0.9, 7.0, true)
 
 	var cam_a := _camera(room, Vector3(5.6, 3.4, 3.6), Vector3(-2.0, 0.4, -1.0), 60.0)
@@ -1747,30 +1879,13 @@ func _cam_sees(cam: Camera3D, p: Vector3) -> bool:
 	return hit.is_empty() or (hit.position as Vector3).distance_to(p) < 0.35
 
 
-## Marked spots, Rogue Legacy style: rooms are hand-built and always the same; what sits on
-## these spots changes every night. `needs` lists the locked doors between the front door and
+## Marked spots: each hand-built layout puts its spots on its own furniture (see `_mark`), and
+## what sits on them changes every night. These are the spots in the rooms that never change. `needs` lists the locked doors between the front door and
 ## the spot, so keys can always be placed where they can be reached: every night is finishable.
 const LOCK_RECORDS := "door_records_open"
 const LOCK_INFIRMARY := "door_infirmary_open"
 const MARKERS := [
-	{"id": "foyer_desk", "pos": FOYER + Vector3(-4.2, 1.05, 3.0), "needs": []},
-	{"id": "foyer_table", "pos": FOYER + Vector3(0.8, 0.93, -2.6), "needs": []},
-	{"id": "foyer_floor", "pos": FOYER + Vector3(4.6, 0.06, 1.5), "needs": []},
-	{"id": "hall_bench_n", "pos": HALL + Vector3(1.55, 0.53, -3.5), "needs": []},
-	{"id": "hall_bench_s", "pos": HALL + Vector3(-1.55, 0.53, 2.6), "needs": []},
-	{"id": "welcome_lectern", "pos": WELCOME + Vector3(3.0, 1.13, 3.5), "needs": []},
-	{"id": "welcome_table", "pos": WELCOME + Vector3(-3.0, 0.43, -0.5), "needs": []},
-	{"id": "welcome_floor", "pos": WELCOME + Vector3(3.8, 0.06, -4.6), "needs": []},
-	{"id": "chapel_altar", "pos": CHAPEL + Vector3(0.9, 1.03, -6.2), "needs": []},
-	{"id": "chapel_pew", "pos": CHAPEL + Vector3(-3.2, 0.53, 2.3), "needs": []},
-	{"id": "dorm_locker", "pos": DORM + Vector3(-1.2, 0.06, 3.1), "needs": []},
-	{"id": "dorm_bunk", "pos": DORM + Vector3(2.6, 1.56, -2.6), "needs": []},
-	{"id": "records_desk", "pos": RECORDS + Vector3(-1.0, 0.83, -2.1), "needs": [LOCK_RECORDS]},
-	{"id": "records_cot", "pos": RECORDS + Vector3(2.4, 0.43, 1.4), "needs": [LOCK_RECORDS]},
 	{"id": "stairs_landing", "pos": STAIRS + Vector3(1.2, -2.34, -5.0), "needs": [LOCK_RECORDS]},
-	{"id": "infirmary_table", "pos": INFIRMARY + Vector3(0.9, 0.93, 0.6), "needs": [LOCK_INFIRMARY]},
-	{"id": "infirmary_bed", "pos": INFIRMARY + Vector3(-2.6, 0.63, -2.8), "needs": [LOCK_INFIRMARY]},
-	{"id": "infirmary_crates", "pos": INFIRMARY + Vector3(2.5, 1.23, 3.1), "needs": [LOCK_INFIRMARY]},
 ]
 
 
@@ -1834,18 +1949,12 @@ func _spawn_pickups() -> void:
 
 ## Who is where tonight. Each room has a few spots and a chance; the hallway always has someone.
 const CAST := [
-	{"id": "hall", "kind": "member", "room": "East Hallway", "chance": 1.0, "threshold": 1, "turn": "He stops smiling.", "spots": [
-		[HALL + Vector3(0.6, 0.05, -5.8), 0.0], [HALL + Vector3(-1.3, 0.05, -1.0), PI / 2], [HALL + Vector3(1.2, 0.05, -1.8), -PI / 2]]},
-	{"id": "benefactor", "kind": "benefactor", "room": "Welcome Hall", "chance": 0.6, "threshold": 99, "turn": "", "spots": [
-		[WELCOME + Vector3(0.0, 0.05, -3.4), PI], [WELCOME + Vector3(-3.6, 0.05, -2.8), PI / 2]]},
-	{"id": "chapel", "kind": "worshipper", "room": "Chapel", "chance": 0.7, "threshold": 2, "turn": "She stops counting.", "spots": [
-		[CHAPEL + Vector3(0.0, 0.05, -5.0), 0.0], [CHAPEL + Vector3(-0.6, 0.05, -1.4), 0.0]]},
-	{"id": "nurse", "kind": "nurse", "room": "Infirmary", "chance": 0.7, "threshold": 2, "turn": "\"It's time for your dose.\"", "spots": [
-		[INFIRMARY + Vector3(0.0, 0.05, -0.4), 0.0], [INFIRMARY + Vector3(-1.5, 0.05, -1.6), PI]]},
-	{"id": "sleeper_a", "kind": "sleeper", "room": "Dormitory", "chance": 1.0, "threshold": 1, "turn": "He swings his legs off the bunk.", "spots": [
-		[DORM + Vector3(-1.8, 0.05, -2.6), 0.0], [DORM + Vector3(0.4, 0.05, 0.6), 0.0]]},
-	{"id": "sleeper_b", "kind": "sleeper", "room": "Dormitory", "chance": 0.5, "threshold": 1, "turn": "Someone in the bunks sits up.", "spots": [
-		[DORM + Vector3(-4.0, 0.05, 0.6), 0.0], [DORM + Vector3(2.6, 0.05, 0.6), 0.0]]},
+	{"id": "hall", "kind": "member", "room": "East Hallway", "chance": 1.0, "threshold": 1, "turn": "He stops smiling.", "spots": "East Hallway"},
+	{"id": "benefactor", "kind": "benefactor", "room": "Welcome Hall", "chance": 0.6, "threshold": 99, "turn": "", "spots": "Welcome Hall"},
+	{"id": "chapel", "kind": "worshipper", "room": "Chapel", "chance": 0.7, "threshold": 2, "turn": "She stops counting.", "spots": "Chapel"},
+	{"id": "nurse", "kind": "nurse", "room": "Infirmary", "chance": 0.7, "threshold": 2, "turn": "\"It's time for your dose.\"", "spots": "Infirmary"},
+	{"id": "sleeper_a", "kind": "sleeper", "room": "Dormitory", "chance": 1.0, "threshold": 1, "turn": "He swings his legs off the bunk.", "spots": "Dormitory"},
+	{"id": "sleeper_b", "kind": "sleeper", "room": "Dormitory", "chance": 0.5, "threshold": 1, "turn": "Someone in the bunks sits up.", "spots": "Dormitory"},
 	# Below. A string for "spots" means: wherever tonight's layout of that room put them.
 	{"id": "subject_a", "kind": "subject", "room": "Trial Ward", "chance": 1.0, "threshold": 1, "turn": "The strap gives.", "spots": "Trial Ward"},
 	{"id": "subject_b", "kind": "subject", "room": "Trial Ward", "chance": 0.6, "threshold": 1, "turn": "She pulls the drip out of her arm.", "she": true, "spots": "Trial Ward"},

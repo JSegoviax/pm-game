@@ -55,13 +55,25 @@ The Infirmary's south wall has a service lift down to Perennial's lab. Below the
 - **Cold Storage** → the chained gate (lift the chain off once and it's a shortcut to the Basement Stairs for every reporter after you) and the iron door down to the crypt
 - **Ossuary** (the cornerstone: *founded 1931 by Father Silas Ashgrove*) → **Choir Nave** → **Ashgrove's Sanctum**
 
-**Every night is laid out differently, like Hades.** The floors always come in the same order, but the lab corridor's doors lead to different rooms each night (one is always sealed), and every room below draws one of two or three hand-built layouts: different furniture, blocked paths, partitions and hiding spots. The Sanctum never changes. It's a set piece, like a boss room. All of it comes from the night's seed, so a paused night comes back the same. The upstairs rooms don't vary yet.
+**Every night is laid out differently, like Hades.** The floors always come in the same order, but the lab corridor's doors lead to different rooms each night (one is always sealed), and every room below draws one of two or three hand-built layouts: different furniture, blocked paths, partitions and hiding spots. The Sanctum never changes. It's a set piece, like a boss room. All of it comes from the night's seed, so a paused night comes back the same.
 
 **Father Ashgrove wants the story printed.** A headline about a man who has lived since 1931 sells his tonic. He talks rather than fights, and what he does depends on what the office already has:
 
 - **Both the consent forms and the trial tapes, plus proof of who he is** (his reel or the cornerstone rubbing): the story runs, and it's the one he can't use. This is the true ending.
 - **Only part of that:** he rings a bell and the choir comes for you.
 - **Nothing about the trial:** he offers you his story. Write it and the night ends with his headline; refuse and the choir comes.
+
+**The upstairs rooms vary too (v0.6.1).** The doors between rooms stay where they are, so the map is always the same, but each room draws a layout every night:
+
+- **Foyer:** the meeting table, the table shoved against the east wall, or folding chairs in rows facing the sigil
+- **East Hallway:** benches along the walls, or a cabinet toppled across half the hall
+- **Records Room:** the typewriter desk on the west side or the east side, with the padlocked shelves opposite
+- **Welcome Hall:** the armchairs by the donor wall, or across the hall with the lectern by the chapel doors
+- **Chapel:** pews either side of the aisle, one block of pews down the middle, or pews stacked against the walls with chairs in a ring before the altar
+- **Infirmary:** a ward of beds, or a bottling floor with two beds left
+- **Dormitory:** rows of bunks, or crowded with bunks and singles
+
+Residents stand, and items land, on spots that belong to each layout. The Basement Stairs never change.
 
 Items and evidence land on marked spots that change every night. Keys always land where they can be reached.
 

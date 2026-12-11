@@ -31,25 +31,26 @@ func _initialize() -> void:
 		var share := float(seen) / maxf(1, pts.size())
 		check(share >= 0.95, "%s: reporter on screen at %d of %d spots (%d%%)%s" % [room, seen, pts.size(), int(share * 100), "" if lost.is_empty() else "  lost at " + str(lost.slice(0, 4))])
 	print("cameras: %d zones" % main.zones.size())
-	# The next night reuses the plan for the rooms that never change: same zones, same angles.
-	# (The lab and crypt draw new layouts each night; test_lab_and_crypt checks every layout.)
-	var fixed := ["Foyer", "East Hallway", "Records Room", "Welcome Hall", "Chapel", "Infirmary", "Dormitory", "Basement Stairs"]
+	# A night with the same seed draws the same layouts and gets the same camera plan back.
+	# (Each room has several layouts; test_lab_and_crypt checks every one of them.)
 	var plan_of := func(m) -> Array:
 		var out := []
-		for room in fixed:
-			for z in m.zones:
-				if z.room == room:
-					out.append([z.box, (z.camera as Camera3D).global_transform])
+		for z in m.zones:
+			out.append([z.room, z.box, (z.camera as Camera3D).global_transform])
+		out.sort_custom(func(a, b) -> bool: return str(a) < str(b))
 		return out
 	var before: Array = plan_of.call(main)
+	var seed: int = gs.night_seed
 	main.queue_free(); await process_frame
 	gs.pending = "night"
+	gs.force_seed = seed
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
-	await process_frame
-	await process_frame
+	for i in 600:
+		if main._started: break
+		await process_frame
 	var after: Array = plan_of.call(main)
-	check(before.size() == after.size() and str(before) == str(after), "the next night reuses the same camera plan upstairs (%d zones)" % after.size())
+	check(before.size() == after.size() and str(before) == str(after), "the same layouts get the same camera plan back (%d zones)" % after.size())
 	gs.reset_all()
 	print("FAILS: %d" % fails)
 	quit(1 if fails else 0)

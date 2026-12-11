@@ -1,7 +1,7 @@
 extends SceneTree
-## Headless test: the lab and the crypt. Every layout each room can draw is framed by its
-## cameras, the keys and evidence below the gate always land where they can be reached, the
-## lift and the gate work, and Father Ashgrove's conversation ends the way the evidence says.
+## Headless test: nightly layouts, the lab and the crypt. Every layout each room can draw is
+## framed by its cameras, keys and evidence always land where they can be reached, the lift and
+## the gate work, and Father Ashgrove's conversation ends the way the evidence says.
 ## Run: godot --headless --path . -s tests/test_lab_and_crypt.gd
 var fails := 0
 func check(ok: bool, what: String) -> void:
@@ -11,6 +11,8 @@ func frames(n: int) -> void:
 	for i in n: await physics_frame
 
 const VARIANTS := {
+	"Foyer": 3, "East Hallway": 2, "Records Room": 2, "Welcome Hall": 2, "Chapel": 3,
+	"Infirmary": 2, "Dormitory": 2,
 	"Lab Corridor": 3, "Trial Ward": 3, "Monitor Room": 2, "Staff Lounge": 2,
 	"Cold Storage": 2, "Ossuary": 2, "Choir Nave": 2,
 }
@@ -90,8 +92,6 @@ func _initialize() -> void:
 	gs = root.get_node("GameState")
 	rec = root.get_node("Recorder")
 	gs.reset_all(); gs.tutorial_seen = true
-	for f in ["door_records_open", "door_infirmary_open"]:
-		gs.remember(f)
 
 	# 1. Every layout of every room, over as many nights as it takes to draw them all
 	var want: int = VARIANTS.values().reduce(func(a, b): return a + b, 0)
@@ -120,6 +120,12 @@ func _initialize() -> void:
 				bad_frames.append("Sanctum %d%% hidden doors %s" % [int(f[0] * 100), f[1]])
 		# Tonight's keys and evidence
 		var p: Dictionary = rec.placed
+		var ke := marker(main, p.get("key_east", ""))
+		var ki := marker(main, p.get("key_infirmary", ""))
+		if ke.is_empty() or not ke.needs.is_empty() or ki.is_empty() or ki.needs.has(main.LOCK_INFIRMARY):
+			bad_items.append("seed %d upstairs keys at %s, %s" % [seed, p.get("key_east"), p.get("key_infirmary")])
+		if not str(p.get("lead_batch", "")).begins_with("infirmary_"):
+			bad_items.append("seed %d batch label at %s" % [seed, p.get("lead_batch")])
 		var kc := marker(main, p.get("key_keycard", ""))
 		if kc.is_empty() or kc.needs.has(main.LOCK_MONITOR) or kc.needs.has(main.LOCK_CRYPT) or not kc.needs.has("lab"):
 			bad_items.append("seed %d keycard at %s" % [seed, p.get("key_keycard")])
@@ -135,14 +141,14 @@ func _initialize() -> void:
 			var on_one: bool = main._spots["Trial Ward"].any(func(s) -> bool: return Vector2(s[0].x, s[0].z).distance_to(Vector2(r.global_position.x, r.global_position.z)) < 0.2)
 			if r.state_name() != "asleep" or not on_one:
 				bad_items.append("seed %d %s %s at %s, not asleep on a gurney" % [seed, r.resident_id, r.state_name(), r.global_position.snapped(Vector3.ONE * 0.1)])
-		if (seen.size() >= want + 1 and nights >= 12) or nights >= 80:
+		if (seen.size() >= want + 1 and nights >= 12) or nights >= 120:
 			break
 		await gone(main)
 		seed += 7919
-	check(seen.size() == want + 1, "drew all %d layouts below the gate in %d nights" % [want, nights])
+	check(seen.size() == want + 1, "drew all %d room layouts in %d nights" % [want, nights])
 	check(orders.size() >= 6, "the corridor doors led somewhere different on %d of %d nights" % [orders.size(), nights])
 	check(bad_frames.is_empty(), "every layout keeps the reporter and its doors on screen %s" % [bad_frames])
-	check(bad_items.is_empty(), "%d nights: keycard in the open lab, iron key on the monitor desk, forms in the ward, tapes in the monitor room, subjects asleep on gurneys %s" % [nights, bad_items.slice(0, 4)])
+	check(bad_items.is_empty(), "%d nights: upstairs keys reachable, keycard in the open lab, iron key on the monitor desk, forms in the ward, tapes in the monitor room, subjects asleep on gurneys %s" % [nights, bad_items.slice(0, 4)])
 
 	# 2. Same seed, same night
 	var before: String = str(main._layout)

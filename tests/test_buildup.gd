@@ -71,7 +71,8 @@ func _initialize() -> void:
 	for r in main.residents: others[r.kind] = r
 	for c in main.CAST:
 		if c.kind in ["worshipper", "benefactor"] and not others.has(c.kind):
-			main._spawn_resident(c, c.spots[0][0], c.spots[0][1])
+			var sp: Array = c.spots[0] if c.spots is Array else main._spots[c.spots][0]
+			main._spawn_resident(c, sp[0], sp[1])
 	for r in main.residents: others[r.kind] = r
 	check(others.has("worshipper") and others.has("benefactor"), "worshipper and benefactor present")
 	if others.has("worshipper"):

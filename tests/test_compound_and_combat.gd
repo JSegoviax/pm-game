@@ -34,7 +34,7 @@ func _initialize() -> void:
 	# button press (test_buildup covers dialogue), so residents here skip their lines.
 	for x in main.residents: x.say_line = func(_t): pass
 	var M := {}
-	for m in main.MARKERS: M[m.id] = m
+	for m in main.markers: M[m.id] = m
 
 	# 1. Every night is finishable: 300 seeds
 	var bad := 0
@@ -214,7 +214,8 @@ func _initialize() -> void:
 	var nurse_r = null
 	for c in main.CAST:
 		if c.kind == "nurse":
-			main._spawn_resident(c, c.spots[0][0], c.spots[0][1])
+			var sp: Array = main._spots[c.spots][0]
+			main._spawn_resident(c, sp[0], sp[1])
 	for x in main.residents:
 		x.say_line = func(_t): pass
 		if x.kind == "nurse": nurse_r = x
