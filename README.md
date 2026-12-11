@@ -100,6 +100,24 @@ Every door has a lamp above it. A red lamp means the door is locked.
 
 **Dialogue waits for you.** Each line stays up, with the game paused, until you press the action button.
 
+## The people (v0.6.2)
+
+Everyone is built in code from chunky, flat-shaded blocks, like a PS1 model: a head with a face, a body, arms and legs that swing when they walk. Each person is five meshes with one shared material, about the same cost as the old capsules.
+
+- **Reporters all look different.** The reporter's number decides the coat (eleven kinds, from a tan trench to a yellow rain slicker, never the same two nights running), colours, hair, hat, glasses, scarf, camera, bag and build. Every reporter carries a notebook held up in front, so you can tell which way they face.
+- **The reporter in Cold Storage is the one you played last night,** in the same clothes, soaked, with the smile.
+- **The turned** have grey skin, sunken black eyes, a smile that's too wide, tonic at the corner of the mouth and dark veins up the neck, and they reach for you when they come at you.
+- **Members** wear pale robes with Perennial's ring on the chest; the **worshipper** red vestments and a white stole; the **nurse** a white uniform, a cap with the green cross and a full syringe; **sleepers** pyjamas; **trial subjects** hospital gowns, a wristband and a dressing where the drip went in; the **choir** hooded robes, surplices and hymnals.
+- **The benefactor** is the only one still lucid: a dark suit, a white pocket square and the gold pin.
+- **The Observer** wears a lab coat over a shirt and tie, glasses, pens and an ID badge, and holds a clipboard.
+- **Father Ashgrove** is tall, thin and stooped, in a buttoned black cassock with the white collar tab and a gold ring, with long white hair and a long white beard.
+
+To see them without playing, render pictures of the whole cast (needs a screen):
+
+```
+godot --path . -s tests/render_characters.gd -- ~/Desktop/pm-cast
+```
+
 ## Build-up: the compound starts calm
 
 Every night starts **Calm**: residents talk to you, watch you and let you pass. They only attack if you attack them (or fire near them). Story beats raise the alert for the rest of the night:
@@ -149,6 +167,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Roguelite foundation (v0.4):** seeded nights with separate random streams, spawn markers, evidence and dispatches, the compound's memory, a new reporter per night, event log and first post-mortem
 - [x] **Compound and combat (v0.5):** five new rooms, weapons that wear out, the revolver, residents who get back up unless the body is finished
 - [x] **The lab and the crypt (v0.6):** eight rooms below the gate with layouts drawn each night, the Observer, Father Ashgrove and three endings
+- [x] **The people (v0.6.2):** recognizable character models, and every reporter dressed differently
 - [ ] Night Director (Adaptive / Classic setting)
 - [ ] 4. Slice complete: all rooms, the puzzle, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
@@ -165,6 +184,7 @@ godot --headless --path . -s tests/test_debug.gd
 godot --headless --path . -s tests/test_room_coverage.gd
 godot --headless --path . -s tests/test_door_cameras.gd
 godot --headless --path . -s tests/test_lab_and_crypt.gd
+godot --headless --path . -s tests/test_characters.gd
 ```
 
 `test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.

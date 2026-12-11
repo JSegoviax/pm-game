@@ -14,6 +14,8 @@ const QUICK_TURN_TIME := 0.35
 const MAX_HEALTH := 5
 const SHOVE_COOLDOWN := 4.0
 
+const MODEL := preload("res://scripts/character_model.gd")
+
 const AIM_TURN_SPEED := 1.9
 const SWING_TIME := 0.45
 
@@ -28,6 +30,7 @@ var _knock := Vector3.ZERO
 var _quick_turning := false
 var _bob := 0.0
 var _body: Node3D
+var _walk := 0.0
 
 
 func _ready() -> void:
@@ -39,33 +42,21 @@ func _ready() -> void:
 	shape.position.y = 0.85
 	add_child(shape)
 
-	_body = Node3D.new()
+	_body = MODEL.new()
+	_body.name = "Model"
 	add_child(_body)
-	# Coat
-	_body.add_child(_part(CapsuleMesh.new(), Vector3(0, 0.75, 0), Color(0.36, 0.30, 0.22), Vector3(0.55, 1.0, 0.45)))
-	# Head
-	var head := SphereMesh.new()
-	head.radius = 0.16
-	head.height = 0.32
-	head.radial_segments = 8
-	head.rings = 4
-	_body.add_child(_part(head, Vector3(0, 1.55, 0), Color(0.78, 0.62, 0.50)))
-	# Notebook held in front, so you can always tell which way she faces
-	var book := BoxMesh.new()
-	book.size = Vector3(0.18, 0.24, 0.05)
-	_body.add_child(_part(book, Vector3(0.12, 1.0, -0.28), Color(0.85, 0.82, 0.70)))
+	dress(int(GameState.meta.reporter))
 
 
-func _part(mesh: Mesh, pos: Vector3, color: Color, scale_by := Vector3.ONE) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = pos
-	mi.scale = scale_by
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 1.0
-	mi.material_override = mat
-	return mi
+## Dresses the reporter as reporter number `n`: every reporter looks different.
+func dress(n: int) -> void:
+	_body.build_reporter(maxi(1, n))
+
+
+func _process(delta: float) -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	_walk += delta * speed * 4.2
+	_body.animate(_walk, speed > 0.2 and _stagger <= 0.0, aiming, delta)
 
 
 func _physics_process(delta: float) -> void:
