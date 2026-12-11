@@ -8,6 +8,7 @@ extends Node
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
 const VERSION := "0.8.3"
+const HourKeys := preload("res://scripts/hour_keys.gd")
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
 const PLAYTEST := true
@@ -52,6 +53,7 @@ func ui_margin() -> float:
 const SAVE_PATH := "user://save.json"   # a paused night
 const META_PATH := "user://meta.json"   # everything that carries over
 const MAX_SLOTS := 6
+var key_ring: Array = []   # hour keys: they open several doors each and take no slot
 const MAX_HEALTH := 5
 
 const ITEMS := {
@@ -407,6 +409,9 @@ func reset_all() -> void:
 ## Begins a fresh night with the next reporter.
 func new_night() -> void:
 	inventory.clear()
+	# Hour keys work like Dead Cells' runes: once a reporter sends one home from a typewriter,
+	# every later reporter has it (hour_keys.gd has the switch, for play-testing)
+	key_ring = kept_hour_keys()
 	equipped = ""
 	wear = {}
 	ammo = 0
@@ -477,6 +482,13 @@ func world(key: String) -> bool:
 
 
 ## The compound remembers: nobody comes back to lock up.
+## Hour keys a reporter before this one carried to a typewriter.
+func kept_hour_keys() -> Array:
+	if not HourKeys.KEEP_BETWEEN_REPORTERS:
+		return []
+	return HourKeys.KEYS.keys().filter(func(k) -> bool: return world("kept_" + k))
+
+
 func remember(key: String) -> void:
 	meta.world[key] = true
 	save_meta()
@@ -507,7 +519,7 @@ func can_fire() -> bool:
 
 
 func has_item(id: String) -> bool:
-	return inventory.has(id)
+	return inventory.has(id) or key_ring.has(id)
 
 
 ## Extra damage on every revolver shot tonight, from parts fitted to it (a hammer spring).
@@ -523,6 +535,11 @@ func add_item(id: String) -> bool:
 	# A part is fitted to the revolver, not carried
 	if ITEMS.get(id, {}).get("kind", "") == "part":
 		flags["part_" + id] = true
+		return true
+	# Hour keys go on the key ring, not in a slot: each opens several doors and stays
+	if HourKeys.KEYS.has(id):
+		if not key_ring.has(id):
+			key_ring.append(id)
 		return true
 	# Rounds go in the revolver's box, not a slot of their own.
 	if ITEMS.get(id, {}).get("kind", "") == "ammo":
@@ -681,12 +698,17 @@ func clear_save() -> void:
 ## Pauses the night so you can stop and pick it up later. It never protects you from death.
 func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 	health = hp
+	if HourKeys.KEEP_BETWEEN_REPORTERS:
+		for k in HourKeys.KEYS:
+			if has_item(k) and not world("kept_" + k):
+				remember("kept_" + k)
 	var data := {
 		"version": VERSION,
 		"pos": [pos.x, pos.y, pos.z],
 		"yaw": yaw,
 		"health": hp,
 		"inventory": inventory.duplicate(),
+		"key_ring": key_ring.duplicate(),
 		"equipped": equipped,
 		"wear": wear.duplicate(),
 		"ammo": ammo,
@@ -713,6 +735,7 @@ func load_game() -> bool:
 	if typeof(data) != TYPE_DICTIONARY or not data.has("night_seed"):
 		return false  # saves from before v0.4 can't be resumed
 	inventory.assign(data.get("inventory", []))
+	key_ring.assign(data.get("key_ring", []))
 	equipped = str(data.get("equipped", ""))
 	wear = data.get("wear", {})
 	for k in wear:

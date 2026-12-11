@@ -636,6 +636,10 @@ func _build_random_rooms(region: String) -> void:
 	var plan: Dictionary = Regions.plan(GameState.rng("regions"), templates, region)
 	room_graph[region] = plan
 	var socket_doors := {}   # "room:socket" -> door
+	var socket_locks := {}   # "room:socket" -> an hour key's door id
+	for w in plan.wires:
+		if w.size() > 2 and (w[w[2].at] as Dictionary).has("room"):
+			socket_locks["%d:%d" % [w[w[2].at].room, w[w[2].at].socket]] = w[2].door
 	for i in plan.rooms.size():
 		var r: Dictionary = plan.rooms[i]
 		var t: Dictionary = r.tpl
@@ -664,7 +668,11 @@ func _build_random_rooms(region: String) -> void:
 		_bounds[name_] = AABB(r.center + Vector3(-hx, -1, -hz), Vector3(size.x, 5, size.y))
 		var style := "steel" if region == "lab" else ("crypt" if region == "crypt" else "")
 		for k in r.used:
-			var d := _door(room, t.sockets[k], Vector3.ZERO, 0.0, "", {"style": style} if style != "" else {})
+			var lock := {"style": style} if style != "" else {}
+			if socket_locks.has("%d:%d" % [i, k]):
+				var id: String = socket_locks["%d:%d" % [i, k]]
+				lock.merge(GameState.HourKeys.lock_for(Regions.door_key(id), id))
+			var d := _door(room, t.sockets[k], Vector3.ZERO, 0.0, "", lock)
 			d["_from"] = name_
 			socket_doors["%d:%d" % [i, k]] = d
 	var door_of := func(e: Dictionary) -> Dictionary:
@@ -691,7 +699,11 @@ func map_cell(name_: String) -> Vector2:
 			if plan.rooms[i].link == r.link:
 				chain.append(i)
 		var t := float(chain.find(info.index) + 1) / float(chain.size() + 1)
-		return map_cell(l.a).lerp(map_cell(l.b), t)
+		var a := map_cell(l.a)
+		var b := map_cell(l.b)
+		# Some links bow out to one side on the plan (the grounds wrap round the house)
+		var dir := (b - a).normalized()
+		return a.lerp(b, t) + Vector2(-dir.y, dir.x) * float(l.get("bow", 0.0)) * sin(PI * t)
 	var parent: Dictionary = plan.rooms[r.parent]
 	var from := map_cell(parent.name)
 	# Which way is "aside" from the parent: across the line it sits on
@@ -1128,6 +1140,8 @@ func _build_welcome_hall() -> void:
 
 	_ldoor(room, "Welcome Hall", Vector3(4.94, 0, 2.0), "foyer_welcome", "b")
 	_ldoor(room, "Welcome Hall", Vector3(0, 0, -5.94), "welcome_chapel", "a")
+	# The benefactors' entrance, at the end of the runner: out to the grounds, on the Vespers key
+	_ldoor(room, "Welcome Hall", Vector3(0, 0, 5.94), "welcome_grounds", "a", GameState.HourKeys.lock_for("key_vespers", "vespers_grounds"))
 
 
 ## Where the Quiet Hour is held. The front pews are roped off for the benefactors.
@@ -1515,6 +1529,10 @@ func _build_lab_corridor(order: Array) -> void:
 
 	_door(room, Vector3(0, 0, 9.94), INFIRMARY + Vector3(-1.5, 0.05, 3.0), 0.0, "Infirmary", LIFT_UP)
 	_ldoor(room, "Lab Corridor", Vector3(0, 0, -9.94), "lab_cold", "a", {"style": "steel"})
+	# The works' service door, out to the grounds: the Compline key opens it from either side
+	var service := GameState.HourKeys.lock_for("key_compline", "compline_lab")
+	service["style"] = "steel"
+	_ldoor(room, "Lab Corridor", Vector3(1.94, 0, 0), "welcome_grounds", "b", service)
 	for i in order.size():
 		var to: String = order[i]
 		var s: Vector3 = SLOTS[i]
@@ -2373,6 +2391,24 @@ func _spawn_pickups() -> void:
 	place.call("key_infirmary", not_behind.call(LOCK_INFIRMARY), false)
 	place.call("key_keycard", lab_open, not GameState.world(LOCK_MONITOR))
 	place.call("key_crypt", only_ids.call("monitor_desk"), not GameState.world(LOCK_CRYPT))
+	# The hour keys, each in its own region's random rooms, on a spot made for a key, never
+	# behind its own doors or a later key's (so every night can be finished in order)
+	var hk: Dictionary = GameState.HourKeys.KEYS
+	var later_flags := []
+	var order: Array = hk.keys()
+	for i in range(order.size() - 1, -1, -1):
+		var k: String = order[i]
+		for d in hk[k].opens:
+			later_flags.append(d.flag)
+		var ids: Array = random_rooms.values().filter(func(x) -> bool: return x.region == hk[k].found_in).map(func(x) -> String: return x.id)
+		var in_region := func(m) -> bool:
+			return ids.any(func(id) -> bool: return (m.id as String).begins_with(id + "_")) and not (m.needs as Array).any(func(f) -> bool: return later_flags.has(f))
+		var key_spot := func(m) -> bool: return (m.id as String).ends_with("_key") and in_region.call(m)
+		var show: bool = not GameState.has_item(k)
+		if free.any(key_spot):
+			place.call(k, key_spot, show)
+		else:
+			place.call(k, in_region, show)
 	# The most constrained things go next, while their spots are still free.
 	var unsent := func(id: String) -> bool: return not GameState.is_sent(id) or GameState.flags.get("picked_" + id, false)
 	place.call("lead_batch", only_ids.call("infirmary_"), unsent.call("lead_batch"))
@@ -2794,7 +2830,8 @@ func _use_door(d: Dictionary) -> void:
 		return
 	if d.has("key") and not GameState.world(d.flag):
 		if GameState.has_item(d.key):
-			GameState.remove_item(d.key)
+			if not GameState.HourKeys.KEYS.has(d.key):
+				GameState.remove_item(d.key)   # an hour key stays on the ring: it opens other doors
 			GameState.remember(d.flag)  # the compound remembers: it stays unlocked for every reporter
 			GameState.log_event("opened", {"what": d.label})
 			_rouse(2 if d.flag == LOCK_INFIRMARY else 1, "unlocked " + d.label)

@@ -82,9 +82,12 @@ func _initialize() -> void:
 			door_list.append(it)
 	for f in ["door_records_open", "door_infirmary_open", "door_monitor_open", "door_crypt_open", "gate_open", "sanctum_open"]:
 		gs.remember(f)
+	for k in gs.HourKeys.KEYS:   # the hour keys' doors too
+		for d in gs.HourKeys.KEYS[k].opens:
+			gs.remember(d.flag)
 	# The Tireless and the Keeper have tests of their own: hold them still while we walk every door
 	for x in main.residents:
-		if x.kind in ["tireless", "keeper"]:
+		if x.kind in ["tireless", "keeper"] or str(x.resident_id).begins_with("wander_"):   # and tonight's random rooms' residents
 			x.set_physics_process(false)
 			x.set_process(false)
 	var rooms_reached := {}

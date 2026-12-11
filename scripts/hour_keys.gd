@@ -11,6 +11,10 @@ extends RefCounted
 ## opens: doors by what they join (story room, region or "region:tag" for a random room tonight).
 ## needs: hour keys that must open first, so every night can be finished in order.
 
+## Play-test switch: true keeps an hour key for every later reporter once one carries it to a
+## typewriter (Dead Cells' runes); false makes each reporter find the keys again every night.
+const KEEP_BETWEEN_REPORTERS := true
+
 const KEYS := {
 	"key_vespers": {
 		"hour": "Vespers", "found_in": "residence", "needs": [],

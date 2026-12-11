@@ -1,4 +1,5 @@
 extends RefCounted
+const HourKeys := preload("res://scripts/hour_keys.gd")
 ## Regions and random rooms, the way Dead Cells builds its levels.
 ##
 ## The frame is fixed: the regions, the story rooms in each, and which story rooms a door joins
@@ -31,20 +32,29 @@ const PER_ROW := 8
 ## What each region asks of a night. fillers: how many random rooms in all; specials: side
 ## rooms every night must have (by tag), as Dead Cells places special tiles before the filler.
 const REGIONS := {
-	"residence": {"name": "The Residence", "fillers": [5, 8], "specials": ["garden", "safe", "storage"], "chain": 0.6, "row": 0},
-	"lab": {"name": "The Lab", "fillers": [3, 6], "specials": ["garden", "safe", "storage"], "chain": 0.7, "row": 1},
-	"crypt": {"name": "The Crypt", "fillers": [3, 5], "specials": ["garden", "safe"], "chain": 0.7, "row": 2},
+	"residence": {"name": "The Residence", "fillers": [5, 8], "specials": ["garden", "safe", "storage"], "chain": 0.6, "row": 0,
+		"locks": ["compline_records"]},
+	"lab": {"name": "The Lab", "fillers": [3, 6], "specials": ["garden", "safe", "storage"], "chain": 0.7, "row": 1,
+		"locks": ["compline_infirmary", "matins_cold"]},
+	"crypt": {"name": "The Crypt", "fillers": [3, 5], "specials": ["garden", "safe"], "chain": 0.7, "row": 2,
+		"locks": ["matins_bell", "matins_ossuary", "lauds_chapel"]},
+	# Outside, between the house's front door and the works' service door in the Lab Corridor
+	"grounds": {"name": "The Grounds", "fillers": [6, 9], "specials": ["garden", "safe", "storage"], "chain": 0.8, "row": 3,
+		"locks": ["vespers_works", "vespers_gatehouse", "lauds_tower"]},
 }
 
 ## Who the region's random rooms hold: a resident of `kind` in a combat-tagged room on `chance`
-## of nights, more often in corridors (where Resident Evil kept its crowds).
+## of nights, more often in corridors (where Resident Evil kept its crowds). threshold: how roused
+## the compound must be before they turn, the same as their kind's story residents.
 const ENEMIES := {
 	"residence": {"kind": "member", "chance": 0.4, "corridor_bonus": 0.15, "threshold": 1,
 		"turn": "He stops smiling.", "turn_she": "She stops smiling."},
 	# Trial subjects sleep on gurneys in the ward; the works' own rooms have staff on the night shift
-	"lab": {"kind": "nurse", "chance": 0.45, "corridor_bonus": 0.15, "threshold": 1,
+	"lab": {"kind": "nurse", "chance": 0.45, "corridor_bonus": 0.15, "threshold": 2,
 		"turn": "\"You're not on the rota.\"", "turn_she": "\"It's time for your dose.\""},
-	"crypt": {"kind": "worshipper", "chance": 0.5, "corridor_bonus": 0.15, "threshold": 1,
+	"grounds": {"kind": "member", "chance": 0.4, "corridor_bonus": 0.2, "threshold": 1,
+		"turn": "He puts the rake down.", "turn_she": "She puts the shears down."},
+	"crypt": {"kind": "worshipper", "chance": 0.5, "corridor_bonus": 0.15, "threshold": 2,
 		"turn": "He stops counting.", "turn_she": "She stops counting."},
 }
 
@@ -66,6 +76,10 @@ const LINKS := [
 	# door (the seals) stays where it is.
 	{"id": "cold_ossuary", "region": "crypt", "a": "Cold Storage", "b": "Ossuary", "max": 1, "needs": ["door_infirmary_open", "lab", "door_crypt_open"]},
 	{"id": "ossuary_choir", "region": "crypt", "a": "Ossuary", "b": "Choir Nave", "max": 2, "needs": ["door_infirmary_open", "lab", "door_crypt_open"]},
+	# The Grounds: out through the Welcome Hall's front door (Vespers), and back in by the Lab
+	# Corridor's service door (Compline, a key found out here). Always a few rooms long.
+	{"id": "welcome_grounds", "region": "grounds", "a": "Welcome Hall", "b": "Lab Corridor", "min": 3, "max": 5,
+		"needs": ["door_vespers_grounds"], "lock_a": "vespers_grounds", "lock_b": "compline_lab", "bow": 1.0},
 ]
 
 const SPECIAL_TAGS := ["garden", "safe", "storage", "dead_end"]
@@ -113,7 +127,7 @@ static func plan(rng: RandomNumberGenerator, templates: Array, region: String) -
 	_shuffle(rng, order)
 	for l in order:
 		var n := 0
-		while n < int(l.max) and budget > 0 and rng.randf() < float(spec.chain):
+		while n < int(l.max) and (n < int(l.get("min", 0)) or (budget > 0 and rng.randf() < float(spec.chain))):
 			n += 1
 			budget -= 1
 		lengths[l.id] = n
@@ -129,12 +143,18 @@ static func plan(rng: RandomNumberGenerator, templates: Array, region: String) -
 			var pair := _far_pair(rng, t.sockets)
 			rooms[i].used[pair[0]] = true
 			rooms[i].used[pair[1]] = true
-			wires.append([prev, {"room": i, "socket": pair[0]}])
+			var w := [prev, {"room": i, "socket": pair[0]}]
+			if k == 0 and l.has("lock_a"):
+				w.append({"door": l.lock_a, "at": 1})   # the random room's door back to story room a
+			wires.append(w)
 			prev = {"room": i, "socket": pair[1]}
-		wires.append([prev, {"link": l.id, "side": "b"}])
+		var last := [prev, {"link": l.id, "side": "b"}]
+		if prev.has("room") and l.has("lock_b"):
+			last.append({"door": l.lock_b, "at": 0})   # the random room's door on to story room b
+		wires.append(last)
 
 	# 2. Special side rooms, then 3. the rest, each behind a free door of a room already placed.
-	var attach := func(t: Dictionary) -> bool:
+	var attach := func(t: Dictionary, lock: String) -> bool:
 		var free := []
 		for i in rooms.size():
 			var socks: Array = rooms[i].tpl.sockets
@@ -146,11 +166,17 @@ static func plan(rng: RandomNumberGenerator, templates: Array, region: String) -
 		if free.is_empty():
 			return false
 		var at: Array = free[rng.randi_range(0, free.size() - 1)]
-		var j: int = add_room.call(t, rooms[at[0]].needs, at[0], "")
+		var needs: Array = (rooms[at[0]].needs as Array).duplicate()
+		if lock != "":
+			needs.append(door_flag(lock))
+		var j: int = add_room.call(t, needs, at[0], "")
 		var k := rng.randi_range(0, (t.sockets as Array).size() - 1)
 		rooms[at[0]].used[at[1]] = true
 		rooms[j].used[k] = true
-		wires.append([{"room": at[0], "socket": at[1]}, {"room": j, "socket": k}])
+		var w := [{"room": at[0], "socket": at[1]}, {"room": j, "socket": k}]
+		if lock != "":
+			w.append({"door": lock, "at": 0})   # an hour key's door, on the way into this room
+		wires.append(w)
 		return true
 	var free_count := func() -> int:
 		var n := 0
@@ -178,7 +204,10 @@ static func plan(rng: RandomNumberGenerator, templates: Array, region: String) -
 				rooms[i].used[pair[1]] = true
 				var end: Dictionary = w[1]
 				w[1] = {"room": i, "socket": pair[0]}
-				wires.append([{"room": i, "socket": pair[1]}, end])
+				var tail := [{"room": i, "socket": pair[1]}, end]
+				if w.size() > 2:
+					tail.append(w.pop_back())   # the lock stays on the door next to the story room
+				wires.append(tail)
 				return true
 		pool.append(t)
 		return false
@@ -188,8 +217,9 @@ static func plan(rng: RandomNumberGenerator, templates: Array, region: String) -
 			continue
 		if free_count.call() == 0:
 			splice.call()
-		if not attach.call(t):
+		if not attach.call(t, ""):
 			pool.append(t)
+	var locks_left: Array = (spec.get("locks", []) as Array).duplicate()
 	while rooms.size() < total and not pool.is_empty():
 		# Keep a door free while more rooms are still to come: no dead end on the last free door.
 		var need_more: bool = total - rooms.size() > 1
@@ -207,8 +237,34 @@ static func plan(rng: RandomNumberGenerator, templates: Array, region: String) -
 					break
 			if pick < 0:
 				pick = 0
-		if not attach.call(pool.pop_at(pick)):
+		# The region's hour-key doors go on the first side rooms after the special ones
+		var lock: String = locks_left.pop_front() if not locks_left.is_empty() else ""
+		if not attach.call(pool.pop_at(pick), lock):
 			break
+	# Hour-key doors still to place go on side rooms already there (not the garden or the safe
+	# room: nobody should need a key to heal or save), or on one more side room if none will do.
+	for lock in locks_left:
+		var ok := []
+		for w in wires:
+			if w.size() > 2 or not (w[0].has("room") and w[1].has("room")):
+				continue
+			var j: int = w[1].room
+			if rooms[j].parent == w[0].room and not (rooms[j].tpl.tags as Array).any(func(x) -> bool: return x in ["garden", "safe"]):
+				ok.append(w)
+		if not ok.is_empty():
+			var w: Array = ok[rng.randi_range(0, ok.size() - 1)]
+			w.append({"door": lock, "at": 0})
+			var flag := door_flag(lock)
+			for j in rooms.size():
+				var up := j
+				while up >= 0 and up != w[1].room:
+					up = rooms[up].parent
+				if up == w[1].room and not (rooms[j].needs as Array).has(flag):
+					rooms[j].needs.append(flag)
+		elif free_count.call() > 0 or splice.call():
+			var t = take.call(func(x) -> bool: return not (x.tags as Array).any(func(y) -> bool: return y in ["garden", "safe"]))
+			if t != null:
+				attach.call(t, lock)
 	return {"rooms": rooms, "wires": wires}
 
 
@@ -259,6 +315,8 @@ static func unreachable(p: Dictionary, region: String, start: String, open: Arra
 		elif p.rooms[e0.room].link != "": lid = p.rooms[e0.room].link
 		if lid != "" and not (_link(lid).needs as Array).all(func(f) -> bool: return open.has(f)):
 			continue
+		if w.size() > 2 and not open.has(door_flag(w[2].door)):
+			continue   # an hour key's door
 		add.call(node.call(e0), node.call(e1))
 	var seen := {start: true}
 	var todo := [start]
@@ -275,6 +333,36 @@ static func unreachable(p: Dictionary, region: String, start: String, open: Arra
 	for i in p.rooms.size():
 		want.append("#%d" % i)
 	return want.filter(func(n) -> bool: return not seen.has(n))
+
+
+## The flag an hour key's door sets once opened (hour_keys.gd).
+static func door_flag(door_id: String) -> String:
+	for k in HourKeys.KEYS:
+		for d in HourKeys.KEYS[k].opens:
+			if d.id == door_id:
+				return d.flag
+	return ""
+
+
+## The hour key that opens a door (hour_keys.gd).
+static func door_key(door_id: String) -> String:
+	for k in HourKeys.KEYS:
+		for d in HourKeys.KEYS[k].opens:
+			if d.id == door_id:
+				return k
+	return ""
+
+
+## Every flag a region's doors and links need, for tests and the solver: all locks open.
+static func all_locks(p: Dictionary, region: String) -> Array:
+	var out := []
+	for l in links_in(region):
+		for f in l.needs:
+			if not out.has(f): out.append(f)
+	for w in p.wires:
+		if w.size() > 2 and not out.has(door_flag(w[2].door)):
+			out.append(door_flag(w[2].door))
+	return out
 
 
 static func _link(id: String) -> Dictionary:

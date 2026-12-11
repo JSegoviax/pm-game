@@ -53,16 +53,13 @@ func _initialize() -> void:
 	# 1. Plans: every link joined, specials placed, everything reachable once the locks are open
 	var bad := []
 	var sizes := {}
+	var hours_seen := {}
 	var used_tpl := {}
 	var direct := 0
 	var through := 0
 	for region in Regions.REGIONS:
 		var spec: Dictionary = Regions.REGIONS[region]
 		var start: String = Regions.links_in(region)[0].a
-		var all_locks := []
-		for l in Regions.links_in(region):
-			for f in l.needs:
-				if not all_locks.has(f): all_locks.append(f)
 		for i in SEEDS:
 			var r := RandomNumberGenerator.new()
 			r.seed = hash("%d:regions" % (i * 7919 + 13))
@@ -72,7 +69,7 @@ func _initialize() -> void:
 			# Each story door wired exactly once
 			var ends := {}
 			for w in p.wires:
-				for e in w:
+				for e in w.slice(0, 2):
 					var key: String = ("%s:%s" % [e.link, e.side]) if e.has("link") else ("#%d:%d" % [e.room, e.socket])
 					ends[key] = ends.get(key, 0) + 1
 			for l in Regions.links_in(region):
@@ -91,10 +88,12 @@ func _initialize() -> void:
 			for tag in spec.specials:
 				if not p.rooms.any(func(x) -> bool: return (x.tpl.tags as Array).has(tag)):
 					bad.append("seed %d: no %s room" % [i, tag])
-			# One more than planned is allowed: when every door is taken, a room is added to make one
-			if n < int(spec.fillers[0]) or n > int(spec.fillers[1]) + 1:
-				bad.append("seed %d: %d random rooms" % [i, n])
-			var missed: Array = Regions.unreachable(p, region, start, all_locks)
+			# A few more than planned: when every door is taken, a room is added for a special room or an hour-key door to hang from
+			if n < int(spec.fillers[0]) or n > int(spec.fillers[1]) + (spec.specials as Array).size() + 2 * (spec.get("locks", []) as Array).size():
+				bad.append("seed %d: %d random rooms in %s" % [i, n, region])
+			var missed: Array = Regions.unreachable(p, region, start, Regions.all_locks(p, region))
+			var hour_doors: int = p.wires.filter(func(w) -> bool: return w.size() > 2).size()
+			hours_seen[region] = hours_seen.get(region, 0) + hour_doors
 			if not missed.is_empty():
 				bad.append("seed %d: can't reach %s" % [i, missed])
 			# Nothing behind a lock is reachable without its key
@@ -110,6 +109,9 @@ func _initialize() -> void:
 	check(used_tpl.size() == on_plan.size(), "every template of a region on the plan turns up on some night (%d of %d)" % [used_tpl.size(), on_plan.size()])
 	check(direct > 0 and through > 0, "links sometimes go straight through, sometimes through random rooms (%d / %d)" % [direct, through])
 	print("random rooms per night: ", sizes)
+	print("hour-key doors on random rooms, over all seeds: ", hours_seen)
+	check(Regions.REGIONS.keys().all(func(r) -> bool: return (Regions.REGIONS[r].get("locks", []) as Array).is_empty() or hours_seen.get(r, 0) >= SEEDS),
+		"every region with hour-key doors has them on its random rooms %s" % [hours_seen])
 
 	# 2. Built nights
 	var differ := {}
