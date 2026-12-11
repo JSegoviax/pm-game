@@ -60,7 +60,7 @@ const DOCUMENTS := {
 	},
 	"keepers_log": {
 		"title": "The Door Book",
-		"text": "Kept by the doorkeeper of the Perennial Fellowship.\n\nSept. 3, 1931. Locked every door at ten. Father blessed the keys. Forty-one keys, and I know each by feel.\n\nSept. 9. Took my first spoon of the tonic with the others. Slept well. Swept the chapel.\n\nOct. 2. Two spoons. Walked the rounds twice and did not need the bed.\n\n(No date.) Rounds. Rounds. The keys are heavier. I have more of them now. I don't know where the new ones came from.\n\n(No date.) Someone is in the house who isn't a member. I can hear their shoes.\n\n(No date.) LOCKED LOCKED LOCKED\n\n(The last page, in letters an inch high.) BELL RANG. NOT FOR ME. WAITING FOR THE BELL.",
+		"text": "Kept by the doorkeeper of the Fellowship of the Quiet Hour.\n\nSept. 3, 1931. Locked every door at ten. Father blessed the keys. Forty-one keys, and I know each by feel.\n\nSept. 9. Took my first spoon of the tonic with the others. Slept well. Swept the chapel.\n\nOct. 2. Two spoons. Walked the rounds twice and did not need the bed.\n\n(No date.) Rounds. Rounds. The keys are heavier. I have more of them now. I don't know where the new ones came from.\n\n(No date.) Someone is in the house who isn't a member. I can hear their shoes.\n\n(No date.) LOCKED LOCKED LOCKED\n\n(The last page, in letters an inch high.) BELL RANG. NOT FOR ME. WAITING FOR THE BELL.",
 	},
 	"stringer": {
 		"title": "The man on the floor",
@@ -84,7 +84,7 @@ const DOCUMENTS := {
 	},
 	"clock": {
 		"title": "A tall clock",
-		"text": "A tall clock in dark wood, stopped at 11:52. The pendulum door has two little hollows in it, side by side, each the size of a ring. A brass plate: GIVEN BY SILAS AND ADA ASHGROVE, ON THEIR WEDDING DAY.",
+		"text": "A tall clock in dark wood, stopped at 11:52. The pendulum door has two little hollows in it, side by side, each the size of a ring. A brass plate: GIVEN BY SILAS AND CLARA ASHGROVE, ON THEIR WEDDING DAY.",
 	},
 	"figurine": {
 		"title": "A plaster figurine",
@@ -595,11 +595,11 @@ func filed_page(summary: Dictionary) -> String:
 	var n := int(summary.get("reporter", GameState.meta.reporter))
 	var photo := ""
 	if total < 2.0 * 3600.0:
-		photo = "Reporter #%d on the Courier's front steps in their own clothes, grinning at the camera like it's any other Monday." % n
+		photo = "%s on the Courier's front steps in their own clothes, grinning at the camera like it's any other Monday." % GameState.reporter_name(n)
 	elif total < 5.0 * 3600.0:
-		photo = "Reporter #%d on the Courier's front steps, still in the coat, collar up, not quite smiling." % n
+		photo = "%s on the Courier's front steps, still in the coat, collar up, not quite smiling." % GameState.reporter_name(n)
 	else:
-		photo = "Reporter #%d on the Courier's front steps in the coat, one hand bandaged, looking past the camera at something that isn't there." % n
+		photo = "%s on the Courier's front steps in the coat, one hand bandaged, looking past the camera at something that isn't there." % GameState.reporter_name(n)
 	var reporters := (GameState.meta.history as Array).size()
 	return "\n".join([
 		"Story filed. %d %s, %d:%02d in the compound altogether." % [reporters, "reporter" if reporters == 1 else "reporters", mins / 60, mins % 60],
@@ -1193,4 +1193,4 @@ func _open_satchel(bag: Node3D) -> void:
 	GameState.log_event("satchel", {"ribbons": n, "from": int(sat.reporter)})
 	if is_instance_valid(bag):
 		bag.queue_free()
-	main.hud.show_message("Reporter #%d's satchel, where they fell. %d %s, still dry." % [int(sat.reporter), n, "ink ribbon" if n == 1 else "ink ribbons"], 4.0)
+	main.hud.show_message("%s's satchel, where they fell. %d %s, still dry." % [GameState.reporter_name(int(sat.reporter)), n, "ink ribbon" if n == 1 else "ink ribbons"], 4.0)

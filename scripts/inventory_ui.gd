@@ -1158,7 +1158,7 @@ func _refresh(note: String) -> void:
 	_cond.add_theme_color_override("font_color", UI.CONDITION.get(c, UI.INK))
 	# Ribbons have no slot: say how many, beside who's carrying them. Rounds have a slot of
 	# their own; only ones a full case had no room for (an older paused night) are counted here.
-	var who := "Reporter #%d" % int(GameState.meta.get("reporter", 1))
+	var who := GameState.reporter_name()   # the press pass: the Courier's name for them
 	if GameState.ammo > 0 and not GameState.inventory.has(GameState.ROUNDS):
 		who += "   Rounds %d" % GameState.ammo
 	if GameState.ribbons > 0:

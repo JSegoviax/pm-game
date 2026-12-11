@@ -74,7 +74,7 @@ static func title_line() -> String:
 # ---------------------------------------------------------------- the front page
 
 ## Shows the Courier's front page and waits for a button. `headline` is one or two lines.
-func front_page(headline: String, subhead: String, body: String, issue: int) -> void:
+func front_page(headline: String, subhead: String, body: String, issue: int, byline := "") -> void:
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -99,6 +99,10 @@ func front_page(headline: String, subhead: String, body: String, issue: int) -> 
 	var y := 49.0 + _height(head) + 1.0
 	var sub := _label(page, subhead, 8, FADED, Vector2(16, y), 208, HORIZONTAL_ALIGNMENT_CENTER)
 	y += _height(sub) + 3.0
+	if byline != "":   # the true ending names everyone the paper sent
+		var by := _label(page, byline, 6, INK, Vector2(16, y - 1), 208, HORIZONTAL_ALIGNMENT_CENTER)
+		by.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		y += _height(by) + 2.0
 	_rect(page, INK, Vector2(10, y), Vector2(220, 1))
 	# The story itself, in two columns
 	var words := body.split(" ")
@@ -207,7 +211,8 @@ static func reporter_lines() -> Array:
 		var t := int(float(s.get("time", 0.0)))
 		var cause := str(s.get("cause", ""))
 		var fate := "last seen in " + cause.trim_prefix("caught in ") if cause.begins_with("caught in ") else cause
-		out.append("Reporter #%d   %s   %d:%02d" % [int(s.get("reporter", 0)), fate, t / 60, t % 60])
+		var who := str(s.get("name", "")) if str(s.get("name", "")) != "" else GameState.reporter_name(int(s.get("reporter", 0)))
+		out.append("%s   %s   %d:%02d" % [who, fate, t / 60, t % 60])
 	return out
 
 

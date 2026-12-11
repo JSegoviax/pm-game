@@ -399,7 +399,8 @@ func eggs_last_edition_menu() -> String:
 
 func _night_intro_text() -> String:
 	var mode := ENDGAME_SCRIPT.mode_name()
-	return "Reporter #%d%s\nCompound of the Quiet Hour, 11:52 P.M." % [int(GameState.meta.reporter), ("    " + mode) if mode != "" else ""] \
+	# The press pass: the Courier knows its reporters by name (the Fellowship only by number)
+	return "THE COURIER  PRESS\n%s%s\nCompound of the Quiet Hour, 11:52 P.M." % [GameState.reporter_name(), ("    " + mode) if mode != "" else ""] \
 		+ ("\nHold out until dawn." if GameState.mode == "long_night" else ("\nThe story ran. The Kept are awake." if awake() else ""))
 
 
@@ -2057,7 +2058,7 @@ func _build_ossuary() -> void:
 func _read_cornerstone() -> void:
 	GameState.flags["read_cornerstone"] = true
 	if GameState.is_sent("lead_founding"):
-		hud.show_message("PERENNIAL FELLOWSHIP. FOUNDED 1931 BY FATHER SILAS ASHGROVE. HE WILL KEEP US.", 4.5)
+		hud.show_message("FELLOWSHIP OF THE QUIET HOUR. FOUNDED 1931 BY FATHER SILAS ASHGROVE. HE WILL KEEP US.", 4.5)
 		return
 	GameState.add_lead("lead_founding")
 	_read_lead("lead_founding")
@@ -3663,8 +3664,8 @@ func _on_player_died() -> void:
 			var rest := put_to_rest()
 			hud.paper_next()
 			await hud.choose("THE LONG NIGHT", ["Back to the title"], false,
-				"Reporter #%d didn't see the dawn. They held out until %s, %s, and were last seen in the %s.\n\nPut to rest: %d of %d Kept.\nLongest so far: until %s." % [
-					summary.reporter, hour, GameState.clock_time(), _room, rest.x, rest.y, ENDGAME_SCRIPT.hour_at(best).name])
+				"%s didn't see the dawn. They held out until %s, %s, and were last seen in the %s.\n\nPut to rest: %d of %d Kept.\nLongest so far: until %s." % [
+					_who(summary), hour, GameState.clock_time(), _room, rest.x, rest.y, ENDGAME_SCRIPT.hour_at(best).name])
 			GameState.pending = ""
 		"unbroken":
 			hud.paper_next()
@@ -3695,16 +3696,21 @@ func _long_night_dawn() -> void:
 	await hud.fade(1.0, 2.5).finished
 	hud.paper_next()
 	await hud.choose("DAWN", ["Back to the title"], false,
-		"Grey light comes in under the doors. The Kept stop where they stand, and one by one they lie down.\n\nReporter #%d saw the dawn. %d of %d Kept put to rest." % [summary.reporter, rest.x, rest.y])
+		"Grey light comes in under the doors. The Kept stop where they stand, and one by one they lie down.\n\n%s saw the dawn. %d of %d Kept put to rest." % [_who(summary), rest.x, rest.y])
 	get_tree().paused = false
 	GameState.pending = ""
 	get_tree().reload_current_scene()
 
 
+## The name of the reporter a night's summary is about (the Courier's voice: never the number).
+func _who(s: Dictionary) -> String:
+	return str(s.name) if s.has("name") and str(s.name) != "" else GameState.reporter_name(int(s.get("reporter", 0)))
+
+
 func _post_mortem_text(s: Dictionary) -> String:
 	var t := int(s.time)
 	var lines := [
-		"Reporter #%d went missing in the compound after %d:%02d. Last seen: %s." % [s.reporter, t / 60, t % 60, s.cause.trim_prefix("caught in ")],
+		"%s went missing in the compound after %d:%02d. Last seen: %s." % [_who(s), t / 60, t % 60, s.cause.trim_prefix("caught in ")],
 		"",
 		"What went well: " + ("sent %s home." % _join(s.sent) if not s.sent.is_empty() else "nothing reached the office.") + (eggs.went_well_extra() if eggs else ""),
 		"What didn't: " + ("lost %s with them." % _join(s.lost) if not s.lost.is_empty() else "%d %s taken." % [s.hits, "hit" if s.hits == 1 else "hits"]),
@@ -3862,7 +3868,7 @@ func _ending_expose() -> void:
 	await endings.front_page("TONIC TRIAL LEFT VOLUNTEERS \"KEPT\"",
 		"Founder of 1931 still preaching, tapes show",
 		"Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our reporters one after another, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic.",
-		int(summary.reporter))
+		int(summary.reporter), front_page_byline(summary))
 	await endings.credits(CREDITS_CLOSING)
 	hud.paper_next()
 	await hud.choose("POST-MORTEM", ["Close the file"], false, eggs.filed_page(summary))
@@ -3871,6 +3877,15 @@ func _ending_expose() -> void:
 		GameState.erase_mode("unbroken")
 	GameState.pending = ""
 	get_tree().reload_current_scene()
+
+
+## The true ending's byline: tonight's reporter, then every reporter the compound kept.
+func front_page_byline(summary: Dictionary) -> String:
+	var lost: Array = GameState.lost_names()
+	var out := "By " + _who(summary)
+	if not lost.is_empty():
+		out += ", with " + _join(lost)
+	return out
 
 
 ## His ending: you write his headline, and it sells his tonic. The office sends someone else.
@@ -3890,7 +3905,7 @@ func _ending_his_story() -> void:
 		hud.show_message("An ending, but not the true one.", 3.0)
 		await get_tree().create_timer(3.0).timeout
 	var lines := [
-		"Reporter #%d wrote the story Father Ashgrove wanted, and didn't come back." % summary.reporter,
+		"%s wrote the story Father Ashgrove wanted, and didn't come back." % _who(summary),
 		"",
 		"What went well: " + ("sent %s home." % _join(summary.sent) if not summary.sent.is_empty() else "nothing new reached the office."),
 		"What didn't: the office printed his story, not ours.",

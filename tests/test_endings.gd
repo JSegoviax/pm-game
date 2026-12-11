@@ -56,7 +56,7 @@ func _initialize() -> void:
 	]
 	gs.meta.reporter = 3
 	var lines: Array = E.reporter_lines()
-	check(lines.size() == 2 and "Reporter #1" in lines[0] and "Chapel" in lines[0] and "4:12" in lines[0], "credits list each reporter: %s" % [lines])
+	check(lines.size() == 2 and gs.reporter_name(1) in lines[0] and "Chapel" in lines[0] and "4:12" in lines[0], "credits list each reporter: %s" % [lines])
 
 	# The false ending: his front page, then the night goes on
 	main._ending_his_story()
@@ -80,7 +80,7 @@ func _initialize() -> void:
 	await create_timer(3.0).timeout
 	await press_key()
 	check(await wait_for(main.endings, "THE REPORTERS", 900), "the credits roll after the front page")
-	check(await wait_for(main.endings, "Reporter #2", 300), "the credits name the reporters")
+	check(await wait_for(main.endings, gs.reporter_name(2), 300), "the credits name the reporters")
 	Input.action_press("interact")
 	var done := await wait_for(main.endings, "Press any button", 6000)
 	Input.action_release("interact")

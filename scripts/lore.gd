@@ -19,11 +19,12 @@ extends Node
 ##   date   when, as the folder shows it ("Tonight" for something written tonight)
 ##   room   where it's found ("start" for the papers a reporter arrives with)
 ##   text   the words. Blank lines separate paragraphs; a page breaks between paragraphs.
-##          "{reporter}" becomes tonight's reporter number.
+##          "{reporter}" becomes tonight's reporter number, "{name}" their name. Only the
+##          Courier's own papers may use {name}: the Fellowship says the number (test_names.gd).
 ##   at     optional [x, y, z] relative to the room's centre, for a file with a set place
 ##   when   optional: "later" (only from the second reporter on), "fresh" (written anew
 ##          every night: always placed, never carried over), "fresh_later" (both)
-## Blanks filled in by text(): {reporter}, {lost_line}, {observer}, {notebook}, {last_by},
+## Blanks filled in by text(): {reporter}, {name}, {lost_line}, {observer}, {notebook}, {last_by},
 ## {gate} and {roll}, each written from what has really happened so far.
 ## Other scripts can also add files at run time with add_file(), or place one with place().
 
@@ -48,7 +49,7 @@ const FILES := {
 	},
 	"assignment": {
 		"title": "Assignment sheet", "by": "Frank Dunleavy, city editor", "date": "Tonight", "room": "start",
-		"text": "REPORTER #{reporter}\n\nThe Fellowship of the Quiet Hour, up the Lisle road. They are letting the press in tonight for their \"open evening\". Find out what happened to Thomas Garrow. Find out what Perennial Biosciences is doing up there. Find out who pays for it.\n\nThere is a teleprinter line into the compound. The church leased it from the phone company in the fifties, and it still runs straight to our wire room. Any typewriter wired to it sends what you type. Use it. Type up what you find as you find it. Anything you are still carrying when you go missing goes missing with you.\n\n{lost_line}Don't eat anything. Don't drink anything. Come back.\n\nF.D.",
+		"text": "REPORTER #{reporter}: {name}\n\nThe Fellowship of the Quiet Hour, up the Lisle road. They are letting the press in tonight for their \"open evening\". Find out what happened to Thomas Garrow. Find out what Perennial Biosciences is doing up there. Find out who pays for it.\n\nThere is a teleprinter line into the compound. The church leased it from the phone company in the fifties, and it still runs straight to our wire room. Any typewriter wired to it sends what you type. Use it. Type up what you find as you find it. Anything you are still carrying when you go missing goes missing with you.\n\n{lost_line}Don't eat anything. Don't drink anything. Come back.\n\nF.D.",
 	},
 
 	# ------------------------------------------------------------ Foyer
@@ -414,6 +415,7 @@ func send_copies() -> int:
 func text(id: String) -> String:
 	var t := str(info(id).get("text", ""))
 	t = t.replace("{reporter}", str(int(GameState.meta.reporter)))
+	t = t.replace("{name}", GameState.reporter_name().to_upper())
 	t = t.replace("{lost_line}", _lost_line())
 	for k in ["observer", "notebook", "last_by", "gate", "roll"]:
 		if t.contains("{%s}" % k):
@@ -428,7 +430,7 @@ func _last() -> Dictionary:
 
 func _last_by() -> String:
 	var l := _last()
-	return "Reporter #%d" % int(l.reporter) if l.has("reporter") else "A reporter"
+	return GameState.reporter_name(int(l.reporter)) if l.has("reporter") else "A reporter"
 
 
 ## The notebook the last reporter left behind, from what really happened to them.
@@ -436,7 +438,7 @@ func _notebook() -> String:
 	var l := _last()
 	if l.is_empty():
 		return "The pages are blank."
-	var out := ["REPORTER #%d. Notes, in a hurry." % int(l.reporter)]
+	var out := ["%s. Notes, in a hurry." % GameState.reporter_name(int(l.reporter)).to_upper()]
 	var rooms: Array = l.get("rooms", [])
 	if not rooms.is_empty():
 		out.append("Got as far as: " + ", ".join(rooms.slice(maxi(0, rooms.size() - 4))) + ".")
@@ -474,8 +476,8 @@ func _gate() -> String:
 	var out := ["VISITORS AT THE GATE.", "April 9, 1964. W. Penn, Lisle Courier. In: 11:52 P.M. Out: (blank)"]
 	for e in GameState.meta.history:
 		var gone := str(e.get("cause", "")).begins_with("caught") or str(e.get("cause", "")).contains("kept")
-		out.append("Reporter #%d, Lisle Courier. In: 11:52 P.M. Out: %s" % [int(e.reporter), "(blank)" if gone else "before dawn"])
-	out.append("Reporter #%d, Lisle Courier. In: 11:52 P.M. Out:" % int(GameState.meta.reporter))
+		out.append("%s, Lisle Courier. In: 11:52 P.M. Out: %s" % [GameState.reporter_name(int(e.reporter)), "(blank)" if gone else "before dawn"])
+	out.append("%s, Lisle Courier. In: 11:52 P.M. Out:" % GameState.reporter_name())   # each signs the book in their own hand
 	return "\n".join(out)
 
 
@@ -485,7 +487,7 @@ func _roll() -> String:
 	for e in GameState.meta.history:
 		var cause := str(e.get("cause", ""))
 		if cause.begins_with("caught") or cause.contains("kept"):
-			out.append("Reporter #%d, 1993." % int(e.reporter))
+			out.append("%s, 1993." % GameState.reporter_name(int(e.reporter)))   # the roll keeps their names (X04)
 	out.append("Room is left below for more.")
 	return "\n".join(out)
 

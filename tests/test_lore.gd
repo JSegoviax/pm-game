@@ -246,9 +246,9 @@ func _initialize() -> void:
 	await gone(main)
 	main = await night(779)
 	lore = main.lore
-	check(lore.placed.has("last_notebook") and lore.text("last_notebook").contains("REPORTER #%d" % lost), "the last reporter's notebook lies in Cold Storage, in their name (%s)" % lore.text("last_notebook").substr(0, 40))
+	check(lore.placed.has("last_notebook") and lore.text("last_notebook").contains(gs.reporter_name(lost).to_upper()), "the last reporter's notebook lies in Cold Storage, in their name (%s)" % lore.text("last_notebook").substr(0, 40))
 	check(lore.text("observer_log").contains("Number %d got as far as" % lost), "the Observer remembers the reporter before")
-	check(lore.text("kept_roll").contains("Reporter #%d" % lost) and lore.text("gate_book").contains("Reporter #%d" % lost), "the roll and the gate book add them")
+	check(lore.text("kept_roll").contains(gs.reporter_name(lost)) and lore.text("gate_book").contains(gs.reporter_name(lost)), "the roll and the gate book add them, by name")
 	var leftovers := []
 	for f in LORE.FILES:
 		if lore.text(f).contains("{"):

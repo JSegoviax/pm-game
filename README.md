@@ -265,6 +265,10 @@ The game opens the item screen from its physics step, and the screen reads its o
 
 The story's scripted beats are data, not code: `data/story/events.json` lists each event (what it hangs on, what sets it off, what it does, step by step) and `data/story/lines.json` holds every line they show or say. `scripts/story_events.gd` plays them and keeps them 90 seconds apart, out of the safe rooms and puzzle screens, and remembers what has fired tonight and between reporters. The bell below (Uneasy) and the founder on the speakers (Roused) are the first two events moved into data. The format is in `docs/story-events.md`; the build spec's check of all 25 events against the code is `docs/story-spec-check.md`.
 
+## Reporter names
+
+Every reporter has a name, from the name table in `data/story/names.json` (`GameState.reporter_name(n)`). A number always gets the same name, a bearded face gets a man's name, no two reporters share a surname, and the names are kept with the compound's memory (`meta.names`). The Courier uses the name: the press pass at the start of the night and on the item screen, the editor's assignment, the post-mortem, the credits, the true ending's byline (tonight's reporter, then everyone the compound kept), the roll of the Kept and the gate book. The Fellowship only ever says the number: Ashgrove, the Observer and the Kept. `tests/test_names.gd` checks the table and that no Fellowship line, in the line table or the scripts, says a name.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)** while playing from Godot. On a Mac, F4 may need **fn**. The menu only exists in debug builds.

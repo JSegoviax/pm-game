@@ -256,13 +256,14 @@ const ITEMS := {
 	"ring_silas": {
 		"name": "Gold Ring",
 		"desc": "A plain gold wedding band, worn thin. Something is engraved on the inside.",
-		"secret": "Inside the band: S. TO A. 1929. It's the size of a hollow in a clock, not a finger.",
+		"secret": "Inside the band: S. TO C. 1919. It's the size of a hollow in a clock, not a finger.",
 		"kind": "curio",
 	},
+	# Clara's ring. The id is older than the name (the clock once read "Silas and Ada"); saves keep it.
 	"ring_ada": {
 		"name": "Small Gold Ring",
 		"desc": "A narrow gold band, cold as the drawer it came from. Something is engraved on the inside.",
-		"secret": "Inside the band: A. TO S. 1929.",
+		"secret": "Inside the band: C. TO S. 1919.",
 		"kind": "curio",
 	},
 	"observer_lenses": {
@@ -322,7 +323,7 @@ const LEADS := {
 	},
 	"lead_founding": {
 		"name": "Cornerstone rubbing",
-		"desc": "Pencil rubbed over stone: PERENNIAL FELLOWSHIP. FOUNDED 1931 BY FATHER SILAS ASHGROVE. HE WILL KEEP US.",
+		"desc": "Pencil rubbed over stone: FELLOWSHIP OF THE QUIET HOUR. FOUNDED 1931 BY FATHER SILAS ASHGROVE. HE WILL KEEP US.",
 		"words": "FELLOWSHIP FOUNDED 1931 BY FATHER SILAS ASHGROVE",
 		"channel": 1,
 	},
@@ -523,6 +524,7 @@ func _blank_meta() -> Dictionary:
 		"world": {},          # the compound's memory, e.g. {"door_records_open": true}
 		"channel": 1,         # what the typewriter can send
 		"history": [],        # one summary per finished night
+		"names": {},          # reporter number -> name, e.g. {"1": "Jane Doe"}
 		"tutorial_done": false,
 	}
 
@@ -696,9 +698,76 @@ func new_night() -> void:
 		night_seed = force_seed
 		force_seed = 0
 	meta.reporter = int(meta.reporter) + 1
+	reporter_name()   # tonight's reporter gets their name now, and keeps it
 	save_meta()
 	clear_save()
 	log_event("night_start", {"reporter": meta.reporter, "night_seed": night_seed})
+
+
+# ---------------------------------------------------------------- reporter names
+
+const NAMES_PATH := "res://data/story/names.json"
+var _names_table := {}
+
+
+## The name of reporter number `n` (tonight's when left out). The Courier uses names; the
+## Fellowship only ever says the number. A name comes from the number, the way the face does
+## (character_model.gd), is kept in meta.names, and is never given to two reporters.
+func reporter_name(n := -1) -> String:
+	if n < 0:
+		n = int(meta.reporter)
+	if n <= 0:
+		return ""
+	if not meta.has("names") or not (meta.names is Dictionary):
+		meta.names = {}
+	var key := str(n)
+	if meta.names.has(key):
+		return str(meta.names[key])
+	# Name the reporters before this one first, so a number always gets the same name
+	for k in range(1, n):
+		if not meta.names.has(str(k)):
+			reporter_name(k)
+	if _names_table.is_empty():
+		var f := FileAccess.open(NAMES_PATH, FileAccess.READ)
+		_names_table = JSON.parse_string(f.get_as_text()) if f else {}
+		if not (_names_table is Dictionary) or not _names_table.has("last"):
+			_names_table = {"men": ["John"], "women": ["Jane"], "last": ["Doe"]}
+	var used_first := {}
+	var used_last := {}
+	for v in meta.names.values():
+		var parts := str(v).split(" ")
+		used_first[parts[0]] = true
+		used_last[parts[-1]] = true
+	# A bearded face gets a man's name; any other face either
+	var look: Dictionary = preload("res://scripts/character_model.gd").reporter_look(n)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("pm-reporter-name:%d" % n)
+	var men: bool = look.facial_hair != "none" or r.randf() < 0.5
+	var firsts: Array = _names_table.men if men else _names_table.women
+	var lasts: Array = _names_table.last
+	var first := _fresh(firsts, used_first, r)
+	var last := _fresh(lasts, used_last, r)
+	var name_ := "%s %s" % [first, last]
+	meta.names[key] = name_
+	return name_
+
+
+## One entry of `pool` not in `used`, picked with `r`. Past the end of the pool, repeats are allowed.
+static func _fresh(pool: Array, used: Dictionary, r: RandomNumberGenerator) -> String:
+	var free := pool.filter(func(x) -> bool: return not used.has(x))
+	if free.is_empty():
+		free = pool
+	return str(free[r.randi_range(0, free.size() - 1)])
+
+
+## The names of every reporter the compound kept, in order (for the roll and the byline).
+func lost_names() -> Array:
+	var out := []
+	for e in meta.history:
+		var cause := str(e.get("cause", ""))
+		if cause.begins_with("caught") or cause.contains("kept"):
+			out.append(reporter_name(int(e.get("reporter", 0))))
+	return out
 
 
 ## One random stream per system, all derived from the night's seed. Placing items never shifts
@@ -957,6 +1026,7 @@ func end_night(cause: String) -> Dictionary:
 			sent_ids.append_array(e.ids)
 	var summary := {
 		"reporter": meta.reporter,
+		"name": reporter_name(),
 		"night_seed": night_seed,
 		"time": night_time,
 		"rooms": rooms,

@@ -1,0 +1,11 @@
+{
+	"_about": "Reporter names (work package 3). Each reporter gets one, from their number, and keeps it. The Courier uses the name; the Fellowship only ever says the number. No surname here may appear anywhere else in the game (tests/test_names.gd checks).",
+	"men": ["Daniel", "Michael", "Robert", "Gary", "Steven", "Kevin", "Paul", "Mark", "Dennis", "Raymond",
+		"Gregory", "Douglas", "Curtis", "Wayne", "Alan", "Keith", "Russell", "Glenn", "Victor", "Martin"],
+	"women": ["Karen", "Deborah", "Linda", "Susan", "Teresa", "Janet", "Brenda", "Carol", "Denise", "Patricia",
+		"Joyce", "Diane", "Laura", "Rita", "Gloria", "Paula", "Maureen", "Sharon", "Wendy", "Ellen"],
+	"last": ["Corwin", "Brennan", "Ostrowski", "Delgado", "Whitfield", "Kowalczyk", "Pruitt", "Lindqvist", "Holloway", "Reyes",
+		"Tanaka", "Mercer", "Fenwick", "Fairbanks", "Castellano", "Gallagher", "Sorensen", "McCready", "Halvorsen", "Bianchi",
+		"Adeyemi", "Pritchard", "Vasquez", "Novak", "Thibodeaux", "Greer", "Lockhart", "Sutter", "Whitcomb", "Kerrigan",
+		"Rourke", "Haskell", "Petrakis", "Lindgren", "Ochoa", "Beaumont", "Calloway", "Draper", "Ingram", "Jessup"]
+}

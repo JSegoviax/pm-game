@@ -96,7 +96,11 @@ A step names a key, such as `ashgrove.speakers.infirmary`. The runner looks at t
 id and at every line whose id starts with it and a dot, keeps those whose conditions hold, and
 picks the highest priority, then the one with the most conditions. A line marked `once` is said
 once to each player. Placeholders: `{n}` (the reporter's number), `{n_prev}`, `{last_room}` (the
-last room the reporter before reached) and `{time}`.
+last room the reporter before reached), `{time}` and `{name}` (tonight's reporter's name).
+
+Numbers and names: only the Courier says a reporter's name. A line may use `{name}` only when its
+speaker is `courier`, `editor`, `telex` or `press` (`COURIER_SPEAKERS` in story_events.gd), and no
+other speaker's line may contain a surname from the name table. The validator refuses both.
 
 The line table stands in for a translation table: the game has no translations yet, and every
 event already names its text by key, so a Godot translation file can be made from it later.

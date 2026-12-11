@@ -48,7 +48,10 @@ const MAX_HOLD := 3.0
 const MAX_CUT := 6.0
 const DEFAULT_GAP := 90.0
 ## Placeholders a line may use, and where each comes from (see _fill).
-const PLACEHOLDERS := ["n", "n_prev", "last_room", "time"]
+const PLACEHOLDERS := ["n", "n_prev", "last_room", "time", "name"]
+## Who may say a reporter's name. The Courier knows its people by name; the Fellowship, and
+## everyone else in the compound, only ever says the number (spec: "Numbers and names").
+const COURIER_SPEAKERS := ["courier", "editor", "telex", "press"]
 
 var main: Node3D
 var events: Array = []
@@ -236,6 +239,7 @@ func _fill(text: String, _ctx := {}) -> String:
 		"n_prev": str(maxi(rep - 1, 1)),
 		"last_room": last_room,
 		"time": GameState.clock_time() if GameState.has_method("clock_time") else "",
+		"name": GameState.reporter_name() if GameState.has_method("reporter_name") else "",
 	}
 	for k in map:
 		text = text.replace("{%s}" % k, map[k])
@@ -453,6 +457,12 @@ func check_data(evs: Array, lns: Array) -> Array:
 		for m in rx.search_all(str(l.get("text", ""))):
 			if not m.get_string(1) in PLACEHOLDERS:
 				errs.append("line %s uses {%s}, which nothing fills" % [id, m.get_string(1)])
+			elif m.get_string(1) == "name" and not str(l.get("speaker", "")) in COURIER_SPEAKERS:
+				errs.append("line %s gives the reporter's name to %s; only the Courier says names" % [id, l.get("speaker", "")])
+		if not str(l.get("speaker", "")) in COURIER_SPEAKERS:
+			for nm in _all_table_names():
+				if str(l.get("text", "")).contains(nm):
+					errs.append("line %s has %s say a reporter's name (%s)" % [id, l.get("speaker", ""), nm])
 	for e in evs:
 		var id := str(e.get("id", ""))
 		if id == "":
@@ -506,3 +516,17 @@ func check_data(evs: Array, lns: Array) -> Array:
 		if held > MAX_HOLD:
 			errs.append("event %s holds the player for %.1f s (at most %.0f)" % [id, held, MAX_HOLD])
 	return errs
+
+
+## Every full name the name table could give (for the validator's "numbers, not names" check).
+static func _all_table_names() -> Array:
+	var f := FileAccess.open("res://data/story/names.json", FileAccess.READ)
+	if f == null:
+		return []
+	var d = JSON.parse_string(f.get_as_text())
+	if not (d is Dictionary):
+		return []
+	var out := []
+	for l in d.get("last", []):
+		out.append(" " + str(l))   # a surname as a word on its own, after a first name or a space
+	return out
