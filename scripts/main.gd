@@ -726,6 +726,11 @@ func _item_look(n: Node3D, item: String, kind: String) -> void:
 			D.box(n, Vector3(0.09, 0.07, 0.072), Vector3(0, 0.08, 0), D.mat("label_tonic", Vector2(0.09, 0.07), Color(1.2, 1.0, 0.6), g))
 			D.cyl(n, 0.012, 0.05, Vector3(0.04, 0.18, 0), brass, 6, 0.008)
 			D.box(n, Vector3(0.06, 0.012, 0.02), Vector3(-0.02, 0.17, 0), steel)
+		"part":
+			# A stiff coil spring, oiled, on a scrap of cloth
+			D.box(n, Vector3(0.12, 0.006, 0.09), Vector3(0, 0.003, 0), D.flat(Color(0.55, 0.50, 0.42), g))
+			for i in 5:
+				D.cyl(n, 0.018, 0.008, Vector3(-0.03 + i * 0.015, 0.02, 0), steel, 6, 0.012, Vector3(0, 0, PI / 2))
 		"seal":
 			PUZZLES_SCRIPT.seal_look(n, item, g)
 		"book":
@@ -2665,6 +2670,15 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 		_read_lead(id)
 		return
 	var spare_gun: bool = GameState.ITEMS[id].kind == "gun" and GameState.has_item(id)
+	if GameState.ITEMS[id].kind == "part":
+		# Fitted straight away: it takes no slot
+		GameState.add_item(id)
+		GameState.flags["picked_" + slot] = true
+		GameState.log_event("pickup", {"id": id})
+		interactables.erase(entry)
+		node.queue_free()
+		hud.show_message(str(GameState.ITEMS[id].fitted) if GameState.has_item("revolver") else str(GameState.ITEMS[id].pocketed), 4.0)
+		return
 	if not GameState.add_item(id):
 		hud.show_message("You can't carry any more.", 2.5)
 		return
@@ -2866,7 +2880,7 @@ func _attack() -> void:
 		var t := _aim_target(11.0, 0.93)
 		GameState.log_event("shot", {"hit": t.resident_id if t else "", "rounds_left": GameState.ammo})
 		if t:
-			var down: bool = t.damage(int(item.damage), player.global_position)
+			var down: bool = t.damage(int(item.damage) + GameState.gun_bonus(), player.global_position)
 			_hit_flash(t)
 			if not down:
 				hud.show_message(t.words("{He} jerks back. {He} keeps coming."), 1.5)

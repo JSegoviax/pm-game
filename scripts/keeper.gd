@@ -7,12 +7,25 @@ extends "res://scripts/resident.gd"
 ## keeps pace, run and you gain on him. Up close he lifts the key ring and brings it down:
 ## a slow swing, easy to read, and it takes two pieces out of you.
 ##
-## You can't kill him. Enough damage drops him to one knee for a while, that's all. What you
+## You can't kill him. Enough damage drops him to one knee for about a minute, and each time
+## he goes down in a night something falls out of his habit: rounds, then bandages, then a
+## heavy hammer spring for the revolver, then a whole box of rounds (KEEPER_DROPS). What you
 ## can do is lose him: he won't set foot in a safe room (he waits outside, then gives up),
 ## the lift won't take his weight, and he won't follow you into Ashgrove's Sanctum. Keep
 ## ahead of him long enough and he gives up for a while, too.
 ##
-## He comes up the night after someone has been below. Each time he catches up with you in a
+## He doesn't hunt you all night. He hunts in stretches (HUNTS), each opened by something you
+## do and closed by reaching the next part of the compound, and between them he's gone:
+##   1. The house: once the compound is roused and you're above ground. Ends when you go
+##      down to the lab (the lift, or the gate in the basement).
+##   2. The lab: once you have the Trial Keycard, reach the Monitor Room, or have been down
+##      there a while. Ends when you go down into the crypt.
+##   3. The crypt: once you reach the Choir Nave, or have been down there a while. Ends at
+##      the Sanctum's door.
+##   4. The way out: once you come back out of the Sanctum, or the story runs tonight. It
+##      lasts the rest of the night.
+## None of it happens until someone has been below at least once (the first time ever, he
+## comes up after them once they're back upstairs). Each time he catches up with you in a
 ## night, he's quicker to follow and a little faster. Once the story has run (fury), more so.
 
 const CREATURE := preload("res://scripts/creature_model.gd")
@@ -30,13 +43,34 @@ const SWING_WINDUP := 0.95
 const SWING_TIME := 0.28
 const SWING_HIT := 1.55
 const SWING_RECOVER := 1.4
-const KNEEL_TIME := 16.0             # down on one knee
+const KNEEL_TIME := 55.0             # down on one knee: about a minute
 const SAFE_WAIT := 25.0              # outside a safe room's door, before he gives up
 const GIVE_UP := 75.0                # following you this long without catching up: he rests
 const REST := 70.0                   # then he's gone this long before he comes again
 const REST_MIN := 35.0
 
 enum Where { DORMANT, AWAY, COMING, HERE, WAITING }
+
+## The stretches of the night he hunts in. `opens` and `closes` are milestones (see _reached).
+## A stretch closes for good once its milestone comes, and a later one can only open after it.
+const HUNTS := [
+	{"id": "house", "opens": "roused_above", "closes": "went_to_lab",
+		"line": "Somewhere in the building: keys.",
+		"gone": "Above you, far off, a door slams. The keys go quiet."},
+	{"id": "lab", "opens": "deep_in_lab", "closes": "went_to_crypt",
+		"line": "From the stairwell: keys, coming down. He's found the way into the lab.",
+		"gone": "Behind you, up in the lab, the keys stop. He doesn't come down here."},
+	{"id": "crypt", "opens": "deep_in_crypt", "closes": "went_to_sanctum",
+		"line": "Keys on the steps above the bones. He's come down after you.",
+		"gone": "Outside, the keys stop at the threshold. He won't come in here."},
+	{"id": "way_out", "opens": "on_the_way_out", "closes": "",
+		"line": "Keys. Closer than before, and moving faster. He knows you're leaving.",
+		"gone": ""},
+]
+const LAB_TIME := 100.0              # this long in the lab and he comes down anyway
+const CRYPT_TIME := 70.0
+## What falls from his habit each time he goes down in a night, in order. Then nothing.
+const KEEPER_DROPS := ["rounds", "bandages", "hammer_spring", "rounds_box"]
 
 var main: Node                       # set by main.gd before it's added
 var where := Where.DORMANT
@@ -53,9 +87,14 @@ var _cue_t := 0.0
 var _step_t := 0.0
 var _raise := 0.0
 var _released := false
+var hunt := -1                       # the stretch he's hunting in now (HUNTS), or -1
+var _last_hunt := -1                 # the latest stretch that has opened tonight
+var _printed_start := false
 
 const SAFE := ["Records Room", "Staff Lounge"]
 const SANCTUM := "Ashgrove's Sanctum"
+const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage"]
+const CRYPT := ["Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 const BELOW := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 const ARRIVE_LINES := [
 	"The door behind you opens. Keys.",
@@ -81,6 +120,8 @@ func _ready() -> void:
 	down_time = KNEEL_TIME
 	blow = 2
 	chases = int(GameState.flags.get("keeper_chases", 0))
+	_last_hunt = int(GameState.flags.get("keeper_last_hunt", -1))
+	_printed_start = GameState.world("story_printed") and not GameState.flags.get("keeper_printed_tonight", false)
 	_park()
 
 
@@ -167,6 +208,26 @@ func _go_down() -> void:
 	_body.position = Vector3(0, -0.45, 0)
 	went_down.emit()
 	GameState.log_event("keeper_down", {"room": room})
+	_drop()
+
+
+## Something falls out of his habit as he goes down: the next thing in KEEPER_DROPS.
+func _drop() -> void:
+	var n := int(GameState.flags.get("keeper_drops", 0))
+	if n >= KEEPER_DROPS.size() or main == null or not main.has_method("_pickup"):
+		return
+	GameState.flags["keeper_drops"] = n + 1
+	var ahead := -global_transform.basis.z
+	ahead.y = 0.0
+	var at := global_position + ahead.normalized() * 0.9
+	at.y = global_position.y + 0.02
+	var slot := "%s#keeper%d" % [KEEPER_DROPS[n], n + 1]
+	main._pickup(slot, at)
+	GameState.flags["keeper_dropped_" + slot] = true
+	Sfx.play("keys", -4.0, 1.2)
+	GameState.log_event("keeper_dropped", {"item": KEEPER_DROPS[n]})
+	await get_tree().create_timer(1.2, false).timeout
+	spoke.emit("Something falls out of his habit and hits the floor." if n == 0 else "Something else falls from his habit.", 2.5)
 
 
 ## How strongly you're being hunted by him right now, 0..1, for the music and the tests.
@@ -184,13 +245,17 @@ func pressure() -> float:
 ## Sends him now (the debug menu, and the tests).
 func release_now(delay := 4.0) -> void:
 	_released = true
+	if hunt < 0:
+		hunt = maxi(0, _last_hunt)
+		_last_hunt = hunt
+		GameState.flags["keeper_last_hunt"] = _last_hunt
 	_start_coming(delay)
 
 
 # ---------------------------------------------------------------- moving through the building
 
 func _park() -> void:
-	where = Where.DORMANT if not _released else Where.AWAY
+	where = Where.AWAY if hunt >= 0 else Where.DORMANT
 	room = ""
 	global_position = PARK
 	visible = false
@@ -260,6 +325,17 @@ func _track() -> void:
 func _player_moved(from: String, exit_pos: Vector3, to: String, arrive_pos: Vector3, yaw: float) -> void:
 	if not GameState.world("been_below") and to in BELOW:
 		GameState.remember("been_below")
+	var lift: bool = main.has_method("door_style_at") and main.door_style_at(exit_pos) == "lift"
+	# Reaching the next part of the compound: the milestones that end his stretches
+	if to in LAB and not from in LAB:
+		GameState.flags["keeper_went_to_lab"] = true
+	if to in CRYPT and not from in CRYPT:
+		GameState.flags["keeper_went_to_crypt"] = true
+	if to == SANCTUM:
+		GameState.flags["keeper_went_to_sanctum"] = true
+	if hunt >= 0 and str(HUNTS[hunt].closes) != "" and GameState.flags.get("keeper_" + str(HUNTS[hunt].closes), false):
+		_end_hunt("Above you, the keys stop. The lift won't take his weight." if lift and where != Where.DORMANT else "")
+		return
 	# The door you came through: that's where he'll come in, a step inside it
 	_arrive_room = to
 	var d := _door_near(arrive_pos)
@@ -270,7 +346,6 @@ func _player_moved(from: String, exit_pos: Vector3, to: String, arrive_pos: Vect
 		var inward: Vector3 = d.inward
 		_arrive_at = Vector3(d.pos.x, arrive_pos.y, d.pos.z) + inward * 0.7
 		_arrive_yaw = atan2(-inward.x, -inward.z)
-	var lift: bool = main.has_method("door_style_at") and main.door_style_at(exit_pos) == "lift"
 	match where:
 		Where.HERE, Where.WAITING:
 			if lift:
@@ -369,23 +444,13 @@ func _physics_process(delta: float) -> void:
 		return
 	var in_safe: bool = main._room in SAFE
 
+	_stretches(delta)
 	match where:
 		Where.DORMANT:
-			# He comes up once someone has been below and the compound is roused. The first
-			# time ever, he waits until you're back upstairs.
-			if GameState.world("been_below") and GameState.alert() >= 2:
-				var first := not GameState.world("keeper_met")
-				if first and main._room in BELOW:
-					return
-				_released = true
-				if first:
-					GameState.remember("keeper_met")
-				Sfx.play("keys", -10.0)
-				spoke.emit("Far off, a door you've never opened slams. Then keys. A lot of keys, coming closer." if first else "Somewhere in the building: keys.", 4.0)
-				_start_coming(FIRST_DELAY / fury)
+			pass   # between stretches: gone
 		Where.AWAY:
 			eta -= delta
-			if eta <= 0.0:
+			if eta <= 0.0 and hunt >= 0:
 				Sfx.play("keys", -12.0)
 				_start_coming(_follow_delay() + 6.0)
 		Where.COMING:
@@ -420,6 +485,87 @@ func _physics_process(delta: float) -> void:
 		Where.HERE:
 			_pursuit = 0.0
 			_here(delta)
+
+
+# ---------------------------------------------------------------- the stretches he hunts in
+
+## Opens and closes the stretches of the night as you reach them (HUNTS).
+func _stretches(delta: float) -> void:
+	var room_now: String = main._room
+	# Count time spent down there, for the stretches that open after a while
+	if room_now in LAB:
+		GameState.flags["keeper_lab_t"] = float(GameState.flags.get("keeper_lab_t", 0.0)) + delta
+	elif room_now in CRYPT:
+		GameState.flags["keeper_crypt_t"] = float(GameState.flags.get("keeper_crypt_t", 0.0)) + delta
+	if room_now == SANCTUM:
+		GameState.flags["keeper_sanctum"] = true
+	elif GameState.flags.get("keeper_sanctum", false):
+		GameState.flags["keeper_left_sanctum"] = true
+	if GameState.world("story_printed") and not _printed_start:
+		GameState.flags["keeper_printed_tonight"] = true
+	if not GameState.world("been_below") and not _released:
+		return
+	# The stretch he's in ends when you reach the next part of the compound
+	if hunt >= 0:
+		var close: String = HUNTS[hunt].closes
+		if close != "" and GameState.flags.get("keeper_" + close, false):
+			_end_hunt()
+		return
+	for i in range(_last_hunt + 1, HUNTS.size()):
+		var h: Dictionary = HUNTS[i]
+		if _reached(h.opens):
+			_open_hunt(i)
+			return
+
+
+## Has the night reached milestone `m`?
+func _reached(m: String) -> bool:
+	var room_now: String = main._room
+	match m:
+		"roused_above":
+			return GameState.alert() >= 2 and not room_now in BELOW and room_now != ""
+		"deep_in_lab":
+			return room_now in LAB and (GameState.has_item("key_keycard") or room_now == "Monitor Room" \
+				or float(GameState.flags.get("keeper_lab_t", 0.0)) > LAB_TIME / fury)
+		"deep_in_crypt":
+			return room_now in CRYPT and room_now != SANCTUM and (room_now == "Choir Nave" \
+				or float(GameState.flags.get("keeper_crypt_t", 0.0)) > CRYPT_TIME / fury)
+		"on_the_way_out":
+			return room_now != SANCTUM and (GameState.flags.get("keeper_left_sanctum", false) \
+				or GameState.flags.get("keeper_printed_tonight", false))
+	return false
+
+
+func _open_hunt(i: int) -> void:
+	hunt = i
+	_last_hunt = i
+	GameState.flags["keeper_last_hunt"] = i
+	if str(HUNTS[i].closes) != "":
+		GameState.flags["keeper_" + str(HUNTS[i].closes)] = false   # it has to happen from here on
+	_released = true
+	var first := not GameState.world("keeper_met")
+	if first:
+		GameState.remember("keeper_met")
+	Sfx.play("keys", -10.0)
+	spoke.emit("Far off, a door you've never opened slams. Then keys. A lot of keys, coming closer." if first else str(HUNTS[i].line), 4.0)
+	GameState.log_event("keeper_hunt", {"stretch": HUNTS[i].id})
+	_start_coming(FIRST_DELAY / fury)
+
+
+## You've reached the next part of the compound: this stretch is over, and he goes.
+func _end_hunt(line := "") -> void:
+	var h: Dictionary = HUNTS[hunt]
+	GameState.log_event("keeper_hunt_over", {"stretch": h.id})
+	hunt = -1
+	var was := where
+	if was == Where.HERE and main._room == room:
+		# He's in the room with you: he stops, and goes back the way he came
+		spoke.emit("He stops. He listens to something you can't hear, then turns and goes.", 3.0)
+	elif line != "":
+		spoke.emit(line, 3.0)
+	elif was != Where.DORMANT and str(h.gone) != "":
+		spoke.emit(str(h.gone), 3.0)
+	_park()
 
 
 func _here(delta: float) -> void:

@@ -137,6 +137,21 @@ const ITEMS := {
 		"kind": "ammo",
 		"amount": 3,
 	},
+	"rounds_box": {
+		"name": "Box of Rounds",
+		"desc": "A full card box of revolver rounds, the lid stamped with the compound's sigil.",
+		"kind": "ammo",
+		"amount": 6,
+	},
+	# Fitted to the revolver as soon as it's picked up, so it takes no slot. Lasts the night.
+	"hammer_spring": {
+		"name": "Heavy Hammer Spring",
+		"desc": "A stiff new spring for a revolver's hammer, oiled and wrapped in cloth.",
+		"kind": "part",
+		"bonus": 2,
+		"fitted": "A heavy hammer spring. You fit it to the revolver: every shot hits harder now.",
+		"pocketed": "A heavy hammer spring, for a revolver. You keep it. If you find one, it'll hit harder.",
+	},
 	"lamp_oil": {
 		"name": "Lamp Oil",
 		"desc": "A tin of lamp oil and a book of matches. Enough to burn one body, so it doesn't get back up. The matchbook is from somewhere: its cover is printed on the inside too.",
@@ -472,7 +487,20 @@ func has_item(id: String) -> bool:
 	return inventory.has(id)
 
 
+## Extra damage on every revolver shot tonight, from parts fitted to it (a hammer spring).
+func gun_bonus() -> int:
+	var b := 0
+	for id in ITEMS:
+		if ITEMS[id].get("kind", "") == "part" and flags.get("part_" + id, false):
+			b += int(ITEMS[id].get("bonus", 0))
+	return b
+
+
 func add_item(id: String) -> bool:
+	# A part is fitted to the revolver, not carried
+	if ITEMS.get(id, {}).get("kind", "") == "part":
+		flags["part_" + id] = true
+		return true
 	# Rounds go in the revolver's box, not a slot of their own.
 	if ITEMS.get(id, {}).get("kind", "") == "ammo":
 		ammo += int(ITEMS[id].amount)

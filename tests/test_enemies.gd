@@ -150,7 +150,7 @@ func _initialize() -> void:
 	check(K.where == K.Where.DORMANT, "calm compound: he waits")
 	gs.flags["alert"] = 2
 	await secs(0.3)
-	check(K.where == K.Where.COMING, "roused: he's on his way (%d)" % K.where)
+	check(K.where == K.Where.COMING and K.hunt == 0, "roused, above ground: his first stretch opens and he's on his way (%d)" % K.where)
 	check(gs.chase > 0.1 and gs.chase < 0.5, "the danger level says he's coming (%.2f)" % gs.chase)
 	K.eta = 0.2
 	await secs(0.5)
@@ -181,6 +181,8 @@ func _initialize() -> void:
 	K.damage(999, p.global_position)
 	await frames(2)
 	check(K.is_down(), "enough damage puts him on one knee")
+	check(K._timer > 40.0 / K.fury, "and keeps him there about a minute (%.0f s)" % K._timer)
+	check(int(gs.flags.get("keeper_drops", 0)) == 1 and _dropped("rounds#keeper1"), "something falls from his habit: rounds")
 	check(main._resident_prompt(K) in ["", "Examine"], "there's no finishing him (%s)" % main._resident_prompt(K))
 	gs.inventory.append("lamp_oil")
 	main._finish_body(K)
@@ -223,7 +225,51 @@ func _initialize() -> void:
 	check(not lift.is_empty(), "there's a lift")
 	K.where = K.Where.HERE
 	K._player_moved("Infirmary", lift.pos + lift.inward * 0.8, "Lab Corridor", main.LAB_HALL, 0.0)
-	check(K.where == K.Where.AWAY, "taking the lift loses him")
+	check(K.where == K.Where.DORMANT and K.hunt == -1, "going down to the lab ends his stretch in the house: he's gone")
+	check(gs.chase < 0.01, "and nothing is after you (%.2f)" % gs.chase)
+
+	# The stretches of the night: the lab once you have the keycard
+	await _go(main.LAB_HALL + Vector3(0, 0.05, 0))
+	await secs(0.3)
+	check(main._room == "Lab Corridor" and K.hunt == -1, "just down in the lab, he doesn't come (%s, %d)" % [main._room, K.hunt])
+	gs.inventory.append("key_keycard")
+	await secs(0.3)
+	check(K.hunt == 1 and K.where == K.Where.COMING, "with the keycard, he comes down into the lab after you")
+	# Down into the crypt: over
+	await _go(main.OSSUARY + Vector3(0, 0.05, 0))
+	await secs(0.3)
+	check(K.hunt == -1 and K.where == K.Where.DORMANT, "going down into the crypt ends that stretch (%d, %d)" % [K.hunt, K.where])
+	await _go(main.CHOIR + Vector3(0, 0.05, 0))
+	await secs(0.3)
+	check(K.hunt == 2 and K.where == K.Where.COMING, "in the Choir Nave, he comes down after you (%d)" % K.hunt)
+	await _go(main.SANCTUM + Vector3(0, 0.05, 0))
+	await secs(0.3)
+	check(K.hunt == -1, "at the Sanctum, he stops (%d)" % K.hunt)
+	await _go(main.CHOIR + Vector3(0, 0.05, 0))
+	await secs(0.3)
+	check(K.hunt == 3 and K.where == K.Where.COMING, "out of the Sanctum, he hunts you all the way out (%d)" % K.hunt)
+	check(K.HUNTS[3].closes == "", "and that last stretch lasts the rest of the night")
+
+	# Every knockdown in a night drops the next thing, better each time, then nothing
+	for want in ["bandages", "hammer_spring", "rounds_box"]:
+		K._appear(main._room, p.global_position + Vector3(0, 0, -2.0), 0.0)
+		K.where = K.Where.HERE
+		K.hp = K.max_hp()
+		K.state = K.State.STALKING
+		K.damage(999, p.global_position)
+		await frames(2)
+		check(K.is_down() and _dropped("%s#keeper%d" % [want, int(gs.flags.keeper_drops)]), "the next knockdown drops %s" % want)
+	K._timer = 0.1
+	await secs(RISE_WAIT)
+	K.damage(999, p.global_position)
+	await frames(2)
+	check(int(gs.flags.get("keeper_drops", 0)) == 4, "and after four, his habit is empty")
+	gs.inventory.append("revolver")
+	var shots: int = gs.gun_bonus()
+	main._take("hammer_spring#keeper3", Node3D.new(), {})
+	check(gs.gun_bonus() == shots + 2 and not gs.inventory.has("hammer_spring"), "the hammer spring makes the revolver hit harder, and takes no slot")
+	main._take("rounds_box#keeper4", Node3D.new(), {})
+	K.where = K.Where.AWAY
 
 	# Gunfire brings him sooner
 	K.where = K.Where.COMING
@@ -241,6 +287,11 @@ func _initialize() -> void:
 	quit(1 if fails > 0 else 0)
 
 const RISE_WAIT := 2.2
+
+
+## Did he drop `slot` (the item and which knockdown it was, as "rounds#keeper1")?
+func _dropped(slot: String) -> bool:
+	return gs.flags.get("keeper_dropped_" + slot, false)
 
 
 ## A spot `d` metres from the Tireless, as near `dir` as can be, with nothing in between

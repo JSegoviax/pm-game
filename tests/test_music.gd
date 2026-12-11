@@ -167,6 +167,8 @@ func _initialize() -> void:
 	var gstate = root.get_node("GameState")
 	if gstate.get("chase") != null:
 		await frames(260)   # let the drums from the last check die away
+		if main.has_node("Danger"):
+			main.get_node("Danger").set_physics_process(false)   # it would set chase from the night itself
 		gstate.chase = 0.35
 		await frames(5)
 		check(mu.state.threat >= 0.6 and mu.state.hunted < 0.5, "the keeper's keys coming: the music tightens (threat %.2f)" % mu.state.threat)
@@ -174,6 +176,8 @@ func _initialize() -> void:
 		await frames(5)
 		check(mu.state.hunted >= 1.0 and mu.targets.drive > 0.9, "the keeper in the room after you: the drums")
 		gstate.chase = 0.0
+		if main.has_node("Danger"):
+			main.get_node("Danger").set_physics_process(true)
 	main.player.health = 1
 	await frames(10)
 	check(mu.targets.sick == 1.0, "at one health, the sick layer comes in")
