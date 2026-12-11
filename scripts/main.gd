@@ -4,6 +4,7 @@ extends Node3D
 
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
+const LISTENER_SCRIPT := preload("res://scripts/listener.gd")   # blind, hunts by sound
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
@@ -2216,6 +2217,11 @@ const CAST := [
 	{"id": "subject_b", "kind": "subject", "room": "Trial Ward", "chance": 0.6, "threshold": 1, "turn": "She pulls the drip out of her arm.", "she": true, "spots": "Trial Ward"},
 	{"id": "observer", "kind": "observer", "room": "Monitor Room", "chance": 1.0, "threshold": 99, "turn": "", "spots": "Monitor Room"},
 	{"id": "former", "kind": "reporter", "room": "Cold Storage", "chance": 0.7, "threshold": 2, "turn": "\"He's going to love what you write.\"", "spots": "Cold Storage", "when": "former"},
+	# Below the gate, the Kept who can't see: walk past them quietly
+	{"id": "listener_a", "kind": "listener", "room": "Ossuary", "chance": 1.0, "threshold": 0, "turn": "", "spots": [
+		[OSSUARY + Vector3(-2.6, 0.05, -0.8), PI / 2], [OSSUARY + Vector3(2.6, 0.05, 3.2), -PI / 2]]},
+	{"id": "listener_b", "kind": "listener", "room": "Ossuary", "chance": 0.5, "threshold": 0, "turn": "", "she": true, "spots": [
+		[OSSUARY + Vector3(-2.6, 0.05, -0.8), PI / 2], [OSSUARY + Vector3(2.6, 0.05, 3.2), -PI / 2]]},
 	{"id": "choir_a", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave"},
 	{"id": "choir_b", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "spots": "Choir Nave"},
 	{"id": "choir_c", "kind": "choir", "room": "Choir Nave", "chance": 0.6, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave"},
@@ -2242,6 +2248,7 @@ const TALK := {
 	},
 	"sleeper": {"notice": [], "talk": []},
 	"subject": {"notice": [], "talk": []},
+	"listener": {"notice": [], "talk": []},
 	"observer": {
 		"notice": ["\"Please stay where the camera can see you.\" He doesn't look up from the screens."],
 		"talk": [],  # written when he's placed: he knows who you are
@@ -2274,7 +2281,7 @@ func _spawn_residents() -> void:
 
 func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	var r := CharacterBody3D.new()
-	r.set_script(RESIDENT_SCRIPT)
+	r.set_script(LISTENER_SCRIPT if c.kind == "listener" else RESIDENT_SCRIPT)
 	r.name = "Resident_" + c.id
 	r.kind = c.kind
 	r.resident_id = c.id
