@@ -53,6 +53,8 @@ func _use_pixel_font() -> void:
 	if t:
 		t.default_font = pf
 		t.default_font_size = 8
+		# The font's own line height (11 px) already leaves room between lines
+		t.set_constant("line_spacing", "Label", 0)
 
 
 ## Where a 320x240 page goes to sit in the middle of the screen.

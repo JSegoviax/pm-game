@@ -4,6 +4,8 @@ extends CanvasLayer
 
 signal _picked(index: int)
 
+const UI := preload("res://scripts/ui_skin.gd")
+
 const KEYS := {
 	"move": "W/S", "turn": "A/D", "run": "Shift", "interact": "E",
 	"inventory": "Tab", "cancel": "Esc", "debug": "F3", "debug_menu": "F4 or `", "aim": "Q / Right-click",
@@ -32,7 +34,20 @@ var _hint: Label
 var _menu: ColorRect
 var _menu_title: Label
 var _menu_sub: Label
-var _menu_opts: Label
+var _menu_opts: Label        # everything the menu says, in one place (read by tests); not drawn
+var _menu_panel: Control
+var _menu_rule: Control
+var _menu_rows: Array = []
+var _menu_bar: ColorRect
+var _menu_up: Label
+var _menu_down: Label
+var _menu_help: Control
+var _menu_logo_line: Label
+var _menu_big := false
+var _menu_first := 0         # the first option row shown, when there are more than fit
+var _menu_fit := 0           # how many option rows fit
+var _menu_layout := {}
+var _menu_closed_at := -100000
 
 var _message_t := 0.0
 var _cond_t := 0.0
@@ -114,21 +129,31 @@ func _ready() -> void:
 
 	_menu = _rect(Color(0, 0, 0, 0.75))
 	_menu.visible = false
-	_menu_title = _label(12, HORIZONTAL_ALIGNMENT_CENTER, TEXT, _menu)
-	_menu_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_menu_title.offset_top = 60
-	_menu_title.offset_left = 20
-	_menu_title.offset_right = -20
+	var shade := _Vignette.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(shade)
+	_menu_panel = UI.frame(_menu, Vector2.ZERO, Vector2(10, 10))
+	_menu_title = _label(16, HORIZONTAL_ALIGNMENT_CENTER, UI.BRASS, _menu)
 	_menu_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_menu_logo_line = _label(8, HORIZONTAL_ALIGNMENT_CENTER, UI.BLOOD.lightened(0.15), _menu)
+	_menu_rule = UI.rule(_menu, Vector2.ZERO, 10)
 	_menu_sub = _label(8, HORIZONTAL_ALIGNMENT_CENTER, DIM, _menu)
-	_menu_sub.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_menu_sub.offset_top = 112
-	_menu_sub.offset_left = 30
-	_menu_sub.offset_right = -30
 	_menu_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_menu_opts = _label(10, HORIZONTAL_ALIGNMENT_CENTER, TEXT, _menu)
-	_menu_opts.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_menu_opts.offset_top = 140
+	_menu_bar = ColorRect.new()
+	_menu_bar.color = Color(UI.BRASS, 0.16)
+	_menu_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(_menu_bar)
+	for i in 14:
+		var r := _label(8, HORIZONTAL_ALIGNMENT_CENTER, UI.INK, _menu)
+		r.clip_text = true
+		_menu_rows.append(r)
+	_menu_up = _label(8, HORIZONTAL_ALIGNMENT_CENTER, UI.BRASS, _menu)
+	_menu_up.text = "▲"
+	_menu_down = _label(8, HORIZONTAL_ALIGNMENT_CENTER, UI.BRASS, _menu)
+	_menu_down.text = "▼"
+	_menu_help = UI.prompts(_menu, Vector2.ZERO, Vector2(10, 12))
+	_menu_opts = _label(8, HORIZONTAL_ALIGNMENT_CENTER, TEXT, _menu)
+	_menu_opts.visible = false
 
 	_debug_on = bool(GameState.settings.get("show_stats", false))
 	_vp_rid = get_viewport().get_viewport_rid()
@@ -253,25 +278,27 @@ func choose(title: String, options: Array, allow_cancel := true, subtitle := "",
 	_next_sel = 0
 	_allow_cancel = allow_cancel
 	_arm = 2
-	_menu.color = Color(0, 0, 0, 1.0 if big else 0.75)
-	_menu_title.add_theme_font_size_override("font_size", 40 if big else 11)
-	# Long bodies (evidence, dispatches, the post-mortem) move everything up to make room.
-	var long := not big and subtitle.length() > 70
-	_menu_title.offset_top = 40 if big else (24 if long else 70)
-	_menu_sub.offset_top = 48 if long else 112
-	_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if subtitle.count("\n") > 2 else HORIZONTAL_ALIGNMENT_CENTER
-	_menu_sub.add_theme_color_override("font_color", TEXT if long else DIM)
-	_menu_opts.offset_top = 156 if big else (182 if long else 140)
+	_menu.color = Color(0, 0, 0, 1.0 if big else 0.72)
+	_menu_big = big
 	_menu_title.text = title
 	_menu_sub.text = subtitle
+	_menu_first = 0
+	_layout_menu()
 	_menu.visible = true
 	_choice_active = true
+	# Fade in, unless this follows straight on from another menu (no flicker between them)
+	if Time.get_ticks_msec() - _menu_closed_at > 150 and is_inside_tree():
+		_menu.modulate.a = 0.0
+		create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(_menu, "modulate:a", 1.0, 0.1)
+	else:
+		_menu.modulate.a = 1.0
 	_refresh_menu()
 	GameState.log_event("menu", {"title": title, "options": options, "body": subtitle})
 	var picked: int = await _picked
 	GameState.log_event("picked", {"option": options[picked] if picked >= 0 and picked < options.size() else "cancelled"})
 	_choice_active = false
 	_menu.visible = false
+	_menu_closed_at = Time.get_ticks_msec()
 	return picked
 
 
@@ -375,11 +402,160 @@ func _menu_input() -> void:
 		_picked.emit(-1)
 
 
+## Where the menu's parts go: a framed panel in the middle, sized to what it says, or for the
+## title screen, the name of the game large on black.
+func _layout_menu() -> void:
+	var scr: Vector2 = GameState.ui_size()
+	var font: Font = ThemeDB.fallback_font
+	var lh := 11.0
+	var row_h := 12.0
+	var n := _options.size()
+	var title := _menu_title.text
+	var sub := _menu_sub.text
+	var widest := 0.0
+	for o in _options:
+		widest = maxf(widest, font.get_string_size(str(o), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+	var long := sub.length() > 70 or sub.count("\n") > 2
+	_menu_panel.visible = not _menu_big
+	_menu_rule.visible = not _menu_big
+	_menu_logo_line.visible = _menu_big
+	if _menu_big:
+		# The title screen: the name, a red line under it, the tagline, and the options
+		_menu_title.add_theme_font_size_override("font_size", 40)
+		_menu_title.add_theme_color_override("font_color", UI.INK)
+		_menu_title.add_theme_color_override("font_shadow_color", UI.BLOOD.darkened(0.35))
+		_menu_title.add_theme_constant_override("shadow_offset_x", 2)
+		_menu_title.add_theme_constant_override("shadow_offset_y", 2)
+		var sw := minf(300.0, scr.x - 40.0)
+		_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_menu_sub.add_theme_color_override("font_color", UI.DIM)
+		var sh := font.get_multiline_string_size(sub, HORIZONTAL_ALIGNMENT_CENTER, sw, 8).y if sub != "" else 0.0
+		var help_y := scr.y - 18.0
+		# The name, its line, the tagline and the options sit together in the middle
+		var rows := mini(n, _menu_rows.size())
+		var block := 48.0 + 14.0 + 10.0 + sh + 14.0 + rows * row_h
+		var ty := maxf(10.0, floorf((help_y - 8.0 - block) / 2.0))
+		_menu_title.position = Vector2(0, ty)
+		_menu_title.size = Vector2(scr.x, 48)
+		_menu_logo_line.text = "P O S T M O R T E M"
+		_menu_logo_line.position = Vector2(0, ty + 48)
+		_menu_logo_line.size = Vector2(scr.x, 11)
+		_menu_sub.position = Vector2(floorf((scr.x - sw) / 2.0), ty + 72)
+		_menu_sub.size = Vector2(sw, sh)
+		_menu_sub.max_lines_visible = -1
+		var oy := ty + 72 + sh + 14.0
+		_menu_fit = clampi(int((help_y - 6.0 - oy) / row_h), 1, rows)
+		_menu_layout = {"x": floorf((scr.x - 170.0) / 2.0), "w": 170.0, "y": oy, "help_y": help_y, "help_x": 0.0, "help_w": scr.x}
+	else:
+		_menu_title.add_theme_font_size_override("font_size", 16)
+		_menu_title.add_theme_color_override("font_color", UI.BRASS)
+		_menu_title.add_theme_color_override("font_shadow_color", Color.BLACK)
+		_menu_title.add_theme_constant_override("shadow_offset_x", 1)
+		_menu_title.add_theme_constant_override("shadow_offset_y", 1)
+		var title_w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var max_w := minf(scr.x - 20.0, 404.0)
+		var pw := clampf(maxf(widest + 64.0, title_w + 40.0), 176.0, max_w)
+		if long:
+			pw = max_w
+		var sw := pw - 28.0
+		_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if long else HORIZONTAL_ALIGNMENT_CENTER
+		_menu_sub.add_theme_color_override("font_color", UI.INK if long else UI.DIM)
+		var title_h := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_CENTER, pw - 24.0, 16).y
+		var sh := 0.0
+		if sub != "":
+			sh = font.get_multiline_string_size(sub, _menu_sub.horizontal_alignment, sw, 8).y
+		var fixed := 8.0 + title_h + 2.0 + 7.0 + 6.0 + 14.0 + 6.0   # margins, title, rule, gaps, help line
+		var room := scr.y - 12.0 - fixed
+		# Options keep at least three rows (or all, if fewer); the words get what's left
+		var min_rows := mini(n, 3)
+		var sub_room := room - (min_rows * row_h + (8.0 if sh > 0.0 else 0.0))
+		var sub_lines := int(round(sh / lh))
+		if sh > sub_room:
+			sub_lines = maxi(1, int(sub_room / lh))
+			sh = sub_lines * lh
+		_menu_sub.max_lines_visible = sub_lines if sub != "" else -1
+		var rows_room := room - sh - (8.0 if sh > 0.0 else 0.0)
+		_menu_fit = clampi(int(rows_room / row_h), 1, mini(n, _menu_rows.size()))
+		var ph := fixed + sh + (8.0 if sh > 0.0 else 0.0) + _menu_fit * row_h
+		var px := floorf((scr.x - pw) / 2.0)
+		var py := floorf((scr.y - ph) / 2.0)
+		_menu_panel.position = Vector2(px, py)
+		_menu_panel.size = Vector2(pw, ph)
+		var y := py + 8.0
+		_menu_title.position = Vector2(px + 12.0, y)
+		_menu_title.size = Vector2(pw - 24.0, title_h)
+		y += title_h + 2.0
+		_menu_rule.position = Vector2(px + 14.0, y)
+		_menu_rule.size = Vector2(pw - 28.0, 1)
+		y += 7.0
+		_menu_sub.position = Vector2(px + 14.0, y)
+		_menu_sub.size = Vector2(sw, sh)
+		if sh > 0.0:
+			y += sh + 8.0
+		_menu_layout = {"x": px + 10.0, "w": pw - 20.0, "y": y, "help_y": py + ph - 18.0, "help_x": px, "help_w": pw}
+	_menu_sub.visible = sub != ""
+	_menu_help.position = Vector2(_menu_layout.help_x, _menu_layout.help_y)
+	_menu_help.size = Vector2(_menu_layout.help_w, 12)
+	_refresh_menu()
+
+
 func _refresh_menu() -> void:
-	var lines := []
-	for i in _options.size():
-		lines.append(("> %s <" if i == _sel else "%s") % _options[i])
-	lines.append("")
+	if _menu_layout.is_empty():
+		return
+	var n := _options.size()
+	var fit := _menu_fit
+	if _sel < _menu_first:
+		_menu_first = _sel
+	elif _sel >= _menu_first + fit:
+		_menu_first = _sel - fit + 1
+	_menu_first = clampi(_menu_first, 0, maxi(0, n - fit))
+	var x: float = _menu_layout.x
+	var w: float = _menu_layout.w
+	var y0: float = _menu_layout.y
+	for i in _menu_rows.size():
+		var r: Label = _menu_rows[i]
+		var k := _menu_first + i
+		r.visible = i < fit and k < n
+		if not r.visible:
+			continue
+		var on := k == _sel
+		var t := str(_options[k])
+		if on and adjuster.is_valid():
+			t = "◄  %s  ►" % t
+		r.text = t
+		r.position = Vector2(x, y0 + i * 12.0)
+		r.size = Vector2(w, 11)
+		r.add_theme_color_override("font_color", UI.BRASS if on else UI.INK)
+	_menu_bar.visible = n > 0
+	_menu_bar.position = Vector2(x, y0 + (_sel - _menu_first) * 12.0 - 1.0)
+	_menu_bar.size = Vector2(w, 12)
+	_menu_up.visible = _menu_first > 0
+	_menu_down.visible = _menu_first + fit < n
+	_menu_up.position = Vector2(x + w - 12.0, y0 - 1.0)
+	_menu_up.size = Vector2(10, 11)
+	_menu_down.position = Vector2(x + w - 12.0, y0 + (fit - 1) * 12.0)
+	_menu_down.size = Vector2(10, 11)
 	var help := "[{adjust}] Change    " if adjuster.is_valid() else "[{interact}] Select    "
-	lines.append(keys(help.strip_edges() + ("    [{cancel}] Back" if _allow_cancel else "")))
+	var help_text := keys(help.strip_edges() + ("    [{cancel}] Back" if _allow_cancel else ""))
+	_menu_help.text = help_text
+	var lines := []
+	for o in _options:
+		lines.append(str(o))
+	lines.append("")
+	lines.append(help_text)
 	_menu_opts.text = "\n".join(lines)
+
+
+## A dark edge round the screen behind a menu, so the panel sits in a pool of light.
+class _Vignette extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED:
+			queue_redraw()
+
+	func _draw() -> void:
+		for k in 14:
+			var a := 0.05 * (1.0 - k / 14.0)
+			draw_rect(Rect2(Vector2(k, k) * 2.0, size - Vector2(k, k) * 4.0), Color(0, 0, 0, a), false, 2.0)

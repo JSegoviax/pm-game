@@ -239,7 +239,7 @@ func visited_tonight() -> Dictionary:
 	return out
 
 
-const LEGEND_W := 86.0
+const LEGEND_W := 96.0
 var _cell := Vector2(60, 46)
 var _origin := Vector2(16, 34)
 var _first := Vector2i.ZERO
@@ -361,13 +361,20 @@ func _draw_map() -> void:
 		var label: String = name if known else "?"
 		if r.get("random", false):
 			label = ""   # too small to label; the room you're in is named at the bottom
-		var lines := _wrap(label, font, 6, label_w)
-		var y := rect.get_center().y - (lines.size() - 1) * 3.5 + 2
+		# A name goes in its room only where it fits whole; the room you're in is named at the
+		# bottom either way, so a small room loses nothing
+		var lines := _wrap(label, font, 6, rect.size.x - 4.0)
+		var fits := lines.size() * 9.0 <= rect.size.y - 2.0
 		for t in lines:
-			var at := Vector2(rect.get_center().x - label_w / 2, y)
-			c.draw_string_outline(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, label_w, 6, 3, Color.BLACK)
-			c.draw_string(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, label_w, 6, (HERE.lightened(0.3) if here else TEXT) if known else DIM)
-			y += 7
+			if font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x > rect.size.x - 3.0:
+				fits = false
+		if fits:
+			var y := rect.get_center().y - (lines.size() - 1) * 4.5 + 3
+			for t in lines:
+				var at := Vector2(rect.position.x, y)
+				c.draw_string(font, at + Vector2(1, 1), t, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 6, Color.BLACK)
+				c.draw_string(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 6, (HERE.lightened(0.3) if here else TEXT) if known else DIM)
+				y += 9
 		if known and room_marks.has(name):
 			var slot := 0
 			for kind in MARKS:
@@ -382,10 +389,9 @@ func _draw_map() -> void:
 			if int(Time.get_ticks_msec() / 400) % 2 == 0:
 				c.draw_circle(rect.position + rect.size * f, 2.0, HERE)
 	_draw_legend(c, font, shown_marks)
-	if main.random_rooms.has(str(main._room)):
-		c.draw_string(font, Vector2(0, size.y - 14), "You are in: " + str(main._room), HORIZONTAL_ALIGNMENT_CENTER, size.x, 7, HERE)
+	c.draw_string(font, Vector2(area.position.x + 6, size.y - 6), "You are in: " + str(main._room), HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 12, 6, HERE)
 	var close := "[%s] Close" % main.hud.keys("{map}")
-	c.draw_string(font, Vector2(4, size.y - 5), close, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, 6, DIM)
+	c.draw_string(font, Vector2(4, size.y - 6), close, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, 6, DIM)
 
 
 ## The legend, down the right side. Rooms and doors always; the marks that can show tonight.
@@ -427,8 +433,8 @@ func _draw_legend(c: Control, font: Font, shown_marks: Dictionary) -> void:
 				_glyph(c, at, kind, MARKS[kind].color)
 		var lines := _wrap(row[1], font, 6, LEGEND_W - 22)
 		for t in lines:
-			c.draw_string(font, Vector2(x + 18, y), t, HORIZONTAL_ALIGNMENT_LEFT, LEGEND_W - 20, 6, TEXT)
-			y += 7
+			c.draw_string(font, Vector2(x + 18, y + 1), t, HORIZONTAL_ALIGNMENT_LEFT, LEGEND_W - 20, 6, TEXT)
+			y += 9
 		y += 3
 
 

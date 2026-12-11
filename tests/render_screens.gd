@@ -62,8 +62,7 @@ func _initialize() -> void:
 	await shot("02_settings")
 	await tap("cancel")
 	await ticks(10)
-	await tap("move_forward")
-	await tap("move_forward")
+	await tap("move_back")   # the title comes back at the top: one down is Endgame
 	await tap("interact")
 	await shot("04_endgame_menu")
 	await tap("cancel")
