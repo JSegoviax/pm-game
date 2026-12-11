@@ -82,6 +82,11 @@ func _initialize() -> void:
 			door_list.append(it)
 	for f in ["door_records_open", "door_infirmary_open", "door_monitor_open", "door_crypt_open", "gate_open"]:
 		gs.remember(f)
+	# The Tireless and the Keeper have tests of their own: hold them still while we walk every door
+	for x in main.residents:
+		if x.kind in ["tireless", "keeper"]:
+			x.set_physics_process(false)
+			x.set_process(false)
 	var rooms_reached := {}
 	for it in door_list:
 		var before: Vector3 = main.player.global_position

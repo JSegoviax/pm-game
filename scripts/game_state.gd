@@ -367,6 +367,10 @@ func remember(key: String) -> void:
 
 ## Every event in the night's log, as it happens (the soundscape listens for them).
 signal logged(e: Dictionary)
+## How hard you're being hunted right now, 0 to 1, set every frame by danger.gd (for the music):
+## 0 calm or in a safe room, about 0.35 the Keeper is on his way, 0.6 a Tireless is after you,
+## 1 the Keeper is in the room with you.
+var chase := 0.0
 
 func log_event(type: String, data := {}) -> void:
 	var e := {"t": snappedf(night_time, 0.1), "type": type}

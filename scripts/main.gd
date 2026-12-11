@@ -5,6 +5,10 @@ extends Node3D
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
 const LISTENER_SCRIPT := preload("res://scripts/listener.gd")   # blind, hunts by sound
+const TIRELESS_SCRIPT := preload("res://scripts/tireless.gd")   # fast, leaps; in its room
+const KEEPER_SCRIPT := preload("res://scripts/keeper.gd")       # follows you from room to room
+const DANGER_SCRIPT := preload("res://scripts/danger.gd")       # GameState.chase, for the music
+const RESIDENT_SCRIPTS := {"listener": LISTENER_SCRIPT, "tireless": TIRELESS_SCRIPT, "keeper": KEEPER_SCRIPT}
 ## After the story runs, the Kept are awake: faster, tougher, quicker to rise, and they turn on sight.
 const AWAKE_FURY := 1.4
 const AWAKE_HP := 9
@@ -104,6 +108,7 @@ var interactables: Array = []  # { pos: Callable, range, prompt: Callable, actio
 var _flicker_lights: Array = []
 var _bounds := {}               # room name -> AABB, so residents stay in their room
 var residents: Array = []
+var keeper: Node3D             # the Keeper, who follows you (keeper.gd)
 var _was_aiming := false
 var _locked_lamps: Array = []  # {flag, bulb, light}: red until the lock is open for good
 var doors: Array = []          # {pos, inward, to_room, hidden}: every door, for the camera audit
@@ -258,6 +263,10 @@ func _start(mode: String) -> void:
 		Recorder.begin(self)
 	_spawn_pickups()
 	_spawn_residents()
+	var danger := DANGER_SCRIPT.new()
+	danger.name = "Danger"
+	danger.main = self
+	add_child(danger)
 	if GameState.debug.infinite_ammo:
 		_debug_give_gun()
 	Recorder.flush()
@@ -556,7 +565,7 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 
 	var d := {"pos": p, "to": to, "yaw": yaw, "room": to_room}
 	d.merge(lock)
-	doors.append({"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", ""))})
+	doors.append({"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", "")), "style": style})
 	_add_interactable(
 		func() -> Vector3: return p,
 		DOOR_REACH,
@@ -2080,6 +2089,18 @@ func _ensure_door_views(only := {}) -> void:
 	_update_camera(true)
 
 
+## The style of the door nearest `p` ("lift", "steel", ...), if one is within reach.
+func door_style_at(p: Vector3) -> String:
+	var best := ""
+	var best_d := 2.5
+	for d in doors:
+		var dd: float = Vector2(p.x - d.pos.x, p.z - d.pos.z).length()
+		if dd < best_d and absf(p.y - d.pos.y) < 3.0:
+			best_d = dd
+			best = str(d.get("style", ""))
+	return best
+
+
 func _room_at(p: Vector3) -> String:
 	for room in _bounds:
 		if (_bounds[room] as AABB).has_point(p + Vector3(0, 0.5, 0)):
@@ -2246,11 +2267,19 @@ const CAST := [
 	{"id": "choir_c", "kind": "choir", "room": "Choir Nave", "chance": 0.6, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave"},
 	{"id": "founder", "kind": "founder", "room": "Ashgrove's Sanctum", "chance": 1.0, "threshold": 99, "turn": "", "spots": [
 		[SANCTUM + Vector3(0, 0.05, -3.9), PI]], "when": "unprinted"},
+	# The Tireless, from Perennial's endurance trial. Its lair is Cold Storage. Once the gate is
+	# open for good, they come up the stairs: one waits in the East Hallway on every night after.
+	{"id": "tireless_a", "kind": "tireless", "room": "Cold Storage", "chance": 1.0, "threshold": 0, "turn": "", "spots": "Cold Storage"},
+	{"id": "tireless_b", "kind": "tireless", "room": "East Hallway", "chance": 1.0, "threshold": 0, "turn": "", "spots": "East Hallway", "when": "gate"},
+	# The Keeper: one of him, waiting out of the world until he comes for you (see keeper.gd)
+	{"id": "keeper", "kind": "keeper", "room": "Foyer", "chance": 1.0, "threshold": 0, "turn": "", "spots": [[KEEPER_SCRIPT.PARK, 0.0]]},
 	# Once the story has run, more of the Kept are up and about.
 	{"id": "hall_b", "kind": "member", "room": "East Hallway", "chance": 1.0, "threshold": 0, "turn": "She stops smiling.", "she": true, "spots": "East Hallway", "when": "printed"},
 	{"id": "welcome", "kind": "member", "room": "Welcome Hall", "chance": 1.0, "threshold": 0, "turn": "\"You're the one who wrote about us.\"", "spots": "Welcome Hall", "when": "printed"},
 	{"id": "chapel_b", "kind": "worshipper", "room": "Chapel", "chance": 1.0, "threshold": 0, "turn": "She stops counting.", "she": true, "spots": "Chapel", "when": "printed"},
 	{"id": "nurse_b", "kind": "nurse", "room": "Infirmary", "chance": 1.0, "threshold": 0, "turn": "\"Sleeve up.\"", "spots": "Infirmary", "when": "printed"},
+	{"id": "tireless_c", "kind": "tireless", "room": "Lab Corridor", "chance": 1.0, "threshold": 0, "turn": "", "spots": [
+		[LAB_HALL + Vector3(0, 0.05, 6.5), PI], [LAB_HALL + Vector3(0, 0.05, -6.5), 0.0]], "when": "printed"},
 ]
 
 const TALK := {
@@ -2273,6 +2302,8 @@ const TALK := {
 	"sleeper": {"notice": [], "talk": []},
 	"subject": {"notice": [], "talk": []},
 	"listener": {"notice": [], "talk": []},
+	"tireless": {"notice": [], "talk": []},
+	"keeper": {"notice": [], "talk": []},
 	"observer": {
 		"notice": ["\"Please stay where the camera can see you.\" He doesn't look up from the screens."],
 		"talk": [],  # written when he's placed: he knows who you are
@@ -2298,6 +2329,7 @@ func _spawn_residents() -> void:
 			"former": here = here and int(GameState.meta.reporter) > 1
 			"unprinted": here = here and not GameState.world("story_printed")
 			"printed": here = here and awake()
+			"gate": here = here and GameState.world(LOCK_GATE)
 		if not here or spot == null:
 			continue
 		taken.append(spot)
@@ -2306,7 +2338,10 @@ func _spawn_residents() -> void:
 
 func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	var r := CharacterBody3D.new()
-	r.set_script(LISTENER_SCRIPT if c.kind == "listener" else RESIDENT_SCRIPT)
+	r.set_script(RESIDENT_SCRIPTS.get(c.kind, RESIDENT_SCRIPT))
+	if c.kind == "keeper":
+		r.main = self
+		keeper = r
 	r.name = "Resident_" + c.id
 	r.kind = c.kind
 	r.resident_id = c.id
@@ -2344,7 +2379,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	r.bounds = _bounds[c.room]
 	r.spoke.connect(hud.show_message)
 	r.say_line = _say
-	r.hit_player.connect(func() -> void: player.take_hit(r.global_position))
+	r.hit_player.connect(func() -> void: player.take_hit(r.global_position, r.blow))
 	r.turned_hostile.connect(func() -> void: _on_resident_hostile(r))
 	r.went_down.connect(func() -> void: _on_resident_down(r))
 	r.rose.connect(func() -> void:
@@ -2655,6 +2690,8 @@ func _resident_prompt(r: Node3D) -> String:
 	if r.is_down():
 		if d > 1.7:
 			return ""
+		if not r.can_finish():
+			return "Examine"
 		if GameState.has_item("lamp_oil"):
 			return "Burn the body"
 		if GameState.has_item("fire_axe"):
@@ -2691,6 +2728,9 @@ func _resident_action(r: Node3D) -> void:
 ## Ends a downed resident for the night, so he doesn't get back up.
 func _finish_body(r: Node3D) -> void:
 	player.face_point(r.global_position)
+	if not r.can_finish():
+		hud.show_message(r.rest_line(), 3.5)
+		return
 	if GameState.has_item("lamp_oil"):
 		GameState.remove_item("lamp_oil")
 		r.finish("burned")
@@ -2717,7 +2757,7 @@ func awake() -> bool:
 
 ## The residents who would come for you, as opposed to the lucid few who only watch.
 func _threats() -> Array:
-	return residents.filter(func(x) -> bool: return is_instance_valid(x) and (x.threshold < 99 or x.provoked))
+	return residents.filter(func(x) -> bool: return is_instance_valid(x) and x.can_finish() and (x.threshold < 99 or x.provoked))
 
 
 ## How many of tonight's Kept are put to rest for good, out of how many.
@@ -2754,6 +2794,9 @@ func _on_resident_hostile(r: Node3D) -> void:
 
 func _on_resident_down(r: Node3D) -> void:
 	GameState.log_event("resident_down", {"who": r.resident_id})
+	if not r.can_finish():
+		hud.show_message("The Keeper goes down on one knee. It won't hold him long. Go.", 3.0)
+		return
 	if not GameState.meta.get("hint_finish", false):
 		GameState.meta["hint_finish"] = true
 		GameState.save_meta()
@@ -2884,7 +2927,7 @@ func _debug_menu() -> void:
 	get_tree().paused = true
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Close"]
+		var opts := ["Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			"For playtesting. Every run report records which switches were on.")
 		if i == 0:
@@ -2892,6 +2935,11 @@ func _debug_menu() -> void:
 			GameState.log_event("debug", {"infinite_ammo": GameState.debug.infinite_ammo})
 			if GameState.debug.infinite_ammo:
 				_debug_give_gun()
+		elif i == 1:
+			GameState.log_event("debug", {"keeper": "sent"})
+			if keeper and keeper.where in [keeper.Where.DORMANT, keeper.Where.AWAY]:
+				keeper.release_now()
+			break
 		else:
 			break
 	get_tree().paused = false
@@ -3099,6 +3147,7 @@ func _observer_lines() -> Array:
 		var where := str(last.get("cause", "")).trim_prefix("caught in ")
 		out.append("\"Number %d lasted %d %s. Last seen: %s. I wrote it up. I write all of them up.\"" % [int(last.get("reporter", n - 1)), mins, "minute" if mins == 1 else "minutes", where])
 	out.append("\"I ran the trial for Perennial. Then I took the tonic myself. Now I only watch.\"")
+	out.append("\"Trial Seven was endurance. They never tire now. We keep them in Cold Storage. Mostly.\"")
 	out.append("\"If anyone printed what's on these tapes, nobody would buy another bottle.\" He doesn't seem worried.")
 	out.append("\"Father Ashgrove is below. He's expecting the press. He's always expecting the press.\"")
 	return out
