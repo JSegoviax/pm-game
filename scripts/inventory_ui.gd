@@ -23,6 +23,9 @@ const COLS := 3
 const FACE := Vector3(0, -1, 0)       # a secret is on an item's underside, the side you can't see
 const TO_CAMERA := Vector3(0, 0.35, 1.0)
 const FILES_SLOT := 6        # the folder, after the six item slots
+const HourKeys := preload("res://scripts/hour_keys.gd")
+const RING_SLOT := 7         # the hour keys on the key ring, beside the folder (they take no slot)
+const RING_W := 22.0
 const TYPE_RATE := 260.0     # characters a second the description types out at
 const KIND_NAMES := {
 	"key": "Key", "seal": "Seal", "book": "Book", "heal": "Medicine", "melee": "Weapon",
@@ -61,6 +64,7 @@ var _slots: Array = []       # {panel, view, vp, pivot, shown, badge, tag}
 var _folder: UI.Frame
 var _folder_icon: Control
 var _folder_label: Label
+var _ring: Array = []        # a small tab for each hour key on the ring: {panel, label}
 var _desc_frame: UI.Frame
 var _desc: Label
 var _evidence: Label
@@ -160,6 +164,12 @@ func _ready() -> void:
 	_folder_icon = _FolderIcon.new()
 	_folder.add_child(_folder_icon)
 	_folder_label = UI.label(_folder, "Files (0)", Vector2(22, 3), Vector2(160, 11), UI.INK)
+	for i in HourKeys.KEYS.size():
+		var rp := UI.frame(p, Vector2.ZERO, Vector2(RING_W, 16))
+		rp.visible = false
+		var rl := UI.label(rp, "", Vector2(0, 3), Vector2(RING_W, 11), UI.BRASS)
+		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_ring.append({"panel": rp, "label": rl})
 
 	# The description
 	_desc_frame = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
@@ -441,7 +451,7 @@ func open() -> void:
 	visible = true
 	get_tree().paused = true
 	_layout()
-	_sel = clampi(_sel, 0, FILES_SLOT)
+	_sel = clampi(_sel, 0, FILES_SLOT + GameState.key_ring.size())
 	_set_mode("grid")
 	_refresh("")
 	if hud and hud.has_method("set_overlay"):
@@ -473,13 +483,13 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	var pulse := 0.5 + 0.5 * sin(_t * 4.0)
+	var lit: UI.Frame = _folder
 	if _sel < FILES_SLOT:
-		var f: UI.Frame = _slots[_sel].panel
-		f.pulse = pulse
-		f.queue_redraw()
-	else:
-		_folder.pulse = pulse
-		_folder.queue_redraw()
+		lit = _slots[_sel].panel
+	elif _sel >= RING_SLOT and _sel - RING_SLOT < _ring.size():
+		lit = _ring[_sel - RING_SLOT].panel
+	lit.pulse = pulse
+	lit.queue_redraw()
 	# The description types itself out
 	if _desc.visible_characters >= 0:
 		_desc.visible_characters += maxi(1, int(TYPE_RATE * delta))
@@ -496,7 +506,7 @@ func _process(delta: float) -> void:
 func _grid_input(delta: float) -> void:
 	_turn(delta * 0.8, 0.0)   # the item in the viewfinder turns slowly by itself
 	var moved := true
-	var n := FILES_SLOT + 1
+	var n := FILES_SLOT + 1 + GameState.key_ring.size()
 	if _sel < FILES_SLOT:
 		_col = _sel % COLS
 	if Input.is_action_just_pressed("turn_left"):
@@ -505,14 +515,14 @@ func _grid_input(delta: float) -> void:
 		_sel = (_sel + 1) % n
 	elif Input.is_action_just_pressed("move_forward"):
 		# Up from the top row is the folder; up from the folder, the bottom row
-		if _sel == FILES_SLOT:
+		if _sel >= FILES_SLOT:
 			_sel = GameState.MAX_SLOTS - COLS + _col
 		elif _sel < COLS:
 			_sel = FILES_SLOT
 		else:
 			_sel -= COLS
 	elif Input.is_action_just_pressed("move_back"):
-		if _sel == FILES_SLOT:
+		if _sel >= FILES_SLOT:
 			_sel = _col
 		elif _sel >= GameState.MAX_SLOTS - COLS:
 			_sel = FILES_SLOT
@@ -582,6 +592,8 @@ func _set_mode(m: String) -> void:
 	for s in _slots:
 		s.panel.visible = kit
 	_folder.visible = kit
+	for i in _ring.size():
+		_ring[i].panel.visible = kit and i < GameState.key_ring.size()
 	_pass.visible = kit
 	_caption.visible = kit
 	_clock.visible = kit
@@ -728,8 +740,10 @@ func open_menu() -> void:
 	if kind in ["melee", "gun"]:
 		first = "Put away" if GameState.equipped == id else "Ready"
 	_menu_opts = [first, "Examine", "Back"]
+	if _sel >= RING_SLOT:
+		_menu_opts = ["Examine", "Back"]   # an hour key opens its doors by itself
 	_menu_sel = 0
-	var slot: UI.Frame = _slots[_sel].panel
+	var slot: UI.Frame = _slots[_sel].panel if _sel < GameState.MAX_SLOTS else _ring[_sel - RING_SLOT].panel
 	var w := 72.0
 	_menu.size = Vector2(w, 6 + _menu_opts.size() * 12 + 2)
 	var x := slot.position.x + slot.size.x - 16.0
@@ -817,6 +831,8 @@ func find_secret(id: String) -> void:
 
 
 func _selected_id() -> String:
+	if _sel >= RING_SLOT:
+		return GameState.key_ring[_sel - RING_SLOT] if _sel - RING_SLOT < GameState.key_ring.size() else ""
 	return GameState.inventory[_sel] if _sel < GameState.MAX_SLOTS and _sel < GameState.inventory.size() else ""
 
 
@@ -860,6 +876,8 @@ func _kind_line(id: String) -> String:
 		return ""
 	var item: Dictionary = GameState.ITEMS[id]
 	var k: String = item.kind
+	if HourKeys.KEYS.has(id):
+		return "Hour key"
 	var ready := GameState.equipped == id
 	if k == "melee":
 		if item.get("unbreakable", false):
@@ -893,6 +911,18 @@ func _refresh(note: String) -> void:
 	var count := files().size()
 	_folder_label.text = "Files (%d)" % count
 	_folder.lit = _sel == FILES_SLOT and _mode != "examine"
+	# The hour keys hang beside the folder, and the folder gives them the room
+	var ring: Array = GameState.key_ring
+	_folder.size.x = _lay.get("rw", 240.0) - ring.size() * (RING_W + 4.0)
+	for i in _ring.size():
+		var rp: UI.Frame = _ring[i].panel
+		rp.visible = i < ring.size() and _mode in ["grid", "menu"]
+		if i >= ring.size():
+			continue
+		rp.position = Vector2(_folder.position.x + _folder.size.x + 4.0 + i * (RING_W + 4.0), _folder.position.y)
+		rp.size = Vector2(RING_W, 16)
+		(_ring[i].label as Label).text = str(HourKeys.KEYS[ring[i]].hour).left(1)
+		rp.lit = _sel == RING_SLOT + i and _mode != "examine"
 	_refresh_slot_models()
 	for i in _slots.size():
 		var s: Dictionary = _slots[i]
@@ -958,7 +988,8 @@ func _refresh(note: String) -> void:
 		"menu":
 			_footer.text = hud.keys("[{interact}] Choose    [{cancel}] Back")
 		_:
-			_footer.text = hud.keys(("[{interact}] Open the folder" if _sel == FILES_SLOT else "[{interact}] Use or examine") + "    [{inventory}] Close")
+			var act := "Open the folder" if _sel == FILES_SLOT else ("Examine" if _sel >= RING_SLOT else "Use or examine")
+			_footer.text = hud.keys("[{interact}] " + act + "    [{inventory}] Close")
 	if GameState.leads.is_empty():
 		_evidence.text = ""
 	else:

@@ -124,6 +124,11 @@ func _initialize() -> void:
 	await shot("12_items_key")
 	await tap("move_forward")
 	await shot("13_items_files_slot")
+	# The hour keys hang beside the folder
+	gs.key_ring.assign(["key_vespers", "key_compline"])
+	inv._refresh("")
+	await tap("turn_right")
+	await shot("13b_items_hour_key")
 	inv.open_files()
 	await shot("14_files")
 	inv.read_file(0)
