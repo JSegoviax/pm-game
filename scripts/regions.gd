@@ -1,0 +1,213 @@
+extends RefCounted
+## Regions and random rooms, the way Dead Cells builds its levels.
+##
+## The frame is fixed: the regions, the story rooms in each, and which story rooms a door joins
+## (the LINKS). Every night, the night's seed decides which handmade room templates go between
+## those story rooms and which hang off them as side rooms, the way Dead Cells fills each biome's
+## concept graph from a pool of hand-built tiles. Templates live in scripts/rooms_<region>.gd.
+##
+## A template is a Dictionary:
+##   id       unique snake_case id ("servants_passage")
+##   name     what the reporter sees on arrival and on the map ("Servants' Passage")
+##   region   "residence", "lab", "crypt", ...
+##   tags     any of: corridor, combat, storage, dead_end, garden, safe
+##   size     Vector2(x, z) in metres, at most 12 x 12
+##   floor, wall, ceil, fixture   dressing keys for the room shell (see dressing.gd)
+##   sockets  Array of Vector3: where a door can go, on a wall, 0.06 m inside it
+##            (a 4 x 12 room's north end is Vector3(0, 0, -5.94)). 1 to 4 of them.
+##   variants Array of String: the room's dressing layouts; one is drawn each night
+##   build    name of a static func in the template's script:
+##            func build_x(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void
+##            m is main.gd, room the shell (furniture goes in local space), v tonight's layout,
+##            c the room's context: use m.tpl_mark(c, "a", local_pos) for item spots and
+##            m.tpl_stand(c, local_pos, yaw) for where a resident can stand.
+##
+## Nothing here touches the scene: plan() returns data, so tests can check thousands of seeds.
+
+const ORIGIN := Vector3(240, 0, 0)   # random rooms are built out here, clear of the story rooms
+const STEP := 30.0
+const PER_ROW := 8
+
+## What each region asks of a night. fillers: how many random rooms in all; specials: side
+## rooms every night must have (by tag), as Dead Cells places special tiles before the filler.
+const REGIONS := {
+	"residence": {"name": "The Residence", "fillers": [5, 8], "specials": ["garden", "safe", "storage"], "chain": 0.6, "row": 0},
+}
+
+## The story rooms' doors that random rooms can go between. a and b are story rooms; side "a"
+## is the door in room a. max: most random rooms in a row; needs: locks passed to get there.
+const LINKS := [
+	{"id": "foyer_hall", "region": "residence", "a": "Foyer", "b": "East Hallway", "max": 2, "needs": []},
+	{"id": "foyer_welcome", "region": "residence", "a": "Foyer", "b": "Welcome Hall", "max": 2, "needs": []},
+	{"id": "hall_dorm", "region": "residence", "a": "East Hallway", "b": "Dormitory", "max": 2, "needs": []},
+	{"id": "welcome_chapel", "region": "residence", "a": "Welcome Hall", "b": "Chapel", "max": 2, "needs": []},
+	{"id": "hall_records", "region": "residence", "a": "East Hallway", "b": "Records Room", "max": 1, "needs": ["door_records_open"]},
+	{"id": "chapel_infirmary", "region": "residence", "a": "Chapel", "b": "Infirmary", "max": 1, "needs": ["door_infirmary_open"]},
+	{"id": "infirmary_dorm", "region": "residence", "a": "Infirmary", "b": "Dormitory", "max": 1, "needs": ["door_infirmary_open"]},
+]
+
+const SPECIAL_TAGS := ["garden", "safe", "storage", "dead_end"]
+
+
+static func links_in(region: String) -> Array:
+	return LINKS.filter(func(l) -> bool: return l.region == region)
+
+
+## Tonight's random rooms for one region.
+## Returns {"rooms": [room], "wires": [[end, end]]}, where a room is
+##   {"tpl": template, "name", "center": Vector3, "needs": Array, "used": {socket index: true},
+##    "parent": room index or -1, "link": link id or ""}
+## and an end is {"link": id, "side": "a"/"b"} for a story room's door, or {"room": i, "socket": k}.
+## Every link in the region ends up as one wire or a chain of wires through random rooms.
+static func plan(rng: RandomNumberGenerator, templates: Array, region: String) -> Dictionary:
+	var spec: Dictionary = REGIONS[region]
+	var pool: Array = templates.filter(func(t) -> bool: return t.region == region)
+	_shuffle(rng, pool)
+	var rooms: Array = []
+	var wires: Array = []
+	var total: int = rng.randi_range(int(spec.fillers[0]), int(spec.fillers[1]))
+	var specials: Array = (spec.specials as Array).filter(func(tag) -> bool:
+		return pool.any(func(t) -> bool: return (t.tags as Array).has(tag)))
+	var take := func(ok: Callable):
+		for i in pool.size():
+			if ok.call(pool[i]):
+				return pool.pop_at(i)
+		return null
+	var add_room := func(t: Dictionary, needs: Array, parent: int, link: String) -> int:
+		var i := rooms.size()
+		var row: int = int(spec.row) * 2 + int(i / PER_ROW)
+		rooms.append({"tpl": t, "name": t.name, "center": ORIGIN + Vector3((i % PER_ROW) * STEP, 0, row * STEP),
+			"needs": needs.duplicate(), "used": {}, "parent": parent, "link": link})
+		return i
+	var passable := func(t) -> bool:
+		var tags: Array = t.tags
+		return (t.sockets as Array).size() >= 2 and not tags.any(func(x) -> bool: return x in ["garden", "safe", "dead_end"])
+
+	# 1. Chains: random rooms in a row between two story rooms' doors.
+	var links := links_in(region)
+	var budget: int = maxi(total - specials.size(), 1)
+	var lengths := {}
+	var order := links.duplicate()
+	_shuffle(rng, order)
+	for l in order:
+		var n := 0
+		while n < int(l.max) and budget > 0 and rng.randf() < float(spec.chain):
+			n += 1
+			budget -= 1
+		lengths[l.id] = n
+	if lengths.values().max() == 0 and not specials.is_empty():
+		lengths[links[0].id] = 1   # side rooms need somewhere to hang from
+	for l in links:
+		var prev: Dictionary = {"link": l.id, "side": "a"}
+		for k in int(lengths[l.id]):
+			var t = take.call(passable)
+			if t == null:
+				break
+			var i: int = add_room.call(t, l.needs, -1, l.id)
+			var pair := _far_pair(rng, t.sockets)
+			rooms[i].used[pair[0]] = true
+			rooms[i].used[pair[1]] = true
+			wires.append([prev, {"room": i, "socket": pair[0]}])
+			prev = {"room": i, "socket": pair[1]}
+		wires.append([prev, {"link": l.id, "side": "b"}])
+
+	# 2. Special side rooms, then 3. the rest, each behind a free door of a room already placed.
+	var attach := func(t: Dictionary) -> bool:
+		var free := []
+		for i in rooms.size():
+			var socks: Array = rooms[i].tpl.sockets
+			if socks.size() < 2 and rooms[i].parent >= 0:
+				continue   # a dead end leads nowhere else
+			for k in socks.size():
+				if not rooms[i].used.has(k):
+					free.append([i, k])
+		if free.is_empty():
+			return false
+		var at: Array = free[rng.randi_range(0, free.size() - 1)]
+		var j: int = add_room.call(t, rooms[at[0]].needs, at[0], "")
+		var k := rng.randi_range(0, (t.sockets as Array).size() - 1)
+		rooms[at[0]].used[at[1]] = true
+		rooms[j].used[k] = true
+		wires.append([{"room": at[0], "socket": at[1]}, {"room": j, "socket": k}])
+		return true
+	for tag in specials:
+		var t = take.call(func(x) -> bool: return (x.tags as Array).has(tag))
+		if t != null and not attach.call(t):
+			pool.append(t)
+	while rooms.size() < total and not pool.is_empty():
+		var t = pool.pop_front()
+		if not attach.call(t):
+			break
+	return {"rooms": rooms, "wires": wires}
+
+
+## Two sockets far apart, in a random order: a way in and a way out.
+static func _far_pair(rng: RandomNumberGenerator, sockets: Array) -> Array:
+	var best := [0, 1]
+	var best_d := -1.0
+	for a in sockets.size():
+		for b in range(a + 1, sockets.size()):
+			var d: float = (sockets[a] as Vector3).distance_to(sockets[b]) + rng.randf() * 2.0
+			if d > best_d:
+				best_d = d
+				best = [a, b]
+	if rng.randf() < 0.5:
+		best.reverse()
+	return best
+
+
+static func _shuffle(rng: RandomNumberGenerator, a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
+
+
+## Checks a plan the way a player would walk it: every story room of the region and every random
+## room can be reached from `start` once the locks in `open` are open. Returns the rooms missed.
+static func unreachable(p: Dictionary, region: String, start: String, open: Array) -> Array:
+	var adj := {}
+	var node := func(e: Dictionary) -> String:
+		if e.has("link"):
+			var l: Dictionary = _link(e.link)
+			return l[e.side]
+		return "#%d" % e.room
+	var add := func(a: String, b: String) -> void:
+		if not adj.has(a): adj[a] = []
+		if not adj.has(b): adj[b] = []
+		adj[a].append(b)
+		adj[b].append(a)
+	for w in p.wires:
+		var e0: Dictionary = w[0]
+		var e1: Dictionary = w[1]
+		# A wire inside a locked link is passable only once its locks are open
+		var lid := ""
+		if e0.has("link"): lid = e0.link
+		elif e1.has("link"): lid = e1.link
+		elif p.rooms[e0.room].link != "": lid = p.rooms[e0.room].link
+		if lid != "" and not (_link(lid).needs as Array).all(func(f) -> bool: return open.has(f)):
+			continue
+		add.call(node.call(e0), node.call(e1))
+	var seen := {start: true}
+	var todo := [start]
+	while not todo.is_empty():
+		var n: String = todo.pop_back()
+		for m in adj.get(n, []):
+			if not seen.has(m):
+				seen[m] = true
+				todo.append(m)
+	var want := []
+	for l in links_in(region):
+		for s in ["a", "b"]:
+			if not want.has(l[s]): want.append(l[s])
+	for i in p.rooms.size():
+		want.append("#%d" % i)
+	return want.filter(func(n) -> bool: return not seen.has(n))
+
+
+static func _link(id: String) -> Dictionary:
+	for l in LINKS:
+		if l.id == id:
+			return l
+	return {}
