@@ -172,10 +172,10 @@ func heal(amount: int) -> void:
 	healed.emit(health)
 
 
-func take_hit(from: Vector3) -> void:
+func take_hit(from: Vector3, amount := 1) -> void:
 	if health <= 0 or _stagger > 0.0:
 		return
-	health -= 1
+	health = maxi(0, health - amount)
 	GameState.health = health
 	var away := global_position - from
 	away.y = 0.0

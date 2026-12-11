@@ -157,6 +157,16 @@ Every night starts **Calm**: residents talk to you, watch you and let you pass. 
 - **Shove** still stuns. Any hit on a stunned resident counts double, so shove-then-axe puts someone down in one blow.
 - **They get back up.** A downed resident rises again after about 40 seconds, weaker. To stop that, burn the body with **Lamp Oil** or finish it with the **Fire Axe**.
 
+## The Tireless and the Keeper
+
+Two Kept who don't behave like the rest.
+
+- **The Tireless** (Trial Seven, endurance): pale, long-armed, runs on its knuckles and doesn't stop. It lives in **Cold Storage**. On nights after someone has lifted the gate's chain, another waits in the **East Hallway**, and once the story has run a third prowls the **Lab Corridor**. Its tell: a few metres out it **drops flat and shrieks**, then springs in a straight line for 2 pieces of health. Step out of that line and it skids past, open to a hit. Up close it slashes for 1. It can be put down and burned like any Kept.
+- **The Keeper**: the cult's oldest warden, huge, in a rust-brown habit, with a ring of every key in the compound. You **hear him first**: keys, then footsteps that shake the floor. He **follows you through doors** a few seconds after you, walks at a little under your walking pace, and lifts the keys for a slow swing that takes 2 pieces of health. He **can't be killed**: enough damage puts him on one knee for about a minute, and each time in a night **something falls from his habit**, better each time: rounds, then bandages, then a **Heavy Hammer Spring** (fitted to the revolver at once: +2 damage for the night), then a **Box of Rounds** (6). After that, nothing.
+- **He hunts in stretches**, not all night. None of it starts until someone has been below at least once. Then: **the house**, once the compound is Roused and you're above ground, until you go down to the lab; **the lab**, once you have the Trial Keycard, reach the Monitor Room or have been down there a while, until you go down into the crypt; **the crypt**, once you reach the Choir Nave or have been there a while, until the Sanctum; and **the way out**, once you come back out of the Sanctum or the story runs, for the rest of the night. Between stretches he's gone.
+- **Losing him** inside a stretch: he won't enter the Records Room or the Staff Lounge (he waits outside about 25 seconds, then leaves), the lift won't take his weight, he won't follow you into the Sanctum, and if you keep ahead of him for over a minute he gives up for a while. Each time he catches up, he follows sooner and walks a little faster.
+- Both get tougher and quicker after the story runs (hard mode). `GameState.chase` (0 to 1) says how hard you're being hunted, for the music.
+
 ## Settings
 
 On the title screen. Settings are saved separately, so **Start over** never resets them.
@@ -168,6 +178,7 @@ On the title screen. Settings are saved separately, so **Start over** never rese
 Press **F4** or the **backtick key (`)** while playing from Godot. On a Mac, F4 may need **fn**. The menu only exists in debug builds.
 
 - **Revolver, unlimited ammo:** hands you the revolver, readied, and it never runs out. It stays on for later reporters until you switch it off or quit the game.
+- **Send the Keeper now:** opens one of his stretches and sends him after you, from wherever you are.
 
 The stats overlay shows "DEBUG" while a switch is on, and every run report records it.
 
@@ -209,7 +220,10 @@ godot --headless --path . -s tests/test_door_cameras.gd
 godot --headless --path . -s tests/test_lab_and_crypt.gd
 godot --headless --path . -s tests/test_characters.gd
 godot --headless --path . -s tests/test_puzzles.gd
+godot --headless --path . -s tests/test_enemies.gd
 ```
+
+To render both new enemies (needs a screen, or `xvfb-run -a`): `godot --path . --rendering-driver opengl3 -s tests/render_enemies.gd -- <folder>`.
 
 `test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_puzzles` builds nights until every layout of the puzzle rooms has come up, checks that each night's clues add up to exactly one answer and that every puzzle can be stood at and used, solves each one with the menu buttons alone, and turns items over on the item screen to find their secrets. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.
 

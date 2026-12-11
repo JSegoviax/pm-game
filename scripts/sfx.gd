@@ -26,6 +26,7 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	_build_all()
+	_build_creatures()
 
 
 func has(name: String) -> bool:
@@ -395,3 +396,60 @@ func _build_all() -> void:
 		for k in 10:
 			_noise(b, _rng.randf_range(0.0, 1.4), 0.03, 1500.0, 8000.0, 0.8, 6.0)
 		return _wav(b, 0.5))
+
+
+# ---------------------------------------------------------------- the Tireless and the Keeper
+
+func _build_creatures() -> void:
+	# The Tireless: nails skittering on tile, a hiss when it finds you, a shriek before it leaps
+	_takes("claws", 3, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.35)
+		for k in 6:
+			_noise(b, k * 0.05 + _rng.randf_range(0.0, 0.015), 0.025, 2500.0, 9000.0, 1.0 - k * 0.08, 7.0)
+			_tone(b, k * 0.05, 0.02, 2200.0 + i * 300.0, 1800.0, 0.3, 8.0)
+		return _wav(b, 0.5))
+	_takes("hiss", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.9)
+		_noise(b, 0.0, 0.85, 1800.0, 7500.0, 0.9, 1.2, 0.08)
+		_saw(b, 0.0, 0.8, 210.0 + i * 25.0, 180.0, 1800.0, 0.5, 0.1)
+		return _wav(b, 0.55))
+	_takes("screech", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.7)
+		_saw(b, 0.0, 0.65, 520.0 + i * 40.0, 1350.0, 2600.0, 1.2, 0.03)
+		_saw(b, 0.0, 0.65, 780.0 + i * 60.0, 2000.0, 3400.0, 0.6, 0.03)
+		_noise(b, 0.0, 0.6, 2500.0, 9000.0, 0.35, 1.0, 0.05)
+		return _wav(b, 0.75))
+	# The Keeper: the keys you hear first, the footsteps that shake the floor, the doors he opens
+	_takes("keys", 3, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.9)
+		for k in 16:
+			var at := _rng.randf_range(0.0, 0.55)
+			var f := _rng.randf_range(2300.0, 5200.0)
+			_tone(b, at, 0.25, f, f * 0.995, _rng.randf_range(0.3, 0.8), 3.0, 0.001)
+			_tone(b, at, 0.2, f * 1.52, f * 1.5, 0.2, 4.0, 0.001)
+			_noise(b, at, 0.02, 3000.0, 10000.0, 0.3, 6.0)
+		return _wav(b, 0.5))
+	_takes("keeper_step", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.5)
+		_tone(b, 0.0, 0.45, 58.0 - i * 4.0, 36.0, 1.0, 3.0, 0.004)
+		_noise(b, 0.0, 0.2, 60.0, 900.0, 0.8, 5.0)
+		return _wav(b, 0.9))
+	_takes("door_bang", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.2)
+		_creak(b, 0.0, 0.35, 30.0, 60.0, 900.0, 1.0)
+		_tone(b, 0.32, 0.6, 70.0, 45.0, 1.0, 4.0, 0.003)
+		_noise(b, 0.32, 0.4, 80.0, 2500.0, 1.0, 5.0)
+		return _wav(b, 0.9))
+	_takes("keeper_swing", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.8)
+		_noise(b, 0.0, 0.45, 200.0, 1800.0, 0.6, 1.5, 0.25)   # the whoosh as it comes down
+		for k in 8:
+			var f := _rng.randf_range(1800.0, 4200.0)
+			_tone(b, 0.42 + _rng.randf_range(0.0, 0.08), 0.3, f, f, 0.5, 3.0)
+		_tone(b, 0.42, 0.3, 90.0, 50.0, 0.9, 4.0)
+		return _wav(b, 0.8))
+	_takes("keeper_breath", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(1.6)
+		_saw(b, 0.0, 1.5, 52.0 + i * 4.0, 46.0, 260.0, 1.2, 0.4)
+		_noise(b, 0.0, 1.5, 100.0, 900.0, 0.25, 0.6, 0.4)
+		return _wav(b, 0.55))
