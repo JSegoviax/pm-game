@@ -122,9 +122,6 @@ var _feeds: Array = []         # the Monitor Room's live screens
 var _feed_t := 0.0
 var _feed_i := 0
 
-var _music_dread: AudioStreamPlayer
-var _music_calm: AudioStreamPlayer
-
 # Tutorial
 var _tut_step := -1
 var _tut_t := 0.0
@@ -152,7 +149,6 @@ func _ready() -> void:
 	map_screen = MAP_SCRIPT.new()
 	map_screen.main = self
 	add_child(map_screen)
-	_setup_audio()
 
 	player = CharacterBody3D.new()
 	player.set_script(PLAYER_SCRIPT)
@@ -179,6 +175,7 @@ func _ready() -> void:
 
 
 func _title_screen() -> String:
+	Music.title()
 	while true:
 		var opts := []
 		if GameState.has_save():
@@ -263,10 +260,8 @@ func _start(mode: String) -> void:
 	Recorder.flush()
 	_layer_rooms()
 	_update_camera(true)
-	_music_dread.play()
-	_music_calm.play()
-	_set_music(_room, 0.01)
 	_started = true
+	Music.begin_night(self)   # the score follows the night from here (scripts/music.gd)
 
 	hud.fade(0.0, 2.0)
 	if loaded:
@@ -2370,55 +2365,6 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 		func() -> void: _resident_action(r))
 
 
-# ---------------------------------------------------------------- audio
-
-func _setup_audio() -> void:
-	_music_dread = AudioStreamPlayer.new()
-	_music_dread.stream = _make_loop([41.0, 55.0, 58.5, 110.5], [0.22, 0.32, 0.24, 0.10], 1.0 / 3.0, 0.5, 0.02)
-	_music_dread.volume_db = -80.0
-	_music_dread.bus = "Music"
-	add_child(_music_dread)
-	_music_calm = AudioStreamPlayer.new()
-	_music_calm.stream = _make_loop([110.0, 220.0, 277.0, 329.5], [0.14, 0.16, 0.10, 0.10], 0.5, 0.35, 0.0)
-	_music_calm.volume_db = -80.0
-	_music_calm.bus = "Music"
-	add_child(_music_calm)
-
-
-## Builds a seamless 6-second drone. Frequencies are chosen to complete whole cycles in 6 s.
-func _make_loop(freqs: Array, amps: Array, trem_hz: float, trem_depth: float, noise: float) -> AudioStreamWAV:
-	var rate := 16000
-	var n := rate * 6
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in n:
-		var t := float(i) / rate
-		var s := 0.0
-		for k in freqs.size():
-			s += amps[k] * sin(TAU * freqs[k] * t)
-		s *= 1.0 - trem_depth * 0.5 * (1.0 + sin(TAU * trem_hz * t))
-		s += (rng.randf() * 2.0 - 1.0) * noise
-		data.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 32767.0 * 0.6))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = rate
-	w.stereo = false
-	w.data = data
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_begin = 0
-	w.loop_end = n
-	return w
-
-
-func _set_music(room: String, seconds := 2.0) -> void:
-	var safe := room in SAFE_ROOMS
-	var t := create_tween().set_parallel(true)
-	t.tween_property(_music_calm, "volume_db", -12.0 if safe else -80.0, seconds)
-	t.tween_property(_music_dread, "volume_db", -80.0 if safe else -14.0, seconds)
-
-
 # ---------------------------------------------------------------- loop
 
 func _physics_process(delta: float) -> void:
@@ -2577,7 +2523,6 @@ const FIRST_LOOK := {
 
 func _on_room_entered(room: String) -> void:
 	GameState.log_event("room", {"room": room})
-	_set_music(room)
 	match room:
 		"Records Room":
 			_rouse(1, "entered the Records Room")
@@ -3254,7 +3199,6 @@ func _ending_expose() -> void:
 	Recorder.finish("ending_expose", summary)
 	get_tree().paused = true
 	await hud.fade(1.0, 1.6).finished
-	_music_dread.stop()
 	await endings.front_page("TONIC TRIAL LEFT VOLUNTEERS \"KEPT\"",
 		"Founder of 1931 still preaching, tapes show",
 		"Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our reporters one after another, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic.",
