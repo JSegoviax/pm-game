@@ -16,6 +16,7 @@ const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
 const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
+const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const Regions := preload("res://scripts/regions.gd")   # Dead Cells-style random rooms
 const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://scripts/rooms_residence_2.gd"),
@@ -99,6 +100,7 @@ const SEALED_LOCK := {
 var player: CharacterBody3D
 var hud: CanvasLayer
 var inventory_ui: Control
+var puzzles: Node              # the hymn board, the donor wall, the coolant, the niches and the seals
 var menus: Node   # pause menu, settings, controls
 var endings: CanvasLayer   # the front page and the credits
 var map_screen: CanvasLayer   # the map, on View or M
@@ -129,9 +131,6 @@ var random_rooms := {}         # room name -> {"region", "tags", "id"}: tonight'
 var _feed_t := 0.0
 var _feed_i := 0
 
-var _music_dread: AudioStreamPlayer
-var _music_calm: AudioStreamPlayer
-
 # Tutorial
 var _tut_step := -1
 var _tut_t := 0.0
@@ -159,7 +158,6 @@ func _ready() -> void:
 	map_screen = MAP_SCRIPT.new()
 	map_screen.main = self
 	add_child(map_screen)
-	_setup_audio()
 
 	player = CharacterBody3D.new()
 	player.set_script(PLAYER_SCRIPT)
@@ -175,6 +173,7 @@ func _ready() -> void:
 	player.died.connect(_on_player_died)
 	inventory_ui.player = player
 	inventory_ui.hud = hud
+	inventory_ui.main = self
 	_update_camera(true)
 
 	hud.set_black(true)
@@ -186,6 +185,7 @@ func _ready() -> void:
 
 
 func _title_screen() -> String:
+	Music.title()
 	while true:
 		var opts := []
 		if GameState.has_save():
@@ -235,6 +235,13 @@ func _start(mode: String) -> void:
 	player.dress(int(GameState.meta.reporter))   # tonight's reporter, in their own clothes
 	# Tonight's seed exists now: draw every room's layout, then frame every room
 	markers = MARKERS.duplicate()
+	if puzzles:
+		puzzles.queue_free()
+	puzzles = PUZZLES_SCRIPT.new()
+	puzzles.name = "Puzzles"
+	puzzles.main = self
+	add_child(puzzles)
+	puzzles.roll()
 	_build_foyer()
 	_build_hallway()
 	_build_records_room()
@@ -246,6 +253,7 @@ func _start(mode: String) -> void:
 	_build_lab()
 	_build_crypt()
 	_build_random_rooms("residence")
+	puzzles.build()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
 		if c is Node3D and c.has_meta("half"):
@@ -265,6 +273,7 @@ func _start(mode: String) -> void:
 	else:
 		Recorder.begin(self)
 	_spawn_pickups()
+	puzzles.spawn_rewards()
 	_spawn_residents()
 	_spawn_wanderers()
 	if GameState.debug.infinite_ammo:
@@ -272,10 +281,8 @@ func _start(mode: String) -> void:
 	Recorder.flush()
 	_layer_rooms()
 	_update_camera(true)
-	_music_dread.play()
-	_music_calm.play()
-	_set_music(_room, 0.01)
 	_started = true
+	Music.begin_night(self)   # the score follows the night from here (scripts/music.gd)
 
 	hud.fade(0.0, 2.0)
 	if loaded:
@@ -769,7 +776,7 @@ func _pickup(id: String, pos: Vector3) -> void:
 	var look := Node3D.new()
 	node.add_child(look)
 	_item_look(look, item, kind)
-	if kind == "key" or kind == "ammo" or kind == "heal":
+	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book":
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "lead" or kind == "melee":
 		look.rotation.y = GameState.rng("dressing").randf() * TAU
@@ -790,6 +797,7 @@ func _pickup(id: String, pos: Vector3) -> void:
 		1.5,
 		func() -> String: return "Read" if is_lead else "Pick up",
 		Callable())
+	entry.map = "item"
 	entry.action = func() -> void: _take(id, node, entry)
 
 
@@ -845,6 +853,13 @@ func _item_look(n: Node3D, item: String, kind: String) -> void:
 			D.box(n, Vector3(0.09, 0.07, 0.072), Vector3(0, 0.08, 0), D.mat("label_tonic", Vector2(0.09, 0.07), Color(1.2, 1.0, 0.6), g))
 			D.cyl(n, 0.012, 0.05, Vector3(0.04, 0.18, 0), brass, 6, 0.008)
 			D.box(n, Vector3(0.06, 0.012, 0.02), Vector3(-0.02, 0.17, 0), steel)
+		"seal":
+			PUZZLES_SCRIPT.seal_look(n, item, g)
+		"book":
+			# A small hymnal, its spine cracked
+			D.box(n, Vector3(0.11, 0.03, 0.16), Vector3(0, 0.015, 0), D.flat(Color(0.30, 0.08, 0.07), g))
+			D.box(n, Vector3(0.1, 0.022, 0.006), Vector3(0, 0.015, 0.08), D.mat("paper", Vector2(1, 1), Color.WHITE, g))
+			D.box(n, Vector3(0.04, 0.002, 0.03), Vector3(0, 0.031, -0.02), D.mat("gold", Vector2(1, 1), Color.WHITE, g))
 		_:
 			D.box(n, Vector3(0.16, 0.12, 0.16), Vector3(0, 0.06, 0), D.flat(Color(0.92, 0.92, 0.88), g))
 
@@ -1021,7 +1036,7 @@ func _build_records_room() -> void:
 		func() -> Vector3: return RECORDS + desk + Vector3(0, 0, 0.5),
 		1.3,
 		func() -> String: return "Use typewriter",
-		_save_prompt)
+		_save_prompt).map = "save"
 	# A chain across the filing shelves and a three-digit brass padlock
 	var face := -2.43 * side
 	for i in 12:
@@ -1690,7 +1705,7 @@ func _build_staff_lounge() -> void:
 		func() -> Vector3: return use_at,
 		1.3,
 		func() -> String: return "Use telex",
-		func() -> void: _save_prompt("The telex"))
+		func() -> void: _save_prompt("The telex")).map = "save"
 	P.sign(room, Vector3(2.97, 2.5, -1.4), "sign_staff", 0.3, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0.6, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
 	P.clock(room, Vector3(-0.8, 3.0, 2.97), Vector3(0, 0, -1))
@@ -1879,7 +1894,7 @@ func _build_choir() -> void:
 	_zone(room, "Choir Nave", Vector3(-5, -1, -7), Vector3(5, 4, 0), cam_b)
 	_bounds["Choir Nave"] = AABB(CHOIR + Vector3(-5, -1, -7), Vector3(10, 5, 14))
 	_door(room, Vector3(0, 0, 6.94), OSSUARY + Vector3(0, 0.05, -3.9), PI, "Ossuary", {"style": "crypt"})
-	_door(room, Vector3(0, 0, -6.94), SANCTUM + Vector3(0, 0.05, 3.9), 0.0, "Ashgrove's Sanctum", {"style": "crypt"})
+	_door(room, Vector3(0, 0, -6.94), SANCTUM + Vector3(0, 0.05, 3.9), 0.0, "Ashgrove's Sanctum", puzzles.sanctum_lock())
 
 
 ## Father Ashgrove's study. Always the same: like the last room of a run, it's a set piece.
@@ -2326,7 +2341,9 @@ func _spawn_pickups() -> void:
 	# the keycard in the open part of the lab; the crypt key on the Observer's desk.
 	# Once a door is open for good, its key isn't needed (or placed).
 	place.call("key_east", no_locks, not GameState.world(LOCK_RECORDS))
-	place.call("key_infirmary", not_behind.call(LOCK_INFIRMARY), not GameState.world(LOCK_INFIRMARY))
+	# The infirmary key is in the chapel's reliquary now (the hymn board opens it). Its spot is
+	# still drawn, so everything placed after it lands where it always did for this seed.
+	place.call("key_infirmary", not_behind.call(LOCK_INFIRMARY), false)
 	place.call("key_keycard", lab_open, not GameState.world(LOCK_MONITOR))
 	place.call("key_crypt", only_ids.call("monitor_desk"), not GameState.world(LOCK_CRYPT))
 	# The most constrained things go next, while their spots are still free.
@@ -2534,55 +2551,6 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 		func() -> void: _resident_action(r))
 
 
-# ---------------------------------------------------------------- audio
-
-func _setup_audio() -> void:
-	_music_dread = AudioStreamPlayer.new()
-	_music_dread.stream = _make_loop([41.0, 55.0, 58.5, 110.5], [0.22, 0.32, 0.24, 0.10], 1.0 / 3.0, 0.5, 0.02)
-	_music_dread.volume_db = -80.0
-	_music_dread.bus = "Music"
-	add_child(_music_dread)
-	_music_calm = AudioStreamPlayer.new()
-	_music_calm.stream = _make_loop([110.0, 220.0, 277.0, 329.5], [0.14, 0.16, 0.10, 0.10], 0.5, 0.35, 0.0)
-	_music_calm.volume_db = -80.0
-	_music_calm.bus = "Music"
-	add_child(_music_calm)
-
-
-## Builds a seamless 6-second drone. Frequencies are chosen to complete whole cycles in 6 s.
-func _make_loop(freqs: Array, amps: Array, trem_hz: float, trem_depth: float, noise: float) -> AudioStreamWAV:
-	var rate := 16000
-	var n := rate * 6
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in n:
-		var t := float(i) / rate
-		var s := 0.0
-		for k in freqs.size():
-			s += amps[k] * sin(TAU * freqs[k] * t)
-		s *= 1.0 - trem_depth * 0.5 * (1.0 + sin(TAU * trem_hz * t))
-		s += (rng.randf() * 2.0 - 1.0) * noise
-		data.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 32767.0 * 0.6))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = rate
-	w.stereo = false
-	w.data = data
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_begin = 0
-	w.loop_end = n
-	return w
-
-
-func _set_music(room: String, seconds := 2.0) -> void:
-	var safe := room in SAFE_ROOMS
-	var t := create_tween().set_parallel(true)
-	t.tween_property(_music_calm, "volume_db", -12.0 if safe else -80.0, seconds)
-	t.tween_property(_music_dread, "volume_db", -80.0 if safe else -14.0, seconds)
-
-
 # ---------------------------------------------------------------- loop
 
 func _physics_process(delta: float) -> void:
@@ -2635,7 +2603,8 @@ func _physics_process(delta: float) -> void:
 	if player.aiming:
 		hud.set_weapon(GameState.weapon_label())
 		hud.set_prompt(_attack_prompt())
-		if Input.is_action_just_pressed("interact") and player.attack_cd <= 0.0 and _ui_cd <= 0.0:
+		var pull := Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("fire")
+		if pull and player.attack_cd <= 0.0 and _ui_cd <= 0.0:
 			_attack()
 		return
 	hud.set_weapon("")
@@ -2740,7 +2709,6 @@ const FIRST_LOOK := {
 
 func _on_room_entered(room: String) -> void:
 	GameState.log_event("room", {"room": room})
-	_set_music(room)
 	match room:
 		"Records Room":
 			_rouse(1, "entered the Records Room")
@@ -2762,6 +2730,8 @@ func _on_room_entered(room: String) -> void:
 # ---------------------------------------------------------------- interactions
 
 func _door_prompt(d: Dictionary) -> String:
+	if d.has("puzzle") and not GameState.world(d.flag):
+		return d.puzzle_prompt.call()
 	if d.has("key") and not GameState.world(d.flag):
 		return "Use " + GameState.item_name(d.key) if GameState.has_item(d.key) else "Examine door"
 	if d.has("bar") and not GameState.world(d.flag):
@@ -2770,6 +2740,9 @@ func _door_prompt(d: Dictionary) -> String:
 
 
 func _use_door(d: Dictionary) -> void:
+	if d.has("puzzle") and not GameState.world(d.flag):
+		d.puzzle.call()   # a door that opens by a puzzle, not a key (the Sanctum's seals)
+		return
 	if d.has("bar") and not GameState.world(d.flag):
 		GameState.remember(d.flag)
 		GameState.log_event("opened", {"what": d.label})
@@ -2837,7 +2810,11 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 	if kind in ["melee", "gun"] and not GameState.meta.get("hint_aim", false):
 		GameState.meta["hint_aim"] = true
 		GameState.save_meta()
-		hud.flash_hint("Hold [{aim}] to raise the %s. [{interact}] while raised to %s." % [GameState.item_name(id), "fire" if kind == "gun" else "swing"], 8.0)
+		hud.flash_hint("Hold [{aim}] to raise the %s. [{fire}] while raised to %s." % [GameState.item_name(id), "fire" if kind == "gun" else "swing"], 8.0)
+	elif GameState.ITEMS[id].has("secret") and not GameState.meta.get("hint_examine", false):
+		GameState.meta["hint_examine"] = true
+		GameState.save_meta()
+		hud.flash_hint("Some things have more to them. Open your items with [{inventory}] and examine the %s." % GameState.item_name(id), 8.0)
 		return
 	if not GameState.flags.get("hint_inventory", false):
 		GameState.flags["hint_inventory"] = true
@@ -2944,7 +2921,7 @@ func _on_resident_hostile(r: Node3D) -> void:
 		GameState.flags["hint_shove"] = true
 		var how := "[{interact}] Shove to break free"
 		if GameState.equipped != "":
-			how = "Hold [{aim}] and [{interact}] to fight, or [{interact}] Shove to break free"
+			how = "Hold [{aim}] and [{fire}] to fight, or [{interact}] Shove to break free"
 		hud.flash_hint(how + ", then get to a door.", 7.0)
 
 
@@ -2988,8 +2965,8 @@ func _attack_prompt() -> String:
 	if w == "":
 		return ""
 	if GameState.ITEMS[w].kind == "gun":
-		return "[{interact}] Fire" if GameState.can_fire() else "No rounds"
-	return "[{interact}] Swing"
+		return "[{fire}] Fire" if GameState.can_fire() else "No rounds"
+	return "[{fire}] Swing"
 
 
 func _attack() -> void:
@@ -3030,6 +3007,21 @@ func _attack() -> void:
 	if stunned and w == "fire_axe" and t.is_down():
 		hud.show_message(t.words("While {he} reels, you bring the axe down."), 2.0)
 	_wear(w)
+
+
+## Leaving the game (the Steam button, another window, the Deck going to sleep) pauses it,
+## so nobody gets eaten while you're away.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		pause_if_playing()
+
+
+func pause_if_playing() -> bool:
+	if not _started or _busy or _dead or get_tree().paused or not is_inside_tree():
+		return false
+	hud.set_prompt("")
+	menus.pause()
+	return true
 
 
 ## One line of conversation: everything waits while the player reads it.
@@ -3402,7 +3394,6 @@ func _ending_expose() -> void:
 	Recorder.finish("ending_expose", summary)
 	get_tree().paused = true
 	await hud.fade(1.0, 1.6).finished
-	_music_dread.stop()
 	await endings.front_page("TONIC TRIAL LEFT VOLUNTEERS \"KEPT\"",
 		"Founder of 1931 still preaching, tapes show",
 		"Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our reporters one after another, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic.",

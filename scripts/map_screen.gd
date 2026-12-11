@@ -9,6 +9,8 @@ signal _closed
 const PAPER := Color(0.07, 0.07, 0.08)
 const LINE := Color(0.55, 0.55, 0.58)
 const LOCKED := Color(0.85, 0.25, 0.18)
+const HAVE_KEY := Color(0.95, 0.70, 0.25)
+const BARRED := Color(0.60, 0.30, 0.28)
 const ROOM := Color(0.30, 0.31, 0.33)
 const HERE := Color(0.90, 0.76, 0.45)
 const UNKNOWN := Color(0.20, 0.20, 0.22)
@@ -114,7 +116,37 @@ func rooms() -> Dictionary:
 		var c := b.get_center()
 		var cell: Vector2 = main.map_cell(name) if main.has_method("map_cell") else Vector2(roundf(c.x / 40.0), roundf(c.z / 40.0))
 		out[name] = {"col": cell.x, "row": cell.y, "size": Vector2(b.size.x, b.size.z), "box": b, "random": main.random_rooms.has(name)}
+	_spread(out)
 	return out
+
+
+## Moves random rooms off any room they'd sit on: around where the plan put them, nearest first.
+## Story rooms never move. Sizes are in map cells (story rooms about a third of one, random a tenth).
+func _spread(all: Dictionary) -> void:
+	var half := func(n: String) -> Vector2:
+		return Vector2(0.09, 0.09) if all[n].random else Vector2(0.27, 0.26)
+	var placed: Array = all.keys().filter(func(n) -> bool: return not all[n].random)
+	var rand: Array = all.keys().filter(func(n) -> bool: return all[n].random)
+	rand.sort()
+	for n in rand:
+		var base := Vector2(all[n].col, all[n].row)
+		var best := base
+		for ring in 9:
+			var found := false
+			for k in (1 if ring == 0 else 8):
+				var at: Vector2 = base + Vector2.from_angle(k * TAU / 8.0) * 0.12 * ring
+				var clear := placed.all(func(o) -> bool:
+					var gap: Vector2 = half.call(n) + half.call(o)
+					return absf(at.x - all[o].col) >= gap.x or absf(at.y - all[o].row) >= gap.y)
+				if clear:
+					best = at
+					found = true
+					break
+			if found:
+				break
+		all[n].col = best.x
+		all[n].row = best.y
+		placed.append(n)
 
 
 ## Every pair of rooms a door joins, with the lock that keeps it shut (if any).
@@ -130,12 +162,14 @@ func links() -> Array:
 			continue
 		var key := "%s|%s" % ([from, to] if from < to else [to, from])
 		var flag: String = d.get("flag", "")
+		var key_id: String = d.get("key", "")
 		if seen.has(key):
 			# The two sides of one doorway: it's locked if either side is
 			if flag != "" and (seen[key].flag == "" or GameState.world(seen[key].flag)):
 				seen[key].flag = flag
+				seen[key].key = key_id
 			continue
-		var l := {"a": from, "b": to, "flag": flag}
+		var l := {"a": from, "b": to, "flag": flag, "key": key_id}
 		seen[key] = l
 		out.append(l)
 	return out
@@ -148,21 +182,143 @@ func room_at(p: Vector3) -> String:
 	return ""
 
 
-const CELL := Vector2(60, 46)
-const ORIGIN := Vector2(16, 34)
-const SCALE := 2.0
+## What a door on the plan shows: open, locked, locked with its key in your pocket, or one
+## with no key at all (barred from the other side, or sealed).
+func door_state(l: Dictionary) -> String:
+	if l.flag == "" or GameState.world(l.flag):
+		return "open"
+	if l.key == "":
+		return "barred"
+	return "have_key" if GameState.has_item(l.key) else "locked"
+
+
+## The marks drawn on each room: a typewriter (where you can save), items still lying there,
+## and once the story has run, rooms whose Kept are all put to rest. Anything that can be used
+## can carry a map mark: set "map" on the dictionary _add_interactable returns to one of the
+## keys of MARKS ("save", "item", "puzzle"), and the room shows it while its prompt isn't empty.
+const MARKS := {
+	"save": {"label": "Typewriter (save)", "color": Color(0.45, 0.80, 0.70)},
+	"item": {"label": "Items left", "color": Color(0.95, 0.85, 0.40)},
+	"puzzle": {"label": "Something to work out", "color": Color(0.70, 0.55, 0.95)},
+	"quiet": {"label": "All put to rest", "color": Color(0.55, 0.85, 0.45)},
+}
+
+func marks() -> Dictionary:
+	var out := {}
+	var seen := visited_tonight()
+	for it in main.interactables:
+		var kind: String = it.get("map", "")
+		if kind == "" or not MARKS.has(kind):
+			continue
+		var room := room_at(it.pos.call())
+		if room == "" or str(it.prompt.call()) == "":
+			continue
+		# Items show once someone has looked in the room tonight; the rest once it's on the map
+		if (kind == "item" and not seen.has(room)) or (kind != "item" and not mapped(room)):
+			continue
+		if not out.has(room):
+			out[room] = {}
+		out[room][kind] = true
+	for e in GameState.events:
+		if e.get("type", "") == "room_cleared":
+			var room := str(e.get("room", ""))
+			if not out.has(room):
+				out[room] = {}
+			out[room]["quiet"] = true
+	return out
+
+
+## The rooms entered tonight (items are left where they lie only for one night).
+func visited_tonight() -> Dictionary:
+	var out := {}
+	for e in GameState.events:
+		if e.get("type", "") == "room":
+			out[str(e.get("room", ""))] = true
+	if main._room != "":
+		out[str(main._room)] = true
+	return out
+
+
+const LEGEND_W := 86.0
+var _cell := Vector2(60, 46)
+var _origin := Vector2(16, 34)
+var _first := Vector2i.ZERO
+
+
+## Fits the plan into the room left of the legend, however many rooms there are.
+func _fit(all: Dictionary) -> void:
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := Vector2i(-(1 << 20), -(1 << 20))
+	for n in all:
+		# Random rooms sit between story rooms, at fractional cells
+		lo = Vector2i(mini(lo.x, floori(all[n].col)), mini(lo.y, floori(all[n].row)))
+		hi = Vector2i(maxi(hi.x, ceili(all[n].col)), maxi(hi.y, ceili(all[n].row)))
+	if all.is_empty():
+		lo = Vector2i.ZERO
+		hi = Vector2i.ZERO
+	_first = lo
+	var area := plan_area()
+	var cols := hi.x - lo.x + 1
+	var rows := hi.y - lo.y + 1
+	_cell = Vector2(minf(area.size.x / cols, 72.0), minf(area.size.y / rows, 58.0))
+	_origin = area.position + (area.size - _cell * Vector2(cols, rows)) / 2.0
+
+
+## Where the plan is drawn: the whole screen but the title, the footer and the legend.
+func plan_area() -> Rect2:
+	var size := GameState.ui_size()
+	return Rect2(Vector2(4, 22), Vector2(size.x - LEGEND_W - 12, size.y - 36))
 
 
 func _rect_of(r: Dictionary) -> Rect2:
-	var s: Vector2 = (r.size as Vector2) * SCALE
+	var s: Vector2 = (r.size as Vector2) * 2.0 * (_cell.x / 60.0)
 	# With random rooms between them, story rooms draw smaller to leave room on the plan
 	var few: bool = main == null or main.random_rooms.is_empty()
-	s.x = clampf(s.x, 18, CELL.x - 8) if few else clampf(s.x * 0.6, 14, 30)
-	s.y = clampf(s.y, 14, CELL.y - 8) if few else clampf(s.y * 0.6, 10, 22)
+	s.x = clampf(s.x, 18, _cell.x - 6) if few else clampf(s.x * 0.6, 14, maxf(14, _cell.x * 0.5))
+	s.y = clampf(s.y, 14, _cell.y - 6) if few else clampf(s.y * 0.6, 10, maxf(10, _cell.y * 0.5))
 	if r.get("random", false):
-		s = Vector2(10, 8)
-	var centre := ORIGIN + Vector2((r.col + 0.5) * CELL.x, (r.row + 0.5) * CELL.y)
+		s = _cell * 0.18
+	var centre := _origin + Vector2((r.col - _first.x + 0.5) * _cell.x, (r.row - _first.y + 0.5) * _cell.y)
 	return Rect2(centre - s / 2, s)
+
+
+func _door_color(state: String) -> Color:
+	match state:
+		"locked":
+			return LOCKED
+		"have_key":
+			return HAVE_KEY
+		"barred":
+			return BARRED
+	return LINE
+
+
+func _draw_door(c: Control, pts: PackedVector2Array, state: String) -> void:
+	if state == "barred":
+		for i in range(0, pts.size() - 1):
+			c.draw_dashed_line(pts[i], pts[i + 1], BARRED, 1.0, 2.0)
+		return
+	c.draw_polyline(pts, _door_color(state), 1.0)
+
+
+func _draw_mark(c: Control, rect: Rect2, kind: String, slot: int) -> void:
+	var col: Color = MARKS[kind].color
+	var at := rect.position + Vector2(3 + slot * 5, rect.size.y - 4)
+	_glyph(c, at, kind, col)
+
+
+## A small sign for each kind of mark, the same on the plan and in the legend.
+func _glyph(c: Control, at: Vector2, kind: String, col: Color) -> void:
+	match kind:
+		"save":   # a typewriter: a little block with a sheet sticking out of it
+			c.draw_rect(Rect2(at + Vector2(-1.5, -1), Vector2(4, 2.5)), col)
+			c.draw_rect(Rect2(at + Vector2(-0.5, -2.5), Vector2(2, 1.5)), TEXT)
+		"item":   # a diamond
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0.5, -2.5), at + Vector2(2.5, -0.5), at + Vector2(0.5, 1.5), at + Vector2(-1.5, -0.5)]), col)
+		"puzzle":   # a square on its edge, hollow
+			c.draw_rect(Rect2(at + Vector2(-1.5, -2), Vector2(4, 4)), col, false, 1.0)
+		"quiet":   # a tick
+			c.draw_polyline(PackedVector2Array([at + Vector2(-1.5, -0.5), at + Vector2(0, 1), at + Vector2(2.5, -2)]), col, 1.0)
 
 
 func _draw_map() -> void:
@@ -170,20 +326,29 @@ func _draw_map() -> void:
 		return
 	var c := _canvas
 	var font := ThemeDB.fallback_font
-	var o := GameState.ui_offset()
-	c.draw_set_transform(o)
-	c.draw_rect(Rect2(-o, GameState.ui_size()), PAPER)
-	c.draw_string(font, Vector2(0, 16), "THE COMPOUND", HORIZONTAL_ALIGNMENT_CENTER, 320, 11, TEXT)
+	var size := GameState.ui_size()
+	c.draw_set_transform(Vector2.ZERO)
+	c.draw_rect(Rect2(Vector2.ZERO, size), PAPER)
 	var all := rooms()
-	for i in range(1, 4):   # a faint line between floors
-		c.draw_line(Vector2(8, ORIGIN.y + i * CELL.y), Vector2(312, ORIGIN.y + i * CELL.y), Color(1, 1, 1, 0.05), 1.0)
+	_fit(all)
+	var area := plan_area()
+	c.draw_string(font, Vector2(area.position.x, 15), "THE COMPOUND", HORIZONTAL_ALIGNMENT_CENTER, area.size.x, 11, TEXT)
+	var rows := int(roundf((area.size.y - (_origin.y - area.position.y) * 2.0) / _cell.y))
+	for i in range(1, rows):   # a faint line between floors
+		var y := _origin.y + i * _cell.y
+		c.draw_line(Vector2(area.position.x + 4, y), Vector2(area.end.x - 4, y), Color(1, 1, 1, 0.05), 1.0)
 	# Doors first, under the rooms
+	var shown_doors := {}
 	for l in links():
 		if not (known(l.a) or known(l.b)) or not all.has(l.a) or not all.has(l.b):
 			continue
-		var locked: bool = l.flag != "" and not GameState.world(l.flag)
-		c.draw_polyline(_path(all[l.a], all[l.b]), LOCKED if locked else LINE, 1.0)
+		var state := door_state(l)
+		shown_doors[state] = true
+		_draw_door(c, _path(all[l.a], all[l.b]), state)
 	# Then the rooms
+	var room_marks := marks()
+	var shown_marks := {}
+	var label_w := _cell.x - 6
 	for name in all:
 		var r: Dictionary = all[name]
 		var rect := _rect_of(r)
@@ -196,24 +361,75 @@ func _draw_map() -> void:
 		var label: String = name if known else "?"
 		if r.get("random", false):
 			label = ""   # too small to label; the room you're in is named at the bottom
-		var lines := _wrap(label, font, 6, CELL.x - 6)
+		var lines := _wrap(label, font, 6, label_w)
 		var y := rect.get_center().y - (lines.size() - 1) * 3.5 + 2
 		for t in lines:
-			var at := Vector2(rect.get_center().x - (CELL.x - 6) / 2, y)
-			c.draw_string_outline(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, CELL.x - 6, 6, 3, Color.BLACK)
-			c.draw_string(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, CELL.x - 6, 6, (HERE.lightened(0.3) if here else TEXT) if known else DIM)
+			var at := Vector2(rect.get_center().x - label_w / 2, y)
+			c.draw_string_outline(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, label_w, 6, 3, Color.BLACK)
+			c.draw_string(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, label_w, 6, (HERE.lightened(0.3) if here else TEXT) if known else DIM)
 			y += 7
+		if known and room_marks.has(name):
+			var slot := 0
+			for kind in MARKS:
+				if room_marks[name].has(kind):
+					_draw_mark(c, rect, kind, slot)
+					shown_marks[kind] = true
+					slot += 1
 		if here and main.player:
 			var b: AABB = r.box
 			var p: Vector3 = main.player.global_position
 			var f := Vector2((p.x - b.position.x) / b.size.x, (p.z - b.position.z) / b.size.z).clamp(Vector2(0.1, 0.1), Vector2(0.9, 0.9))
 			if int(Time.get_ticks_msec() / 400) % 2 == 0:
 				c.draw_circle(rect.position + rect.size * f, 2.0, HERE)
-	c.draw_string(font, Vector2(4, 234), "Red line: locked door", HORIZONTAL_ALIGNMENT_LEFT, 150, 6, LOCKED)
+	_draw_legend(c, font, shown_marks)
 	if main.random_rooms.has(str(main._room)):
-		c.draw_string(font, Vector2(0, 226), "You are in: " + str(main._room), HORIZONTAL_ALIGNMENT_CENTER, 320, 7, HERE)
+		c.draw_string(font, Vector2(0, size.y - 14), "You are in: " + str(main._room), HORIZONTAL_ALIGNMENT_CENTER, size.x, 7, HERE)
 	var close := "[%s] Close" % main.hud.keys("{map}")
-	c.draw_string(font, Vector2(160, 234), close, HORIZONTAL_ALIGNMENT_RIGHT, 156, 6, DIM)
+	c.draw_string(font, Vector2(4, size.y - 5), close, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, 6, DIM)
+
+
+## The legend, down the right side. Rooms and doors always; the marks that can show tonight.
+func legend_rows(shown_marks: Dictionary) -> Array:
+	var out := [["here", "You are here"], ["room", "Been here"], ["unknown", "Not yet explored"]]
+	for kind in MARKS:
+		if kind in ["save", "item"] or shown_marks.has(kind) or (kind == "quiet" and main.has_method("awake") and main.awake()):
+			out.append([kind, MARKS[kind].label])
+	out.append_array([["open", "Door"], ["locked", "Locked"], ["have_key", "Locked, you have the key"], ["barred", "Barred or sealed"]])
+	return out
+
+
+func _draw_legend(c: Control, font: Font, shown_marks: Dictionary) -> void:
+	var size := GameState.ui_size()
+	var x := size.x - LEGEND_W - 4
+	var box := Rect2(Vector2(x, 22), Vector2(LEGEND_W, size.y - 36))
+	c.draw_rect(box, Color(1, 1, 1, 0.03))
+	c.draw_rect(box, Color(1, 1, 1, 0.08), false, 1.0)
+	c.draw_string(font, Vector2(x + 5, 32), "KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, DIM)
+	var y := 43.0
+	for row in legend_rows(shown_marks):
+		var kind: String = row[0]
+		var at := Vector2(x + 9, y - 2)
+		match kind:
+			"here":
+				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), HERE.darkened(0.55))
+				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), HERE, false, 1.0)
+				c.draw_circle(at, 1.5, HERE)
+			"room":
+				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), ROOM)
+				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), LINE, false, 1.0)
+			"unknown":
+				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), UNKNOWN)
+				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), UNKNOWN.lightened(0.2), false, 1.0)
+				c.draw_string(font, at + Vector2(-1.5, 2.5), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 6, DIM)
+			"open", "locked", "have_key", "barred":
+				_draw_door(c, PackedVector2Array([at - Vector2(5, 0), at + Vector2(5, 0)]), kind)
+			_:
+				_glyph(c, at, kind, MARKS[kind].color)
+		var lines := _wrap(row[1], font, 6, LEGEND_W - 22)
+		for t in lines:
+			c.draw_string(font, Vector2(x + 18, y), t, HORIZONTAL_ALIGNMENT_LEFT, LEGEND_W - 20, 6, TEXT)
+			y += 7
+		y += 3
 
 
 ## The line for a door between two rooms. Rooms in the same row or column that aren't
@@ -228,9 +444,9 @@ func _path(ra: Dictionary, rb: Dictionary) -> PackedVector2Array:
 	var bend := Vector2.ZERO
 	if rows == 0 and cols > 1:
 		# Two-room jumps bow up, longer ones bow down, so a hallway's doors don't overlap
-		bend = Vector2(0, -CELL.y * 0.4) if cols == 2 else Vector2(0, CELL.y * 0.42 + 5.0 * (cols - 3))
+		bend = Vector2(0, -_cell.y * 0.4) if cols == 2 else Vector2(0, _cell.y * 0.42 + 5.0 * (cols - 3))
 	elif cols == 0 and rows > 1:
-		bend = Vector2(CELL.x * 0.42 + 4.0 * (rows - 2), 0)
+		bend = Vector2(_cell.x * 0.42 + 4.0 * (rows - 2), 0)
 	if bend == Vector2.ZERO:
 		return PackedVector2Array([a, b])
 	var mid := (a + b) / 2 + bend
@@ -239,6 +455,7 @@ func _path(ra: Dictionary, rb: Dictionary) -> PackedVector2Array:
 		var t := i / 16.0
 		out.append(a.lerp(mid, t).lerp(mid.lerp(b, t), t))
 	return out
+
 
 
 func _next_to_mapped(name: String) -> bool:

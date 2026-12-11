@@ -11,7 +11,10 @@ func frames(n: int) -> void:
 	for i in n: await physics_frame
 
 const Regions := preload("res://scripts/regions.gd")
-const KITS := [preload("res://scripts/rooms_residence.gd")]
+# The same kits as main.gd's ROOM_KITS (main.gd can't be preloaded before the game's singletons exist)
+const KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://scripts/rooms_residence_2.gd"),
+	preload("res://scripts/rooms_grounds.gd"), preload("res://scripts/rooms_lab.gd"), preload("res://scripts/rooms_lab_2.gd"),
+	preload("res://scripts/rooms_crypt.gd")]
 const SEEDS := 2000
 const BUILT := 10
 
@@ -88,7 +91,8 @@ func _initialize() -> void:
 			for tag in spec.specials:
 				if not p.rooms.any(func(x) -> bool: return (x.tpl.tags as Array).has(tag)):
 					bad.append("seed %d: no %s room" % [i, tag])
-			if n < int(spec.fillers[0]) or n > int(spec.fillers[1]):
+			# One more than planned is allowed: when every door is taken, a room is added to make one
+			if n < int(spec.fillers[0]) or n > int(spec.fillers[1]) + 1:
 				bad.append("seed %d: %d random rooms" % [i, n])
 			var missed: Array = Regions.unreachable(p, region, start, all_locks)
 			if not missed.is_empty():
@@ -102,7 +106,8 @@ func _initialize() -> void:
 				if p.rooms.any(func(x) -> bool: return x.link == l.id): through += 1
 				else: direct += 1
 	check(bad.is_empty(), "%d seeds: every link joined once, special rooms placed, all reachable once unlocked, locks hold %s" % [SEEDS, bad.slice(0, 5)])
-	check(used_tpl.size() == tpls.size(), "every template turns up on some night (%d of %d)" % [used_tpl.size(), tpls.size()])
+	var on_plan: Array = tpls.filter(func(t) -> bool: return Regions.REGIONS.has(t.region))
+	check(used_tpl.size() == on_plan.size(), "every template of a region on the plan turns up on some night (%d of %d)" % [used_tpl.size(), on_plan.size()])
 	check(direct > 0 and through > 0, "links sometimes go straight through, sometimes through random rooms (%d / %d)" % [direct, through])
 	print("random rooms per night: ", sizes)
 
@@ -111,6 +116,7 @@ func _initialize() -> void:
 	var bad_frame := []
 	var bad_walk := []
 	var bad_doors := []
+	var bad_map := []
 	var first := {}
 	for i in BUILT:
 		var seed: int = 4242 + i * 104729
@@ -125,6 +131,14 @@ func _initialize() -> void:
 		for d in main.doors:
 			if d.to_room == "" or not main._bounds.has(d.to_room) and d.flag != "never_open":
 				bad_doors.append("%s -> '%s'" % [main._room_at(d.pos + d.inward), d.to_room])
+		var m = main.map_screen
+		var plan_rooms: Dictionary = m.rooms()
+		m._fit(plan_rooms)
+		var ns: Array = plan_rooms.keys()
+		for x in ns.size():
+			for y in range(x + 1, ns.size()):
+				if m._rect_of(plan_rooms[ns[x]]).grow(-0.5).intersects(m._rect_of(plan_rooms[ns[y]]).grow(-0.5)):
+					bad_map.append("seed %d: %s / %s" % [seed, ns[x], ns[y]])
 		var miss: Array = walk(main)
 		if not miss.is_empty():
 			bad_walk.append("seed %d: %s" % [seed, miss])
@@ -134,6 +148,7 @@ func _initialize() -> void:
 	check(bad_doors.is_empty(), "%d built nights: every door leads to a room %s" % [BUILT, bad_doors.slice(0, 5)])
 	check(bad_frame.is_empty(), "every random room keeps the reporter on screen across 90%% of its floor %s" % [bad_frame])
 	check(bad_walk.is_empty(), "walking the doors with the keys found reaches every room, the Sanctum included %s" % [bad_walk])
+	check(bad_map.is_empty(), "no two rooms overlap on the map on any night %s" % [bad_map.slice(0, 6)])
 	check(differ.size() >= BUILT - 2, "the random rooms differ night to night (%d different sets in %d nights)" % [differ.size(), BUILT])
 	var again = await night(first.seed)
 	var names_again: Array = again.random_rooms.keys()
@@ -186,6 +201,11 @@ func walk(main: Node) -> Array:
 		var room: String = main._room_at(by_id[rec.placed[item]].pos + Vector3(0, 0.1, 0))
 		if not items_in.has(room): items_in[room] = []
 		items_in[room].append(str(item).get_slice("#", 0))
+	# Puzzles give their rewards to whoever reaches their room (tests/test_puzzles.gd solves them)
+	var rewards := {"Chapel": ["key_infirmary"], "Welcome Hall": ["seal_word"], "Cold Storage": ["seal_blood"], "Ossuary": ["seal_bone"]}
+	for room in rewards:
+		if not items_in.has(room): items_in[room] = []
+		items_in[room].append_array(rewards[room])
 	var keys := {}
 	var open := {}
 	var reach := {"Foyer": true}
@@ -204,6 +224,8 @@ func walk(main: Node) -> Array:
 			var ok: bool = d.flag == "" or open.has(d.flag) or gs.world(d.flag)
 			if not ok and d.key != "" and keys.has(d.key):
 				open[d.flag] = true
+				ok = true
+			if not ok and d.flag == main.puzzles.SANCTUM_OPEN and ["seal_word", "seal_blood", "seal_bone"].all(func(x) -> bool: return keys.has(x)):
 				ok = true
 			if not ok and d.bar:
 				open[d.flag] = true
