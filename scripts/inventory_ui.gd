@@ -5,6 +5,10 @@ extends Control
 ## Pick an item to use it or examine it. Examining shows it up close, as a model you can turn
 ## over in your hands. Some items keep a secret on their other side: turn it to face you and
 ## look closer. The description always says when there's something to find.
+##
+## Under the slots is the Files folder: every letter, log and diary page picked up so far
+## (scripts/lore.gd). Files take no slot. Pick the folder to see the list, pick a file to
+## read it, and turn its pages left and right.
 
 signal closed
 
@@ -13,13 +17,22 @@ const SLOT_W := 70.0
 const SLOT_H := 34.0
 const FACE := Vector3(0, -1, 0)       # a secret is on an item's underside, the side you can't see
 const TO_CAMERA := Vector3(0, 0.35, 1.0)
+const FILES_SLOT := 6        # the folder, after the six item slots
+const LIST_ROWS := 10        # files shown at once in the folder
 
 var player: Node  # set by main
 var hud: Node     # set by main
 var main: Node    # set by main: it knows how every item looks
 
 var _sel := 0
-var _mode := "grid"          # grid, menu (use or examine) or examine
+var _mode := "grid"          # grid, menu (use or examine), examine, files (the list) or read
+var _col := 0                # the column you left the slots from, to come back to it
+var _file_sel := 0
+var _page := 0
+var _folder: Panel
+var _folder_label: Label
+var _list: Label
+var _reader: Label
 var _menu_sel := 0
 var _menu_opts: Array = []
 var _slots: Array = []
@@ -78,7 +91,24 @@ func _ready() -> void:
 		p.add_child(l)
 		_slots.append({"panel": p, "label": l})
 
-	_desc = _text(9, Vector2(20, 132), Vector2(222, 60))
+	# The Files folder, under the slots
+	_folder = Panel.new()
+	_folder.position = Vector2(left, 121)
+	_folder.size = Vector2(COLS * SLOT_W + (COLS - 1) * 6.0, 11)
+	add_child(_folder)
+	_folder_label = Label.new()
+	_folder_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_folder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_folder_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_folder_label.add_theme_font_size_override("font_size", 8)
+	_folder.add_child(_folder_label)
+	_list = _text(8, Vector2(24, 34), Vector2(GameState.ui_width() - 48, 112))
+	_list.visible = false
+	_reader = _text(8, Vector2(20, 30), Vector2(GameState.ui_width() - 40, 184))
+	_reader.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_reader.visible = false
+
+	_desc = _text(9, Vector2(20, 134), Vector2(222, 58))
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_evidence = _text(8, Vector2(20, 194), Vector2(280, 20))
 	_evidence.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -229,7 +259,7 @@ func set_angle(yaw: float, pitch: float) -> void:
 func open() -> void:
 	visible = true
 	get_tree().paused = true
-	_sel = clampi(_sel, 0, GameState.MAX_SLOTS - 1)
+	_sel = clampi(_sel, 0, FILES_SLOT)
 	_set_mode("grid")
 	_refresh("")
 
@@ -248,25 +278,34 @@ func _process(delta: float) -> void:
 		"grid": _grid_input(delta)
 		"menu": _menu_input()
 		"examine": _examine_input(delta)
+		"files": _files_input()
+		"read": _read_input()
 
 
 func _grid_input(delta: float) -> void:
 	_turn(delta * 0.8, 0.0)   # the preview turns slowly by itself
 	var moved := true
+	var n := FILES_SLOT + 1
+	if _sel < FILES_SLOT:
+		_col = _sel % COLS
 	if Input.is_action_just_pressed("turn_left"):
-		_sel = (_sel - 1 + GameState.MAX_SLOTS) % GameState.MAX_SLOTS
+		_sel = (_sel - 1 + n) % n
 	elif Input.is_action_just_pressed("turn_right"):
-		_sel = (_sel + 1) % GameState.MAX_SLOTS
+		_sel = (_sel + 1) % n
 	elif Input.is_action_just_pressed("move_forward"):
-		_sel = (_sel - COLS + GameState.MAX_SLOTS) % GameState.MAX_SLOTS
+		# Up from the top row is the folder; up from the folder, the bottom row
+		_sel = FILES_SLOT if _sel < COLS else (GameState.MAX_SLOTS - COLS + _col if _sel == FILES_SLOT else _sel - COLS)
 	elif Input.is_action_just_pressed("move_back"):
-		_sel = (_sel + COLS) % GameState.MAX_SLOTS
+		_sel = _col if _sel == FILES_SLOT else (FILES_SLOT if _sel >= GameState.MAX_SLOTS - COLS else _sel + COLS)
 	else:
 		moved = false
 	if moved:
 		_refresh("")
 	elif Input.is_action_just_pressed("interact"):
-		if _selected_id() != "":
+		if _sel == FILES_SLOT:
+			Sfx.play("ui_select", -4.0)
+			open_files()
+		elif _selected_id() != "":
 			Sfx.play("ui_select", -4.0)
 			open_menu()
 	elif Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("inventory"):
@@ -313,17 +352,125 @@ func _set_mode(m: String) -> void:
 	_mode = m
 	_menu.visible = m == "menu"
 	var big := m == "examine"
+	var paper := m == "files" or m == "read"
 	for s in _slots:
-		s.panel.visible = not big
-	_evidence.visible = not big
-	_cond.visible = not big
+		s.panel.visible = not big and not paper
+	_folder.visible = not big and not paper
+	_evidence.visible = not big and not paper
+	_cond.visible = not big and not paper
+	_list.visible = m == "files"
+	_reader.visible = m == "read"
+	_desc.visible = m != "read"
 	_layout_view(big)
 	if big:
 		_desc.position = Vector2(20, 146)
 		_desc.size = Vector2(280, 66)
+	elif paper:
+		_desc.position = Vector2(24, 152)
+		_desc.size = Vector2(GameState.ui_width() - 48, 50)
 	else:
-		_desc.position = Vector2(20, 132)
-		_desc.size = Vector2(222, 60)
+		_desc.position = Vector2(20, 134)
+		_desc.size = Vector2(222, 58)
+
+
+# ---------------------------------------------------------------- the Files folder
+
+func _lore() -> Node:
+	return main.lore if main and "lore" in main and main.lore else null
+
+
+## The files in the folder, in the order they were found.
+func files() -> Array:
+	var l := _lore()
+	return l.folder() if l else []
+
+
+## Opens the folder: the list of files.
+func open_files() -> void:
+	_file_sel = clampi(_file_sel, 0, maxi(0, files().size() - 1))
+	_set_mode("files")
+	_refresh("")
+
+
+## Opens the selected file at its first page. Public so tests can drive it.
+func read_file(index := -1) -> void:
+	var fs := files()
+	if index >= 0:
+		_file_sel = index
+	if _file_sel >= fs.size():
+		return
+	_page = 0
+	GameState.log_event("reread", {"id": fs[_file_sel]})
+	Sfx.play("paper", -6.0)
+	_set_mode("read")
+	_refresh("")
+
+
+## Turns a page of the file being read (+1 forward, -1 back). Public so tests can drive it.
+func turn_page(step: int) -> void:
+	var ps: Array = _lore().pages(files()[_file_sel])
+	var to := clampi(_page + step, 0, ps.size() - 1)
+	if to != _page:
+		_page = to
+		Sfx.play("paper", -8.0)
+		_refresh("")
+
+
+func _files_input() -> void:
+	var fs := files()
+	if Input.is_action_just_pressed("move_forward") and not fs.is_empty():
+		_file_sel = (_file_sel - 1 + fs.size()) % fs.size()
+		Sfx.play("ui_move", -6.0)
+		_refresh("")
+	elif Input.is_action_just_pressed("move_back") and not fs.is_empty():
+		_file_sel = (_file_sel + 1) % fs.size()
+		Sfx.play("ui_move", -6.0)
+		_refresh("")
+	elif Input.is_action_just_pressed("interact"):
+		read_file()
+	elif Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("inventory"):
+		Sfx.play("ui_back", -4.0)
+		_set_mode("grid")
+		_refresh("")
+
+
+func _read_input() -> void:
+	if Input.is_action_just_pressed("turn_right") or Input.is_action_just_pressed("interact"):
+		turn_page(1)
+	elif Input.is_action_just_pressed("turn_left"):
+		turn_page(-1)
+	elif Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("inventory"):
+		Sfx.play("ui_back", -4.0)
+		_set_mode("files")
+		_refresh("")
+
+
+func _draw_files() -> void:
+	var fs := files()
+	var l := _lore()
+	var first := clampi(_file_sel - LIST_ROWS / 2, 0, maxi(0, fs.size() - LIST_ROWS))
+	var lines := []
+	for i in range(first, mini(fs.size(), first + LIST_ROWS)):
+		lines.append(("> " if i == _file_sel else "  ") + str(l.info(fs[i]).title))
+	if first > 0:
+		lines.insert(0, "  ...")
+	if first + LIST_ROWS < fs.size():
+		lines.append("  ...")
+	_list.text = "\n".join(lines) if not fs.is_empty() else "Nothing yet."
+	_desc.text = l.byline(fs[_file_sel]) if not fs.is_empty() else ""
+	_header.text = "FILES (%d)" % fs.size()
+	_footer.text = hud.keys("[{interact}] Read    [{cancel}] Back")
+
+
+func _draw_page() -> void:
+	var l := _lore()
+	var id: String = files()[_file_sel]
+	var ps: Array = l.pages(id)
+	_header.text = str(l.info(id).title).to_upper()
+	_reader.text = (l.byline(id) + "\n\n" if _page == 0 else "") + str(ps[_page])
+	var turn := "Left/Right" if hud.pad else "A/D"
+	var where := "Page %d of %d    [%s] Turn the page    " % [_page + 1, ps.size(), turn] if ps.size() > 1 else ""
+	_footer.text = hud.keys(where + "[{cancel}] Back")
 
 
 ## Opens the menu on the selected item: use it (or ready it), examine it, or go back.
@@ -409,7 +556,7 @@ func find_secret(id: String) -> void:
 
 
 func _selected_id() -> String:
-	return GameState.inventory[_sel] if _sel < GameState.inventory.size() else ""
+	return GameState.inventory[_sel] if _sel < GameState.MAX_SLOTS and _sel < GameState.inventory.size() else ""
 
 
 func _use() -> void:
@@ -440,6 +587,16 @@ func _use() -> void:
 
 
 func _refresh(note: String) -> void:
+	if _mode == "files" or _mode == "read":
+		_view.visible = false
+		if _mode == "files":
+			_draw_files()
+		else:
+			_draw_page()
+		return
+	var count := files().size()
+	_folder_label.text = "Files (%d)" % count
+	_folder.add_theme_stylebox_override("panel", _style_sel if _sel == FILES_SLOT else _style)
 	for i in _slots.size():
 		var id: String = GameState.inventory[i] if i < GameState.inventory.size() else ""
 		var label := GameState.item_name(id) if id != "" else "-"
@@ -459,6 +616,8 @@ func _refresh(note: String) -> void:
 	_header.text = GameState.item_name(id).to_upper() if _mode == "examine" and id != "" else "ITEMS"
 	if note != "":
 		_desc.text = hud.keys(note)
+	elif _sel == FILES_SLOT:
+		_desc.text = "Letters, logs and pages you've picked up. They take no room." if count > 0 else "Nothing yet."
 	elif id == "":
 		_desc.text = "Empty."
 	else:
@@ -472,7 +631,7 @@ func _refresh(note: String) -> void:
 		"menu":
 			_footer.text = hud.keys("[{interact}] Choose    [{cancel}] Back")
 		_:
-			_footer.text = hud.keys("[{interact}] Use or examine    [{inventory}] Close")
+			_footer.text = hud.keys(("[{interact}] Open the folder" if _sel == FILES_SLOT else "[{interact}] Use or examine") + "    [{inventory}] Close")
 	if GameState.leads.is_empty():
 		_evidence.text = ""
 	else:

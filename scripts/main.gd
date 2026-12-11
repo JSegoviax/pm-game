@@ -21,6 +21,7 @@ const MENUS_SCRIPT := preload("res://scripts/menus.gd")
 const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
+const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
 const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
@@ -110,6 +111,7 @@ var interactables: Array = []  # { pos: Callable, range, prompt: Callable, actio
 var _flicker_lights: Array = []
 var _bounds := {}               # room name -> AABB, so residents stay in their room
 var residents: Array = []
+var lore: Node                 # the files lying around tonight (lore.gd)
 var keeper: Node3D             # the Keeper, who follows you (keeper.gd)
 var _was_aiming := false
 var _locked_lamps: Array = []  # {flag, bulb, light}: red until the lock is open for good
@@ -240,6 +242,12 @@ func _start(mode: String) -> void:
 	puzzles.main = self
 	add_child(puzzles)
 	puzzles.roll()
+	if lore:
+		lore.queue_free()
+	lore = LORE_SCRIPT.new()
+	lore.name = "Lore"
+	lore.main = self
+	add_child(lore)
 	_build_foyer()
 	_build_hallway()
 	_build_records_room()
@@ -272,6 +280,7 @@ func _start(mode: String) -> void:
 	_spawn_pickups()
 	puzzles.spawn_rewards()
 	_spawn_residents()
+	await lore.spawn()   # after the residents, so no file lies where someone stands
 	var danger := DANGER_SCRIPT.new()
 	danger.name = "Danger"
 	danger.main = self
@@ -3100,6 +3109,10 @@ func _save_prompt(title := "The typewriter") -> void:
 	opts.append("Leave it")
 	var sub := "Nothing to send yet. Evidence you find goes in your notebook until you send it." if can_send.is_empty() \
 		else "Ready to send: %s.\nOnce sent, it's safe even if you don't make it out. The night goes on." % ", ".join(can_send.map(func(id) -> String: return GameState.item_name(id)))
+	# Copies of the files you've read go down the line too, so the next reporter has them
+	var copies: int = lore.send_copies() if lore else 0
+	if copies > 0:
+		sub += "\nYou type up the files you've read (%d). The office will keep copies." % copies
 	var i: int = await hud.choose(title, opts, true, sub)
 	var pick: String = opts[i] if i >= 0 else "Leave it"
 	if pick.begins_with("Send"):
