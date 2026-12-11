@@ -96,6 +96,10 @@ var _pivot: Node3D
 var _shown := ""             # the item the big model is of
 var _yaw := 0.0
 var _pitch := 0.0
+## The frame the screen opened in. The game opens it from its physics step, and with real
+## buttons that same frame's process step still sees the press as new: without this, the Y or
+## Tab that opened the screen would shut it again at once (the Deck's "Y does nothing").
+var _opened_frame := -1
 
 
 func _ready() -> void:
@@ -454,6 +458,7 @@ func set_angle(yaw: float, pitch: float) -> void:
 
 func open() -> void:
 	visible = true
+	_opened_frame = Engine.get_process_frames()
 	get_tree().paused = true
 	_layout()
 	_sel = clampi(_sel, 0, FILES_SLOT + GameState.key_ring.size())
@@ -500,6 +505,8 @@ func _process(delta: float) -> void:
 		_desc.visible_characters += maxi(1, int(TYPE_RATE * delta))
 		if _desc.visible_characters >= _desc.get_total_character_count():
 			_desc.visible_characters = -1
+	if Engine.get_process_frames() == _opened_frame:
+		return   # the press that opened the screen isn't one for the screen
 	match _mode:
 		"grid": _grid_input(delta)
 		"menu": _menu_input()

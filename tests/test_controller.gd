@@ -41,6 +41,30 @@ func button(index: int) -> void:
 		Input.flush_buffered_events()
 		await frames(3)
 
+
+## A button the way the Deck sends it: the event waits in Godot's queue and is handed over at the
+## start of the next frame, before that frame's physics step and its process step both run. (The
+## `button()` helper above hands it over mid-physics-step, which hides bugs where a screen opened
+## in the physics step sees the same press again in the process step and shuts at once.)
+func pad(index: int, hold := 4) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = 0
+		e.button_index = index
+		e.pressed = down
+		e.pressure = 1.0 if down else 0.0
+		Input.parse_input_event(e)   # no flush: the main loop hands it over, as with real hardware
+		for i in (hold if down else 4): await process_frame
+
+func key(code: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = code
+		e.keycode = code
+		e.pressed = down
+		Input.parse_input_event(e)
+		for i in 4: await process_frame
+
 func _initialize() -> void:
 	# Bindings
 	check(has_axis("aim", JOY_AXIS_TRIGGER_LEFT, 1.0), "L2 raises a weapon")
@@ -217,5 +241,50 @@ func _initialize() -> void:
 	check(main.hud._menu_sub.text.contains("Right stick") and main.hud._menu_sub.text.contains("quick turn"), "the Controls screen explains the right stick")
 	main.hud._picked.emit(0)
 	await frames(3)
+
+	# Every menu button, sent the way the Deck sends it. The frame rate is held at 30 with physics
+	# at 60, so every frame has a physics step, as on the Deck (60 Hz screen, 60 Hz physics).
+	await frames(30)
+	var max_fps0 := Engine.max_fps
+	Engine.max_fps = 30
+	gs.equipped = ""
+	main._ui_cd = 0.0
+	for i in 20: await process_frame
+	await pad(JOY_BUTTON_Y)
+	check(main.inventory_ui.visible, "Deck: Y opens the items")
+	for i in 10: await process_frame
+	main.inventory_ui._sel = main.inventory_ui.FILES_SLOT
+	main.inventory_ui._refresh("")
+	await pad(JOY_BUTTON_A)
+	check(main.inventory_ui.visible and main.inventory_ui._mode == "files", "Deck: A on the folder opens the files")
+	await pad(JOY_BUTTON_B)
+	check(main.inventory_ui.visible and main.inventory_ui._mode == "grid", "Deck: B goes back from the files to the items")
+	await pad(JOY_BUTTON_Y)
+	check(not main.inventory_ui.visible, "Deck: Y again closes the items")
+	for i in 30: await process_frame
+	await pad(JOY_BUTTON_Y)
+	await pad(JOY_BUTTON_B)
+	check(not main.inventory_ui.visible and not paused, "Deck: B closes the items too")
+	for i in 30: await process_frame
+	await pad(JOY_BUTTON_START)
+	check(paused and main._busy and main.hud._choice_active, "Deck: Menu opens the pause menu")
+	await pad(JOY_BUTTON_B)
+	for i in 10: await process_frame
+	check(not paused and not main._busy, "Deck: B resumes from the pause menu")
+	for i in 30: await process_frame
+	await pad(JOY_BUTTON_BACK)
+	check(main.map_screen._open, "Deck: View opens the map")
+	for i in 20: await process_frame
+	await pad(JOY_BUTTON_BACK)
+	for i in 10: await process_frame
+	check(not main.map_screen._open and not main._busy, "Deck: View again closes the map")
+	for i in 30: await process_frame
+	main.hud.pad = false
+	await key(KEY_TAB)
+	check(main.inventory_ui.visible, "keyboard: Tab opens the items")
+	await key(KEY_TAB)
+	check(not main.inventory_ui.visible, "keyboard: Tab again closes them")
+	Engine.max_fps = max_fps0
+	await frames(10)
 	print("RESULT: %d failure(s)" % fails)
 	quit(1 if fails > 0 else 0)

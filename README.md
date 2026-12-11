@@ -249,6 +249,10 @@ All of P.M.'s music and sound is made in code as it starts, so there are no soun
 
 So a silent start on Linux starts the game once more, with Steam's runtime folders taken out of that path and the sound server's address spelled out (`scripts/sound_check.gd`). It tries once (`PM_SOUND_RETRY` stops a loop), never in tests, the editor or headless runs, and never if a driver was picked with `--audio-driver`. Every start writes a line beginning `Sound:` to Godot's log, `~/.local/share/PM-Postmortem/logs/godot.log` on the Deck, and Settings says so when no output was found. `test_sound` checks when it tries again, what it changes, and that the title music and a footstep reach the main bus.
 
+## The item screen on the Deck (v0.9.8)
+
+The game opens the item screen from its physics step, and the screen reads its own buttons in its process step. Godot hands real button presses over between frames, so both steps of the next frame see a press as new: until v0.9.8, the Y (or Tab) that opened the screen also shut it again in the same frame, and on the Deck Y seemed to do nothing. The screen now ignores buttons in the frame it opens (`_opened_frame` in `scripts/inventory_ui.gd`). `test_controller` sends Deck buttons the way the hardware does (queued, not flushed mid-frame) and checks Y, A, B, Menu, View and Tab on the item screen, the files, the pause menu and the map.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)** while playing from Godot. On a Mac, F4 may need **fn**. The menu only exists in debug builds.
@@ -288,6 +292,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The endgame (v0.9.0):** the Penitent, Mimics, the loose choir and the Shepherd; Long Night, Unbroken, Hardcore and the Randomizer
 - [x] **Steam features (v0.9.2):** achievements, Steam overlay pause, a fixed save folder for Steam Cloud, Steam builds with GodotSteam
 - [x] **Hand-combining and more polish (v0.9.4):** Combine on the item screen, a line for each endgame mode, reports and files typed on paper, a band behind what's said in play, the night's caption typed in brass, round face buttons in controller prompts
+- [x] **Y opens the item screen on the Deck (v0.9.8):** the item screen no longer shuts in the frame it opens, so Y on the pad and Tab on the keyboard open it
 - [x] **Sound on the Steam Deck (v0.9.6):** a silent start tries once more without Steam's runtime libraries, and every start logs which sound output it got
 - [x] **Puzzle close-ups and credits (v0.9.5):** the hymn board, the donor wall and the coolant panel drawn beside their menus and changing as you work them; credits roll over the compound at night; prompts in play drawn as key caps and Deck buttons (face, shoulder, Menu and View)
 - [x] **Polish pass (v0.9.3):** a pixel font for the whole game, the item screen rebuilt, menus in framed panels that fit and scroll on the Deck, a title screen, map text that fits (the ranked list of what's left is in the P.M. design folder, `polish-review.md`)
