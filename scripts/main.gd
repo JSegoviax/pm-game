@@ -16,6 +16,7 @@ const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
 const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
+const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
 const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
@@ -95,6 +96,7 @@ const SEALED_LOCK := {
 var player: CharacterBody3D
 var hud: CanvasLayer
 var inventory_ui: Control
+var puzzles: Node              # the hymn board, the donor wall, the coolant, the niches and the seals
 var menus: Node   # pause menu, settings, controls
 var endings: CanvasLayer   # the front page and the credits
 var map_screen: CanvasLayer   # the map, on View or M
@@ -164,6 +166,7 @@ func _ready() -> void:
 	player.died.connect(_on_player_died)
 	inventory_ui.player = player
 	inventory_ui.hud = hud
+	inventory_ui.main = self
 	_update_camera(true)
 
 	hud.set_black(true)
@@ -225,6 +228,13 @@ func _start(mode: String) -> void:
 	player.dress(int(GameState.meta.reporter))   # tonight's reporter, in their own clothes
 	# Tonight's seed exists now: draw every room's layout, then frame every room
 	markers = MARKERS.duplicate()
+	if puzzles:
+		puzzles.queue_free()
+	puzzles = PUZZLES_SCRIPT.new()
+	puzzles.name = "Puzzles"
+	puzzles.main = self
+	add_child(puzzles)
+	puzzles.roll()
 	_build_foyer()
 	_build_hallway()
 	_build_records_room()
@@ -235,6 +245,7 @@ func _start(mode: String) -> void:
 	_build_stairs()
 	_build_lab()
 	_build_crypt()
+	puzzles.build()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
 		if c is Node3D and c.has_meta("half"):
@@ -254,6 +265,7 @@ func _start(mode: String) -> void:
 	else:
 		Recorder.begin(self)
 	_spawn_pickups()
+	puzzles.spawn_rewards()
 	_spawn_residents()
 	if GameState.debug.infinite_ammo:
 		_debug_give_gun()
@@ -628,7 +640,7 @@ func _pickup(id: String, pos: Vector3) -> void:
 	var look := Node3D.new()
 	node.add_child(look)
 	_item_look(look, item, kind)
-	if kind == "key" or kind == "ammo" or kind == "heal":
+	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book":
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "lead" or kind == "melee":
 		look.rotation.y = GameState.rng("dressing").randf() * TAU
@@ -705,6 +717,13 @@ func _item_look(n: Node3D, item: String, kind: String) -> void:
 			D.box(n, Vector3(0.09, 0.07, 0.072), Vector3(0, 0.08, 0), D.mat("label_tonic", Vector2(0.09, 0.07), Color(1.2, 1.0, 0.6), g))
 			D.cyl(n, 0.012, 0.05, Vector3(0.04, 0.18, 0), brass, 6, 0.008)
 			D.box(n, Vector3(0.06, 0.012, 0.02), Vector3(-0.02, 0.17, 0), steel)
+		"seal":
+			PUZZLES_SCRIPT.seal_look(n, item, g)
+		"book":
+			# A small hymnal, its spine cracked
+			D.box(n, Vector3(0.11, 0.03, 0.16), Vector3(0, 0.015, 0), D.flat(Color(0.30, 0.08, 0.07), g))
+			D.box(n, Vector3(0.1, 0.022, 0.006), Vector3(0, 0.015, 0.08), D.mat("paper", Vector2(1, 1), Color.WHITE, g))
+			D.box(n, Vector3(0.04, 0.002, 0.03), Vector3(0, 0.031, -0.02), D.mat("gold", Vector2(1, 1), Color.WHITE, g))
 		_:
 			D.box(n, Vector3(0.16, 0.12, 0.16), Vector3(0, 0.06, 0), D.flat(Color(0.92, 0.92, 0.88), g))
 
@@ -1739,7 +1758,7 @@ func _build_choir() -> void:
 	_zone(room, "Choir Nave", Vector3(-5, -1, -7), Vector3(5, 4, 0), cam_b)
 	_bounds["Choir Nave"] = AABB(CHOIR + Vector3(-5, -1, -7), Vector3(10, 5, 14))
 	_door(room, Vector3(0, 0, 6.94), OSSUARY + Vector3(0, 0.05, -3.9), PI, "Ossuary", {"style": "crypt"})
-	_door(room, Vector3(0, 0, -6.94), SANCTUM + Vector3(0, 0.05, 3.9), 0.0, "Ashgrove's Sanctum", {"style": "crypt"})
+	_door(room, Vector3(0, 0, -6.94), SANCTUM + Vector3(0, 0.05, 3.9), 0.0, "Ashgrove's Sanctum", puzzles.sanctum_lock())
 
 
 ## Father Ashgrove's study. Always the same: like the last room of a run, it's a set piece.
@@ -2185,7 +2204,9 @@ func _spawn_pickups() -> void:
 	# the keycard in the open part of the lab; the crypt key on the Observer's desk.
 	# Once a door is open for good, its key isn't needed (or placed).
 	place.call("key_east", no_locks, not GameState.world(LOCK_RECORDS))
-	place.call("key_infirmary", not_behind.call(LOCK_INFIRMARY), not GameState.world(LOCK_INFIRMARY))
+	# The infirmary key is in the chapel's reliquary now (the hymn board opens it). Its spot is
+	# still drawn, so everything placed after it lands where it always did for this seed.
+	place.call("key_infirmary", not_behind.call(LOCK_INFIRMARY), false)
 	place.call("key_keycard", lab_open, not GameState.world(LOCK_MONITOR))
 	place.call("key_crypt", only_ids.call("monitor_desk"), not GameState.world(LOCK_CRYPT))
 	# The most constrained things go next, while their spots are still free.
@@ -2544,6 +2565,8 @@ func _on_room_entered(room: String) -> void:
 # ---------------------------------------------------------------- interactions
 
 func _door_prompt(d: Dictionary) -> String:
+	if d.has("puzzle") and not GameState.world(d.flag):
+		return d.puzzle_prompt.call()
 	if d.has("key") and not GameState.world(d.flag):
 		return "Use " + GameState.item_name(d.key) if GameState.has_item(d.key) else "Examine door"
 	if d.has("bar") and not GameState.world(d.flag):
@@ -2552,6 +2575,9 @@ func _door_prompt(d: Dictionary) -> String:
 
 
 func _use_door(d: Dictionary) -> void:
+	if d.has("puzzle") and not GameState.world(d.flag):
+		d.puzzle.call()   # a door that opens by a puzzle, not a key (the Sanctum's seals)
+		return
 	if d.has("bar") and not GameState.world(d.flag):
 		GameState.remember(d.flag)
 		GameState.log_event("opened", {"what": d.label})
@@ -2620,6 +2646,10 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 		GameState.meta["hint_aim"] = true
 		GameState.save_meta()
 		hud.flash_hint("Hold [{aim}] to raise the %s. [{fire}] while raised to %s." % [GameState.item_name(id), "fire" if kind == "gun" else "swing"], 8.0)
+	elif GameState.ITEMS[id].has("secret") and not GameState.meta.get("hint_examine", false):
+		GameState.meta["hint_examine"] = true
+		GameState.save_meta()
+		hud.flash_hint("Some things have more to them. Open your items with [{inventory}] and examine the %s." % GameState.item_name(id), 8.0)
 		return
 	if not GameState.flags.get("hint_inventory", false):
 		GameState.flags["hint_inventory"] = true

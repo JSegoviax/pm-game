@@ -48,8 +48,8 @@ func _initialize() -> void:
 		rec.placed = {}
 		main._spawn_pickups()
 		var k1: Array = M[rec.placed.key_east].needs
-		var k2: Array = M[rec.placed.key_infirmary].needs
-		if not k1.is_empty() or k2.has(main.LOCK_INFIRMARY) or not M[rec.placed.pipe].needs.is_empty():
+		# The infirmary key isn't left lying around: it's in the chapel's reliquary (test_puzzles)
+		if not k1.is_empty() or rec.placed.has("key_infirmary") or not M[rec.placed.pipe].needs.is_empty():
 			bad += 1
 		if not M[rec.placed.lead_batch].needs.has(main.LOCK_INFIRMARY):
 			bad += 1
@@ -59,7 +59,7 @@ func _initialize() -> void:
 			main.remove_child(c); c.free()
 		main.interactables.resize(keep_inter)
 		main._flicker_lights.resize(keep_flicker)
-	check(bad == 0, "300 nights: keys and pipe always reachable, batch label always in the infirmary (%d bad)" % bad)
+	check(bad == 0, "300 nights: Records key and pipe always reachable, infirmary key only in the reliquary, batch label always in the infirmary (%d bad)" % bad)
 	check(seen.has("revolver") and seen.has("fire_axe") and seen.has("rounds#1") and seen.has("lamp_oil#2"), "every item shows up on some nights")
 
 	# 2. Every door lands on floor, inside a camera zone, in the room it names
@@ -80,7 +80,7 @@ func _initialize() -> void:
 		var p: String = it.prompt.call()
 		if p.begins_with("Open door") or p.begins_with("Examine door") or p.begins_with("Ride the lift") or p.begins_with("Go through the gate"):
 			door_list.append(it)
-	for f in ["door_records_open", "door_infirmary_open", "door_monitor_open", "door_crypt_open", "gate_open"]:
+	for f in ["door_records_open", "door_infirmary_open", "door_monitor_open", "door_crypt_open", "gate_open", "sanctum_open"]:
 		gs.remember(f)
 	var rooms_reached := {}
 	for it in door_list:
