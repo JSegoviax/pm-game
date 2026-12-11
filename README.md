@@ -167,6 +167,27 @@ Two Kept who don't behave like the rest.
 - **Losing him** inside a stretch: he won't enter the Records Room or the Staff Lounge (he waits outside about 25 seconds, then leaves), the lift won't take his weight, he won't follow you into the Sanctum, and if you keep ahead of him for over a minute he gives up for a while. Each time he catches up, he follows sooner and walks a little faster.
 - Both get tougher and quicker after the story runs (hard mode). `GameState.chase` (0 to 1) says how hard you're being hunted, for the music.
 
+## Easter eggs (v0.8.4, spoilers)
+
+Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Night, Super Metroid, Dead Cells, Blasphemous, P.T., and the day job behind the title. Each one alludes to a moment or a mechanic in P.M.'s own words and looks; nothing copies another game's names, lines, art or music. They live in `scripts/easter_eggs.gd`, with their documents in its `DOCUMENTS` table. The full plan, with sources, is the Claude Doc "P.M. Easter egg plan".
+
+- **Keeper's log** (Dormitory, the nightstand in the corner): the doorkeeper's book from 1931, his hand getting worse with every entry.
+- **The first turn** (reporter 1 only): someone in the East Hallway is crouched over the stringer the Courier sent before you.
+- **At peace** (reporter 1's briefing): the city editor's note says the city can sleep easy.
+- **Little Ashgroves**: one plaster figurine of the founder a night, on a free item spot. Smash it with any weapon. After all twelve, the **Courier Letter Opener** waits on the Foyer desk: a quick weapon that never breaks.
+- **Observer's lenses**: once you've met the Observer, his spare spectacles are in the Monitor Room. Carry them to Father Ashgrove for one more thing to see, and a lead.
+- **Thirteen bells** (Welcome Hall): a tall clock with two ring hollows. The first wedding ring is in the Infirmary or the Chapel; once it's set, the second turns up in the Ossuary (the jar in Cold Storage says where). Both: the clock strikes thirteen and its drawer gives up a 1931 photograph, which also counts as proof of who he is.
+- **Subject Zero's jar** (Cold Storage): the lid was pushed off from inside.
+- **Ticket 1152** (Cold Storage, from reporter 2): the last reporter's notebook, written up as a bug report.
+- **The tonic's roadmap** (Staff Lounge whiteboard) and the **sticky note** on the telex.
+- **Eleven fifty-two**: some nights the telex prints 1152 on its own.
+- **The long hallway** and **Behind you**: one night in eight after the story runs, the East Hallway's far door brings you back to the near end four times, one thing different each pass.
+- **Post-mortem template**: What went well, What didn't, and an Action item for the next reporter. **Compound explored** counts every room any reporter has entered, and goes past 100% (to 111.52%) as eggs are found.
+- **Filed in record time**: after the true ending, the file's last page has a photograph that depends on how long the whole investigation took.
+- The title screen and the credits say what P.M. stands for.
+
+Still to come, once their rooms or modes exist: Pressed flat (trophy room), the strays (kennel), the drop-in (balcony), the procession (Old Chapel), the Penitent, What you left behind and the ink ribbon line (Hardcore), the hour key line (hour keys), and The last edition (its own mode).
+
 ## Settings
 
 On the title screen. Settings are saved separately, so **Start over** never resets them.
@@ -221,6 +242,7 @@ godot --headless --path . -s tests/test_lab_and_crypt.gd
 godot --headless --path . -s tests/test_characters.gd
 godot --headless --path . -s tests/test_puzzles.gd
 godot --headless --path . -s tests/test_enemies.gd
+godot --headless --path . -s tests/test_easter_eggs.gd
 ```
 
 To render both new enemies (needs a screen, or `xvfb-run -a`): `godot --path . --rendering-driver opengl3 -s tests/render_enemies.gd -- <folder>`.

@@ -89,6 +89,10 @@ func _initialize() -> void:
 	await press_key()
 	await create_timer(1.2).timeout
 	check(texts(main.endings).is_empty(), "credits close on a button")
+	# The last page of the file (scripts/easter_eggs.gd): the post-mortem, with a photograph
+	check(await wait_for(main.hud, "Photo on file", 600), "then the file's last page, with its photograph")
+	main.hud._picked.emit(0)
+	await frames(10)
 	check(not paused, "the game isn't left paused")
 
 	gs.reset_all()
