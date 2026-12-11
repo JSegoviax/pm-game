@@ -8,6 +8,47 @@ extends Node
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
 const VERSION := "0.8.0"
+## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
+## so it works on the Steam Deck. Turn off for the Steam release.
+const PLAYTEST := true
+
+
+func debug_tools() -> bool:
+	return PLAYTEST or OS.is_debug_build()
+
+
+## The game is laid out for a 320x240 screen. On a wider screen (the Steam Deck is 16:10) the
+## picture grows sideways; full-screen pages centre themselves with this margin on each side.
+## The picture is scaled up by a whole number (3x on the Deck: 426x266) so its pixels stay even.
+func ui_size() -> Vector2:
+	return get_viewport().get_visible_rect().size if get_viewport() else Vector2(320, 240)
+
+
+func ui_width() -> float:
+	return ui_size().x
+
+
+## Fills the whole screen at the largest whole-number scale where at least 320x240 fits:
+## 3x on the Steam Deck (426x266), so there are no black bars and every pixel is the same size.
+func _fit_screen() -> void:
+	var win := get_tree().root
+	var px := Vector2(win.size)
+	if px.x < 320 or px.y < 240 or DisplayServer.get_name() == "headless":
+		win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+		win.content_scale_size = Vector2i(320, 240)  # too small to fit: as designed, black bars
+		return
+	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	var k := maxf(1.0, floorf(minf(px.x / 320.0, px.y / 240.0)))
+	win.content_scale_size = Vector2i(int(px.x / k), int(px.y / k))
+
+
+## Where a 320x240 page goes to sit in the middle of the screen.
+func ui_offset() -> Vector2:
+	return ((ui_size() - Vector2(320, 240)) / 2.0).max(Vector2.ZERO).floor()
+
+
+func ui_margin() -> float:
+	return ui_offset().x
 const SAVE_PATH := "user://save.json"   # a paused night
 const META_PATH := "user://meta.json"   # everything that carries over
 const MAX_SLOTS := 6
@@ -178,6 +219,7 @@ var settings := {
 	"music": 8,
 	"effects": 8,
 	"brightness": 5,       # 0 to 10; 5 is as designed
+	"fullscreen": true,    # fills the screen (the Steam Deck's included); off for a window
 	"rumble": true,        # controller vibration when you're hit or fire
 	"show_stats": false,   # the FPS / frame time readout in the corner
 	"record_runs": false,  # write run reports to ~/PMRuns (always on in test builds)
@@ -186,6 +228,8 @@ var settings := {
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.size_changed.connect(_fit_screen)
+	_fit_screen()
 	for bus in ["Music", "SFX"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
@@ -199,6 +243,12 @@ func _ready() -> void:
 
 ## Puts the settings into effect: volumes, and the brightness of whatever is on screen.
 func apply_settings() -> void:
+	if DisplayServer.get_name() != "headless":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		var now := DisplayServer.window_get_mode()
+		var full_now := now == DisplayServer.WINDOW_MODE_FULLSCREEN or now == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+		if full_now != bool(settings.fullscreen):
+			DisplayServer.window_set_mode(want)
 	var vol := func(v) -> float: return -80.0 if int(v) <= 0 else linear_to_db(float(v) / 10.0)
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), vol.call(settings.master))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), vol.call(settings.music))

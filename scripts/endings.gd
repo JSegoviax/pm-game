@@ -78,7 +78,9 @@ func front_page(headline: String, subhead: String, body: String, issue: int) -> 
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	var black := _rect(root, Color.BLACK, Vector2.ZERO, Vector2(320, 240))
+	var o := GameState.ui_offset()
+	root.position = o
+	var black := _rect(root, Color.BLACK, -o, GameState.ui_size())
 
 	var page := Control.new()
 	page.size = Vector2(240, 224)
@@ -135,7 +137,9 @@ func credits(closing: String) -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	_rect(root, Color.BLACK, Vector2.ZERO, Vector2(320, 240))
+	var o := GameState.ui_offset()
+	root.position = o
+	_rect(root, Color.BLACK, -o, GameState.ui_size())
 	var roll := Control.new()
 	root.add_child(roll)
 	var y := 0.0
@@ -157,7 +161,7 @@ func credits(closing: String) -> void:
 	var last := _label(roll, closing, 9, Color(0.92, 0.90, 0.86), Vector2(30, y), 260, HORIZONTAL_ALIGNMENT_CENTER)
 	last.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var height := y + 40.0
-	roll.position.y = 240.0
+	roll.position.y = 240.0 + o.y
 	var hint := _label(root, "", 7, Color(0.5, 0.5, 0.54), Vector2(0, 230), 316, HORIZONTAL_ALIGNMENT_RIGHT)
 	var stop := -(height - 150.0)   # the closing line rests mid-screen
 	while roll.position.y > stop:
