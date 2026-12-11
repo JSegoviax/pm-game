@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.8.2"
+const VERSION := "0.8.3"
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
 const PLAYTEST := true
@@ -67,13 +67,40 @@ const ITEMS := {
 	},
 	"key_keycard": {
 		"name": "Trial Keycard",
-		"desc": "A white plastic card on a lanyard. PERENNIAL BIOSCIENCES. TRIAL STAFF. MONITOR ROOM.",
+		"desc": "A white plastic card on a lanyard. PERENNIAL BIOSCIENCES. TRIAL STAFF. MONITOR ROOM. Someone has written on the back.",
+		"secret": "Biro on the back of the card: DRAWER 12 RUNS COLD. C IS THE WARM RETURN, IF YOU GO TOO FAR.",
 		"kind": "key",
 	},
 	"key_crypt": {
 		"name": "Iron Key",
-		"desc": "Long, old and heavy. Someone has tied a new paper tag to it: BELOW.",
+		"desc": "Long, old and heavy. Someone has tied a new paper tag to it: BELOW. There's pencil on the other side of the tag.",
+		"secret": "On the back of the tag, in pencil: THEY HEAR THE BONES FALL. TOUCH ONLY THE ONE YOU MEAN.",
 		"kind": "key",
+	},
+	"seal_word": {
+		"name": "Seal of the Word",
+		"desc": "A heavy disc of brass with one word cut into it: WORD. It fits a hollow somewhere. The back is rough, as if something was scratched there.",
+		"kind": "seal",
+		"secret": "Scratched into the back, very small: HE READ US OUR NAMES, AND WE GAVE.",
+	},
+	"seal_blood": {
+		"name": "Seal of the Blood",
+		"desc": "A disc of red metal, cold from the drawer, with one word cut into it: BLOOD. It fits a hollow somewhere. There's a stamp on the underside.",
+		"kind": "seal",
+		"secret": "Stamped underneath: LOT 12. WEEK 9. Someone has filed the edge sharp enough to cut.",
+	},
+	"seal_bone": {
+		"name": "Seal of the Bone",
+		"desc": "A pale disc ringed in brass, with one word cut into it: BONE. It fits a hollow somewhere. Something about the back of it is wrong.",
+		"kind": "seal",
+		"secret": "Turned over, you can see what it is: the end of a bone, sawn flat and set in brass. The joint is still there. It's human.",
+	},
+	"pocket_hymnal": {
+		"name": "Pocket Hymnal",
+		"desc": "A little Fellowship hymnal with a cracked spine. It's heavier than it should be, and the back cover doesn't sit flat.",
+		"kind": "book",
+		"secret": "The pages are glued into one block, and the back cover lifts away. Someone hollowed it out: three revolver rounds, wrapped in a page of hymn 7.",
+		"gives": "rounds",
 	},
 	"bandages": {
 		"name": "Bandages",
@@ -99,7 +126,8 @@ const ITEMS := {
 	},
 	"revolver": {
 		"name": "Revolver",
-		"desc": "Six chambers, mostly empty. Loud: anyone asleep in the room will wake. Hold [{aim}], then [{fire}] to fire.",
+		"desc": "Six chambers, mostly empty. Loud: anyone asleep in the room will wake. Hold [{aim}], then [{fire}] to fire. Something is scratched under the grip.",
+		"secret": "Scratched into the frame under the grip: FOR THE DOOR. NOT FOR HIM.",
 		"kind": "gun",
 		"damage": 3,
 	},
@@ -111,7 +139,8 @@ const ITEMS := {
 	},
 	"lamp_oil": {
 		"name": "Lamp Oil",
-		"desc": "A tin of lamp oil and a book of matches. Enough to burn one body, so it doesn't get back up.",
+		"desc": "A tin of lamp oil and a book of matches. Enough to burn one body, so it doesn't get back up. The matchbook is from somewhere: its cover is printed on the inside too.",
+		"secret": "Inside the matchbook cover, in a careful hand: THEY RENUMBER THE HYMNAL EVERY NIGHT. READ THE ONE BY THE BOARD, NOT THE ONE YOU REMEMBER.",
 		"kind": "finisher",
 	},
 }
