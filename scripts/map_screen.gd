@@ -38,7 +38,24 @@ func _ready() -> void:
 
 func _on_logged(e: Dictionary) -> void:
 	if e.get("type", "") == "room":
-		mark(str(e.get("room", "")))
+		_mark_here(str(e.get("room", "")))
+
+
+## Story rooms stay on the map for every reporter. Tonight's random rooms are gone tomorrow, so
+## they're only known once entered tonight (Dead Cells redraws each biome's map every run).
+func _mark_here(room: String) -> void:
+	if room == "":
+		return
+	if main != null and main.random_rooms.has(room):
+		GameState.flags["visited_" + room] = true
+	else:
+		mark(room)
+
+
+func known(room: String) -> bool:
+	if main != null and main.random_rooms.has(room):
+		return GameState.flags.get("visited_" + room, false)
+	return mapped(room)
 
 
 ## Remembers that a reporter has been in this room.
@@ -75,7 +92,7 @@ func show_map() -> void:
 func _process(delta: float) -> void:
 	if main != null and str(main._room) != _last_room:
 		_last_room = str(main._room)
-		mark(_last_room)
+		_mark_here(_last_room)
 	if not _open:
 		return
 	_ready_t -= delta
@@ -97,8 +114,39 @@ func rooms() -> Dictionary:
 	for name in main._bounds:
 		var b: AABB = main._bounds[name]
 		var c := b.get_center()
-		out[name] = {"col": int(roundf(c.x / 40.0)), "row": int(roundf(c.z / 40.0)), "size": Vector2(b.size.x, b.size.z), "box": b}
+		var cell: Vector2 = main.map_cell(name) if main.has_method("map_cell") else Vector2(roundf(c.x / 40.0), roundf(c.z / 40.0))
+		out[name] = {"col": cell.x, "row": cell.y, "size": Vector2(b.size.x, b.size.z), "box": b, "random": main.random_rooms.has(name)}
+	_spread(out)
 	return out
+
+
+## Moves random rooms off any room they'd sit on: around where the plan put them, nearest first.
+## Story rooms never move. Sizes are in map cells (story rooms about a third of one, random a tenth).
+func _spread(all: Dictionary) -> void:
+	var half := func(n: String) -> Vector2:
+		return Vector2(0.09, 0.09) if all[n].random else Vector2(0.27, 0.26)
+	var placed: Array = all.keys().filter(func(n) -> bool: return not all[n].random)
+	var rand: Array = all.keys().filter(func(n) -> bool: return all[n].random)
+	rand.sort()
+	for n in rand:
+		var base := Vector2(all[n].col, all[n].row)
+		var best := base
+		for ring in 9:
+			var found := false
+			for k in (1 if ring == 0 else 8):
+				var at: Vector2 = base + Vector2.from_angle(k * TAU / 8.0) * 0.12 * ring
+				var clear := placed.all(func(o) -> bool:
+					var gap: Vector2 = half.call(n) + half.call(o)
+					return absf(at.x - all[o].col) >= gap.x or absf(at.y - all[o].row) >= gap.y)
+				if clear:
+					best = at
+					found = true
+					break
+			if found:
+				break
+		all[n].col = best.x
+		all[n].row = best.y
+		placed.append(n)
 
 
 ## Every pair of rooms a door joins, with the lock that keeps it shut (if any).
@@ -202,8 +250,9 @@ func _fit(all: Dictionary) -> void:
 	var lo := Vector2i(1 << 20, 1 << 20)
 	var hi := Vector2i(-(1 << 20), -(1 << 20))
 	for n in all:
-		lo = Vector2i(mini(lo.x, all[n].col), mini(lo.y, all[n].row))
-		hi = Vector2i(maxi(hi.x, all[n].col), maxi(hi.y, all[n].row))
+		# Random rooms sit between story rooms, at fractional cells
+		lo = Vector2i(mini(lo.x, floori(all[n].col)), mini(lo.y, floori(all[n].row)))
+		hi = Vector2i(maxi(hi.x, ceili(all[n].col)), maxi(hi.y, ceili(all[n].row)))
 	if all.is_empty():
 		lo = Vector2i.ZERO
 		hi = Vector2i.ZERO
@@ -223,8 +272,12 @@ func plan_area() -> Rect2:
 
 func _rect_of(r: Dictionary) -> Rect2:
 	var s: Vector2 = (r.size as Vector2) * 2.0 * (_cell.x / 60.0)
-	s.x = clampf(s.x, 18, _cell.x - 6)
-	s.y = clampf(s.y, 14, _cell.y - 6)
+	# With random rooms between them, story rooms draw smaller to leave room on the plan
+	var few: bool = main == null or main.random_rooms.is_empty()
+	s.x = clampf(s.x, 18, _cell.x - 6) if few else clampf(s.x * 0.6, 14, maxf(14, _cell.x * 0.5))
+	s.y = clampf(s.y, 14, _cell.y - 6) if few else clampf(s.y * 0.6, 10, maxf(10, _cell.y * 0.5))
+	if r.get("random", false):
+		s = _cell * 0.18
 	var centre := _origin + Vector2((r.col - _first.x + 0.5) * _cell.x, (r.row - _first.y + 0.5) * _cell.y)
 	return Rect2(centre - s / 2, s)
 
@@ -287,7 +340,7 @@ func _draw_map() -> void:
 	# Doors first, under the rooms
 	var shown_doors := {}
 	for l in links():
-		if not (mapped(l.a) or mapped(l.b)) or not all.has(l.a) or not all.has(l.b):
+		if not (known(l.a) or known(l.b)) or not all.has(l.a) or not all.has(l.b):
 			continue
 		var state := door_state(l)
 		shown_doors[state] = true
@@ -300,12 +353,14 @@ func _draw_map() -> void:
 		var r: Dictionary = all[name]
 		var rect := _rect_of(r)
 		var here: bool = str(name) == str(main._room)
-		var known := mapped(name) or here
+		var known := known(name) or here
 		if not known and not _next_to_mapped(name):
 			continue
 		c.draw_rect(rect, (HERE.darkened(0.55) if here else ROOM) if known else UNKNOWN)
 		c.draw_rect(rect, HERE if here else (LINE if known else UNKNOWN.lightened(0.2)), false, 1.0)
 		var label: String = name if known else "?"
+		if r.get("random", false):
+			label = ""   # too small to label; the room you're in is named at the bottom
 		var lines := _wrap(label, font, 6, label_w)
 		var y := rect.get_center().y - (lines.size() - 1) * 3.5 + 2
 		for t in lines:
@@ -327,6 +382,8 @@ func _draw_map() -> void:
 			if int(Time.get_ticks_msec() / 400) % 2 == 0:
 				c.draw_circle(rect.position + rect.size * f, 2.0, HERE)
 	_draw_legend(c, font, shown_marks)
+	if main.random_rooms.has(str(main._room)):
+		c.draw_string(font, Vector2(0, size.y - 14), "You are in: " + str(main._room), HORIZONTAL_ALIGNMENT_CENTER, size.x, 7, HERE)
 	var close := "[%s] Close" % main.hud.keys("{map}")
 	c.draw_string(font, Vector2(4, size.y - 5), close, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, 6, DIM)
 
@@ -382,6 +439,8 @@ func _path(ra: Dictionary, rb: Dictionary) -> PackedVector2Array:
 	var b := _rect_of(rb).get_center()
 	var cols := absi(int(ra.col) - int(rb.col))
 	var rows := absi(int(ra.row) - int(rb.row))
+	if ra.get("random", false) or rb.get("random", false) or fmod(float(ra.col), 1.0) != 0.0 or fmod(float(ra.row), 1.0) != 0.0:
+		return PackedVector2Array([a, b])
 	var bend := Vector2.ZERO
 	if rows == 0 and cols > 1:
 		# Two-room jumps bow up, longer ones bow down, so a hallway's doors don't overlap
@@ -401,7 +460,7 @@ func _path(ra: Dictionary, rb: Dictionary) -> PackedVector2Array:
 
 func _next_to_mapped(name: String) -> bool:
 	for l in links():
-		if (l.a == name and mapped(l.b)) or (l.b == name and mapped(l.a)):
+		if (l.a == name and known(l.b)) or (l.b == name and known(l.a)):
 			return true
 	return false
 
