@@ -44,7 +44,7 @@ func _ready() -> void:
 	_style_sel.border_color = Color(0.90, 0.76, 0.45)
 	_style_sel.set_border_width_all(2)
 
-	var left := (320.0 - COLS * SLOT_W - (COLS - 1) * 6.0) / 2.0
+	var left := (GameState.ui_width() - COLS * SLOT_W - (COLS - 1) * 6.0) / 2.0
 	for i in GameState.MAX_SLOTS:
 		var p := Panel.new()
 		p.position = Vector2(left + (i % COLS) * (SLOT_W + 6.0), 44 + (i / COLS) * (SLOT_H + 6.0))

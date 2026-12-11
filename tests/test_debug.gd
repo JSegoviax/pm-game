@@ -67,6 +67,26 @@ func _initialize() -> void:
 	check(off < 3.0, "on: raising the gun turns you to face him (%.1f° off)" % off)
 	gs.settings.aim_assist = false
 	gs.debug.infinite_ammo = false
+
+	# The pause menu has a Debug entry in playtest builds, so it opens with a controller
+	await frames(30)
+	check(gs.debug_tools(), "debug tools are on in this playtest build")
+	main.menus.pause()
+	await frames(5)
+	check(main.hud._choice_active and paused, "the pause menu opens")
+	main.hud._picked.emit(4)   # Resume, Map, Controls, Settings, Debug
+	await frames(5)
+	check(main.hud._choice_active, "Debug opens the debug menu from the pause menu")
+	main.hud._picked.emit(0)
+	await frames(5)
+	check(gs.debug.infinite_ammo and gs.equipped == "revolver", "and the switch works from there")
+	main.hud._picked.emit(1)
+	await frames(5)
+	check(main.hud._choice_active and paused, "Close goes back to the pause menu, still paused")
+	main.hud._picked.emit(0)
+	await frames(5)
+	check(not paused and not main._busy, "Resume goes back to the game")
+	gs.debug.infinite_ammo = false
 	gs.reset_all()
 	print("FAILS: %d" % fails)
 	quit(1 if fails else 0)

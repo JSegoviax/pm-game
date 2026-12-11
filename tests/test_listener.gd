@@ -37,6 +37,8 @@ func _initialize() -> void:
 		if r != L and r.kind == "listener":
 			r.start_dead("burned")
 	check(not L.can_talk() and L.kind == "listener", "it doesn't talk")
+	for t in ["{His} head snaps toward the sound.", "{He} goes down.", "{his} {him} {he}"]:
+		check(not L.words(t).contains("{"), "messages about it read as words: " + L.words(t))
 	var O: Vector3 = main.OSSUARY
 	var p = main.player
 	var home: Vector3 = L.global_position

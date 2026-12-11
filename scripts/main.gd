@@ -270,6 +270,7 @@ func _start(mode: String) -> void:
 	if GameState.debug.infinite_ammo:
 		_debug_give_gun()
 	Recorder.flush()
+	_layer_rooms()
 	_update_camera(true)
 	_music_dread.play()
 	_music_calm.play()
@@ -1513,9 +1514,11 @@ func _update_feeds(delta: float) -> void:
 		if f.you:
 			if here != null:
 				(f.cam as Camera3D).global_transform = here.global_transform
+				(f.cam as Camera3D).cull_mask = here.cull_mask
 		elif _feed_t <= 0.0 and not others.is_empty():
 			_feed_i = (_feed_i + 1) % others.size()
 			(f.cam as Camera3D).global_transform = (others[_feed_i].camera as Camera3D).global_transform
+			(f.cam as Camera3D).cull_mask = (others[_feed_i].camera as Camera3D).cull_mask
 	if _feed_t <= 0.0:
 		_feed_t = 4.0
 
@@ -2479,7 +2482,7 @@ func _physics_process(delta: float) -> void:
 		hud.set_prompt("")
 		hud.set_weapon("")
 		return
-	if Input.is_action_just_pressed("debug_menu") and OS.is_debug_build() and _ui_cd <= 0.0 and not player.aiming:
+	if Input.is_action_just_pressed("debug_menu") and GameState.debug_tools() and _ui_cd <= 0.0 and not player.aiming:
 		_debug_menu()
 		return
 	if Input.is_action_just_pressed("pause") and _ui_cd <= 0.0:
@@ -2524,6 +2527,34 @@ func _physics_process(delta: float) -> void:
 		_interacted = true
 		GameState.log_event("interact", {"prompt": best_prompt})
 		best.action.call()
+
+
+## Each room draws on a render layer of its own, and each room's cameras only see that layer and
+## the shared one. The rooms sit 40 m apart, so a camera would otherwise draw rooms far behind
+## the walls. Halves the draw calls in the busiest rooms (a big help on the Steam Deck).
+## The Monitor Room's screens see only the room they show. Anything made later stays on the
+## shared layer. It also keeps each room under the renderer's limit on lights, so no lamp drops out.
+func _layer_rooms() -> void:
+	var names: Array = _bounds.keys()
+	if names.size() > 19:
+		return  # out of layers: leave everything visible
+	var boxes := {}
+	for n in names:
+		boxes[n] = (_bounds[n] as AABB).grow(1.5)
+	for node in find_children("*", "VisualInstance3D", true, false):
+		var v := node as VisualInstance3D
+		if v.layers != 1 or v.is_ancestor_of(player) or player.is_ancestor_of(v) or v is GPUParticles3D or v is CPUParticles3D:
+			continue
+		var box := AABB(v.global_position, Vector3.ZERO)
+		if v is GeometryInstance3D:
+			box = v.global_transform * v.get_aabb()
+		var hits := names.filter(func(n) -> bool: return (boxes[n] as AABB).intersects(box) or (boxes[n] as AABB).has_point(v.global_position))
+		if hits.size() == 1:
+			v.layers = 1 << (names.find(hits[0]) + 1)
+	for z in zones:
+		var i := names.find(z.room)
+		if i >= 0:
+			(z.camera as Camera3D).cull_mask = 1 | (1 << (i + 1))
 
 
 func _update_camera(force := false) -> void:
@@ -2921,8 +2952,8 @@ func _assist_turn() -> void:
 	GameState.log_event("aim_assist", {"at": best.resident_id})
 
 
-## Debug switches for playtesting (F4, debug builds only).
-func _debug_menu() -> void:
+## Debug switches for playtesting: pause menu > Debug, or F4 (playtest and debug builds only).
+func _debug_menu(from_pause := false) -> void:
 	_busy = true
 	get_tree().paused = true
 	while true:
@@ -2942,6 +2973,8 @@ func _debug_menu() -> void:
 			break
 		else:
 			break
+	if from_pause:
+		return  # back to the pause menu, still paused
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
