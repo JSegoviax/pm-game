@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.5.5"
+const VERSION := "0.6.0"
 const SAVE_PATH := "user://save.json"   # a paused night
 const META_PATH := "user://meta.json"   # everything that carries over
 const MAX_SLOTS := 6
@@ -22,6 +22,16 @@ const ITEMS := {
 	"key_infirmary": {
 		"name": "Infirmary Key",
 		"desc": "A steel key on a red cord. Stamped: INFIRMARY. STAFF ONLY.",
+		"kind": "key",
+	},
+	"key_keycard": {
+		"name": "Trial Keycard",
+		"desc": "A white plastic card on a lanyard. PERENNIAL BIOSCIENCES. TRIAL STAFF. MONITOR ROOM.",
+		"kind": "key",
+	},
+	"key_crypt": {
+		"name": "Iron Key",
+		"desc": "Long, old and heavy. Someone has tied a new paper tag to it: BELOW.",
 		"kind": "key",
 	},
 	"bandages": {
@@ -100,6 +110,24 @@ const LEADS := {
 		"words": "FOUNDER VOICE ON TAPE DATED LAST MONTH",
 		"channel": 1,
 	},
+	"lead_trial": {
+		"name": "Consent form",
+		"desc": "A Perennial Biosciences trial consent form, signed by a member. Under \"possible effects\", someone has typed: loss of will; obedience; the subject is Kept.",
+		"words": "PERENNIAL TONIC TRIAL MAKES VOLUNTEERS OBEDIENT",
+		"channel": 1,
+	},
+	"lead_tapes": {
+		"name": "Trial tapes",
+		"desc": "A reel labeled SUBJECT 12, WEEK 9, in a neat clinical hand: \"No longer answers to own name. Answers to Father.\"",
+		"words": "TRIAL TAPES SHOW SUBJECTS ANSWER ONLY TO THE FOUNDER",
+		"channel": 1,
+	},
+	"lead_founding": {
+		"name": "Cornerstone rubbing",
+		"desc": "Pencil rubbed over stone: PERENNIAL FELLOWSHIP. FOUNDED 1931 BY FATHER SILAS ASHGROVE. HE WILL KEEP US.",
+		"words": "FELLOWSHIP FOUNDED 1931 BY FATHER SILAS ASHGROVE",
+		"channel": 1,
+	},
 	"lead_shipping": {
 		"name": "Shipping slip",
 		"desc": "A courier slip for twelve crates of \"tonic\" to addresses across the city. Dated this week.",
@@ -122,6 +150,8 @@ var flags := {}
 var health := MAX_HEALTH
 var spawn := {}       # {"pos": [x, y, z], "yaw": float} when resuming a paused night
 var night_seed := 0
+## Set before a night starts to replay a seed (tests and the debug menu). Used once.
+var force_seed := 0
 var leads: Array[String] = []   # found tonight, not yet sent
 var night_facts := {}           # facts rolled tonight that aren't locked yet
 var events: Array = []             # [{"t": seconds, "type": String, ...}]
@@ -232,6 +262,9 @@ func new_night() -> void:
 	var r := RandomNumberGenerator.new()
 	r.randomize()
 	night_seed = r.randi()
+	if force_seed != 0:
+		night_seed = force_seed
+		force_seed = 0
 	meta.reporter = int(meta.reporter) + 1
 	save_meta()
 	clear_save()

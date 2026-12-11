@@ -34,7 +34,7 @@ The version number and performance stats (FPS, CPU and GPU frame time, draw call
 - The typewriter can also pause the night so you can quit and pick it up later. Pausing never protects you from death.
 - **Start over** on the title screen erases everything and begins again from the first reporter.
 
-## The compound (v0.5)
+## The compound
 
 - **Foyer** → East Hallway, Welcome Hall
 - **Welcome Hall** (the benefactors' entrance: donor wall, the founder's portrait) → Chapel
@@ -44,11 +44,30 @@ The version number and performance stats (FPS, CPU and GPU frame time, draw call
 - **East Hallway** → Records Room (locked)
 - **Records Room** (safe room, typewriter) → Basement Stairs, down to a chained gate
 
+## Below the gate (v0.6)
+
+The Infirmary's south wall has a service lift down to Perennial's lab. Below the lab is the old crypt, and at the bottom is Father Silas Ashgrove.
+
+- **Lab Corridor** → three side rooms and a sealed door, then **Cold Storage** at the far end
+- **Trial Ward** (subjects asleep on gurneys; they stir like the dormitory sleepers) holds the consent forms
+- **Monitor Room** (keycard door; two live screens, one of them showing you) holds the trial tapes, the iron key, and the Observer, the scientist who ran the trial and took the tonic himself. He only watches.
+- **Staff Lounge** (safe room, telex to send evidence home)
+- **Cold Storage** → the chained gate (lift the chain off once and it's a shortcut to the Basement Stairs for every reporter after you) and the iron door down to the crypt
+- **Ossuary** (the cornerstone: *founded 1931 by Father Silas Ashgrove*) → **Choir Nave** → **Ashgrove's Sanctum**
+
+**Every night is laid out differently, like Hades.** The floors always come in the same order, but the lab corridor's doors lead to different rooms each night (one is always sealed), and every room below draws one of two or three hand-built layouts: different furniture, blocked paths, partitions and hiding spots. The Sanctum never changes. It's a set piece, like a boss room. All of it comes from the night's seed, so a paused night comes back the same. The upstairs rooms don't vary yet.
+
+**Father Ashgrove wants the story printed.** A headline about a man who has lived since 1931 sells his tonic. He talks rather than fights, and what he does depends on what the office already has:
+
+- **Both the consent forms and the trial tapes, plus proof of who he is** (his reel or the cornerstone rubbing): the story runs, and it's the one he can't use. This is the true ending.
+- **Only part of that:** he rings a bell and the choir comes for you.
+- **Nothing about the trial:** he offers you his story. Write it and the night ends with his headline; refuse and the choir comes.
+
 Items and evidence land on marked spots that change every night. Keys always land where they can be reached.
 
 Every door has a lamp above it. A red lamp means the door is locked.
 
-**Cameras are checked automatically when the level loads.** Wherever you stand, the active camera must keep the reporter on screen, and when you walk up to a door, it must be in view. Where a hand-placed camera fails, the game picks a better angle from the room's corners and walls (splitting the area if needed) or adds a door camera. The plan is made once per session and reused every night. A door can be marked `hidden` in its lock settings when hiding it is deliberate.
+**Cameras are checked automatically when the level loads.** Wherever you stand, the active camera must keep the reporter on screen, and when you walk up to a door, it must be in view. Where a hand-placed camera fails, the game picks a better angle from the room's corners and walls (splitting the area if needed) or adds a door camera. The plan is made once per room layout and reused whenever that layout comes up again. A door can be marked `hidden` in its lock settings when hiding it is deliberate.
 
 **Dialogue waits for you.** Each line stays up, with the game paused, until you press the action button.
 
@@ -58,7 +77,8 @@ Every night starts **Calm**: residents talk to you, watch you and let you pass. 
 
 - **Uneasy** when you first unlock or enter the Records Room: a bell rings below. The hallway member and the dormitory sleepers now turn when they see you.
 - **Roused** when you first unlock or enter the Infirmary, or go down the Basement Stairs: the founder speaks over the speakers. The worshipper and the nurse now turn too.
-- The benefactor never turns unless attacked.
+- **Roused** also as soon as you step into the lab or the crypt (the Staff Lounge excepted).
+- The benefactor and the Observer never turn unless attacked. The choir only turns when Father Ashgrove tells it to.
 
 ## Fighting
 
@@ -99,6 +119,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **3. Loop:** inventory, a key, the locked door, the Records Room safe room, typewriter saves, onboarding hints
 - [x] **Roguelite foundation (v0.4):** seeded nights with separate random streams, spawn markers, evidence and dispatches, the compound's memory, a new reporter per night, event log and first post-mortem
 - [x] **Compound and combat (v0.5):** five new rooms, weapons that wear out, the revolver, residents who get back up unless the body is finished
+- [x] **The lab and the crypt (v0.6):** eight rooms below the gate with layouts drawn each night, the Observer, Father Ashgrove and three endings
 - [ ] Night Director (Adaptive / Classic setting)
 - [ ] 4. Slice complete: all rooms, the puzzle, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
@@ -114,4 +135,9 @@ godot --headless --path . -s tests/test_buildup.gd
 godot --headless --path . -s tests/test_debug.gd
 godot --headless --path . -s tests/test_room_coverage.gd
 godot --headless --path . -s tests/test_door_cameras.gd
+godot --headless --path . -s tests/test_lab_and_crypt.gd
 ```
+
+`test_lab_and_crypt` builds nights until it has seen every layout of every room below the gate, and checks each one's cameras and doors, the keys and evidence, the lift, the gate, and what Father Ashgrove does with each set of evidence. `test_recorder`'s "flag screenshot saved" check can only pass with a screen; it fails when run headless.
+
+A night paused in v0.5 may come back with different rooms below the gate.

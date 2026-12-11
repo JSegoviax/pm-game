@@ -31,16 +31,25 @@ func _initialize() -> void:
 		var share := float(seen) / maxf(1, pts.size())
 		check(share >= 0.95, "%s: reporter on screen at %d of %d spots (%d%%)%s" % [room, seen, pts.size(), int(share * 100), "" if lost.is_empty() else "  lost at " + str(lost.slice(0, 4))])
 	print("cameras: %d zones" % main.zones.size())
-	# The next night reuses the plan: same zones, same angles
-	var before: Array = main.zones.map(func(z): return [z.box, (z.camera as Camera3D).global_transform])
+	# The next night reuses the plan for the rooms that never change: same zones, same angles.
+	# (The lab and crypt draw new layouts each night; test_lab_and_crypt checks every layout.)
+	var fixed := ["Foyer", "East Hallway", "Records Room", "Welcome Hall", "Chapel", "Infirmary", "Dormitory", "Basement Stairs"]
+	var plan_of := func(m) -> Array:
+		var out := []
+		for room in fixed:
+			for z in m.zones:
+				if z.room == room:
+					out.append([z.box, (z.camera as Camera3D).global_transform])
+		return out
+	var before: Array = plan_of.call(main)
 	main.queue_free(); await process_frame
 	gs.pending = "night"
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
 	await process_frame
-	var after: Array = main.zones.map(func(z): return [z.box, (z.camera as Camera3D).global_transform])
-	check(before.size() == after.size() and str(before) == str(after), "the next night reuses the same camera plan (%d zones)" % after.size())
+	var after: Array = plan_of.call(main)
+	check(before.size() == after.size() and str(before) == str(after), "the next night reuses the same camera plan upstairs (%d zones)" % after.size())
 	gs.reset_all()
 	print("FAILS: %d" % fails)
 	quit(1 if fails else 0)

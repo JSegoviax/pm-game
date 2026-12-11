@@ -14,6 +14,9 @@ enum State { IDLE, TALKING, STALKING, WINDUP, LUNGE, RECOVER, STUNNED, ASLEEP, S
 ## What kind of resident this is. "member": talks, then follows you. "sleeper": asleep in the
 ## dormitory until you get close or make noise. "benefactor": one of the wealthy members, kept
 ## lucid; talks but only turns on you if you attack him. "worshipper" and "nurse": like members.
+## Below: "subject" (asleep on a trial gurney, like a sleeper), "observer" (the trial's scientist;
+## only turns if attacked), "reporter" (one who came before you), "choir" (only turns when the
+## founder says so), "founder" (Father Ashgrove: he talks, and can't be hurt).
 @export var kind := "member"
 @export var resident_id := "hall"
 ## How roused the compound must be before this resident turns on you: 1 Uneasy, 2 Roused,
@@ -21,6 +24,10 @@ enum State { IDLE, TALKING, STALKING, WINDUP, LUNGE, RECOVER, STUNNED, ASLEEP, S
 @export var threshold := 1
 ## Said when the compound's alert reaches this resident's threshold and they turn.
 @export var turn_line := "He stops smiling."
+## Uses she/her in messages about this resident.
+@export var she := false
+## Said when a sleeping resident starts to wake because you came too close.
+@export var stir_line := "In the bunk beside you, someone stirs."
 
 const MAX_HP := 6
 const RISE_HP := 4          # they come back weaker, but they come back
@@ -91,6 +98,11 @@ func _ready() -> void:
 		"benefactor": robe = Color(0.12, 0.11, 0.14)   # a good dark suit
 		"nurse": robe = Color(0.80, 0.82, 0.84)
 		"worshipper": robe = Color(0.55, 0.12, 0.10)   # vestments for the Quiet Hour
+		"subject": robe = Color(0.70, 0.80, 0.86)      # a hospital gown
+		"observer": robe = Color(0.93, 0.93, 0.92)     # a lab coat
+		"reporter": robe = Color(0.42, 0.36, 0.26)     # a raincoat
+		"choir": robe = Color(0.28, 0.05, 0.07)
+		"founder": robe = Color(0.06, 0.06, 0.07)      # a black cassock
 	_body.add_child(_part(_capsule(0.32, 1.5), Vector3(0, 0.75, 0), robe))
 	if kind == "benefactor":
 		# A gold pin: the inner circle
@@ -100,13 +112,24 @@ func _ready() -> void:
 		(gold.material_override as StandardMaterial3D).emission_enabled = true
 		(gold.material_override as StandardMaterial3D).emission = Color(0.5, 0.35, 0.1)
 		_body.add_child(gold)
+	if kind == "reporter":
+		var badge := BoxMesh.new()
+		badge.size = Vector3(0.12, 0.08, 0.03)
+		_body.add_child(_part(badge, Vector3(-0.14, 1.2, -0.3), Color(0.95, 0.95, 0.9)))
+	if kind == "founder":
+		var collar := BoxMesh.new()
+		collar.size = Vector3(0.12, 0.04, 0.03)
+		_body.add_child(_part(collar, Vector3(0, 1.42, -0.3), Color(0.95, 0.95, 0.95)))
 	# Head
 	var head := SphereMesh.new()
 	head.radius = 0.17
 	head.height = 0.34
 	head.radial_segments = 8
 	head.rings = 4
-	_body.add_child(_part(head, Vector3(0, 1.62, 0), Color(0.80, 0.70, 0.62)))
+	var skin := Color(0.80, 0.70, 0.62)
+	if kind == "founder":
+		skin = Color(0.86, 0.84, 0.80)   # very old, and very pale
+	_body.add_child(_part(head, Vector3(0, 1.62, 0), skin))
 	# The smile and the eyes, so you can see when it's looking at you
 	var eye := BoxMesh.new()
 	eye.size = Vector3(0.05, 0.03, 0.02)
@@ -141,7 +164,11 @@ func _part(mesh: Mesh, pos: Vector3, color: Color) -> MeshInstance3D:
 
 ## Pronouns for messages about this resident: {he}/{him}/{He}/{his} become she/her for women.
 func words(text: String) -> String:
-	var f := kind in ["worshipper", "nurse"]
+	if kind == "reporter":
+		# We don't know who they were, only that they were one of us
+		return text.replace("{He}", "The reporter").replace("{he}", "the reporter") \
+			.replace("{him}", "the reporter").replace("{his}", "the reporter's")
+	var f := she or kind in ["worshipper", "nurse"]
 	return text.replace("{He}", "She" if f else "He").replace("{he}", "she" if f else "he") \
 		.replace("{him}", "her" if f else "him").replace("{his}", "her" if f else "his")
 
@@ -166,7 +193,7 @@ func is_hostile() -> bool:
 
 ## Can be hit: awake, standing, and not already on the floor.
 func is_target() -> bool:
-	return state not in [State.DOWN, State.RISING, State.DEAD]
+	return kind != "founder" and state not in [State.DOWN, State.RISING, State.DEAD]
 
 
 func is_down() -> bool:
@@ -290,7 +317,8 @@ func _physics_process(delta: float) -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
 	if target == null:
-		move_and_slide()
+		if state not in [State.ASLEEP, State.STIRRING]:
+			move_and_slide()
 		return
 
 	var to_target := target.global_position - global_position
@@ -307,7 +335,7 @@ func _physics_process(delta: float) -> void:
 			if target_here and dist < (WAKE_RUN if running else WAKE_WALK):
 				state = State.STIRRING
 				_timer = STIR_TIME
-				spoke.emit("In the bunk beside you, someone stirs.", 2.0)
+				spoke.emit(stir_line, 2.0)
 		State.STIRRING:
 			_body.rotation.z = sin(_timer * 18.0) * 0.08  # turning over
 			var running: bool = target.get("running") == true
@@ -345,7 +373,7 @@ func _physics_process(delta: float) -> void:
 					# Woken, but the compound is calm: he stands and stares.
 					state = State.IDLE
 					_talked = true
-					spoke.emit("He sits up and watches you. He doesn't lie back down.", 3.0)
+					spoke.emit(words("{He} sits up and watches you. {He} doesn't lie back down."), 3.0)
 		State.IDLE:
 			# Once he's spoken (or if he never does), he watches you go by.
 			if (_talked or lines.is_empty()) and target_here and dist < TALK_RANGE * 1.5:
@@ -401,7 +429,9 @@ func _physics_process(delta: float) -> void:
 		_body.rotation.z = sin(_bob) * 0.06  # an uneven, wrong walk
 	elif state not in [State.DOWN, State.DEAD, State.ASLEEP, State.STIRRING, State.RISING]:
 		_body.rotation.z = 0.0
-	move_and_slide()
+	# Lying on a bed or gurney: stay put. Its collision box would push the sleeper off it.
+	if state not in [State.ASLEEP, State.STIRRING]:
+		move_and_slide()
 
 
 func _face(dir: Vector3, weight: float) -> void:

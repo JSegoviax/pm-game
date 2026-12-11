@@ -21,6 +21,19 @@ const WELCOME := Vector3(0, 0, 40)
 const CHAPEL := Vector3(40, 0, 40)
 const INFIRMARY := Vector3(80, 0, 40)
 const DORM := Vector3(120, 0, 40)
+# Below the infirmary: Perennial's lab, then the old crypt. Same order every night; which rooms
+# sit behind which doors, and how each room is laid out, is drawn fresh each night.
+const LAB_HALL := Vector3(0, 0, 80)
+const WARD := Vector3(40, 0, 80)
+const MONITOR := Vector3(80, 0, 80)
+const LOUNGE := Vector3(120, 0, 80)
+const COLD := Vector3(160, 0, 80)
+const OSSUARY := Vector3(0, 0, 120)
+const CHOIR := Vector3(40, 0, 120)
+const SANCTUM := Vector3(80, 0, 120)
+const SAFE_ROOMS := ["Records Room", "Staff Lounge"]
+const LAB_ROOMS := ["Lab Corridor", "Trial Ward", "Monitor Room", "Cold Storage"]
+const CRYPT_ROOMS := ["Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 
 ## One key opens both infirmary doors.
 const INFIRMARY_LOCK := {
@@ -28,6 +41,42 @@ const INFIRMARY_LOCK := {
 	"flag": "door_infirmary_open",
 	"label": "the infirmary door",
 	"text": "Locked. A brass plate: INFIRMARY. STAFF ONLY. Behind it, glass clinks.",
+}
+
+## Below the infirmary
+const LIFT_DOWN := {"prompt": "Ride the lift down", "style": "lift", "ride": "The lift groans down for a long time. The air gets colder."}
+const LIFT_UP := {"prompt": "Ride the lift up", "style": "lift", "ride": "The lift climbs. You can smell the tonic again."}
+const LOCK_MONITOR := "door_monitor_open"
+const LOCK_CRYPT := "door_crypt_open"
+const LOCK_GATE := "gate_open"
+const KEYCARD_LOCK := {
+	"key": "key_keycard",
+	"flag": "door_monitor_open",
+	"label": "the Monitor Room door",
+	"text": "Locked. A card reader blinks red. MONITOR ROOM. TRIAL STAFF ONLY.",
+	"style": "steel",
+}
+const CRYPT_LOCK := {
+	"key": "key_crypt",
+	"flag": "door_crypt_open",
+	"label": "the crypt door",
+	"text": "An oak door, much older than the lab around it. Locked. The singing is coming from behind it.",
+	"style": "crypt",
+}
+const GATE_LOCK := {
+	"bar": "Lift the chain off",
+	"flag": "gate_open",
+	"label": "the basement gate",
+	"prompt": "Go through the gate",
+	"text": "You lift the chain off its hook. The gate swings open onto the basement stairs. There's a way back up to the Records Room now.",
+	"style": "gate",
+}
+const SEALED_LOCK := {
+	"key": "",
+	"flag": "never_open",
+	"label": "a sealed door",
+	"text": "Painted over and screwed shut. A stencil across it: OUT OF SERVICE.",
+	"style": "steel",
 }
 
 var player: CharacterBody3D
@@ -48,6 +97,14 @@ var _started := false
 var _busy := false
 var _dead := false
 var _ui_cd := 0.0
+
+var markers: Array = []        # MARKERS plus tonight's spots in the lab and crypt
+var _layout := {}              # room name -> tonight's layout, for the rooms that vary
+var _spots := {}               # room name -> [[pos, yaw]]: where residents can stand tonight
+var _slots := {}               # lab side room -> the corridor door it's behind tonight
+var _feeds: Array = []         # the Monitor Room's live screens
+var _feed_t := 0.0
+var _feed_i := 0
 
 var _music_dread: AudioStreamPlayer
 var _music_calm: AudioStreamPlayer
@@ -70,7 +127,7 @@ func _ready() -> void:
 	_build_infirmary()
 	_build_dormitory()
 	_build_stairs()
-	_plan_cameras.call_deferred()
+	markers = MARKERS.duplicate()
 
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
@@ -148,6 +205,10 @@ func _start(mode: String) -> void:
 	var loaded := mode == "continue" and GameState.load_game()
 	if not loaded:
 		GameState.new_night()
+	# Tonight's seed exists now: draw the lab and crypt layouts, then frame every room
+	_build_lab()
+	_build_crypt()
+	await _plan_cameras()
 	player.health = GameState.health
 	if loaded:
 		var p: Array = GameState.spawn.pos
@@ -438,6 +499,9 @@ func _add_interactable(pos: Callable, range_: float, prompt: Callable, action: C
 
 
 ## A door. `lock` is optional: {"key": item id, "flag": unlock flag, "text": message when you lack the key}.
+## It can also carry "prompt" (what using it is called), "style" ("steel", "lift", "gate", "crypt"),
+## "ride" (a line shown on arrival instead of the room name) and "bar" (a door you open from this
+## side without a key: the prompt until it's open; "text" is then the line shown when you open it).
 func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: String, lock := {}) -> void:
 	var p := room.global_position + local_pos
 	# A door is on a side wall (x = ±half width) when it's closer to one than to an end wall.
@@ -450,17 +514,42 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 	door.global_position = p
 	door.rotation.y = PI / 2 if side_wall else 0.0
 	var local_in := door.global_transform.basis.inverse() * inward
-	var wood := _mat(Color(0.42, 0.24, 0.13))
-	var trim := _mat(Color(0.62, 0.52, 0.38))
-	var dark := _mat(Color(0.25, 0.14, 0.08))
+	var style: String = lock.get("style", "")
+	var colors := {
+		"": [Color(0.42, 0.24, 0.13), Color(0.62, 0.52, 0.38), Color(0.25, 0.14, 0.08)],
+		"steel": [Color(0.80, 0.82, 0.82), Color(0.52, 0.55, 0.56), Color(0.68, 0.71, 0.72)],
+		"lift": [Color(0.40, 0.42, 0.44), Color(0.22, 0.23, 0.24), Color(0.30, 0.31, 0.33)],
+		"gate": [Color(0.20, 0.20, 0.22), Color(0.30, 0.29, 0.27), Color(0.20, 0.20, 0.22)],
+		"crypt": [Color(0.20, 0.13, 0.08), Color(0.42, 0.40, 0.37), Color(0.12, 0.08, 0.05)],
+	}
+	var c: Array = colors.get(style, colors[""])
+	var wood := _mat(c[0])
+	var trim := _mat(c[1], style == "crypt")
+	var dark := _mat(c[2])
 	# Frame
 	_box(door, Vector3(0.14, 2.6, 0.2), Vector3(-0.72, 1.3, 0), trim, false)
 	_box(door, Vector3(0.14, 2.6, 0.2), Vector3(0.72, 1.3, 0), trim, false)
 	_box(door, Vector3(1.58, 0.16, 0.2), Vector3(0, 2.62, 0), trim, false)
-	# Door with two raised panels
-	_box(door, Vector3(1.3, 2.5, 0.08), Vector3(0, 1.25, 0), wood, false)
-	for y in [0.75, 1.75]:
-		_box(door, Vector3(0.9, 0.7, 0.1), Vector3(0, y, 0), dark, false)
+	match style:
+		"gate":
+			# Iron bars with a chain across them
+			for i in 7:
+				_box(door, Vector3(0.06, 2.5, 0.06), Vector3(-0.6 + i * 0.2, 1.25, 0), wood, false)
+			_box(door, Vector3(1.3, 0.08, 0.1), Vector3(0, 1.2, 0) + local_in * 0.05, _mat(Color(0.65, 0.65, 0.68)), false)
+		"lift":
+			# A steel shutter: slats across
+			_box(door, Vector3(1.3, 2.5, 0.06), Vector3(0, 1.25, 0), dark, false)
+			for i in 8:
+				_box(door, Vector3(1.28, 0.06, 0.1), Vector3(0, 0.2 + i * 0.3, 0), wood, false)
+		"steel":
+			# A plain lab door with a wired-glass window
+			_box(door, Vector3(1.3, 2.5, 0.08), Vector3(0, 1.25, 0), wood, false)
+			_box(door, Vector3(0.4, 0.5, 0.1), Vector3(0, 1.75, 0), _mat(Color(0.20, 0.26, 0.30)), false)
+		_:
+			# Door with two raised panels
+			_box(door, Vector3(1.3, 2.5, 0.08), Vector3(0, 1.25, 0), wood, false)
+			for y in [0.75, 1.75]:
+				_box(door, Vector3(0.9, 0.7, 0.1), Vector3(0, y, 0), dark, false)
 	# Handle on the room side
 	_box(door, Vector3(0.1, 0.06, 0.1), Vector3(0.45, 1.05, 0) + local_in * 0.08, _mat(Color(0.85, 0.70, 0.32)), false)
 	# A small lamp above every door, so exits can always be found
@@ -770,6 +859,8 @@ func _build_infirmary() -> void:
 
 	_door(room, Vector3(-3.94, 0, 0), CHAPEL + Vector3(4.2, 0.05, -4.0), PI / 2, "Chapel", INFIRMARY_LOCK)
 	_door(room, Vector3(3.94, 0, 1.6), DORM + Vector3(-5.0, 0.05, -2.0), -PI / 2, "Dormitory", INFIRMARY_LOCK)
+	# The freight lift the tonic crates go down in
+	_door(room, Vector3(-1.5, 0, 3.94), LAB_HALL + Vector3(0, 0.05, 8.9), 0.0, "Lab Corridor", LIFT_DOWN)
 
 
 ## The members' bunks. Most of them are asleep. Most of them.
@@ -834,8 +925,551 @@ func _build_stairs() -> void:
 	_add_interactable(
 		func() -> Vector3: return STAIRS + Vector3(0, -2.4, -5.5),
 		1.6,
-		func() -> String: return "Examine gate",
-		func() -> void: hud.show_message("A chain as thick as your wrist, and new. Somewhere below, a choir is singing. One voice is much older than the others.", 5.0))
+		func() -> String: return "Go through the gate" if GameState.world(LOCK_GATE) else "Examine gate",
+		_stairs_gate)
+
+
+## The gate is chained from the far side, in the lab's cold storage. Once someone has lifted the
+## chain off over there, it's a shortcut between the Records Room and the lab for every reporter.
+func _stairs_gate() -> void:
+	if GameState.world(LOCK_GATE):
+		_travel(COLD + Vector3(-2.9, 0.05, -1.5), -PI / 2, "Cold Storage")
+	else:
+		hud.show_message("A chain as thick as your wrist, and new. It's hooked on the far side, out of reach. Somewhere below, a choir is singing. One voice is much older than the others.", 5.0)
+
+
+# ---------------------------------------------------------------- the lab and the crypt
+# Hades-style: the floors always come in the same order (lab, then crypt, then Ashgrove), but
+# each night draws which room sits behind which corridor door and which hand-built layout each
+# room uses. All of it comes from the night's "layout" stream, so a paused night rebuilds the same.
+
+## Picks tonight's layout for `room` and remembers it (the camera plan is cached per layout).
+func _variant(room: String, options: Array) -> String:
+	var v: String = GameState.pick("layout", options)
+	_layout[room] = v
+	return v
+
+
+func _mark(id: String, pos: Vector3, needs: Array) -> void:
+	markers.append({"id": id, "pos": pos, "needs": needs})
+
+
+func _lab_mats() -> Dictionary:
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.70, 0.85, 0.90, 0.22)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.2
+	var sheet := StandardMaterial3D.new()
+	sheet.albedo_color = Color(0.85, 0.88, 0.80, 0.45)
+	sheet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sheet.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return {
+		"floor": _mat(Color(0.80, 0.82, 0.80)),
+		"wall": _mat(Color(0.86, 0.88, 0.87)),
+		"steel": _mat(Color(0.62, 0.64, 0.66)),
+		"linen": _mat(Color(0.88, 0.90, 0.92)),
+		"glass": glass,
+		"sheet": sheet,
+	}
+
+
+## A hospital gurney, long side along z (or along x with `across`). Its top is at 0.85 m.
+func _gurney(parent: Node3D, pos: Vector3, m: Dictionary, across := false) -> void:
+	var size := Vector3(1.9, 0.85, 0.7) if across else Vector3(0.7, 0.85, 1.9)
+	_box(parent, Vector3(size.x, 0.06, size.z), pos + Vector3(0, 0.78, 0), m.steel, false)
+	_box(parent, Vector3(size.x - 0.06, 0.06, size.z - 0.06), pos + Vector3(0, 0.83, 0), m.linen, false)
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:
+			_box(parent, Vector3(0.05, 0.75, 0.05), pos + Vector3(sx * (size.x / 2 - 0.06), 0.38, sz * (size.z / 2 - 0.06)), m.steel, false)
+	var body := StaticBody3D.new()
+	body.position = pos + Vector3(0, 0.42, 0)
+	parent.add_child(body)
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	body.add_child(cs)
+
+
+## A see-through partition: a steel base you can't walk through, glass (or plastic) above it.
+## Cameras see over the base and through the glass.
+func _partition(parent: Node3D, pos: Vector3, size: Vector3, m: Dictionary, plastic := false) -> void:
+	_box(parent, Vector3(size.x, 0.9, size.z), pos + Vector3(0, 0.45, 0), m.steel)
+	_box(parent, Vector3(size.x, 2.2, size.z), pos + Vector3(0, 2.0, 0), m.sheet if plastic else m.glass, false)
+
+
+const LAB := ["door_infirmary_open", "lab"]
+const LAB_MONITOR := ["door_infirmary_open", "lab", "door_monitor_open"]
+const LAB_CRYPT := ["door_infirmary_open", "lab", "door_crypt_open"]
+const SLOTS := [Vector3(-1.94, 0, 4.0), Vector3(-1.94, 0, -4.0), Vector3(1.94, 0, 4.0), Vector3(1.94, 0, -4.0)]
+## Where you arrive in each side room, through the door on its east wall.
+const SIDE_ENTRY := {
+	"Trial Ward": [WARD + Vector3(3.9, 0.05, 0.0), PI / 2],
+	"Monitor Room": [MONITOR + Vector3(1.9, 0.05, 0.0), PI / 2],
+	"Staff Lounge": [LOUNGE + Vector3(1.9, 0.05, 0.0), PI / 2],
+}
+
+
+func _build_lab() -> void:
+	# Which corridor door leads where tonight. One door is sealed.
+	var order := ["Trial Ward", "Monitor Room", "Staff Lounge", ""]
+	var r := GameState.rng("layout")
+	for i in range(order.size() - 1, 0, -1):
+		var j := r.randi_range(0, i)
+		var t = order[i]
+		order[i] = order[j]
+		order[j] = t
+	_layout["slots"] = ",".join(order)
+	for i in order.size():
+		if order[i] != "":
+			_slots[order[i]] = SLOTS[i]
+	_build_lab_corridor(order)
+	_build_trial_ward()
+	_build_monitor_room()
+	_build_staff_lounge()
+	_build_cold_storage()
+
+
+## Where you come back out into the corridor from a side room.
+func _slot_return(room_name: String) -> Array:
+	var s: Vector3 = _slots[room_name]
+	var west := s.x < 0.0
+	return [LAB_HALL + Vector3(s.x + (1.0 if west else -1.0), 0.05, s.z), -PI / 2 if west else PI / 2]
+
+
+func _build_lab_corridor(order: Array) -> void:
+	var m := _lab_mats()
+	var room := _room_shell("LabCorridor", LAB_HALL, 4.0, 20.0, m.floor, m.wall)
+	var cold := Color(0.85, 0.95, 1.0)
+	match _variant("Lab Corridor", ["parked", "dark", "barricade"]):
+		"parked":
+			# Gurneys parked along the wall, a supply cart
+			_gurney(room, Vector3(-1.45, 0, -7.4), m)
+			_gurney(room, Vector3(1.45, 0, 7.0), m)
+			_table(room, Vector3(1.5, 0, -1.0), Vector3(0.6, 0.9, 0.9), m.steel)
+			_light(room, Vector3(0, 3.3, 5.0), cold, 1.2, 8.0)
+			_light(room, Vector3(0, 3.3, -5.0), cold, 1.2, 8.0, true)
+			_mark("lab_hall_a", LAB_HALL + Vector3(1.5, 0.93, -1.0), LAB)
+			_mark("lab_hall_b", LAB_HALL + Vector3(-1.4, 0.06, 7.0), LAB)
+		"dark":
+			# Half the lights are out; a gurney has been left across the corridor
+			_gurney(room, Vector3(-0.8, 0, 0.0), m, true)
+			_box(room, Vector3(0.6, 0.5, 0.9), Vector3(1.3, 0.25, -7.0), m.steel)
+			_light(room, Vector3(0, 3.3, 6.0), cold, 1.0, 8.0, true)
+			_light(room, Vector3(0, 3.3, -5.5), Color(1.0, 0.25, 0.2), 0.7, 8.0)
+			_mark("lab_hall_a", LAB_HALL + Vector3(-0.8, 0.88, 0.0), LAB)
+			_mark("lab_hall_b", LAB_HALL + Vector3(1.4, 0.06, 7.5), LAB)
+		"barricade":
+			# Someone piled desks across the far end and left a gap
+			_box(room, Vector3(2.4, 1.0, 0.6), Vector3(-0.8, 0.5, -6.8), m.steel)
+			_chair(room, Vector3(-1.4, 1.0, -6.8), 0.4, m.steel)
+			_chair(room, Vector3(-0.2, 1.0, -6.7), PI, m.steel, true)
+			_light(room, Vector3(0, 3.3, 4.0), cold, 1.2, 9.0)
+			_light(room, Vector3(0, 3.3, -6.0), cold, 0.6, 6.0, true)
+			_mark("lab_hall_a", LAB_HALL + Vector3(-1.6, 1.03, -6.8), LAB)
+			_mark("lab_hall_b", LAB_HALL + Vector3(1.4, 0.06, 6.5), LAB)
+
+	var cam_south := _camera(room, Vector3(1.6, 3.4, -9.6), Vector3(-0.2, 0.6, 4.5), 50.0)
+	var cam_north := _camera(room, Vector3(-1.6, 3.2, 9.6), Vector3(0.2, 0.8, -5.0), 50.0)
+	_zone(room, "Lab Corridor", Vector3(-2, -1, 0), Vector3(2, 4, 10), cam_south)
+	_zone(room, "Lab Corridor", Vector3(-2, -1, -10), Vector3(2, 4, 0), cam_north)
+	_bounds["Lab Corridor"] = AABB(LAB_HALL + Vector3(-2, -1, -10), Vector3(4, 5, 20))
+
+	_door(room, Vector3(0, 0, 9.94), INFIRMARY + Vector3(-1.5, 0.05, 3.0), 0.0, "Infirmary", LIFT_UP)
+	_door(room, Vector3(0, 0, -9.94), COLD + Vector3(0, 0.05, 2.9), 0.0, "Cold Storage", {"style": "steel"})
+	for i in order.size():
+		var to: String = order[i]
+		var s: Vector3 = SLOTS[i]
+		if to == "":
+			_door(room, s, s, 0.0, "Sealed door", SEALED_LOCK)
+			continue
+		var lock: Dictionary = KEYCARD_LOCK if to == "Monitor Room" else {"style": "steel"}
+		_door(room, s, SIDE_ENTRY[to][0], SIDE_ENTRY[to][1], to, lock)
+
+
+## Where the trial's subjects are kept. They're asleep. Mostly.
+func _build_trial_ward() -> void:
+	var m := _lab_mats()
+	var room := _room_shell("TrialWard", WARD, 10.0, 8.0, m.floor, m.wall)
+	var spots := []
+	match _variant("Trial Ward", ["bays", "rows", "quarantine"]):
+		"bays":
+			# Three glass bays along the north wall, a gurney in each
+			for x in [-2.0, 1.0]:
+				_partition(room, Vector3(x, 0, -2.25), Vector3(0.1, 0, 3.5), m)
+			for x in [-3.5, -0.5, 2.5]:
+				_gurney(room, Vector3(x, 0, -2.6), m)
+				spots.append([WARD + Vector3(x, 0.05, -2.6), 0.0])
+			_table(room, Vector3(-3.0, 0, 2.6), Vector3(1.6, 0.9, 0.7), m.steel)
+			_mark("ward_a", WARD + Vector3(-3.0, 0.93, 2.6), LAB)
+			_mark("ward_b", WARD + Vector3(-0.5, 0.88, -1.9), LAB)
+			_mark("ward_c", WARD + Vector3(0.5, 0.06, 2.8), LAB)
+		"rows":
+			# Open plan: two rows of gurneys and a nurses' station between them
+			for x in [-3.5, -1.0, 1.5]:
+				_gurney(room, Vector3(x, 0, -2.5), m)
+				spots.append([WARD + Vector3(x, 0.05, -2.5), 0.0])
+			for x in [-3.5, -1.0]:
+				_gurney(room, Vector3(x, 0, 2.6), m)
+			_box(room, Vector3(2.0, 1.0, 0.8), Vector3(-1.0, 0.5, 0.0), m.steel)
+			_mark("ward_a", WARD + Vector3(-1.0, 1.03, 0.0), LAB)
+			_mark("ward_b", WARD + Vector3(1.5, 0.88, -1.8), LAB)
+			_mark("ward_c", WARD + Vector3(-4.4, 0.06, 0.2), LAB)
+		"quarantine":
+			# A plastic wall across the room, a gap at the south end; the gurneys are behind it
+			_partition(room, Vector3(-0.5, 0, -0.75), Vector3(0.1, 0, 6.5), m, true)
+			for z in [-2.6, 0.2]:
+				_gurney(room, Vector3(-3.6, 0, z), m)
+				spots.append([WARD + Vector3(-3.6, 0.05, z), 0.0])
+			_gurney(room, Vector3(-1.8, 0, -2.6), m)
+			spots.append([WARD + Vector3(-1.8, 0.05, -2.6), 0.0])
+			_table(room, Vector3(2.2, 0, -3.0), Vector3(1.6, 0.9, 0.7), m.steel)
+			_mark("ward_a", WARD + Vector3(2.2, 0.93, -3.0), LAB)
+			_mark("ward_b", WARD + Vector3(-3.6, 0.88, 0.9), LAB)
+			_mark("ward_c", WARD + Vector3(-2.2, 0.06, 3.4), LAB)
+	_spots["Trial Ward"] = spots
+	_light(room, Vector3(0, 3.3, 0), Color(0.85, 0.95, 1.0), 1.3, 10.0, true)
+	_light(room, Vector3(-3.0, 2.6, -2.5), Color(0.6, 0.9, 1.0), 0.5, 5.0)
+
+	var cam_a := _camera(room, Vector3(4.4, 3.4, 3.4), Vector3(-1.5, 0.5, -1.0))
+	var cam_b := _camera(room, Vector3(-4.4, 3.4, -3.4), Vector3(1.5, 0.5, 1.0))
+	_zone(room, "Trial Ward", Vector3(-5, -1, -4), Vector3(0, 4, 4), cam_a)
+	_zone(room, "Trial Ward", Vector3(0, -1, -4), Vector3(5, 4, 4), cam_b)
+	_bounds["Trial Ward"] = AABB(WARD + Vector3(-5, -1, -4), Vector3(10, 5, 8))
+	var back := _slot_return("Trial Ward")
+	_door(room, Vector3(4.94, 0, 0), back[0], back[1], "Lab Corridor", {"style": "steel"})
+
+
+## Where the trial was watched. It's still being watched.
+func _build_monitor_room() -> void:
+	var m := _lab_mats()
+	var room := _room_shell("MonitorRoom", MONITOR, 6.0, 6.0, _mat(Color(0.30, 0.32, 0.34)), _mat(Color(0.42, 0.45, 0.46)))
+	var crt := _mat(Color(0.10, 0.11, 0.12))
+	var glow := _mat(Color(0.35, 0.55, 0.45))
+	glow.emission_enabled = true
+	glow.emission = Color(0.15, 0.35, 0.25)
+	var screens := []   # [pos, yaw] for the two live feeds
+	match _variant("Monitor Room", ["bank", "wall"]):
+		"bank":
+			# A bank of monitors along the west wall, the desk in front of it
+			_box(room, Vector3(0.5, 2.2, 4.4), Vector3(-2.7, 1.1, 0), crt)
+			for z in [-1.8, 1.8]:
+				for y in [1.0, 1.9]:
+					_box(room, Vector3(0.04, 0.4, 0.5), Vector3(-2.43, y, z), glow, false)
+			screens = [[Vector3(-2.42, 1.5, -0.7), -PI / 2], [Vector3(-2.42, 1.5, 0.7), -PI / 2]]
+			_table(room, Vector3(-1.6, 0, 0), Vector3(0.8, 0.8, 2.0), m.steel)
+			_box(room, Vector3(2.0, 1.1, 0.5), Vector3(-0.5, 0.55, 2.65), _mat(Color(0.30, 0.22, 0.15)))
+			_spots["Monitor Room"] = [[MONITOR + Vector3(-0.8, 0.05, 0.8), PI / 2]]
+			_mark("monitor_desk", MONITOR + Vector3(-1.6, 0.83, -0.6), LAB_MONITOR)
+			_mark("monitor_shelf", MONITOR + Vector3(-0.5, 1.13, 2.65), LAB_MONITOR)
+		"wall":
+			# Monitors along the north wall; tape shelves on the west
+			_box(room, Vector3(4.4, 2.2, 0.5), Vector3(-0.5, 1.1, -2.7), crt)
+			for x in [-2.2, 1.2]:
+				for y in [1.0, 1.9]:
+					_box(room, Vector3(0.5, 0.4, 0.04), Vector3(x, y, -2.43), glow, false)
+			screens = [[Vector3(-1.2, 1.5, -2.42), 0.0], [Vector3(0.2, 1.5, -2.42), 0.0]]
+			_table(room, Vector3(-0.5, 0, -1.6), Vector3(2.0, 0.8, 0.8), m.steel)
+			_box(room, Vector3(0.5, 1.1, 2.0), Vector3(-2.65, 0.55, 1.2), _mat(Color(0.30, 0.22, 0.15)))
+			_spots["Monitor Room"] = [[MONITOR + Vector3(0.2, 0.05, -0.8), 0.0]]
+			_mark("monitor_desk", MONITOR + Vector3(-1.1, 0.83, -1.6), LAB_MONITOR)
+			_mark("monitor_shelf", MONITOR + Vector3(-2.65, 1.13, 1.2), LAB_MONITOR)
+	for s in screens:
+		_add_feed(room, s[0], s[1])
+	_light(room, Vector3(0, 3.2, 0.5), Color(0.6, 0.8, 1.0), 0.8, 7.0)
+	_light(room, Vector3(-1.0, 1.6, -1.0), Color(0.4, 0.9, 0.6), 0.6, 4.0, true)
+
+	var cam_a := _camera(room, Vector3(2.6, 3.2, 2.6), Vector3(-1.2, 0.6, -1.2), 62.0)
+	_zone(room, "Monitor Room", Vector3(-3, -1, -3), Vector3(3, 4, 3), cam_a)
+	_bounds["Monitor Room"] = AABB(MONITOR + Vector3(-3, -1, -3), Vector3(6, 5, 6))
+	var back := _slot_return("Monitor Room")
+	_door(room, Vector3(2.94, 0, 0), back[0], back[1], "Lab Corridor", {"style": "steel"})
+
+
+## A live screen: a small viewport with its own camera, drawn only while you're in the room.
+## The first one shows you, from whichever camera is watching you. The second cycles the compound.
+func _add_feed(room: Node3D, local_pos: Vector3, yaw: float) -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(160, 120)
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(vp)
+	var cam := Camera3D.new()
+	cam.fov = 62.0
+	vp.add_child(cam)
+	var screen := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1.0, 0.75)
+	screen.mesh = q
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.albedo_texture = vp.get_texture()
+	mat.albedo_color = Color(0.75, 1.0, 0.85)  # a green phosphor tint
+	screen.material_override = mat
+	room.add_child(screen)
+	screen.position = local_pos
+	screen.rotation.y = yaw
+	_feeds.append({"vp": vp, "cam": cam, "you": _feeds.is_empty()})
+
+
+func _update_feeds(delta: float) -> void:
+	var watching := _room == "Monitor Room"
+	for f in _feeds:
+		(f.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS if watching else SubViewport.UPDATE_DISABLED
+	if not watching or _feeds.is_empty():
+		return
+	var here: Camera3D = get_viewport().get_camera_3d()
+	_feed_t -= delta
+	var others := zones.filter(func(z) -> bool: return z.room != "Monitor Room")
+	for f in _feeds:
+		if f.you:
+			if here != null:
+				(f.cam as Camera3D).global_transform = here.global_transform
+		elif _feed_t <= 0.0 and not others.is_empty():
+			_feed_i = (_feed_i + 1) % others.size()
+			(f.cam as Camera3D).global_transform = (others[_feed_i].camera as Camera3D).global_transform
+	if _feed_t <= 0.0:
+		_feed_t = 4.0
+
+
+## A second safe room, down here: a telex to send evidence home, and no one on shift.
+func _build_staff_lounge() -> void:
+	var room := _room_shell("StaffLounge", LOUNGE, 6.0, 6.0, _mat(Color(0.42, 0.36, 0.28)), _mat(Color(0.62, 0.60, 0.52)))
+	var wood := _mat(Color(0.36, 0.26, 0.18))
+	var sofa := _mat(Color(0.30, 0.40, 0.36))
+	var telex_at := Vector3.ZERO
+	match _variant("Staff Lounge", ["break", "lockers"]):
+		"break":
+			_box(room, Vector3(0.8, 0.8, 2.2), Vector3(-2.4, 0.4, 0), sofa)
+			_table(room, Vector3(-1.2, 0, 0), Vector3(0.6, 0.45, 1.0), wood)
+			_table(room, Vector3(-1.0, 0, -2.5), Vector3(1.6, 0.9, 0.6), wood)
+			_box(room, Vector3(0.3, 0.45, 0.3), Vector3(-1.5, 1.13, -2.5), _mat(Color(0.15, 0.15, 0.16)), false)  # coffee
+			_table(room, Vector3(1.2, 0, -2.4), Vector3(1.0, 0.8, 0.6), wood)
+			telex_at = Vector3(1.2, 0.8, -2.4)
+			_mark("lounge_a", LOUNGE + Vector3(-1.2, 0.48, 0.2), LAB)
+			_mark("lounge_b", LOUNGE + Vector3(-0.6, 0.93, -2.5), LAB)
+		"lockers":
+			for i in 5:
+				_box(room, Vector3(0.6, 1.9, 0.5), Vector3(-2.5 + i * 0.65, 0.95, -2.7), _mat(Color(0.55, 0.60, 0.58)))
+			_box(room, Vector3(2.0, 0.45, 0.5), Vector3(-0.5, 0.22, 0.0), wood)
+			_table(room, Vector3(-2.4, 0, 1.8), Vector3(0.8, 0.8, 1.2), wood)
+			telex_at = Vector3(-2.4, 0.8, 2.0)
+			_mark("lounge_a", LOUNGE + Vector3(-1.0, 0.48, 0.0), LAB)
+			_mark("lounge_b", LOUNGE + Vector3(-2.4, 0.83, 1.4), LAB)
+	# The telex: a squat machine with a roll of paper
+	_box(room, Vector3(0.6, 0.35, 0.45), telex_at + Vector3(0, 0.18, 0), _mat(Color(0.22, 0.30, 0.26)), false)
+	_box(room, Vector3(0.4, 0.25, 0.02), telex_at + Vector3(0, 0.48, -0.15), _mat(Color(0.92, 0.9, 0.84)), false)
+	var use_at := LOUNGE + telex_at * Vector3(1, 0, 1) + (Vector3(0, 0, 0.6) if telex_at.z < 0.0 else Vector3(0.6, 0, 0))
+	_add_interactable(
+		func() -> Vector3: return use_at,
+		1.3,
+		func() -> String: return "Use telex",
+		func() -> void: _save_prompt("The telex"))
+	_light(room, Vector3(0, 3.0, 0), Color(1.0, 0.82, 0.55), 1.5, 8.0)
+
+	var cam_a := _camera(room, Vector3(2.6, 3.2, 2.6), Vector3(-1.2, 0.6, -1.2), 62.0)
+	_zone(room, "Staff Lounge", Vector3(-3, -1, -3), Vector3(3, 4, 3), cam_a)
+	_bounds["Staff Lounge"] = AABB(LOUNGE + Vector3(-3, -1, -3), Vector3(6, 5, 6))
+	var back := _slot_return("Staff Lounge")
+	_door(room, Vector3(2.94, 0, 0), back[0], back[1], "Lab Corridor", {"style": "steel"})
+
+
+## The end of the lab: the morgue, the far side of the basement gate, and an older door.
+func _build_cold_storage() -> void:
+	var m := _lab_mats()
+	var room := _room_shell("ColdStorage", COLD, 8.0, 8.0, _mat(Color(0.62, 0.68, 0.72)), _mat(Color(0.66, 0.72, 0.76)))
+	var spots := []
+	match _variant("Cold Storage", ["drawers", "racks"]):
+		"drawers":
+			# A wall of morgue drawers and an autopsy table
+			_box(room, Vector3(0.6, 2.4, 6.0), Vector3(3.7, 1.2, 0), m.steel)
+			for z in [-2.2, -0.7, 0.8, 2.3]:
+				for y in [0.5, 1.3, 2.1]:
+					_box(room, Vector3(0.04, 0.6, 1.2), Vector3(3.38, y, z), _mat(Color(0.75, 0.77, 0.78)), false)
+			_table(room, Vector3(1.2, 0, 0.5), Vector3(0.8, 0.9, 2.0), m.steel)
+			spots = [[COLD + Vector3(2.5, 0.05, -2.5), -PI / 2], [COLD + Vector3(-1.5, 0.05, 1.2), 0.0]]
+			_mark("cold_a", COLD + Vector3(1.2, 0.93, 0.2), LAB)
+			_mark("cold_b", COLD + Vector3(-2.8, 0.06, 2.6), LAB)
+		"racks":
+			# Crate racks that make you zigzag to the far door
+			_box(room, Vector3(0.6, 2.0, 3.6), Vector3(1.0, 1.0, -1.0), m.steel)
+			_box(room, Vector3(0.6, 2.0, 3.6), Vector3(2.9, 1.0, 1.0), m.steel)
+			for c in [Vector3(1.0, 2.25, -1.8), Vector3(2.9, 2.25, 0.4), Vector3(2.9, 2.25, 1.8)]:
+				_box(room, Vector3(0.5, 0.5, 0.6), c, _mat(Color(0.42, 0.32, 0.20)), false)
+			spots = [[COLD + Vector3(2.0, 0.05, -2.4), PI], [COLD + Vector3(-2.0, 0.05, 1.0), 0.0]]
+			_mark("cold_a", COLD + Vector3(2.0, 0.06, -3.0), LAB)
+			_mark("cold_b", COLD + Vector3(-2.8, 0.06, 2.6), LAB)
+	_spots["Cold Storage"] = spots
+	_light(room, Vector3(0, 3.3, 0.5), Color(0.75, 0.88, 1.0), 1.1, 9.0, true)
+	_light(room, Vector3(0, 2.6, -3.3), Color(1.0, 0.6, 0.35), 0.6, 4.0)  # warm light under the old door
+
+	var cam_a := _camera(room, Vector3(3.6, 3.4, 3.6), Vector3(-1.2, 0.5, -1.2), 62.0)
+	var cam_b := _camera(room, Vector3(-3.6, 3.4, -3.6), Vector3(1.2, 0.5, 1.4), 62.0)
+	_zone(room, "Cold Storage", Vector3(-4, -1, 0), Vector3(4, 4, 4), cam_b)
+	_zone(room, "Cold Storage", Vector3(-4, -1, -4), Vector3(4, 4, 0), cam_a)
+	_bounds["Cold Storage"] = AABB(COLD + Vector3(-4, -1, -4), Vector3(8, 5, 8))
+
+	_door(room, Vector3(0, 0, 3.94), LAB_HALL + Vector3(0, 0.05, -8.9), PI, "Lab Corridor", {"style": "steel"})
+	_door(room, Vector3(-3.94, 0, -1.5), STAIRS + Vector3(0, -2.35, -5.0), PI, "Basement Stairs", GATE_LOCK)
+	_door(room, Vector3(0, 0, -3.94), OSSUARY + Vector3(0, 0.05, 3.9), 0.0, "Ossuary", CRYPT_LOCK)
+
+
+func _build_crypt() -> void:
+	_build_ossuary()
+	_build_choir()
+	_build_sanctum()
+
+
+func _crypt_mats() -> Dictionary:
+	return {
+		"floor": _mat(Color(0.28, 0.26, 0.24), true),
+		"wall": _mat(Color(0.36, 0.33, 0.30), true),
+		"stone": _mat(Color(0.46, 0.44, 0.40), true),
+		"bone": _mat(Color(0.80, 0.76, 0.66)),
+		"dark": _mat(Color(0.10, 0.09, 0.08)),
+	}
+
+
+## Where the founding members are kept. Their bones, anyway.
+func _build_ossuary() -> void:
+	var m := _crypt_mats()
+	var room := _room_shell("Ossuary", OSSUARY, 8.0, 10.0, m.floor, m.wall)
+	var stone_at := Vector3.ZERO
+	# Skulls in niches along both long walls
+	for x in [-3.85, 3.85]:
+		for z in [-3.5, -2.0, 2.0, 3.5]:
+			_box(room, Vector3(0.2, 0.5, 0.9), Vector3(x, 1.6, z), m.dark, false)
+			_box(room, Vector3(0.18, 0.18, 0.18), Vector3(x, 1.5, z), m.bone, false)
+	match _variant("Ossuary", ["fallen", "pillars"]):
+		"fallen":
+			# A pillar has come down across the room
+			var p := _box(room, Vector3(0.8, 0.8, 4.2), Vector3(1.0, 0.4, -0.6), m.stone)
+			p.rotation.y = 0.7
+			stone_at = Vector3(-2.5, 0, -2.6)
+			_box(room, Vector3(0.6, 0.5, 1.5), Vector3(-3.65, 0.25, 1.0), m.stone)
+			_mark("ossuary_a", OSSUARY + Vector3(-3.6, 0.53, 1.0), LAB_CRYPT)
+			_mark("ossuary_b", OSSUARY + Vector3(2.8, 0.06, 3.5), LAB_CRYPT)
+		"pillars":
+			# Two rows of pillars and a narrow aisle down the middle
+			for x in [-1.7, 1.7]:
+				for z in [-2.5, 0.0, 2.5]:
+					_box(room, Vector3(0.7, WALL_H, 0.7), Vector3(x, WALL_H / 2, z), m.stone)
+			stone_at = Vector3(2.8, 0, -3.8)
+			_box(room, Vector3(0.6, 0.5, 1.5), Vector3(3.65, 0.25, 1.2), m.stone)
+			_mark("ossuary_a", OSSUARY + Vector3(3.6, 0.53, 1.2), LAB_CRYPT)
+			_mark("ossuary_b", OSSUARY + Vector3(-3.0, 0.06, -3.6), LAB_CRYPT)
+	# The cornerstone
+	_box(room, Vector3(1.2, 1.0, 0.8), stone_at + Vector3(0, 0.5, 0), m.stone)
+	var read_at := OSSUARY + stone_at + Vector3(0, 0, 0.9)
+	_add_interactable(
+		func() -> Vector3: return read_at,
+		1.4,
+		func() -> String: return "" if GameState.flags.get("read_cornerstone", false) else "Read the cornerstone",
+		_read_cornerstone)
+	_light(room, Vector3(0, 2.8, 0), Color(1.0, 0.65, 0.35), 1.0, 9.0, true)
+	_light(room, stone_at + Vector3(0, 1.8, 1.0), Color(1.0, 0.7, 0.4), 0.6, 3.5)
+
+	var cam_a := _camera(room, Vector3(3.6, 3.4, 4.6), Vector3(-1.0, 0.5, -1.5))
+	var cam_b := _camera(room, Vector3(-3.6, 3.4, -4.6), Vector3(1.0, 0.5, 1.5))
+	_zone(room, "Ossuary", Vector3(-4, -1, -5), Vector3(4, 4, 0), cam_a)
+	_zone(room, "Ossuary", Vector3(-4, -1, 0), Vector3(4, 4, 5), cam_b)
+	_bounds["Ossuary"] = AABB(OSSUARY + Vector3(-4, -1, -5), Vector3(8, 5, 10))
+	_door(room, Vector3(0, 0, 4.94), COLD + Vector3(0, 0.05, -2.9), PI, "Cold Storage", {"style": "crypt"})
+	_door(room, Vector3(0, 0, -4.94), CHOIR + Vector3(0, 0.05, 5.9), 0.0, "Choir Nave", {"style": "crypt"})
+
+
+func _read_cornerstone() -> void:
+	GameState.flags["read_cornerstone"] = true
+	if GameState.is_sent("lead_founding"):
+		hud.show_message("PERENNIAL FELLOWSHIP. FOUNDED 1931 BY FATHER SILAS ASHGROVE. HE WILL KEEP US.", 4.5)
+		return
+	GameState.add_lead("lead_founding")
+	_read_lead("lead_founding")
+
+
+## The choir that never stops. They don't turn on you unless he tells them to.
+func _build_choir() -> void:
+	var m := _crypt_mats()
+	var room := _room_shell("ChoirNave", CHOIR, 10.0, 14.0, m.floor, m.wall)
+	var wood := _mat(Color(0.18, 0.11, 0.07))
+	var spots := []
+	match _variant("Choir Nave", ["stalls", "ring"]):
+		"stalls":
+			# Choir stalls facing each other across the aisle
+			for x in [-4.4, 4.4]:
+				_box(room, Vector3(0.8, 0.9, 9.0), Vector3(x, 0.45, -0.5), wood)
+			_box(room, Vector3(0.6, 1.1, 0.5), Vector3(-4.2, 0.55, -6.0), wood)
+			spots = [[CHOIR + Vector3(-3.3, 0.05, -3.0), -PI / 2], [CHOIR + Vector3(3.3, 0.05, 0.0), PI / 2], [CHOIR + Vector3(-3.3, 0.05, 3.0), -PI / 2]]
+			_mark("choir_a", CHOIR + Vector3(-4.2, 1.13, -6.0), LAB_CRYPT)
+			_mark("choir_b", CHOIR + Vector3(4.2, 0.06, 5.8), LAB_CRYPT)
+		"ring":
+			# The choir stands in a ring around a dry font
+			_box(room, Vector3(1.6, 1.0, 1.6), Vector3(0, 0.5, 0), m.stone)
+			for x in [-2.6, 2.6]:
+				for z in [-3.6, 3.6]:
+					_box(room, Vector3(0.7, WALL_H, 0.7), Vector3(x, WALL_H / 2, z), m.stone)
+			for p in [Vector3(0, 0, -2.2), Vector3(1.9, 0, 1.1), Vector3(-1.9, 0, 1.1)]:
+				spots.append([CHOIR + p + Vector3(0, 0.05, 0), atan2(p.x, p.z)])
+			_mark("choir_a", CHOIR + Vector3(0.5, 1.03, 0.5), LAB_CRYPT)
+			_mark("choir_b", CHOIR + Vector3(-4.3, 0.06, -5.8), LAB_CRYPT)
+	_spots["Choir Nave"] = spots
+	# Red candles along the walls
+	for z in [-5.0, 0.0, 5.0]:
+		for x in [-4.7, 4.7]:
+			_box(room, Vector3(0.08, 0.35, 0.08), Vector3(x, 1.2, z), _mat(Color(0.7, 0.1, 0.08)), false)
+	_light(room, Vector3(0, 3.0, -3.0), Color(1.0, 0.45, 0.3), 1.0, 9.0, true)
+	_light(room, Vector3(0, 3.0, 3.5), Color(1.0, 0.45, 0.3), 0.8, 8.0, true)
+
+	var cam_a := _camera(room, Vector3(4.4, 3.6, 6.6), Vector3(-1.0, 0.4, -2.0), 55.0)
+	var cam_b := _camera(room, Vector3(-4.4, 3.6, -6.6), Vector3(1.0, 0.6, 2.5), 55.0)
+	_zone(room, "Choir Nave", Vector3(-5, -1, 0), Vector3(5, 4, 7), cam_a)
+	_zone(room, "Choir Nave", Vector3(-5, -1, -7), Vector3(5, 4, 0), cam_b)
+	_bounds["Choir Nave"] = AABB(CHOIR + Vector3(-5, -1, -7), Vector3(10, 5, 14))
+	_door(room, Vector3(0, 0, 6.94), OSSUARY + Vector3(0, 0.05, -3.9), PI, "Ossuary", {"style": "crypt"})
+	_door(room, Vector3(0, 0, -6.94), SANCTUM + Vector3(0, 0.05, 3.9), 0.0, "Ashgrove's Sanctum", {"style": "crypt"})
+
+
+## Father Ashgrove's study. Always the same: like the last room of a run, it's a set piece.
+func _build_sanctum() -> void:
+	var m := _crypt_mats()
+	var room := _room_shell("Sanctum", SANCTUM, 8.0, 10.0, m.floor, _mat(Color(0.30, 0.22, 0.18), true))
+	var wood := _mat(Color(0.22, 0.13, 0.08))
+	var paper := _mat(Color(0.86, 0.83, 0.74))
+	# His desk, his typewriter, his newspapers
+	_table(room, Vector3(0, 0, -3.0), Vector3(2.0, 0.9, 0.9), wood)
+	_box(room, Vector3(0.5, 0.18, 0.4), Vector3(0.5, 0.99, -3.1), _mat(Color(0.10, 0.10, 0.11)), false)
+	_box(room, Vector3(0.45, 0.04, 0.32), Vector3(-0.5, 0.92, -2.9), paper, false)
+	_chair(room, Vector3(0, 0, -4.0), PI, wood)
+	for x in [-3.6, 3.6]:
+		_box(room, Vector3(0.6, 2.4, 5.0), Vector3(x, 1.2, -1.0), wood)
+		for y in [0.6, 1.2, 1.8]:
+			_box(room, Vector3(0.1, 0.12, 4.6), Vector3(x - signf(x) * 0.32, y, -1.0), paper, false)
+	# The sigil, and a red carpet up to the desk
+	_box(room, Vector3(2.0, 0.02, 6.0), Vector3(0, 0.01, 1.0), _mat(Color(0.40, 0.06, 0.07)), false)
+	var sigil := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.7
+	ring.outer_radius = 0.9
+	ring.rings = 16
+	ring.ring_segments = 6
+	sigil.mesh = ring
+	sigil.material_override = _mat(Color(0.55, 0.05, 0.04))
+	room.add_child(sigil)
+	sigil.position = Vector3(0, 2.7, -4.85)
+	sigil.rotation.x = PI / 2
+	_light(room, Vector3(0.6, 1.5, -3.0), Color(1.0, 0.75, 0.45), 1.2, 6.0)
+	_light(room, Vector3(0, 3.2, 2.5), Color(0.8, 0.4, 0.3), 0.5, 7.0)
+	# Once the story has run, he's gone. The newspaper is still on the desk.
+	_add_interactable(
+		func() -> Vector3: return SANCTUM + Vector3(0, 0, -2.2),
+		1.4,
+		func() -> String: return "Read the newspaper" if GameState.world("story_printed") else "",
+		func() -> void: hud.show_message("The Courier, folded to the front page. Someone has circled the headline in green ink.", 4.0))
+
+	var cam_a := _camera(room, Vector3(3.4, 3.4, 4.6), Vector3(-0.6, 0.6, -2.0))
+	_zone(room, "Ashgrove's Sanctum", Vector3(-4, -1, -5), Vector3(4, 4, 5), cam_a)
+	_bounds["Ashgrove's Sanctum"] = AABB(SANCTUM + Vector3(-4, -1, -5), Vector3(8, 5, 10))
+	_door(room, Vector3(0, 0, 4.94), CHOIR + Vector3(0, 0.05, -5.9), PI, "Choir Nave", {"style": "crypt"})
 
 
 ## Every door should be on screen when you walk up to it. For each door whose room camera can't
@@ -846,27 +1480,40 @@ const DOOR_ZONE_WIDTH := 2.6
 
 ## Runs once the rooms exist: first make sure every room's cameras keep the reporter on screen,
 ## then make sure every door is in view.
-## The rooms never change, so the plan is made once per session and reused every night.
-static var _plan_cache: Array = []
+## A room's plan depends only on its layout, so each room + layout is planned once per session
+## and reused every night that draws the same layout.
+static var _plan_cache := {}   # "room:layout" -> [{box, xform, fov, room}]
+
+func _room_key(room: String) -> String:
+	return "%s:%s" % [room, _layout.get(room, "")]
+
 
 func _plan_cameras() -> void:
-	if not _plan_cache.is_empty():
-		zones.clear()
-		for z in _plan_cache:
+	var todo := {}
+	for room in _bounds:
+		if not _plan_cache.has(_room_key(room)):
+			todo[room] = true
+	# Rooms planned before get their cameras back; the rest start from their hand-placed ones
+	zones = zones.filter(func(z) -> bool: return todo.has(z.room))
+	for room in _bounds:
+		if todo.has(room):
+			continue
+		for z in _plan_cache[_room_key(room)]:
 			var cam := Camera3D.new()
 			cam.fov = z.fov
 			add_child(cam)
 			cam.global_transform = z.xform
 			zones.append({"box": z.box, "camera": cam, "room": z.room})
-		_current_zone = -1
-		_update_camera(true)
-		return
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	_ensure_room_coverage()
-	_ensure_door_views()
-	_plan_cache = zones.map(func(z) -> Dictionary:
-		return {"box": z.box, "xform": (z.camera as Camera3D).global_transform, "fov": (z.camera as Camera3D).fov, "room": z.room})
+	if not todo.is_empty():
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		_ensure_room_coverage(todo)
+		_ensure_door_views(todo)
+		for room in todo:
+			_plan_cache[_room_key(room)] = zones.filter(func(z) -> bool: return z.room == room).map(func(z) -> Dictionary:
+				return {"box": z.box, "xform": (z.camera as Camera3D).global_transform, "fov": (z.camera as Camera3D).fov, "room": z.room})
+	_current_zone = -1
+	_update_camera(true)
 
 
 # ---------------------------------------------------------------- room coverage
@@ -908,12 +1555,12 @@ func _coverage(cam: Camera3D, points: Array) -> float:
 	return float(seen) / points.size()
 
 
-func _ensure_room_coverage() -> void:
+func _ensure_room_coverage(only := {}) -> void:
 	var i := 0
 	while i < zones.size():
 		var z: Dictionary = zones[i]
 		var room: String = z.room
-		if not _bounds.has(room):
+		if not _bounds.has(room) or not only.has(room):
 			i += 1
 			continue
 		var pts := _floor_points(room, z.box)
@@ -977,14 +1624,14 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 
 # ---------------------------------------------------------------- door views
 
-func _ensure_door_views() -> void:
+func _ensure_door_views(only := {}) -> void:
 	var added := []
 	for d in doors:
 		if d.hidden:
 			continue
 		var stand: Vector3 = d.pos + d.inward * 1.1 + Vector3(0, 0.05, 0)
 		var room := _room_at(stand)
-		if room == "":
+		if room == "" or not only.has(room):
 			continue
 		# The area in front of the door
 		var side := Vector3(d.inward.z, 0, -d.inward.x).abs()
@@ -1128,7 +1775,7 @@ const MARKERS := [
 
 
 func _spawn_pickups() -> void:
-	var free := MARKERS.duplicate()
+	var free := markers.duplicate()
 	var r := GameState.rng("items")
 	# Everything is always drawn in the same order, including chances and things that won't
 	# appear, so a resumed night rebuilds exactly as it was.
@@ -1141,43 +1788,48 @@ func _spawn_pickups() -> void:
 		if show:
 			_pickup(id, m.pos)
 			Recorder.placed[id] = m.id
-	var anywhere := func(_m) -> bool: return true
 	var no_locks := func(m) -> bool: return m.needs.is_empty()
 	var not_behind := func(lock: String) -> Callable:
 		return func(m) -> bool: return not m.needs.has(lock)
-	var only_behind := func(lock: String) -> Callable:
-		return func(m) -> bool: return m.needs.has(lock)
+	var only_ids := func(prefix: String) -> Callable:
+		return func(m) -> bool: return (m.id as String).begins_with(prefix)
 	var chance := func(p: float) -> bool: return r.randf() < p
+	# Weapons and supplies stay out of the crypt; the old evidence stays upstairs.
+	var above_crypt: Callable = not_behind.call(LOCK_CRYPT)
+	var upstairs: Callable = not_behind.call("lab")
+	var lab_open := func(m) -> bool: return m.needs.has("lab") and not m.needs.has(LOCK_MONITOR) and not m.needs.has(LOCK_CRYPT)
 
-	# Keys first: the Records key outside every lock; the infirmary key outside the infirmary.
+	# Keys first: the Records key outside every lock; the infirmary key outside the infirmary;
+	# the keycard in the open part of the lab; the crypt key on the Observer's desk.
 	# Once a door is open for good, its key isn't needed (or placed).
 	place.call("key_east", no_locks, not GameState.world(LOCK_RECORDS))
 	place.call("key_infirmary", not_behind.call(LOCK_INFIRMARY), not GameState.world(LOCK_INFIRMARY))
+	place.call("key_keycard", lab_open, not GameState.world(LOCK_MONITOR))
+	place.call("key_crypt", only_ids.call("monitor_desk"), not GameState.world(LOCK_CRYPT))
 	# The most constrained things go next, while their spots are still free.
-	place.call("lead_batch", only_behind.call(LOCK_INFIRMARY), not GameState.is_sent("lead_batch") or GameState.flags.get("picked_lead_batch", false))
+	var unsent := func(id: String) -> bool: return not GameState.is_sent(id) or GameState.flags.get("picked_" + id, false)
+	place.call("lead_batch", only_ids.call("infirmary_"), unsent.call("lead_batch"))
+	place.call("lead_tapes", only_ids.call("monitor_"), unsent.call("lead_tapes"))
+	place.call("lead_trial", only_ids.call("ward_"), unsent.call("lead_trial"))
 	# Something to fight with is always within reach; the rest is luck.
 	place.call("pipe", no_locks, true)
 	var axe: bool = chance.call(0.5)
 	var gun: bool = chance.call(0.35)
 	var rounds: int = (1 + int(chance.call(0.5))) if gun else int(chance.call(0.25))
 	var extra_oil: bool = chance.call(0.35)
-	place.call("fire_axe", anywhere, axe)
-	place.call("revolver", anywhere, gun)
+	place.call("fire_axe", above_crypt, axe)
+	place.call("revolver", above_crypt, gun)
 	for i in 2:
-		place.call("rounds#%d" % i, anywhere, i < rounds)
-	place.call("lamp_oil", anywhere, true)
-	place.call("lamp_oil#2", anywhere, extra_oil)
-	place.call("bandages", anywhere, true)
+		place.call("rounds#%d" % i, above_crypt, i < rounds)
+	place.call("lamp_oil", above_crypt, true)
+	place.call("lamp_oil#2", above_crypt, extra_oil)
+	place.call("bandages", above_crypt, true)
+	# The lab is a long way from anything; there's always a little help down there.
+	place.call("bandages#2", lab_open, true)
+	place.call("rounds#2", lab_open, chance.call(0.4))
 	# Evidence the office doesn't have yet. Sent leads don't come back.
-	var leads := [
-		["lead_code", anywhere],
-		["lead_ledger", anywhere],
-		["lead_benefactors", anywhere],
-		["lead_reel", anywhere],
-	]
-	for l in leads:
-		var id: String = l[0]
-		place.call(id, l[1], not GameState.is_sent(id) or GameState.flags.get("picked_" + id, false))
+	for id in ["lead_code", "lead_ledger", "lead_benefactors", "lead_reel"]:
+		place.call(id, upstairs, unsent.call(id))
 
 
 ## Who is where tonight. Each room has a few spots and a chance; the hallway always has someone.
@@ -1194,6 +1846,16 @@ const CAST := [
 		[DORM + Vector3(-1.8, 0.05, -2.6), 0.0], [DORM + Vector3(0.4, 0.05, 0.6), 0.0]]},
 	{"id": "sleeper_b", "kind": "sleeper", "room": "Dormitory", "chance": 0.5, "threshold": 1, "turn": "Someone in the bunks sits up.", "spots": [
 		[DORM + Vector3(-4.0, 0.05, 0.6), 0.0], [DORM + Vector3(2.6, 0.05, 0.6), 0.0]]},
+	# Below. A string for "spots" means: wherever tonight's layout of that room put them.
+	{"id": "subject_a", "kind": "subject", "room": "Trial Ward", "chance": 1.0, "threshold": 1, "turn": "The strap gives.", "spots": "Trial Ward"},
+	{"id": "subject_b", "kind": "subject", "room": "Trial Ward", "chance": 0.6, "threshold": 1, "turn": "She pulls the drip out of her arm.", "she": true, "spots": "Trial Ward"},
+	{"id": "observer", "kind": "observer", "room": "Monitor Room", "chance": 1.0, "threshold": 99, "turn": "", "spots": "Monitor Room"},
+	{"id": "former", "kind": "reporter", "room": "Cold Storage", "chance": 0.7, "threshold": 2, "turn": "\"He's going to love what you write.\"", "spots": "Cold Storage", "when": "former"},
+	{"id": "choir_a", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave"},
+	{"id": "choir_b", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "spots": "Choir Nave"},
+	{"id": "choir_c", "kind": "choir", "room": "Choir Nave", "chance": 0.6, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave"},
+	{"id": "founder", "kind": "founder", "room": "Ashgrove's Sanctum", "chance": 1.0, "threshold": 99, "turn": "", "spots": [
+		[SANCTUM + Vector3(0, 0.05, -3.9), PI]], "when": "unprinted"},
 ]
 
 const TALK := {
@@ -1214,16 +1876,34 @@ const TALK := {
 		"talk": ["\"I'm not a patient. I'm a reporter.\"", "\"Everyone's a patient.\" She taps the syringe. \"Sleeve up.\""],
 	},
 	"sleeper": {"notice": [], "talk": []},
+	"subject": {"notice": [], "talk": []},
+	"observer": {
+		"notice": ["\"Please stay where the camera can see you.\" He doesn't look up from the screens."],
+		"talk": [],  # written when he's placed: he knows who you are
+	},
+	"reporter": {"notice": [], "talk": []},  # written when placed: they know who you are
+	"choir": {
+		"notice": [],
+		"talk": ["The singer doesn't stop. The eyes follow you all the way across the room.", "Up close you can hear the words. It's your name. They're singing your name."],
+	},
+	"founder": {"notice": [], "talk": []},  # he has a conversation of his own
 }
 
 
 func _spawn_residents() -> void:
 	var r := GameState.rng("residents")
+	var taken := []
 	for c in CAST:
 		var here: bool = r.randf() < float(c.chance)
-		var spot: Array = GameState.pick("residents", c.spots)
-		if not here:
+		var spots: Array = c.spots if c.spots is Array else _spots.get(c.spots, [])
+		spots = spots.filter(func(s) -> bool: return not taken.has(s))
+		var spot = GameState.pick("residents", spots)
+		match c.get("when", ""):
+			"former": here = here and int(GameState.meta.reporter) > 1
+			"unprinted": here = here and not GameState.world("story_printed")
+		if not here or spot == null:
 			continue
+		taken.append(spot)
 		_spawn_resident(c, spot[0], spot[1])
 
 
@@ -1237,6 +1917,20 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	r.turn_line = c.turn
 	r.lines = PackedStringArray(TALK[c.kind].notice)
 	r.talk_lines = PackedStringArray(TALK[c.kind].talk)
+	r.she = c.get("she", false)
+	match c.kind:
+		"subject":
+			r.stir_line = "On a gurney, the straps creak."
+		"observer":
+			r.talk_lines = PackedStringArray(_observer_lines())
+		"reporter":
+			var prev := int(GameState.meta.reporter) - 1
+			r.lines = PackedStringArray(["Someone in a wet raincoat stands very still. A press badge on the lapel: THE COURIER."])
+			r.talk_lines = PackedStringArray([
+				"\"I'm with the Courier.\"",
+				"\"So was I.\" The badge reads REPORTER %d." % prev,
+				"\"Did they print it? Tell me they printed it.\" There's tonic on their lips, bright green.",
+			])
 	add_child(r)
 	_blob(r, 0.5)
 	r.add_to_group("residents")
@@ -1260,7 +1954,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 		r.start_dead(dead)
 	elif GameState.flags.get("met_" + c.id, false):
 		r.start_hostile()
-	elif c.kind == "sleeper":
+	elif c.kind in ["sleeper", "subject"]:
 		r.start_asleep()
 
 	_add_interactable(
@@ -1311,7 +2005,7 @@ func _make_loop(freqs: Array, amps: Array, trem_hz: float, trem_depth: float, no
 
 
 func _set_music(room: String, seconds := 2.0) -> void:
-	var safe := room == "Records Room"
+	var safe := room in SAFE_ROOMS
 	var t := create_tween().set_parallel(true)
 	t.tween_property(_music_calm, "volume_db", -12.0 if safe else -80.0, seconds)
 	t.tween_property(_music_dread, "volume_db", -80.0 if safe else -14.0, seconds)
@@ -1335,6 +2029,7 @@ func _physics_process(delta: float) -> void:
 		(lamp.bulb as StandardMaterial3D).albedo_color = c
 	if not _started:
 		return
+	_update_feeds(delta)
 
 	if not _dead:
 		GameState.night_time += delta
@@ -1423,6 +2118,18 @@ func _rouse(level: int, why: String) -> void:
 			t.tween_property(l, "light_energy", f.base, 0.6)
 
 
+## The first time you walk into a room each night, a line about it.
+const FIRST_LOOK := {
+	"East Hallway": [2.2, "Someone is standing at the end of the hall. Facing the wall.", 3.5],
+	"Records Room": [2.2, "Warm light. A typewriter. For the first time tonight, it's quiet.", 4.0],
+	"Lab Corridor": [1.0, "White tile. Clean light. Nothing upstairs looked like this.", 3.5],
+	"Monitor Room": [1.5, "Every screen shows a room you've been in tonight. One of them shows you.", 4.0],
+	"Staff Lounge": [1.5, "A coffee machine, still warm. A telex in the corner. Nobody's on shift.", 4.0],
+	"Cold Storage": [1.5, "Your breath shows. Behind a gate on the far wall: the basement stairs, from below.", 4.0],
+	"Ossuary": [1.5, "The tile stops. The stone down here is older than the building above it.", 4.0],
+	"Choir Nave": [1.5, "The singing is all around you now. Nobody turns to look.", 4.0],
+}
+
 func _on_room_entered(room: String) -> void:
 	GameState.log_event("room", {"room": room})
 	_set_music(room)
@@ -1433,17 +2140,15 @@ func _on_room_entered(room: String) -> void:
 			_rouse(2, "entered the Infirmary")
 		"Basement Stairs":
 			_rouse(2, "entered the Basement Stairs")
-	match room:
-		"East Hallway":
-			if not GameState.flags.get("seen_hallway", false):
-				GameState.flags["seen_hallway"] = true
-				await get_tree().create_timer(2.2, false).timeout
-				hud.show_message("Someone is standing at the end of the hall. Facing the wall.", 3.5)
-		"Records Room":
-			if not GameState.flags.get("seen_records", false):
-				GameState.flags["seen_records"] = true
-				await get_tree().create_timer(2.2, false).timeout
-				hud.show_message("Warm light. A typewriter. For the first time tonight, it's quiet.", 4.0)
+	if room in LAB_ROOMS or room in CRYPT_ROOMS:
+		_rouse(2, "went below")
+	if FIRST_LOOK.has(room):
+		var flag := "seen_" + room.to_snake_case()
+		if not GameState.flags.get(flag, false):
+			GameState.flags[flag] = true
+			var look: Array = FIRST_LOOK[room]
+			await get_tree().create_timer(float(look[0]), false).timeout
+			hud.show_message(look[1], float(look[2]))
 
 
 # ---------------------------------------------------------------- interactions
@@ -1451,10 +2156,17 @@ func _on_room_entered(room: String) -> void:
 func _door_prompt(d: Dictionary) -> String:
 	if d.has("key") and not GameState.world(d.flag):
 		return "Use " + GameState.item_name(d.key) if GameState.has_item(d.key) else "Examine door"
-	return "Open door"
+	if d.has("bar") and not GameState.world(d.flag):
+		return str(d.bar)
+	return str(d.get("prompt", "Open door"))
 
 
 func _use_door(d: Dictionary) -> void:
+	if d.has("bar") and not GameState.world(d.flag):
+		GameState.remember(d.flag)
+		GameState.log_event("opened", {"what": d.label})
+		hud.show_message(d.text, 4.5)
+		return
 	if d.has("key") and not GameState.world(d.flag):
 		if GameState.has_item(d.key):
 			GameState.remove_item(d.key)
@@ -1472,16 +2184,22 @@ func _use_door(d: Dictionary) -> void:
 			_busy = true
 			player.frozen = true
 			await get_tree().create_timer(1.5, false).timeout
+	await _travel(d.to, d.yaw, d.room, str(d.get("ride", "")))
+
+
+## Fades out, moves the reporter, fades back in. `line` replaces the room name on arrival
+## (and makes the wait longer: a lift ride, not a door).
+func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	_busy = true
 	player.frozen = true
 	await hud.fade(1.0, 0.45).finished
-	await get_tree().create_timer(0.9, false).timeout  # the long door beat
-	player.global_position = d.to
-	player.face(d.yaw)
+	await get_tree().create_timer(1.6 if line != "" else 0.9, false).timeout  # the long door beat
+	player.global_position = to
+	player.face(yaw)
 	player.velocity = Vector3.ZERO
 	_update_camera(true)
 	await hud.fade(0.0, 0.45).finished
-	hud.show_message(d.room, 2.0)
+	hud.show_message(line if line != "" else room_name, 3.5 if line != "" else 2.0)
 	player.frozen = false
 	_busy = false
 
@@ -1530,6 +2248,8 @@ func _resident_prompt(r: Node3D) -> String:
 		if GameState.has_item("fire_axe"):
 			return "Finish with the axe"
 		return "Examine"
+	if r.kind == "founder":
+		return "Talk to the old man" if not GameState.flags.get("met_founder", false) else "Talk to Father Ashgrove"
 	if r.can_talk() and r.talk_lines.size() > 0:
 		return "Talk"
 	if r.is_hostile() and d <= SHOVE_RANGE and player.shove_cd <= 0.0 and r.state != r.State.STUNNED:
@@ -1538,6 +2258,11 @@ func _resident_prompt(r: Node3D) -> String:
 
 
 func _resident_action(r: Node3D) -> void:
+	if r.kind == "founder":
+		_founder_talk(r)
+		return
+	if r.kind == "observer" and r.can_talk():
+		GameState.remember("met_observer")
 	if r.is_down():
 		_finish_body(r)
 	elif r.can_talk():
@@ -1830,7 +2555,7 @@ func _cabinet_action() -> void:
 		hud.show_message("Only files. Nothing you can use.", 2.5)
 
 
-func _save_prompt() -> void:
+func _save_prompt(title := "The typewriter") -> void:
 	_busy = true
 	get_tree().paused = true
 	var can_send := GameState.sendable()
@@ -1841,7 +2566,7 @@ func _save_prompt() -> void:
 	opts.append("Leave it")
 	var sub := "Nothing to send yet. Evidence you find goes in your notebook until you send it." if can_send.is_empty() \
 		else "Ready to send: %s.\nOnce sent, it's safe even if you don't make it out. The night goes on." % ", ".join(can_send.map(func(id) -> String: return GameState.item_name(id)))
-	var i: int = await hud.choose("The typewriter", opts, true, sub)
+	var i: int = await hud.choose(title, opts, true, sub)
 	var pick: String = opts[i] if i >= 0 else "Leave it"
 	if pick.begins_with("Send"):
 		var lines: Array = GameState.send_leads()
@@ -1898,6 +2623,8 @@ func _post_mortem_text(s: Dictionary) -> String:
 	if not s.opened.is_empty():
 		lines.append("Left open for the next reporter: " + _join(s.opened) + ".")
 	lines.append("")
+	if GameState.world("met_observer"):
+		lines.append("Filed by the Observer, Monitor Room.")
 	lines.append("Night seed %d" % s.night_seed)
 	return "\n".join(lines)
 
@@ -1906,6 +2633,156 @@ func _join(items: Array) -> String:
 	if items.size() <= 1:
 		return "".join(items)
 	return ", ".join(items.slice(0, -1)) + " and " + items[-1]
+
+
+# ---------------------------------------------------------------- the Observer and the founder
+
+## The Observer ran Perennial's trial, then took the tonic. He knows every reporter by number.
+func _observer_lines() -> Array:
+	var n := int(GameState.meta.reporter)
+	var out := [
+		"\"I'm with the Courier.\"",
+		"\"Reporter number %d. Yes. You're on that screen.\" He taps a monitor. It's you, from above." % n,
+	]
+	var hist: Array = GameState.meta.history
+	if not hist.is_empty():
+		var last: Dictionary = hist[-1]
+		var mins := int(float(last.get("time", 0.0)) / 60.0)
+		var where := str(last.get("cause", "")).trim_prefix("caught in ")
+		out.append("\"Number %d lasted %d %s. Last seen: %s. I wrote it up. I write all of them up.\"" % [int(last.get("reporter", n - 1)), mins, "minute" if mins == 1 else "minutes", where])
+	out.append("\"I ran the trial for Perennial. Then I took the tonic myself. Now I only watch.\"")
+	out.append("\"If anyone printed what's on these tapes, nobody would buy another bottle.\" He doesn't seem worried.")
+	out.append("\"Father Ashgrove is below. He's expecting the press. He's always expecting the press.\"")
+	return out
+
+
+## What the office already has. Father Ashgrove reads every dispatch.
+func _office_has(ids: Array) -> int:
+	return ids.filter(func(id) -> bool: return GameState.is_sent(id)).size()
+
+
+## The conversation at the bottom of the compound. He wants the story printed: a headline about
+## a man who doesn't die sells his tonic. The evidence the office already has decides what the
+## story says, and so how the night ends.
+func _founder_talk(r: Node3D) -> void:
+	player.face_point(r.global_position)
+	GameState.log_event("talk", {"who": "founder"})
+	_busy = true
+	get_tree().paused = true
+	var title := "Father Silas Ashgrove"
+	if not GameState.flags.get("met_founder", false):
+		GameState.flags["met_founder"] = true
+		var open := "An old man in a black cassock is reading the Courier at his desk. He folds it neatly when he sees you.\n\n\"Reporter number %d. Sit, please. I've read everything your colleagues sent home.\"" % int(GameState.meta.reporter)
+		var said: Array = GameState.briefing()
+		if not said.is_empty():
+			open += "\n\nHe reads one out, word for word: \"%s\"" % said[-1]
+		await hud.choose(title, ["Go on"], false, open)
+		await hud.choose(title, ["Go on"], false,
+			"\"I want you to print it. All of it. A man who laid that cornerstone in 1931, still preaching. Do you know how many bottles that headline sells?\"")
+	var outcome := ""
+	while outcome == "":
+		var i: int = await hud.choose(title, ["Why do you want it printed?", "The story isn't about you living forever.", "Leave"], true,
+			"He waits, pen in hand, as if he's going to take notes on your answer.")
+		match i:
+			0:
+				await hud.choose(title, ["Go on"], false,
+					"\"People don't believe advertisements. They believe the newspaper. Your editor will run it on the front page, and on Monday there will be a line around the block.\"")
+			1:
+				outcome = await _founder_challenge(title)
+			_:
+				await hud.choose(title, ["Leave"], false, "\"The lift is where you left it. Write well.\"")
+				outcome = "leave"
+	get_tree().paused = false
+	_busy = false
+	_ui_cd = 0.3
+	match outcome:
+		"expose":
+			_ending_expose()
+		"his_story":
+			_ending_his_story()
+		"choir":
+			_call_choir()
+
+
+## You tell him the story will be about what the tonic does. Whether he believes you depends on
+## what reached the office: the trial (consent forms and tapes) and who he is (reel or cornerstone).
+func _founder_challenge(title: String) -> String:
+	var verdict := _founder_verdict()
+	if verdict == "expose":
+		await hud.choose(title, ["Go on"], false,
+			"You tell him what the office has: the consent forms, the tapes, the subjects who answer to \"Father\" and nothing else, and his own voice on a reel dated last month.\n\nHe reads it all again, slowly. For the first time, he looks his age.")
+		await hud.choose(title, ["Go on"], false, "\"Nobody will want to live forever,\" he says, \"if forever looks like that.\"\n\nBehind you, the singing stops.")
+		return "expose"
+	if verdict == "choir":
+		await hud.choose(title, ["Go on"], false,
+			"He smiles less. \"One piece of a trial proves nothing. Trials go wrong. And it doesn't say who I am.\"\n\nHe rings a small bell on the desk. Behind you, the singing stops.")
+		return "choir"
+	var i: int = await hud.choose(title, ["Write the story he wants", "Say nothing"], false,
+		"\"It's about whatever your office receives, and they've only received what I let you find.\" He slides a typed page across the desk. A headline is already on it.")
+	if i == 0:
+		return "his_story"
+	await hud.choose(title, ["Go on"], false, "\"Then the next one will.\" He rings a small bell on the desk. Behind you, the singing stops.")
+	return "choir"
+
+
+## What he makes of the challenge: "expose" when the office has the whole trial and proof of who
+## he is, "choir" when it has part of the trial, "offer" when it has none (he offers his story).
+func _founder_verdict() -> String:
+	var harm := _office_has(["lead_trial", "lead_tapes"])
+	var who := _office_has(["lead_reel", "lead_founding"]) > 0
+	if harm == 2 and who:
+		return "expose"
+	if harm > 0:
+		return "choir"
+	return "offer"
+
+
+## He has told the choir to see you out.
+func _call_choir() -> void:
+	GameState.log_event("choir_called", {})
+	for r in residents:
+		if is_instance_valid(r) and r.kind == "choir" and not r.is_dead():
+			r.provoked = true
+	hud.show_message("Run.", 2.0)
+
+
+## The true ending: the story runs, and it's the one he can't use.
+func _ending_expose() -> void:
+	_dead = true
+	GameState.remember("story_printed")
+	GameState.meta["ending"] = "expose"
+	var summary := GameState.end_night("filed the story")
+	Recorder.finish("ending_expose", summary)
+	await hud.fade(1.0, 1.6).finished
+	await hud.choose("THE COURIER", ["Go on"], false,
+		"TONIC TRIAL LEFT VOLUNTEERS \"KEPT\"\nFOUNDER OF 1931 STILL PREACHING, TAPES SHOW\n\nThe story ran on the front page. Perennial halted its trial within the week. On Monday, nobody queued for the tonic.", true)
+	await hud.choose("POST-MORTEM", ["Back to the title"], false,
+		"Reporter #%d came back.\n\nEverything the office printed was sent home by the reporters before you. The compound is still there, and so are the Kept.\n\nNight seed %d" % [summary.reporter, summary.night_seed])
+	GameState.pending = ""
+	get_tree().reload_current_scene()
+
+
+## His ending: you write his headline, and it sells his tonic. The office sends someone else.
+func _ending_his_story() -> void:
+	_dead = true
+	var summary := GameState.end_night("kept by Father Ashgrove")
+	Recorder.finish("ending_his_story", summary)
+	await hud.fade(1.0, 1.6).finished
+	await hud.choose("THE COURIER", ["Go on"], false,
+		"FOUNDER OF 1931 ALIVE AND WELL\nTHE TONIC THAT STOPS THE CLOCK\n\nThe Courier ran it. On Monday there was a line around the block.", true)
+	var lines := [
+		"Reporter #%d wrote the story Father Ashgrove wanted, and didn't come back." % summary.reporter,
+		"",
+		"Went well: " + ("sent %s home." % _join(summary.sent) if not summary.sent.is_empty() else "nothing new reached the office."),
+		"Went wrong: the office printed his story, not ours. It needs proof of what the trial does, and of who he is.",
+		"",
+	]
+	if GameState.world("met_observer"):
+		lines.append("Filed by the Observer, Monitor Room.")
+	lines.append("Night seed %d" % summary.night_seed)
+	await hud.choose("POST-MORTEM", ["Send the next reporter"], false, "\n".join(lines))
+	GameState.pending = "night"
+	get_tree().reload_current_scene()
 
 
 # ---------------------------------------------------------------- tutorial

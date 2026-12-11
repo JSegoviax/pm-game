@@ -78,21 +78,22 @@ func _initialize() -> void:
 	var door_list := []
 	for it in main.interactables:
 		var p: String = it.prompt.call()
-		if p.begins_with("Open door") or p.begins_with("Examine door"):
+		if p.begins_with("Open door") or p.begins_with("Examine door") or p.begins_with("Ride the lift") or p.begins_with("Go through the gate"):
 			door_list.append(it)
-	gs.remember("door_records_open"); gs.remember("door_infirmary_open")
+	for f in ["door_records_open", "door_infirmary_open", "door_monitor_open", "door_crypt_open", "gate_open"]:
+		gs.remember(f)
 	var rooms_reached := {}
 	for it in door_list:
 		var before: Vector3 = main.player.global_position
 		main._busy = false
 		it.action.call()
-		await frames(110)
+		await frames(150)
 		var at: Vector3 = main.player.global_position
 		if not floor_at(main, at):
 			bad_doors.append("no floor at %s" % at)
 		rooms_reached[main._room] = true
 	check(bad_doors.is_empty(), "every door lands on floor %s" % [bad_doors])
-	check(rooms_reached.size() == 8, "doors reach all 8 rooms: %s" % [rooms_reached.keys()])
+	check(rooms_reached.size() == main._bounds.size(), "doors reach all %d rooms: %s" % [main._bounds.size(), rooms_reached.keys()])
 
 	# 3. Stairs: walk down and back up
 	main.player.global_position = main.STAIRS + Vector3(0, 0.05, 2.5)
