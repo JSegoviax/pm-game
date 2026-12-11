@@ -18,7 +18,9 @@ const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const Regions := preload("res://scripts/regions.gd")   # Dead Cells-style random rooms
-const ROOM_KITS := [preload("res://scripts/rooms_residence.gd")]
+const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://scripts/rooms_residence_2.gd"),
+	preload("res://scripts/rooms_grounds.gd"), preload("res://scripts/rooms_lab.gd"), preload("res://scripts/rooms_lab_2.gd"),
+	preload("res://scripts/rooms_crypt.gd")]
 const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
 const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
 

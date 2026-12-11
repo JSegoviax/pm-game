@@ -33,6 +33,7 @@ func _initialize() -> void:
 	var per_region := {}
 	var total := 0
 	var at := Vector3(4000, 0, 4000)
+	var key_rooms := {}
 	# Every scripts/rooms_*.gd, listed in main.gd's ROOM_KITS or not yet (TPL_ONLY=rooms_x.gd
 	# tests one file while it is being written).
 	var kits := []
@@ -123,6 +124,8 @@ func _initialize() -> void:
 						var d := _rect_dist(q, rc[0], rc[1])
 						check(d >= CLEAR - 0.01, "%s: furniture %.2f m from socket %s (needs %.1f)" % [label, d, s, CLEAR])
 				var marks: Array = main.markers.slice(marks0)
+				if marks.any(func(mk) -> bool: return str(mk.id).ends_with("_key")):
+					key_rooms[t.region] = key_rooms.get(t.region, 0) + 1
 				check(marks.size() >= 1, "%s: at least one item spot" % label)
 				for mk in marks:
 					var lp: Vector3 = mk.pos - at
@@ -147,6 +150,21 @@ func _initialize() -> void:
 						check(_rect_dist(q, rc[0], rc[1]) >= 0.3, "%s: stand %s clear of furniture" % [label, lp])
 				main._spots.erase(nm)
 				room.queue_free()
+	# The hour keys: each has rooms to sit in, opens about three doors, and comes after the keys it needs.
+	if only == "":
+		var HK = load("res://scripts/hour_keys.gd")
+		var seen := {}
+		for k in HK.KEYS:
+			var e: Dictionary = HK.KEYS[k]
+			check(gs.ITEMS.has(k), "%s is an item" % k)
+			check(key_rooms.get(e.found_in, 0) >= 2, "%s: at least two %s rooms have a key spot (%d)" % [k, e.found_in, key_rooms.get(e.found_in, 0)])
+			check((e.opens as Array).size() >= 2 and (e.opens as Array).size() <= 4, "%s opens 2-4 doors" % k)
+			for n in e.needs:
+				check(seen.has(n), "%s comes after %s" % [k, n])
+			seen[k] = true
+			for d in e.opens:
+				check(not HK.lock_for(k, d.id).is_empty(), "%s: lock for %s" % [k, d.id])
+	print("key rooms: %s" % key_rooms)
 	print("templates: %d %s" % [total, per_region])
 	print("checks: %d" % checks)
 	gs.reset_all()
