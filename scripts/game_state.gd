@@ -427,11 +427,6 @@ var settings := {
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	print(SOUND_CHECK.report())
-	if SOUND_CHECK.retry_if_silent():
-		# Started silent; a second copy with Steam's runtime libraries out of the way takes over.
-		get_tree().quit()
-		return
 	_use_pixel_font()
 	SAVE_FOLDER.migrate()   # saves from before the folder had its own name come along
 	get_tree().root.size_changed.connect(_fit_screen)
@@ -445,6 +440,11 @@ func _ready() -> void:
 	load_meta()
 	load_settings()
 	apply_settings()
+	print(SOUND_CHECK.report())
+	if SOUND_CHECK.retry_if_silent():
+		# Started silent; a second copy with Steam's runtime libraries out of the way takes over.
+		# Everything above ran as usual, so this copy's last frame can't touch the saves.
+		get_tree().quit()
 
 
 ## Puts the settings into effect: volumes, and the brightness of whatever is on screen.
