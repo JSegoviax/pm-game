@@ -29,8 +29,10 @@ const TO_CAMERA := Vector3(0, 0.35, 1.0)
 const FILES_SLOT := 6        # the folder, after the six item slots
 const HourKeys := preload("res://scripts/hour_keys.gd")
 const Combine := preload("res://scripts/combine.gd")
+const FileArt := preload("res://scripts/file_art.gd")
 const RING_SLOT := 7         # the hour keys on the key ring, beside the folder (they take no slot)
 const RING_W := 22.0
+const LIST_X := 25.0         # where the titles start in the Files list, after each file's mark
 const TYPE_RATE := 260.0     # characters a second the description types out at
 const KIND_NAMES := {
 	"key": "Key", "seal": "Seal", "book": "Book", "heal": "Medicine", "melee": "Weapon",
@@ -86,6 +88,11 @@ var _more: Label
 var _paper: UI.Frame
 var _reader: Label
 var _page_no: Label
+var _marks: _Marks           # the small mark beside each title in the list: a letter, a book, a card
+var _file_pic: Control       # the picture of the file picked in the list, or being read
+var _file_pic_id := ""
+var _measure: Label          # the reader's twin, for cutting a file into pages that fit the paper
+var _page_cache := {}        # file id -> its pages on this screen
 
 # The big view: a small world of its own, with a camera and lamps, where the selected item sits
 var _view: SubViewportContainer
@@ -195,7 +202,10 @@ func _ready() -> void:
 	_list_bar.color = Color(UI.BRASS, 0.18)
 	_list_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list_frame.add_child(_list_bar)
-	_list = UI.label(_list_frame, "", Vector2(12, 6), Vector2(10, 10), UI.INK)
+	_marks = _Marks.new()
+	_list_frame.add_child(_marks)
+	_list = UI.label(_list_frame, "", Vector2(LIST_X, 6), Vector2(10, 10), UI.INK)
+	_list.clip_text = true
 	_more = UI.label(_list_frame, "", Vector2.ZERO, Vector2(20, 11), UI.BRASS)
 	_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_paper = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
@@ -204,6 +214,9 @@ func _ready() -> void:
 	_paper.inner = UI.PAPER_EDGE
 	_reader = UI.label(_paper, "", Vector2(12, 9), Vector2(10, 10), UI.PAPER_INK, 8, false)
 	_reader.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_measure = UI.label(_paper, "", Vector2(12, 9), Vector2(10, 10), UI.PAPER_INK, 8, false)
+	_measure.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_measure.visible = false
 	_page_no = UI.label(_paper, "", Vector2.ZERO, Vector2(80, 11), UI.PAPER_EDGE.darkened(0.3), 8, false)
 	_page_no.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -243,9 +256,10 @@ func _layout() -> void:
 	var gy := bt + 34.0
 	var cell_w := floorf((rw - 8.0) / 3.0)
 	var cell_h := floorf((uh - 34.0 - 16.0 - 8.0) / 2.0)
+	var ph := footer_y - 6.0 - bt      # how tall the Files list and the paper stand
 	_lay = {
 		"ox": ox, "cw": cw, "bt": bt, "uh": uh, "lw": lw, "rx": rx, "rw": rw,
-		"desc_y": desc_y, "dh": dh, "footer_y": footer_y,
+		"desc_y": desc_y, "dh": dh, "footer_y": footer_y, "ph": ph,
 	}
 	_header.position = Vector2(ox + 1, oy)
 	_header.size = Vector2(cw * 0.7, 12)
@@ -288,26 +302,36 @@ func _layout() -> void:
 	_evidence.position = Vector2(7, dh - 15)
 	_evidence.size = Vector2(cw - 14, 11)
 
-	_list_frame.position = Vector2(ox, bt)
-	_list_frame.size = Vector2(cw, uh)
-	_list.size = Vector2(cw - 24, uh - 10)
-	_more.position = Vector2(cw - 26, uh - 14)
-	_paper.position = Vector2(ox + 12, bt)
-	_paper.size = Vector2(cw - 24, footer_y - 6.0 - bt)
-	_reader.size = Vector2(_paper.size.x - 24, _paper.size.y - 26)
-	_page_no.position = Vector2(_paper.size.x - 92, _paper.size.y - 15)
+	# The Files list and the paper stand to the right of the file's picture, down to the footer
+	_list_frame.position = Vector2(rx, bt)
+	_list_frame.size = Vector2(rw, ph)
+	_list.size = Vector2(rw - LIST_X - 8.0, ph - 10)
+	_marks.size = _list_frame.size
+	_more.position = Vector2(rw - 26, ph - 14)
+	_paper.position = Vector2(rx, bt)
+	_paper.size = Vector2(rw, ph)
+	_reader.size = Vector2(rw - 24, ph - 26)
+	_measure.size = _reader.size
+	_page_no.position = Vector2(rw - 92, ph - 15)
+	_page_cache.clear()
+	_drop_file_picture()
 
 	_footer.position = Vector2(ox, footer_y)
 	_footer.size = Vector2(cw, 12)
-	_place_view(_mode == "examine")
+	var paper := _mode == "files" or _mode == "read"
+	_place_view(_mode == "examine", paper)
+	_place_desc(paper)
 
 
-func _place_view(big: bool) -> void:
+func _place_view(big: bool, paper := false) -> void:
 	if _lay.is_empty():
 		return
 	_vf.position = Vector2(_lay.ox, _lay.bt)
 	if big:
 		_vf.size = Vector2(_lay.cw, _lay.desc_y - 4.0 - _lay.bt)
+	elif paper:
+		# A file's picture stands as tall as the list beside it, less its caption and byline
+		_vf.size = Vector2(_lay.lw, _lay.ph - _byline_h() - 4.0 - 20.0)
 	else:
 		_vf.size = Vector2(_lay.lw, _lay.uh - 20.0)
 	_view.position = Vector2(3, 3)
@@ -319,6 +343,27 @@ func _place_view(big: bool) -> void:
 	_big_folder.position = (_vf.size - Vector2(48, 32)) / 2.0
 	if _cam:
 		_cam.fov = 26.0 if big else 32.0   # a closer look when examining
+
+
+## How tall the box is that says who wrote a file and when: two lines under the picture, three
+## where the screen is narrow.
+func _byline_h() -> float:
+	return (2 if _lay.lw >= 150.0 else 3) * 11.0 + 10.0
+
+
+## The caption and the words under the viewfinder: across the page for an item; for a file,
+## snug under its picture (what it is, then who wrote it and when), beside the list or the paper.
+func _place_desc(paper: bool) -> void:
+	if _lay.is_empty():
+		return
+	var w: float = _lay.lw if paper else _lay.cw
+	var h: float = _byline_h() if paper else _lay.dh
+	var y: float = _lay.bt + _lay.ph - h if paper else _lay.desc_y
+	_desc_frame.position = Vector2(_lay.ox, y)
+	_desc_frame.size = Vector2(w, h)
+	_desc.size = Vector2(w - 14, h - 10)
+	_desc.max_lines_visible = maxi(1, int(_desc.size.y / 11.0))
+	_caption.position = Vector2(_lay.ox, (y - 4.0 if paper else _lay.bt + _lay.uh) - 16.0)
 
 
 ## A small world of its own, with a camera and two lamps, where an item sits.
@@ -681,17 +726,23 @@ func _set_mode(m: String) -> void:
 	for i in _ring.size():
 		_ring[i].panel.visible = kit and i < GameState.key_ring.size()
 	_pass.visible = kit
-	_caption.visible = kit
+	_caption.visible = kit or paper
 	_clock.visible = kit
 	_list_frame.visible = m == "files"
 	_paper.visible = m == "read"
-	_desc_frame.visible = m != "read"
-	_vf.visible = not paper
-	_spot.visible = not paper
+	# A file keeps the viewfinder: its picture goes where an item would, with what it is
+	# under it and who wrote it under that
+	_place_desc(paper)
+	if paper:
+		_view.visible = false
+		_big_folder.visible = false
+		_vf_note.text = ""
+	else:
+		_drop_file_picture()
 	if big != (was == "examine") and not _lay.is_empty() and visible and is_inside_tree():
 		# The viewfinder opens out to fill the page, or closes back to its corner
 		var from_size := _vf.size
-		_place_view(big)
+		_place_view(big, paper)
 		var to_size := _vf.size
 		_vf.size = from_size
 		_view.size = from_size - Vector2(6, 6)
@@ -699,7 +750,7 @@ func _set_mode(m: String) -> void:
 		tw.tween_property(_vf, "size", to_size, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(_view, "size", to_size - Vector2(6, 6), 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	else:
-		_place_view(big)
+		_place_view(big, paper)
 
 
 # ---------------------------------------------------------------- the Files folder
@@ -716,6 +767,49 @@ func files() -> Array:
 
 func _list_rows() -> int:
 	return maxi(4, int((_list_frame.size.y - 12.0) / 11.0))
+
+
+## Puts file `id` in the viewfinder: its picture, what it is, and where it comes in the folder.
+func _show_file(id: String) -> void:
+	var inf: Dictionary = _lore().info(id)
+	if id != _file_pic_id or _file_pic == null:
+		_drop_file_picture()
+		_file_pic = FileArt.picture(id, inf, _vf.size - Vector2(6, 6))
+		_file_pic.position = Vector2(3, 3)
+		_file_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_vf.add_child(_file_pic)
+		_file_pic_id = id
+	_name.text = FileArt.kind(id, inf)
+	_name.add_theme_color_override("font_color", UI.BRASS)
+	_kind.text = "%d of %d" % [_file_sel + 1, files().size()]
+	_name.size.x = maxf(20.0, _caption.size.x - 12.0 - _kind.get_minimum_size().x)
+
+
+func _drop_file_picture() -> void:
+	if _file_pic != null:
+		_file_pic.queue_free()
+	_file_pic = null
+	_file_pic_id = ""
+
+
+## The picture in the viewfinder while the folder is open (null when it's empty). For tests.
+func file_picture() -> Control:
+	return _file_pic
+
+
+## A file's words cut into pages that fit the paper on this screen, measured in the pixel
+## font, so nothing runs off the page beside the picture. Public so tests can read it.
+func file_pages(id: String) -> Array:
+	if _page_cache.has(id):
+		return _page_cache[id]
+	var l := _lore()
+	_measure.size.x = _reader.size.x
+	var max_lines := maxi(3, int(_reader.size.y / maxf(1.0, float(_reader.get_line_height()))))
+	var ps: Array = l.paginate_fit(l.text(id), func(page: String) -> bool:
+		_measure.text = page
+		return _measure.get_line_count() <= max_lines)
+	_page_cache[id] = ps
+	return ps
 
 
 ## Opens the folder: the list of files.
@@ -741,7 +835,7 @@ func read_file(index := -1) -> void:
 
 ## Turns a page of the file being read (+1 forward, -1 back). Public so tests can drive it.
 func turn_page(step: int) -> void:
-	var ps: Array = _lore().pages(files()[_file_sel])
+	var ps: Array = file_pages(files()[_file_sel])
 	var to := clampi(_page + step, 0, ps.size() - 1)
 	if to != _page:
 		_page = to
@@ -784,13 +878,24 @@ func _draw_files() -> void:
 	var rows := _list_rows()
 	var first := clampi(_file_sel - rows / 2, 0, maxi(0, fs.size() - rows))
 	var lines := []
+	var marks := []
 	for i in range(first, mini(fs.size(), first + rows)):
 		lines.append(str(l.info(fs[i]).title))
+		marks.append(FileArt.family(fs[i], l.info(fs[i])))
+	_marks.show_rows(marks, _file_sel - first)
 	_list.text = "\n".join(lines) if not fs.is_empty() else "Nothing yet."
 	_list.add_theme_color_override("font_color", UI.INK if not fs.is_empty() else UI.DIM)
 	_list_bar.visible = not fs.is_empty()
 	_list_bar.position = Vector2(4, 6 + (_file_sel - first) * 11 - 1)
 	_list_bar.size = Vector2(_list_frame.size.x - 8, 12)
+	if fs.is_empty():
+		_drop_file_picture()
+		_big_folder.visible = true
+		_name.text = "Files"
+		_kind.text = ""
+	else:
+		_big_folder.visible = false
+		_show_file(fs[_file_sel])
 	var more := ""
 	if first > 0:
 		more += "▲"
@@ -805,9 +910,12 @@ func _draw_files() -> void:
 func _draw_page() -> void:
 	var l := _lore()
 	var id: String = files()[_file_sel]
-	var ps: Array = l.pages(id)
+	var ps: Array = file_pages(id)
+	_page = clampi(_page, 0, ps.size() - 1)
 	_header.text = str(l.info(id).title).to_upper()
-	_reader.text = (l.byline(id) + "\n\n" if _page == 0 else "") + str(ps[_page])
+	_reader.text = str(ps[_page])
+	_show_file(id)
+	_set_desc(l.byline(id))
 	_page_no.text = "%d / %d" % [_page + 1, ps.size()] if ps.size() > 1 else ""
 	if ps.size() > 1:
 		var turn := "Left/Right" if hud.pad else "A/D"
@@ -1004,7 +1112,7 @@ func _set_desc(t: String) -> void:
 func _refresh(note: String) -> void:
 	if _mode == "files" or _mode == "read":
 		_evidence.visible = false
-		_desc.size.y = _lay.get("dh", 60.0) - 10.0
+		_desc.add_theme_color_override("font_color", UI.INK)
 		if _mode == "files":
 			_draw_files()
 		else:
@@ -1147,6 +1255,25 @@ class _FolderIcon extends Control:
 		draw_rect(Rect2(0, 1, 12, 7), tan_col)
 		draw_rect(Rect2(0, 3, 12, 1), tan_col.lightened(0.2))
 		draw_rect(Rect2(0, 7, 12, 1), tan_col.darkened(0.35))
+
+
+## The marks down the left of the Files list, one for each title shown: what kind of thing
+## each file is (file_art.gd draws them).
+class _Marks extends Control:
+	var rows: Array = []
+	var picked := -1
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func show_rows(r: Array, sel: int) -> void:
+		rows = r
+		picked = sel
+		queue_redraw()
+
+	func _draw() -> void:
+		for i in rows.size():
+			FileArt.draw_icon(self, str(rows[i]), Vector2(11, 7 + i * 11), UI.BRASS if i == picked else UI.DIM)
 
 
 ## Lamp light falling on a cloth, behind the item in the viewfinder.

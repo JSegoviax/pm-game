@@ -209,15 +209,15 @@ func _initialize() -> void:
 		await tap("move_back")
 	check(inv._file_sel == at and inv._desc.text == lore.byline(id), "moving down the list says who wrote each file")
 	await tap("interact")
-	check(inv._mode == "read" and inv._reader.text.contains(lore.byline(id)), "a file opens at its first page")
+	check(inv._mode == "read" and inv._page == 0 and inv._reader.text == str(inv.file_pages(id)[0]) and inv._desc.text == lore.byline(id), "a file opens at its first page, with who wrote it beside it")
 	var long_id := ""
 	for f in LORE.FILES:
-		if lore.pages(f).size() > 1 and inv.files().has(f):
+		if inv.file_pages(f).size() > 1 and inv.files().has(f):
 			long_id = f
 	if long_id == "":
 		long_id = "nell_letter"
 	inv.read_file(inv.files().find(long_id))
-	var pgs: Array = lore.pages(long_id)
+	var pgs: Array = inv.file_pages(long_id)
 	if pgs.size() > 1:
 		await tap("turn_right")
 		check(inv._page == 1 and inv._reader.text.contains(str(pgs[1]).substr(0, 30)), "right turns the page")

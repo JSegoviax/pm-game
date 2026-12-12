@@ -29,6 +29,7 @@ extends Node
 
 const D := preload("res://scripts/dressing.gd")
 const P := preload("res://scripts/props.gd")
+const FileArt := preload("res://scripts/file_art.gd")
 
 const PAGE := 430           # most characters on one page (fits the reader at 320x240)
 const WORLD_WIDTH := 60     # characters on one line of the reader shown where a file lies
@@ -509,43 +510,27 @@ static func _ordinal(n: int) -> String:
 ## A file's words cut into pages that fit the reader. Pages break between paragraphs where
 ## they can, and between sentences when a paragraph is too long for one page.
 static func paginate(t: String, limit := PAGE) -> Array:
-	var pieces := []
-	for para in t.split("\n\n", false):
-		if para.length() <= limit:
-			pieces.append(para)
-			continue
-		var cur := ""
-		for s in _sentences(para):
-			if cur != "" and cur.length() + 1 + s.length() > limit:
-				pieces.append(cur)
-				cur = ""
-			cur = s if cur == "" else cur + " " + s
-		if cur != "":
-			pieces.append(cur)
-	var pages := []
-	var page := ""
-	for p in pieces:
-		if page != "" and page.length() + 2 + p.length() > limit:
-			pages.append(page)
-			page = ""
-		page = p if page == "" else page + "\n\n" + p
-	if page != "":
-		pages.append(page)
-	return pages
+	return paginate_fit(t, func(page: String) -> bool: return page.length() <= limit)
 
 
 ## Pages for the reader shown where a file lies, which has less room under the byline: each
 ## page keeps to WORLD_LINES lines of WORLD_WIDTH characters, blank lines between paragraphs
 ## included.
 static func paginate_lines(t: String, width := WORLD_WIDTH, max_lines := WORLD_LINES) -> Array:
+	return paginate_fit(t, func(page: String) -> bool: return _lines(page, width) <= max_lines)
+
+
+## The same cut for a page of any size: `fits` says whether a page's words fit on it. The
+## Files screen and the reader beside a picture measure the words in the pixel font with this.
+static func paginate_fit(t: String, fits: Callable) -> Array:
 	var pieces := []
 	for para in t.split("\n\n", false):
-		if _lines(para, width) <= max_lines:
+		if fits.call(para):
 			pieces.append(para)
 			continue
 		var cur := ""
 		for s in _sentences(para):
-			if cur != "" and _lines(cur + " " + s, width) > max_lines:
+			if cur != "" and not fits.call(cur + " " + s):
 				pieces.append(cur)
 				cur = ""
 			cur = s if cur == "" else cur + " " + s
@@ -554,7 +539,7 @@ static func paginate_lines(t: String, width := WORLD_WIDTH, max_lines := WORLD_L
 	var pages := []
 	var page := ""
 	for p in pieces:
-		if page != "" and _lines(page + "\n\n" + p, width) > max_lines:
+		if page != "" and not fits.call(page + "\n\n" + p):
 			pages.append(page)
 			page = ""
 		page = p if page == "" else page + "\n\n" + p
@@ -589,9 +574,59 @@ func pages(id: String) -> Array:
 	return paginate(text(id))
 
 
-## The same file cut for the reader shown where it lies.
+## The same file cut for the reader shown where it lies. On a screen wide enough for the
+## file's picture to sit beside the words (the Steam Deck, any wide screen), the panel is
+## narrower and taller, so the words are measured in the pixel font to fit it.
 func world_pages(id: String) -> Array:
-	return paginate_lines(text(id))
+	if not picture_fits():
+		return paginate_lines(text(id))
+	var title := str(info(id).title)
+	var room := _panel_lines(title, 2) - _panel_text_lines(byline(id) + "   (9/9)") - 1
+	var max_lines := clampi(room, 4, PICTURE_LINES)
+	return paginate_fit(text(id), func(page: String) -> bool: return _panel_text_lines(page) <= max_lines)
+
+
+const PICTURE := 112.0       # a file's picture is this many pixels square (file_art.gd)
+const PICTURE_SCREEN := 400.0   # the narrowest screen with room for the picture beside the words
+const PICTURE_LINES := 9     # most lines of a file on one page beside its picture
+
+
+## True where the screen has room for a file's picture beside the words: 426 wide on the
+## Steam Deck and on any 16:9 screen, not at 320x240.
+func picture_fits() -> bool:
+	return GameState.ui_size().x >= PICTURE_SCREEN
+
+
+## How wide the words run in the panel beside a picture (see hud._layout_menu).
+func _panel_text_width() -> float:
+	return minf(GameState.ui_size().x - 20.0 - (PICTURE + 16.0), 404.0) - 28.0
+
+
+## How many lines `t` takes in that panel.
+func _panel_text_lines(t: String) -> int:
+	var font: Font = ThemeDB.fallback_font
+	return int(round(font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, _panel_text_width(), 8).y / 11.0))
+
+
+## How many lines of words the panel has room for under `title`, above `options` rows.
+func _panel_lines(title: String, options: int) -> int:
+	var font: Font = ThemeDB.fallback_font
+	var title_h := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_CENTER, _panel_text_width() + 4.0, 16).y
+	var fixed := 8.0 + title_h + 2.0 + 7.0 + 6.0 + 14.0 + 6.0
+	return int((GameState.ui_size().y - 12.0 - fixed - (mini(options, 3) * 12.0 + 8.0)) / 11.0)
+
+
+## The picture of `id` to show beside its words where it lies, or null where the screen is
+## too narrow for it or `words` (given for something read whole, not page by page) would not
+## fit beside it. Whoever asks for it frees it when the reading is done.
+func picture_for(id: String, title := "", words := "", options := 1) -> Control:
+	if not picture_fits() or not (FileArt.has_own(id) or all_files().has(id)):
+		return null
+	if words != "" and _panel_text_lines(words) > _panel_lines(title, options):
+		return null
+	var pic: Control = FileArt.picture(id, info(id) if all_files().has(id) else {}, Vector2(PICTURE, PICTURE), true)
+	pic.set_meta("fill", true)
+	return pic
 
 
 ## The line under a file's title: who wrote it and when.
@@ -1479,6 +1514,7 @@ func read(id: String) -> void:
 	main._busy = true
 	main.get_tree().paused = true
 	var ps := world_pages(id)
+	var pic := picture_for(id)
 	var i := 0
 	while i < ps.size():
 		var last := i == ps.size() - 1
@@ -1486,10 +1522,14 @@ func read(id: String) -> void:
 		var title := str(info(id).title)
 		var head := byline(id) + ("" if ps.size() == 1 else "   (%d/%d)" % [i + 1, ps.size()])
 		main.hud.paper_next()
+		if pic != null:
+			main.hud.picture_next(pic)
 		var c: int = await main.hud.choose(title, opts, true, head + "\n\n" + ps[i])
 		if last or c != 0:
 			break
 		i += 1
+	if pic != null:
+		pic.queue_free()
 	main.get_tree().paused = false
 	main._busy = false
 	main._ui_cd = 0.3

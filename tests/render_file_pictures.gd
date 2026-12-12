@@ -1,8 +1,9 @@
 extends SceneTree
 ## Pictures of the Files folder: the list, a file read from the folder, and a file read where
-## it lies. With "sheet" as the third argument it also draws every file's picture on one sheet.
+## it lies, each with the file's picture (scripts/file_art.gd). tests/render_file_art.gd draws
+## every file's picture on sheets.
 ## Needs a screen (or a virtual one):
-##   godot --path . --rendering-driver opengl3 -s tests/render_file_pictures.gd -- <output folder> [seed] [sheet]
+##   godot --path . --rendering-driver opengl3 -s tests/render_file_pictures.gd -- <output folder> [seed]
 ## Erases the save, like the tests.
 
 var main
@@ -88,43 +89,30 @@ func _initialize() -> void:
 		await shot("09_where_it_lies_" + id)
 		main.hud._picked.emit(-1)
 		await ticks(8)
-	if args.size() > 2 and args[2] == "sheet" and ResourceLoader.exists("res://scripts/file_art.gd"):
-		await _sheets()
+	# A thing that isn't a file but is read the same way: an Easter egg
+	if "eggs" in main and main.eggs:
+		main.eggs._read("subject_zero")
+		await shot("10_where_it_lies_specimen_jar")
+		main.hud._picked.emit(-1)
+		await ticks(8)
+	# A long file, on its second page, and the same screens with the Deck's buttons
+	inv.open()
+	inv.open_files()
+	inv.read_file(inv.files().find("nell_letter"))
+	inv.turn_page(1)
+	await shot("11_reading_letter_page_2")
+	main.hud.pad = true
+	inv._refresh("")
+	await shot("12_deck_buttons_reading")
+	inv._set_mode("files")
+	inv._file_sel = inv.files().find("clippings")
+	inv._refresh("")
+	await shot("13_deck_buttons_files_list")
+	inv.close()
+	await ticks(4)
+	lore.read("nell_letter")
+	await shot("14_deck_buttons_where_it_lies")
+	main.hud._picked.emit(-1)
+	await ticks(8)
 	gs.reset_all()
 	quit()
-
-
-## Every file's picture, on sheets of twenty, each with its title under it.
-func _sheets() -> void:
-	var art = load("res://scripts/file_art.gd")
-	var ids: Array = main.lore.all_files().keys()
-	for e in main.eggs.DOCUMENTS.keys() if "eggs" in main and main.eggs else []:
-		if not ids.has("egg_" + e):
-			ids.append("egg_" + e)
-	var layer := CanvasLayer.new()
-	layer.layer = 100
-	root.add_child(layer)
-	var per := 12
-	var n := 0
-	while n * per < ids.size():
-		var bg := ColorRect.new()
-		bg.color = Color(0.03, 0.028, 0.03)
-		bg.size = Vector2(root.get_visible_rect().size)
-		layer.add_child(bg)
-		for k in per:
-			var i := n * per + k
-			if i >= ids.size():
-				break
-			var pic: Control = art.picture(ids[i], main.lore.info(ids[i]), Vector2(96, 96))
-			pic.position = Vector2(6 + (k % 4) * 105, 4 + (k / 4) * 87)
-			pic.scale = Vector2(0.75, 0.75)
-			bg.add_child(pic)
-			var l := Label.new()
-			l.text = str(main.lore.info(ids[i]).get("title", ids[i])).left(22)
-			l.position = pic.position + Vector2(0, 73)
-			l.add_theme_font_size_override("font_size", 8)
-			bg.add_child(l)
-		await shot("sheet_%02d" % (n + 1), 6)
-		bg.queue_free()
-		n += 1
-	layer.queue_free()

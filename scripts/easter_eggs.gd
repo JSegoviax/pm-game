@@ -187,8 +187,16 @@ func _read(id: String, text := "") -> void:
 		return
 	main._busy = true
 	get_tree().paused = true
+	var title: String = DOCUMENTS[id].title if DOCUMENTS.has(id) else id
+	var words := text if text != "" else doc(id)
+	# The thing itself, drawn, beside what the reporter makes of it (where there's room)
+	var pic: Control = main.lore.picture_for("egg_" + id, title, words) if main.lore != null else null
 	main.hud.paper_next()
-	await main.hud.choose(DOCUMENTS[id].title if DOCUMENTS.has(id) else id, ["Done"], true, text if text != "" else doc(id))
+	if pic != null:
+		main.hud.picture_next(pic)
+	await main.hud.choose(title, ["Done"], true, words)
+	if pic != null:
+		pic.queue_free()
 	get_tree().paused = false
 	main._busy = false
 	main._ui_cd = 0.3

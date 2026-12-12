@@ -574,6 +574,8 @@ func _layout_menu() -> void:
 			# The picture on the left, the panel beside it, the same height, both centered together
 			_picture_frame.position = Vector2(px, py)
 			_picture_frame.size = Vector2(pic_w, ph)
+			if _picture.has_meta("fill"):
+				_picture.size.y = ph - 8.0   # a file's picture lies on a cloth as tall as the panel
 			_picture.position = Vector2(4.0, floorf((ph - _picture.size.y) / 2.0))
 			px += pic_w + 8.0
 		_menu_panel.position = Vector2(px, py)
