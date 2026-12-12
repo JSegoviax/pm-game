@@ -265,6 +265,23 @@ The game opens the item screen from its physics step, and the screen reads its o
 
 The story's scripted beats are data, not code: `data/story/events.json` lists each event (what it hangs on, what sets it off, what it does, step by step) and `data/story/lines.json` holds every line they show or say. `scripts/story_events.gd` plays them and keeps them 90 seconds apart, out of the safe rooms and puzzle screens, and remembers what has fired tonight and between reporters. The bell below (Uneasy) and the founder on the speakers (Roused) are the first two events moved into data. The format is in `docs/story-events.md`; the build spec's check of all 25 events against the code is `docs/story-spec-check.md`.
 
+## The demo slice (v0.9.14)
+
+All ten Residence events now play from data, from the front door to the chained gate (story spec, package 4). Their longer beats are in `scripts/story_beats.gd`; `tests/test_story_slice.gd` walks the route on 50 seeds and checks that each one fires and does its part.
+
+- **R01 The threshold:** the wristwatch top right ticks from 11:51 to 11:52 and stops, and the lamp over the new front doors turns red behind you.
+- **R02 Nobody's in a hurry:** in the first room with a calm member, he crosses with a tray of cups and says a line from the calm pool.
+- **R03 The count:** in the Welcome Hall, or six minutes in, everyone stops and the speakers count "Forty. Forty-one. Forty-two." then "And one guest." Move and heads turn; the nearest says "We stand still for it."
+- **R04 The bell below:** also, the residents in the room look at the floor.
+- **R05 Word gets out:** the typewriter answers your dispatch with the editor's telex; what it says depends on what you sent.
+- **R06 He stops smiling:** leaving the Records Room once Uneasy, the member with the tray is waiting. He talks, a close cut shows his smile go, the tray drops and, two seconds later, he comes for you.
+- **R07 Sister Kell checks:** a wrong answer on the hymn board brings the nurse; she resets the board and leaves. If the compound is Roused she stays.
+- **R08 One stirs:** from the second reporter on, the last reporter's coat hangs by an empty bunk.
+- **R09 The founder speaks:** the speech depends on how the alert was raised, the reporter number and the evidence the office holds.
+- **R10 The gate:** at the chained gate, the Tireless drops flat beyond the bars, shrieks and springs. The gate holds. In a demo build (the `demo` export feature) the night ends there: an interim report, the next reporter's press pass, and "The gate opens from the other side."
+
+The shot tool makes a contact sheet and a GIF of any event: `xvfb-run tools/shots/shoot_events.sh <folder> R03_the_count R06_he_stops_smiling R10_the_gate`.
+
 ## Reporter names (v0.9.13)
 
 Every reporter has a name, from the name table in `data/story/names.json` (`GameState.reporter_name(n)`). A number always gets the same name, a bearded face gets a man's name, no two reporters share a surname, and the names are kept with the compound's memory (`meta.names`). The Courier uses the name: the press pass at the start of the night and on the item screen, the editor's assignment, the post-mortem, the credits, the true ending's byline (tonight's reporter, then everyone the compound kept), the roll of the Kept and the gate book. The Fellowship only ever says the number: Ashgrove, the Observer and the Kept. `tests/test_names.gd` checks the table and that no Fellowship line, in the line table or the scripts, says a name.
@@ -276,6 +293,7 @@ Press **F4** or the **backtick key (`)** while playing from Godot. On a Mac, F4 
 - **Revolver, unlimited ammo:** hands you the revolver, readied, and it never runs out. It stays on for later reporters until you switch it off or quit the game.
 - **Send the Keeper now:** opens one of his stretches and sends him after you, from wherever you are.
 - **Fire a scripted event:** plays any scripted event by its id where you are standing, whatever its trigger says (for checking a beat and taking clips).
+- **Play the demo's ending:** the interim report, the next press pass and the last card, as a demo build shows them at the gate.
 
 The stats overlay shows "DEBUG" while a switch is on, and every run report records it.
 

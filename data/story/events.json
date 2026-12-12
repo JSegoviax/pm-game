@@ -1,40 +1,290 @@
 {
   "events": [
     {
+      "id": "R01_the_threshold",
+      "purpose": "reveal",
+      "note": "Crossing the front door, every reporter. The wristwatch ticks from 11:51 to 11:52 and stops; the lamp over the door turns red.",
+      "anchor": {
+        "story_room": "Foyer"
+      },
+      "trigger": "night_time",
+      "repeat": "once_per_reporter",
+      "at_seconds": 0.8,
+      "min_gap_seconds": 0,
+      "safe_room_ok": false,
+      "if_abandoned": "The watch and the lamp finish on their own; nothing to undo.",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "watch"
+        }
+      ],
+      "test": "tests/test_story_slice.gd"
+    },
+    {
+      "id": "R02_nobodys_in_a_hurry",
+      "purpose": "teach",
+      "note": "The first room with a calm member, once per reporter. A member crosses with a tray of cups, says something almost normal, and walks on.",
+      "anchor": {
+        "alert": "calm"
+      },
+      "trigger": "room_entered",
+      "repeat": "once_per_reporter",
+      "when": {
+        "alert_below": "uneasy",
+        "calm_member_here": true
+      },
+      "min_gap_seconds": 20,
+      "if_spaced": "skip",
+      "if_abandoned": "The member keeps the tray and goes back to standing still.",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "tray"
+        }
+      ],
+      "test": "tests/test_story_slice.gd"
+    },
+    {
+      "id": "R03_the_count",
+      "purpose": "teach",
+      "note": "First entry to the Welcome Hall, or six minutes in, once per reporter. Everyone stops; Ashgrove counts over the speakers and ends on the reporter. Moving turns heads.",
+      "anchor": {
+        "story_room": "Welcome Hall"
+      },
+      "trigger": "room_entered",
+      "repeat": "once_per_reporter",
+      "or_at_seconds": 360,
+      "min_gap_seconds": 20,
+      "if_spaced": "defer",
+      "if_abandoned": "The residents are let go two seconds after the count, wherever the reporter is.",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "count"
+        }
+      ],
+      "test": "tests/test_story_slice.gd"
+    },
+    {
       "id": "R04_the_bell_below",
       "purpose": "reveal",
-      "note": "The compound turns Uneasy (opening the Records Room, or a key used on a door). A bell rings below.",
-      "anchor": {"alert": "uneasy"},
+      "note": "The compound turns Uneasy (opening the Records Room, or a key used on a door). A bell rings below. Residents in view look at the floor.",
+      "anchor": {
+        "alert": "uneasy"
+      },
       "trigger": "alert_raised",
       "repeat": "once_per_reporter",
       "min_gap_seconds": 0,
       "safe_room_ok": true,
       "safe_room_why": "It answers opening the Records Room, so it plays as the reporter steps in.",
       "steps": [
-        {"do": "wait", "seconds": 1.2},
-        {"do": "message", "line": "narration.bell_below", "seconds": 5.0},
-        {"do": "lights_dip"}
+        {
+          "do": "wait",
+          "seconds": 1.2
+        },
+        {
+          "do": "message",
+          "line": "narration.bell_below",
+          "seconds": 5.0
+        },
+        {
+          "do": "lights_dip"
+        },
+        {
+          "do": "beat",
+          "name": "look_down"
+        }
       ],
       "if_abandoned": "nothing_to_undo",
-      "test": "tests/test_story_events.gd"
+      "test": "tests/test_story_slice.gd"
+    },
+    {
+      "id": "R05_word_gets_out",
+      "purpose": "pay_off",
+      "note": "The first dispatch from a typewriter, every reporter. The machine types a reply from the city editor; the line depends on what was sent.",
+      "anchor": {
+        "story_room": "Records Room"
+      },
+      "trigger": "dispatch_sent",
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "safe_room_ok": true,
+      "safe_room_why": "It answers the typewriter, which only stands in safe rooms.",
+      "if_spaced": "defer",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 0.6
+        },
+        {
+          "do": "sound",
+          "cue": "typewriter"
+        },
+        {
+          "do": "wait",
+          "seconds": 0.9
+        },
+        {
+          "do": "sound",
+          "cue": "typewriter"
+        },
+        {
+          "do": "caption",
+          "line": "telex.reply",
+          "seconds": 7.0
+        }
+      ],
+      "if_abandoned": "nothing_to_undo",
+      "test": "tests/test_story_slice.gd"
+    },
+    {
+      "id": "R06_he_stops_smiling",
+      "purpose": "scare",
+      "note": "Leaving the Records Room for the first time once Uneasy. The member from R02 is waiting outside the door; a close cut shows the turn.",
+      "anchor": {
+        "story_room": "Records Room"
+      },
+      "trigger": "room_exited",
+      "repeat": "once_per_reporter",
+      "when": {
+        "alert_at_least": "uneasy"
+      },
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "He is already hostile by then, under his normal rules.",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "waiting"
+        }
+      ],
+      "test": "tests/test_story_slice.gd"
+    },
+    {
+      "id": "R07_sister_kell_checks",
+      "purpose": "teach",
+      "note": "A wrong answer on the hymn board. The nurse walks in, looks at the board, resets it and leaves. Once Roused she stays.",
+      "anchor": {
+        "story_room": "Chapel",
+        "moment": "hymn_wrong"
+      },
+      "trigger": "moment",
+      "repeat": "once_per_reporter",
+      "when": {
+        "not_world": "hymns_set"
+      },
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "She finishes her walk and leaves, or stays as a nurse once Roused.",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "kell"
+        }
+      ],
+      "test": "tests/test_story_slice.gd"
+    },
+    {
+      "id": "R08_one_stirs",
+      "purpose": "dread",
+      "note": "Walking close to a bunk in the Dormitory. A sleeper stirs and settles (built). From reporter two the last reporter's coat hangs by an empty bunk.",
+      "anchor": {
+        "story_room": "Dormitory",
+        "moment": "sleeper_stirred"
+      },
+      "trigger": "moment",
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 2.4
+        },
+        {
+          "do": "message",
+          "line": "narration.dorm.coat",
+          "seconds": 5.0
+        }
+      ],
+      "if_abandoned": "nothing_to_undo",
+      "test": "tests/test_story_slice.gd"
     },
     {
       "id": "R09_the_founder_speaks",
       "purpose": "reveal",
-      "note": "The compound turns Roused (opening the Infirmary, the Basement Stairs, or going below). Ashgrove speaks over the speakers.",
-      "anchor": {"alert": "roused"},
+      "note": "The compound turns Roused (opening the Infirmary, the Basement Stairs, or going below). Ashgrove speaks over the speakers. The line depends on the reporter number, the evidence the office holds, and where the alert was raised.",
+      "anchor": {
+        "alert": "roused"
+      },
       "trigger": "alert_raised",
       "repeat": "once_per_reporter",
       "min_gap_seconds": 0,
       "safe_room_ok": true,
       "safe_room_why": "The Roused state starts the moment it is raised, wherever the reporter is standing.",
       "steps": [
-        {"do": "wait", "seconds": 1.2},
-        {"do": "message", "line": "ashgrove.speakers.guest", "seconds": 5.0},
-        {"do": "lights_dip"}
+        {
+          "do": "wait",
+          "seconds": 1.2
+        },
+        {
+          "do": "sound",
+          "cue": "speaker"
+        },
+        {
+          "do": "message",
+          "line": "ashgrove.speakers.guest",
+          "seconds": 5.5
+        },
+        {
+          "do": "lights_dip"
+        },
+        {
+          "do": "wait",
+          "seconds": 5.6
+        },
+        {
+          "do": "message",
+          "line": "ashgrove.speakers.then",
+          "seconds": 5.5
+        },
+        {
+          "do": "wait",
+          "seconds": 5.6
+        },
+        {
+          "do": "message",
+          "line": "ashgrove.speakers.last",
+          "seconds": 5.0
+        }
       ],
       "if_abandoned": "nothing_to_undo",
-      "test": "tests/test_story_events.gd"
+      "test": "tests/test_story_slice.gd"
+    },
+    {
+      "id": "R10_the_gate",
+      "purpose": "scare",
+      "note": "Reaching the chained gate from above, until the chain is lifted. The Tireless drops flat beyond the bars, shrieks, then springs. The gate holds. The demo ends here.",
+      "anchor": {
+        "story_room": "Basement Stairs",
+        "moment": "gate_reached"
+      },
+      "trigger": "moment",
+      "repeat": "once_per_reporter",
+      "when": {
+        "not_world": "gate_open"
+      },
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "The Tireless backs off into the dark and is gone; the gate stays chained.",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "gate"
+        }
+      ],
+      "test": "tests/test_story_slice.gd"
     }
   ]
 }

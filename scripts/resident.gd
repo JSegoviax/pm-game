@@ -8,6 +8,7 @@ signal hit_player
 signal turned_hostile
 signal went_down
 signal rose
+signal stirred   # a sleeper turns over because you came close (R08 hangs on it)
 
 enum State { IDLE, TALKING, STALKING, WINDUP, LUNGE, RECOVER, STUNNED, ASLEEP, STIRRING, DOWN, RISING, DEAD }
 
@@ -89,6 +90,13 @@ var _knock := Vector3.ZERO
 var _body: Node3D
 var _bob := 0.0
 var _walk := 0.0
+## Held by a scripted event (scripts/story_beats.gd): until GameState.night_time passes this, a
+## calm resident does nothing of their own. With `hold_face` they keep their eyes on you.
+var held_until := -1.0
+var hold_face := false
+var strolling := false   # an event is walking them somewhere: the legs move
+var carrying := false    # holding something out in front (a tray of cups)
+var reaching := false    # arms up toward you, whatever the state (an event's turn)
 
 
 func _ready() -> void:
@@ -111,10 +119,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var moving := state == State.STALKING and Vector2(velocity.x, velocity.z).length() > 0.1
+	var moving := (state == State.STALKING and Vector2(velocity.x, velocity.z).length() > 0.1) or strolling
 	if moving:
 		_walk += delta * 4.5
-	var reach := state in [State.STALKING, State.WINDUP, State.LUNGE, State.RECOVER]
+	if strolling:
+		_walk += delta * 4.5
+	var reach := state in [State.STALKING, State.WINDUP, State.LUNGE, State.RECOVER] or carrying or reaching
 	_body.animate(_walk, moving, reach, delta)
 
 
@@ -132,7 +142,12 @@ func words(text: String) -> String:
 
 
 func can_talk() -> bool:
-	return state == State.IDLE
+	return state == State.IDLE and not story_held()
+
+
+## Whether a scripted event has this resident for now.
+func story_held() -> bool:
+	return GameState.night_time < held_until
 
 
 ## Whether this resident is willing to attack you right now.
@@ -297,6 +312,7 @@ func _physics_process(delta: float) -> void:
 				state = State.STIRRING
 				_timer = STIR_TIME
 				spoke.emit(stir_line, 2.0)
+				stirred.emit()
 		State.STIRRING:
 			_body.rotation.z = sin(_timer * 18.0) * 0.08  # turning over
 			var running: bool = target.get("running") == true
@@ -335,6 +351,9 @@ func _physics_process(delta: float) -> void:
 					state = State.IDLE
 					_talked = true
 					spoke.emit(words("{He} sits up and watches you. {He} doesn't lie back down."), 3.0)
+		State.IDLE when story_held():
+			if hold_face and target_here:
+				_face(to_target, delta * 0.8)
 		State.IDLE:
 			# Once he's spoken (or if he never does), he watches you go by.
 			if (_talked or lines.is_empty()) and target_here and dist < TALK_RANGE * 1.5:

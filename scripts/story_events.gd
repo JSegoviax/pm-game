@@ -28,7 +28,8 @@ const STORY_ROOMS := ["Foyer", "East Hallway", "Records Room", "Basement Stairs"
 	"Cold Storage", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 const SAFE_ROOMS := ["Records Room", "Staff Lounge"]
 ## The moments main.gd announces with trigger("moment", {"name": ...}).
-const MOMENTS := ["hymn_wrong", "skull_wrong", "seal_set", "drawer_opened", "lift_ride", "gate_examined"]
+const MOMENTS := ["hymn_wrong", "skull_wrong", "seal_set", "drawer_opened", "lift_ride", "gate_examined",
+	"gate_reached", "sleeper_stirred"]
 ## What a step can do, and the fields it needs. Limits from the spec: the stick is never taken
 ## for more than 3 s, a camera cut never lasts more than 6 s.
 const STEPS := {
@@ -43,15 +44,18 @@ const STEPS := {
 	"flag": ["key"],
 	"remember": ["key"],
 	"fire": ["event"],
+	"beat": ["name"],   # a longer beat in scripts/story_beats.gd: beat_<name>()
 }
 const MAX_HOLD := 3.0
 const MAX_CUT := 6.0
 const DEFAULT_GAP := 90.0
 ## Placeholders a line may use, and where each comes from (see _fill).
-const PLACEHOLDERS := ["n", "n_prev", "last_room", "time", "name"]
+const PLACEHOLDERS := ["n", "n_prev", "last_room", "time", "name", "next_name", "list",
+	"prev_surname_caps"]
 ## Who may say a reporter's name. The Courier knows its people by name; the Fellowship, and
 ## everyone else in the compound, only ever says the number (spec: "Numbers and names").
 const COURIER_SPEAKERS := ["courier", "editor", "telex", "press"]
+const BEATS := preload("res://scripts/story_beats.gd")
 
 var main: Node3D
 var events: Array = []
@@ -61,11 +65,17 @@ var _running := ""             # the event playing now, or ""
 var _queue: Array = []         # [{id, ctx}] waiting for the gap, or for the player to leave a safe room
 var _last_fired_at := -1000.0  # night_time when the last spaced event fired
 var debug_pending := ""        # an event the debug menu picked, fired once the game runs again
+var beats: Node                # the longer beats (scripts/story_beats.gd)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	load_data()
+	beats = BEATS.new()
+	beats.name = "Beats"
+	beats.main = main
+	beats.story = self
+	add_child(beats)
 
 
 ## Reads the two data files. Returns the problems found reading them (empty when both read).
@@ -181,6 +191,12 @@ func holds(when: Dictionary, ctx := {}) -> bool:
 			"event": ok = str(ctx.get("event", "")) == str(v)
 			"modes": ok = GameState.mode in _as_list(v)
 			"night_time_at_least": ok = GameState.night_time >= float(v)
+			"calm_member_here": ok = (beats != null and main != null
+				and (beats.calm("member", str(ctx.get("room", ""))) != null) == bool(v))
+			"dispatches_at_most": ok = (GameState.meta.get("dispatches", []) as Array).size() <= int(v)
+			"dispatches_at_least": ok = (GameState.meta.get("dispatches", []) as Array).size() >= int(v)
+			"dispatch_has": ok = _as_list(v).any(func(x) -> bool: return str(x) in (ctx.get("ids", []) as Array))
+			"why_mentions": ok = str(ctx.get("why", "")).contains(str(v))
 			_: ok = false   # an unknown condition never holds (the validator names it)
 		if not ok:
 			return false
@@ -191,7 +207,8 @@ const CONDITIONS := ["reporter_at_least", "reporter_at_most", "reporter_is", "al
 	"alert_below", "level", "office_has", "office_lacks", "carrying", "not_carrying",
 	"fired_this_night", "not_fired_this_night", "fired_ever", "not_fired_ever", "june_at_least",
 	"june_at_most", "world", "not_world", "flag", "not_flag", "room", "moment", "event", "modes",
-	"night_time_at_least"]
+	"night_time_at_least", "calm_member_here", "dispatches_at_most", "dispatches_at_least",
+	"dispatch_has", "why_mentions"]
 
 
 # ---------------------------------------------------------------- lines
@@ -202,6 +219,7 @@ const CONDITIONS := ["reporter_at_least", "reporter_at_most", "reporter_is", "al
 func line(key: String, ctx := {}) -> String:
 	var best := {}
 	var best_rank := [-1000000, -1]
+	var ties: Array = []
 	var mem := _memory()
 	for l in lines:
 		var id := str(l.get("id", ""))
@@ -216,8 +234,14 @@ func line(key: String, ctx := {}) -> String:
 		if rank[0] > best_rank[0] or (rank[0] == best_rank[0] and rank[1] > best_rank[1]):
 			best = l
 			best_rank = rank
+			ties = [l]
+		elif rank == best_rank:
+			ties.append(l)
 	if best.is_empty():
 		return ""
+	# Equal lines are a pool: the night's line stream picks one, so a seed always says the same
+	if ties.size() > 1:
+		best = ties[GameState.rng("lines").randi_range(0, ties.size() - 1)]
 	if bool(best.get("once", false)):
 		mem.lines[str(best.id)] = true
 	return _fill(str(best.get("text", "")), ctx)
@@ -240,6 +264,10 @@ func _fill(text: String, _ctx := {}) -> String:
 		"last_room": last_room,
 		"time": GameState.clock_time() if GameState.has_method("clock_time") else "",
 		"name": GameState.reporter_name() if GameState.has_method("reporter_name") else "",
+		"next_name": GameState.reporter_name(rep + 1) if GameState.has_method("reporter_name") else "",
+		"list": str(_ctx.get("list", "")),
+		"prev_surname_caps": (GameState.reporter_name(maxi(rep - 1, 1)).split(" ")[-1].to_upper()
+			if GameState.has_method("reporter_name") else ""),
 	}
 	for k in map:
 		text = text.replace("{%s}" % k, map[k])
@@ -323,9 +351,12 @@ func _process(_delta: float) -> void:
 	if _running != "" or main == null or not bool(main.get("_started")):
 		return
 	for e in events:
-		if str(e.get("trigger", "")) == "night_time" and GameState.night_time >= float(e.get("at_seconds", 0.0)):
+		# A night_time event, or one that also comes at a time if its trigger hasn't come first
+		var at := float(e.get("at_seconds", e.get("or_at_seconds", -1.0)))
+		var timed: bool = str(e.get("trigger", "")) == "night_time" or e.has("or_at_seconds")
+		if timed and at >= 0.0 and GameState.night_time >= at:
 			if _countable(e) and not _queue.any(func(q) -> bool: return q.id == e.id):
-				_offer(str(e.id), {"room": str(main.get("_room"))})
+				_offer(str(e.id), {"room": str(main.get("_room")), "timed": true})
 	for q in _queue.duplicate():
 		var e := event(q.id)
 		if not _countable(e) or not holds(e.get("when", {}), q.ctx):
@@ -401,6 +432,10 @@ func _step(s: Dictionary, ctx: Dictionary) -> void:
 			GameState.flags[str(s.key)] = true
 		"remember":
 			GameState.remember(str(s.key))
+		"beat":
+			var m := "beat_" + str(s.name)
+			if beats != null and beats.has_method(m) and main != null:
+				await Callable(beats, m).call(s, ctx)
 		"fire":
 			var next := str(s.event)
 			if not event(next).is_empty() and _countable(event(next)):
@@ -411,11 +446,13 @@ func _step(s: Dictionary, ctx: Dictionary) -> void:
 
 ## Playtest builds only: fires any event by id in the current room, skipping its trigger,
 ## conditions, count and spacing. The shot tool uses this to make clips.
-func debug_fire(id: String) -> bool:
+func debug_fire(id: String, ctx: Dictionary = {}) -> bool:
 	if not GameState.debug_tools() or event(id).is_empty():
 		return false
 	_running = ""
-	_run(id, {"room": str(main.get("_room")) if main else ""}, true)
+	var c := {"room": str(main.get("_room")) if main else ""}
+	c.merge(ctx, true)   # what the trigger would have said (the shot tool's R09: why it was raised)
+	_run(id, c, true)
 	return true
 
 
@@ -511,11 +548,18 @@ func check_data(evs: Array, lns: Array) -> Array:
 					errs.append("event %s says line %s, which isn't in the line table" % [id, key])
 			if d == "hold_player":
 				held += float(s.get("seconds", 0.0))
+			if d == "beat" and not _beat_names().has("beat_" + str(s.get("name", ""))):
+				errs.append("event %s plays beat %s, which scripts/story_beats.gd doesn't have" % [id, s.get("name", "")])
 			if d == "fire" and not by_id.has(str(s.get("event", ""))):
 				errs.append("event %s chains to %s, which doesn't exist" % [id, s.get("event", "")])
 		if held > MAX_HOLD:
 			errs.append("event %s holds the player for %.1f s (at most %.0f)" % [id, held, MAX_HOLD])
 	return errs
+
+
+static func _beat_names() -> Array:
+	var sc: Script = BEATS
+	return sc.get_script_method_list().map(func(m) -> String: return str(m.name))
 
 
 ## Every full name the name table could give (for the validator's "numbers, not names" check).

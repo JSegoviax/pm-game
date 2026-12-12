@@ -853,3 +853,28 @@ func _finish() -> void:
 	arm_l.rotation.z = -0.05
 	arm_r.rotation.z = 0.05
 	_parts = {}
+
+
+## The smile goes (R06, "He stops smiling"): a patch of skin over the turned grin and a thin flat
+## mouth in its place. The face is part of the body mesh, so this lays a small mesh over it.
+func stop_smiling() -> void:
+	if get_node_or_null("NoSmile") != null or not bool(look.get("turned", false)):
+		return
+	var keep := _parts
+	_parts = {}
+	var fz := -0.105
+	_box("body", _head + Vector3(0, -0.062, fz - 0.012), Vector3(0.16, 0.036, 0.008), _head_skin)
+	_box("body", _head + Vector3(0, -0.066, fz - 0.017), Vector3(0.075, 0.009, 0.004), Color(0.22, 0.07, 0.07))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _parts.body.v
+	arrays[Mesh.ARRAY_NORMAL] = _parts.body.n
+	arrays[Mesh.ARRAY_COLOR] = _parts.body.c
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.name = "NoSmile"
+	mi.mesh = mesh
+	mi.material_override = char_material
+	add_child(mi)
+	_parts = keep

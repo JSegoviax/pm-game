@@ -329,6 +329,8 @@ func _use_hymn_board() -> void:
 	elif not board().has(0):
 		GameState.log_event("puzzle_try", {"puzzle": "hymn board", "tried": board()})
 		main.hud.show_message("You slot the numbers in. Nothing happens. The speakers hiss.", 3.0)
+		if main.story:
+			main.story.trigger("moment", {"room": "Chapel", "name": "hymn_wrong"})   # R07
 	main._busy = false
 
 

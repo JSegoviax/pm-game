@@ -3,7 +3,7 @@
 The story spine's events and the compound's lines live in two data files, so a beat can change
 without touching code:
 
-- `data/story/events.json`: the scripted events (R01 to R10, L01 to L07, C01 to C04, X01 to X04
+- `data/story/events.json`: the scripted events (R01 to R10 (all ten since v0.9.11), L01 to L07, C01 to C04, X01 to X04
   as they are built).
 - `data/story/lines.json`: every line an event shows or says. Events name lines by key, never by
   their words.
@@ -60,8 +60,13 @@ events, keeps them out of safe rooms and puzzle screens, and remembers what has 
 and `not_carrying` (items), `fired_this_night`, `not_fired_this_night`, `fired_ever` and
 `not_fired_ever` (event ids), `june_at_least` and `june_at_most` (the June counter, 0 to 3,
 starting at 2), `world` and `not_world` (the compound's memory), `flag` and `not_flag` (tonight's
-flags), `room`, `moment`, `event` (for lines: the event being played), `modes` and
-`night_time_at_least`.
+flags), `room`, `moment`, `event` (for lines: the event being played), `modes`,
+`night_time_at_least`, `calm_member_here` (a calm member stands in the room), `dispatches_at_most`
+and `dispatches_at_least` (dispatches the office has had), `dispatch_has` (lead ids in the dispatch
+just sent) and `why_mentions` (words in the reason the alert was raised, such as "Infirmary").
+
+Timing: a `night_time` event fires at `at_seconds`. Any event may also have `or_at_seconds`: it
+fires at that time if its own trigger hasn't come first (R03: the Welcome Hall, or six minutes in).
 
 ### Steps
 
@@ -78,6 +83,7 @@ flags), `room`, `moment`, `event` (for lines: the event being played), `modes` a
 | `flag` | key | Sets a flag for tonight. |
 | `remember` | key | Sets a flag in the compound's memory. |
 | `fire` | event | Chains to another event (it skips the gap). |
+| `beat` | name | Plays a longer beat, `beat_<name>()` in `scripts/story_beats.gd` (R01's watch, R02's tray, R03's count, R04's look down, R06's turn, R07's nurse, R10's gate). The validator checks the beat exists. |
 
 ## A line
 
@@ -96,7 +102,10 @@ A step names a key, such as `ashgrove.speakers.infirmary`. The runner looks at t
 id and at every line whose id starts with it and a dot, keeps those whose conditions hold, and
 picks the highest priority, then the one with the most conditions. A line marked `once` is said
 once to each player. Placeholders: `{n}` (the reporter's number), `{n_prev}`, `{last_room}` (the
-last room the reporter before reached), `{time}` and `{name}` (tonight's reporter's name).
+last room the reporter before reached), `{time}` and `{name}` (tonight's reporter's name),
+`{next_name}` (the next reporter's), `{prev_surname_caps}` (the last reporter's surname, in
+capitals, for the telex) and `{list}` (filled by the beat that shows the line). Lines that tie on
+priority and conditions are a pool: the night picks one, the same one for the same seed.
 
 Numbers and names: only the Courier says a reporter's name. A line may use `{name}` only when its
 speaker is `courier`, `editor`, `telex` or `press` (`COURIER_SPEAKERS` in story_events.gd), and no
@@ -117,3 +126,12 @@ event already names its text by key, so a Godot translation file can be made fro
 Playtest builds only: pause menu > Debug > Fire a scripted event. It fires the event in the room
 you are in, whatever its trigger, conditions, count and spacing say. From a script:
 `main.story.debug_fire("R04_the_bell_below")`. The shot tool uses this for clips.
+
+## The shot tool
+
+`tools/shots/shoot_events.sh <folder> <event id>...` (under `xvfb-run` on a machine without a
+screen) starts a night, marks the events before this one as played, puts the reporter where the
+event plays, fires it with `debug_fire`, and saves a frame every 0.2 s. It makes
+`<id>_sheet.png` (one frame a second) and `<id>.gif` (the clip at 5 frames a second).
+`SEED=n` picks the night. The improvement plan's shot tool would also record the sound; this one
+records pictures only.

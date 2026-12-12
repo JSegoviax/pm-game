@@ -83,6 +83,10 @@ func _initialize() -> void:
 	var s = main.story
 	check(s != null and s.events.size() >= 2, "every night has the runner, with the events loaded")
 	var log_before: int = gs.events.size()
+	# The spacing tests run on test events alone: the slice's own events have their test
+	s.events = []
+	s._by_id = {}
+	s._running = ""
 	# Two test events: A spaced (90 s), B spaced and waiting for A's gap
 	s.events.append({"id": "T_a", "purpose": "teach", "anchor": {"story_room": "Foyer"}, "trigger": "moment",
 		"repeat": "once_per_reporter", "steps": [{"do": "flag", "key": "t_a_done"}], "test": "tests/test_story_events.gd"})
@@ -158,7 +162,7 @@ func _initialize() -> void:
 		await frames_talking(main, 240)
 		if main.story.fired_tonight("R09_the_founder_speaks"):
 			r09 += 1
-		if gs.events.any(func(e) -> bool: return e.type == "message" and str(e.text).contains("make our guest welcome")):
+		if gs.events.any(func(e) -> bool: return e.type == "message" and str(e.text).contains("found the kitchen")):
 			guest_seen += 1
 		main.queue_free(); await frames(2)
 	check(r04 == 50 and bell_seen == 50, "R04 fires and the bell line shows on all 50 seeds (%d, %d)" % [r04, bell_seen])

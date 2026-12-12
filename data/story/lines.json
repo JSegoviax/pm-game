@@ -15,6 +15,310 @@
       "priority": 0,
       "once": false,
       "text": "The speakers crackle. An old man's voice, very calm: \"We have a guest. Please make our guest welcome.\""
+    },
+    {
+      "id": "member.calm.passing.cup",
+      "speaker": "member_calm",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Have you had your cup? There's plenty.\""
+    },
+    {
+      "id": "member.calm.passing.morning",
+      "speaker": "member_calm",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You'll stay for the morning. Everyone says they won't.\""
+    },
+    {
+      "id": "member.calm.passing.stair",
+      "speaker": "member_calm",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Mind the stair. It's the same stair as yesterday.\""
+    },
+    {
+      "id": "member.calm.passing.father",
+      "speaker": "member_calm",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Father says we may talk to you. Isn't that nice.\""
+    },
+    {
+      "id": "ashgrove.count.numbers",
+      "speaker": "ashgrove_speakers",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The speakers click. Quietly: \"Forty. Forty-one. Forty-two.\""
+    },
+    {
+      "id": "ashgrove.count.guest",
+      "speaker": "ashgrove_speakers",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"And one guest.\""
+    },
+    {
+      "id": "member.count.after",
+      "speaker": "member_calm",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"We stand still for it. You'll learn.\""
+    },
+    {
+      "id": "member.waiting.there",
+      "speaker": "member_calm",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"There you are. You went in the records. That's all right. We've nothing to hide.\""
+    },
+    {
+      "id": "member.waiting.cup",
+      "speaker": "member_calm",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You should have your cup now.\""
+    },
+    {
+      "id": "member.waiting.turn",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} stops smiling."
+    },
+    {
+      "id": "kell.board",
+      "speaker": "kell",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Someone's been at the board. Hands off the numbers, please. I've people to see to.\""
+    },
+    {
+      "id": "kell.roused",
+      "speaker": "kell",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You're not on the rota.\""
+    },
+    {
+      "id": "narration.dorm.coat",
+      "speaker": "narration",
+      "when": {
+        "reporter_at_least": 2,
+        "flag": "coat_placed"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "By an empty bunk hangs a coat you know from the office. Reporter {n_prev}'s."
+    },
+    {
+      "id": "narration.gate.shriek",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Beyond the bars, something drops flat to the floor and shrieks."
+    },
+    {
+      "id": "narration.gate.holds",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The chain jumps. The gate holds."
+    },
+    {
+      "id": "ashgrove.speakers.guest.kitchen",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 1,
+        "why_mentions": "Infirmary"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "The speakers crackle. An old man's voice, very calm: \"Reporter. You've found the kitchen. Good. Look at all of it.\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.number",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_at_least": 2
+      },
+      "priority": 1,
+      "once": false,
+      "text": "The speakers crackle: \"Reporter number {n}. Number {n_prev} wrote clearly and stopped at the {last_room}. You may go further. I'd like you to.\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.forms",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "office_has": "lead_trial"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "The speakers crackle: \"You have the forms. Forms are paper. Come and see who signed them.\""
+    },
+    {
+      "id": "ashgrove.speakers.then.line",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 1,
+        "why_mentions": "Infirmary"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"There is a machine in the records room that will carry your words home. I had the line put in myself.\""
+    },
+    {
+      "id": "ashgrove.speakers.last.awake",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 1,
+        "why_mentions": "Infirmary"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"When you've seen enough, come down. I'm awake. I'm always awake.\""
+    },
+    {
+      "id": "telex.reply.first",
+      "speaker": "telex",
+      "when": {
+        "dispatches_at_most": 1
+      },
+      "priority": 3,
+      "once": false,
+      "text": "RECEIVED. FIRST COPY OUT OF THAT PLACE SINCE 1964. KEEP TYPING. F.D."
+    },
+    {
+      "id": "telex.reply.ledger",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_ledger"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED LEDGER. FOLLOW THE MONEY DOWNSTAIRS. F.D."
+    },
+    {
+      "id": "telex.reply.forms",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_trial"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED FORMS. LEGAL SAYS WE NEED THE MAN HIMSELF ON RECORD. F.D."
+    },
+    {
+      "id": "telex.reply.later",
+      "speaker": "telex",
+      "when": {
+        "reporter_at_least": 2
+      },
+      "priority": 1,
+      "once": false,
+      "text": "RECEIVED. {prev_surname_caps} GOT LESS THAN THIS OUT. GO FURTHER. F.D."
+    },
+    {
+      "id": "telex.reply.other",
+      "speaker": "telex",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "RECEIVED. WHAT YOU HAVE NOT SENT DOES NOT EXIST. F.D."
+    },
+    {
+      "id": "press.interim.next",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Send another"
+    },
+    {
+      "id": "press.interim.where",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "INTERIM REPORT. Reporter {n}, {name}. Last heard from at the Basement Stairs, {time}."
+    },
+    {
+      "id": "press.interim.sent",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Sent home: {list}."
+    },
+    {
+      "id": "press.interim.sent_none",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Sent home: nothing yet."
+    },
+    {
+      "id": "press.interim.pockets",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Still in the reporter's pockets: {list}."
+    },
+    {
+      "id": "press.interim.pockets_none",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Still in the reporter's pockets: nothing."
+    },
+    {
+      "id": "press.interim.action",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Action item: Send another."
+    },
+    {
+      "id": "press.pass.go",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Go in"
+    },
+    {
+      "id": "press.pass.next",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Press pass issued to {next_name}."
+    },
+    {
+      "id": "card.gate_other_side",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The gate opens from the other side."
     }
   ]
 }

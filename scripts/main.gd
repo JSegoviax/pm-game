@@ -136,6 +136,7 @@ var _locked_lamps: Array = []  # {flag, bulb, light}: red until the lock is open
 var doors: Array = []          # {pos, inward, to_room, hidden}: every door, for the camera audit
 var _room := ""
 var _current_zone := -1
+var front_lamp := {}           # the lamp over the front door: {light, bulb, door}. R01 turns it red
 var _started := false
 var _busy := false
 var _dead := false
@@ -360,6 +361,10 @@ func _start(mode: String) -> void:
 		_spawn_pickups()
 		puzzles.spawn_rewards()
 	_spawn_residents()
+	if not last and story and story.beats:
+		story.beats.place_coat()   # R08, from reporter two
+		if GameState.flags.get("front_lamp_red", false):
+			story.beats.lamp_red(true)
 	if not last:
 		eggs.spawn()
 		_spawn_combine_parts()
@@ -1136,6 +1141,8 @@ func _build_foyer() -> void:
 	P.picture(foyer, Vector3(-1.5, 2.3, 4.94), Vector2(1.0, 0.7), "painting_c", Vector3(0, 0, -1))
 	P.picture(foyer, Vector3(5.94, 2.3, -2.5), Vector2(0.6, 0.8), "painting_a", Vector3(-1, 0, 0))
 	P.clock(foyer, Vector3(-5.97, 2.9, 1.5), Vector3(1, 0, 0))
+	if GameState.last_edition == "":
+		_front_door(foyer)
 
 	_light(foyer, Vector3(0, 3.3, -1.5), Color(1.0, 0.78, 0.5), 1.6, 9.0, true)
 	_light(foyer, Vector3(-4.0, 2.5, 3.5), Color(0.6, 0.7, 1.0), 0.9, 6.0)
@@ -1507,11 +1514,12 @@ func _build_stairs() -> void:
 	for i in 8:
 		_box(room, Vector3(3.9, 0.3, 0.5), Vector3(0, -0.15 - i * 0.3, -0.25 - i * 0.5), D.mat("stone"), false)
 	_box(room, Vector3(4.0, 0.2, 2.6), Vector3(0, -2.5, -5.3), stone)
+	_box(room, Vector3(4.0, 0.2, 1.9), Vector3(0, -2.5, -7.55), stone)   # beyond the gate, in the dark
 	# Walls and ceiling
 	for x in [-2.15, 2.15]:
 		_box(room, Vector3(0.3, 7.0, 13.0), Vector3(x, 0.8, -2.0), wall)
 	_box(room, Vector3(4.6, 7.0, 0.3), Vector3(0, 0.8, 4.15), wall)
-	_box(room, Vector3(4.6, 7.0, 0.3), Vector3(0, 0.8, -6.75), wall)
+	_box(room, Vector3(4.6, 7.0, 0.3), Vector3(0, 0.8, -8.55), wall)
 	_box(room, Vector3(4.6, 0.2, 13.0), Vector3(0, 4.1, -2.0), D.mat("ceil_stone", Vector2(2, 2)), false)
 	# An iron handrail down the west wall, and wall lights on the way down
 	for i in 9:
@@ -1535,7 +1543,7 @@ func _build_stairs() -> void:
 	D.box(room, Vector3(0.14, 0.16, 0.06), Vector3(0.0, -1.34, -5.9), D.mat("brass"))
 	_light(room, Vector3(0, 3.0, 2.5), Color(1.0, 0.8, 0.55), 1.3, 7.0, true)
 	_light(room, Vector3(0, 0.6, -2.0), Color(1.0, 0.75, 0.5), 0.7, 5.0)
-	_light(room, Vector3(0, -1.0, -6.5), Color(0.9, 0.3, 0.2), 0.5, 4.0)
+	_light(room, Vector3(0, -1.0, -6.9), Color(0.9, 0.3, 0.2), 0.5, 4.0)
 
 	# From beside the gate, looking up the stairs at whoever comes down
 	var cam := _camera(room, Vector3(1.6, -0.6, -6.3), Vector3(-0.3, 0.4, 2.5), 62.0)
@@ -1548,6 +1556,27 @@ func _build_stairs() -> void:
 		1.6,
 		func() -> String: return "Go through the gate" if GameState.world(LOCK_GATE) else "Examine gate",
 		_stairs_gate)
+
+
+## The front door the reporter came in by, shut behind them, and the lamp over it (R01 turns it
+## red). The Last edition run builds its own front doors (scripts/easter_eggs.gd).
+func _front_door(foyer: Node3D) -> void:
+	var door := Vector3(0, 0, 4.93)
+	for x in [-0.56, 0.56]:
+		D.box(foyer, Vector3(1.08, 2.6, 0.1), door + Vector3(x, 1.3, 0), D.mat("wood_dark"))
+		D.box(foyer, Vector3(0.05, 0.22, 0.05), door + Vector3(x * 0.2, 1.15, -0.08), D.mat("brass"))
+	D.box(foyer, Vector3(2.4, 0.12, 0.14), door + Vector3(0, 2.66, -0.02), D.mat("wood_dark"))
+	var bulb := _mat(Color(1.0, 0.85, 0.6))
+	bulb.emission_enabled = true
+	bulb.emission = Color(1.0, 0.75, 0.45)
+	_box(foyer, Vector3(0.22, 0.12, 0.12), door + Vector3(0, 2.95, -0.15), bulb, false)
+	var l := OmniLight3D.new()
+	l.position = door + Vector3(0, 2.75, -0.5)
+	l.light_color = Color(1.0, 0.8, 0.55)
+	l.light_energy = 0.9
+	l.omni_range = 3.4
+	foyer.add_child(l)
+	front_lamp = {"light": l, "bulb": bulb, "door": foyer.global_position + door + Vector3(0, 2.95, 0)}
 
 
 ## The gate is chained from the far side, in the lab's cold storage. Once someone has lifted the
@@ -2840,6 +2869,9 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	r.say_line = _say
 	r.hit_player.connect(func() -> void: player.take_hit(r.global_position, r.blow))
 	r.turned_hostile.connect(func() -> void: _on_resident_hostile(r))
+	r.stirred.connect(func() -> void:
+		if story and _started:
+			story.trigger("moment", {"room": c.room, "name": "sleeper_stirred"}))
 	r.went_down.connect(func() -> void: _on_resident_down(r))
 	r.rose.connect(func() -> void:
 		GameState.log_event("resident_rose", {"who": r.resident_id})
@@ -3450,7 +3482,7 @@ func _debug_menu(from_pause := false) -> void:
 	get_tree().paused = true
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Close"]
+		var opts := ["Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			"For playtesting. Every run report records which switches were on.")
 		if i == 0:
@@ -3471,6 +3503,13 @@ func _debug_menu(from_pause := false) -> void:
 				GameState.log_event("debug", {"story_event": ids[j]})
 				story.debug_pending = ids[j]   # fires as soon as the game is running again
 				break
+		elif i == 3:
+			GameState.log_event("debug", {"demo_end": true})
+			get_tree().paused = false
+			_busy = false
+			if story and story.beats:
+				await story.beats.demo_end()
+			return
 		else:
 			break
 	if from_pause:
@@ -3613,9 +3652,10 @@ func _save_prompt(title := "The typewriter") -> void:
 	var pick: String = opts[i] if i >= 0 else "Leave it"
 	if pick.begins_with("Send"):
 		endgame.typewriter_used()
+		var sent_now: Array = GameState.sendable()
 		var lines: Array = GameState.send_leads()
 		if story:
-			story.trigger("dispatch_sent", {"room": _room, "lines": lines})
+			story.trigger("dispatch_sent", {"room": _room, "lines": lines, "ids": sent_now})
 		hud.paper_next()
 		await hud.choose("Dispatch sent", ["Keep going"], false,
 			lines[0] + "\n\n" + "\n".join(lines.slice(1)) + "\n\nSafe now, even if you don't come back.")
