@@ -296,6 +296,10 @@ func _nearest_interactable():
 	var best = null
 	var best_d := INF
 	for it in main.interactables:
+		# The residents were sent 50 m below the floor in before_test; flat distance alone would
+		# still let one standing under a door take its prompt
+		if absf(it.pos.call().y - main.player.global_position.y) > 10.0:
+			continue
 		var dd := _flat(main.player.global_position, it.pos.call())
 		if dd <= it.range and dd < best_d and str(it.prompt.call()) != "":
 			best = it
