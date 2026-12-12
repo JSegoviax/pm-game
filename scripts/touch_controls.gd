@@ -3,8 +3,10 @@ extends CanvasLayer
 ## autoload "TouchControls". Everywhere else (Windows, Linux, the Steam Deck, the editor, tests)
 ## it switches itself off in _ready and does nothing.
 ##
-## The layout copies a gamepad, so the game's own button prompts (A, B, X, Y) match what's on
-## screen: a d-pad on the left, four face buttons on the right, Map and Menu at the top right.
+## The layout copies a gamepad, so the game's own button prompts (A, B, X, Y, R1) match what's on
+## screen: a d-pad on the left, four face buttons on the right with R1 above them, Map and Menu
+## at the top right. Each button does what the same button does on a pad: X is the quick heal
+## and R1 raises a weapon, so raising a weapon never uses up a heal.
 ## A touch presses the same input actions a pad would, through Input.action_press, so every
 ## part of the game that reads Input.is_action_* works without knowing touch exists.
 ## The buttons hide while a keyboard or a Bluetooth controller is in use and come back on a touch.
@@ -16,8 +18,9 @@ const PIXEL_FONT := preload("res://scripts/pixel_font.gd")
 const BUTTONS := [
 	{"label": "A", "actions": ["interact"], "from": "br", "at": Vector2(-44, -24), "r": 13.0},
 	{"label": "B", "actions": ["run", "cancel"], "from": "br", "at": Vector2(-20, -46), "r": 13.0},
-	{"label": "X", "actions": ["aim"], "from": "br", "at": Vector2(-68, -46), "r": 13.0},
+	{"label": "X", "actions": ["quick_heal"], "from": "br", "at": Vector2(-68, -46), "r": 13.0},
 	{"label": "Y", "actions": ["inventory"], "from": "br", "at": Vector2(-44, -68), "r": 13.0},
+	{"label": "R1", "actions": ["aim"], "from": "br", "at": Vector2(-20, -94), "r": 12.0},
 	{"label": "MAP", "actions": ["map"], "from": "tr", "at": Vector2(-48, 15), "r": 12.0},
 	{"label": "MENU", "actions": ["pause"], "from": "tr", "at": Vector2(-18, 15), "r": 12.0},
 ]

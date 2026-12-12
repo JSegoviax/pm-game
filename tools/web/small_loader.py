@@ -41,7 +41,7 @@ LOADER = """<script>
 """
 SEARCH = ('<meta name="claude:search" content="P.M. is a PS1-style survival horror game played in the browser. '
           'A reporter explores an occult compound at night with fixed camera angles and tank controls. '
-          'On a touchscreen it shows a d-pad and A, B, X and Y buttons; a keyboard or game controller also works. '
+          'On a touchscreen it shows a d-pad, A, B, X and Y buttons and R1 to raise a weapon; a keyboard or game controller also works. '
           'Similar to classic Resident Evil and Silent Hill style games.">\n'
           '\t\t<meta name="apple-mobile-web-app-capable" content="yes">\n')
 

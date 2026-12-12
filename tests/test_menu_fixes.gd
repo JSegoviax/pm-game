@@ -132,6 +132,22 @@ func _initialize() -> void:
 	check(p.health == 5 and gs.inventory.is_empty(), "the button itself does it in play")
 	check(gs.events.any(func(e) -> bool: return e.type == "use" and e.get("quick", false)), "and the night's record says it was the quick heal")
 
+	# Raising a weapon never uses a heal, even with the heal pressed while it's up
+	gs.inventory.assign(["bandages"])
+	gs.equipped = "pipe"
+	p.health = 3; gs.health = 3
+	main._ui_cd = 0.0
+	Input.action_press("aim"); await frames(3)
+	check(p.aiming, "a weapon is raised")
+	await tap("quick_heal")
+	check(p.health == 3 and gs.inventory.has("bandages"), "X while a weapon is raised uses nothing")
+	Input.action_release("aim"); await frames(3)
+	main._ui_cd = 0.0
+	await tap("quick_heal")
+	check(p.health == 5 and not gs.inventory.has("bandages"), "lowered, X heals again")
+	gs.equipped = ""
+	gs.inventory.clear()
+
 	# The quick turn lesson
 	gs.meta.erase("hint_quick_turn")
 	var r = null

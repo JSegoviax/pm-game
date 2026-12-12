@@ -16,7 +16,9 @@ What's different on the web, and only there:
   the editor: no achievements, overlay or Steam Cloud. Nothing in the code is cut out for it.
 - **Touch buttons** (`scripts/touch_controls.gd`, autoload `TouchControls`): on a touchscreen,
   the first touch shows a d-pad and A, B, X, Y buttons laid out like a pad (so the game's pad
-  prompts match), plus MAP and MENU. A keyboard or Bluetooth controller hides them again. Off in
+  prompts match), an R1 button above them, plus MAP and MENU. Each does what that button does on a
+  pad: X is the quick heal and R1 (held) raises a weapon, A fires while it's raised. Until v0.9.21
+  the on-screen X raised a weapon while every prompt called X the heal. A keyboard or Bluetooth controller hides them again. Off in
   every desktop build.
 - **Music** builds one piece a frame (`music.gd`), because the web build has no worker threads.
   Expect short stutters in the first half minute while it builds.

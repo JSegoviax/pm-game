@@ -37,7 +37,8 @@ The Linux build also runs on Steam Deck. A build has no debug menu unless `debug
 | Quick 180° turn | Hold back, tap Shift | Hold back, tap B |
 | Open doors, talk, pick up, shove | E, Space or Enter | A |
 | Items | Tab or I | Y |
-| Use the best medicine you carry | H | X |
+| Use the best medicine you carry (not with a weapon raised) | H | X |
+| Raise a weapon | Hold Q or right-click | Hold L2, L1 or R1 |
 | Back / close | Esc | B |
 | Performance stats on/off | F3 | Back / View |
 
@@ -378,6 +379,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The review build (v0.9.16):** twelve fixes from the second review: safe saves, hits with weight, short doors, the Kept going round furniture, five rooms shot and lit by hand, sounds with direction, less work for the Deck and a speed test, lines timed by length, menu and controller fixes
 - [x] **The shotgun (v0.9.18):** a double-barrelled shotgun on the gate's gun rack, its own shells, a spread that stops and throws back, a break-open reload, and finishing a body with one shell
 - [x] **The intro (v0.9.20):** Nell's letter, Frank Dunleavy's briefing in the newsroom, the Lisle road and the gate; a short version for later reporters, skippable with Menu, set in Settings > Intro
+- [x] **X only heals (v0.9.21):** the quick heal never fires with a weapon raised, and the web build's on-screen X heals like a pad's X, with a new R1 button above the face buttons to raise a weapon
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

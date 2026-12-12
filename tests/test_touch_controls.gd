@@ -1,6 +1,6 @@
 extends SceneTree
-## Headless test: the web build's on-screen touch buttons press the same actions as a pad,
-## and stay switched off in desktop builds.
+## Headless test: the web build's on-screen touch buttons press the same actions as a pad
+## (X is the quick heal, R1 raises a weapon), and stay switched off in desktop builds.
 ## Run: godot --headless --path . -s tests/test_touch_controls.gd
 var fails := 0
 func check(ok: bool, what: String) -> void:
@@ -21,6 +21,13 @@ func drag(tc: Node, index: int, pos: Vector2) -> void:
 	e.index = index
 	e.position = pos
 	tc._input(e)
+
+func pos_of(tc: Node, label: String) -> Vector2:
+	for b in tc.BUTTONS:
+		if b.label == label:
+			return tc._button_pos(b)
+	check(false, "there is a %s button" % label)
+	return Vector2(-1000, -1000)
 
 func _initialize() -> void:
 	await frames(2)
@@ -47,8 +54,8 @@ func _initialize() -> void:
 	check(not Input.is_action_pressed("move_back"), "lifting the finger lets go")
 
 	# Face buttons, with two fingers at once
-	var a_pos: Vector2 = tc._button_pos(tc.BUTTONS[0])
-	var b_pos: Vector2 = tc._button_pos(tc.BUTTONS[1])
+	var a_pos: Vector2 = pos_of(tc, "A")
+	var b_pos: Vector2 = pos_of(tc, "B")
 	touch(tc, 1, a_pos, true)
 	touch(tc, 2, b_pos, true)
 	check(Input.is_action_pressed("interact"), "A presses interact")
@@ -58,15 +65,28 @@ func _initialize() -> void:
 	touch(tc, 2, b_pos, false)
 	check(not Input.is_action_pressed("run") and not Input.is_action_pressed("cancel"), "B lets go")
 
-	var menu_pos: Vector2 = tc._button_pos(tc.BUTTONS[5])
+	var menu_pos: Vector2 = pos_of(tc, "MENU")
 	touch(tc, 3, menu_pos, true)
 	check(Input.is_action_pressed("pause"), "MENU presses pause")
 	touch(tc, 3, menu_pos, false)
 
-	# A key press hides the buttons and lets go of anything held
-	touch(tc, 4, tc._button_pos(tc.BUTTONS[2]), true)
-	check(Input.is_action_pressed("aim"), "X holds aim")
-	touch(tc, 4, tc._button_pos(tc.BUTTONS[2]), false)
+	# X is the quick heal, as on a pad, and R1 raises a weapon: the two never share a button
+	touch(tc, 4, pos_of(tc, "X"), true)
+	check(Input.is_action_pressed("quick_heal") and not Input.is_action_pressed("aim"), "X presses the quick heal and does not aim")
+	touch(tc, 4, pos_of(tc, "X"), false)
+	check(not Input.is_action_pressed("quick_heal"), "X lets go")
+	touch(tc, 6, pos_of(tc, "R1"), true)
+	check(Input.is_action_pressed("aim") and not Input.is_action_pressed("quick_heal"), "R1 holds aim and does not heal")
+	touch(tc, 7, pos_of(tc, "A"), true)
+	check(Input.is_action_pressed("aim") and Input.is_action_pressed("interact"), "R1 held and A tapped: aim and fire together")
+	touch(tc, 7, pos_of(tc, "A"), false)
+	touch(tc, 6, pos_of(tc, "R1"), false)
+	check(not Input.is_action_pressed("aim"), "R1 lets go")
+	for b in tc.BUTTONS:
+		var bad: bool = "aim" in b.actions and "quick_heal" in b.actions
+		check(not bad, "%s does not both aim and heal" % b.label)
+
+	# A key press hides the buttons
 	var k := InputEventKey.new()
 	k.pressed = true
 	k.physical_keycode = KEY_W
@@ -76,7 +96,7 @@ func _initialize() -> void:
 	# A touch in empty space presses nothing
 	touch(tc, 5, Vector2(160, 100), true)
 	var any := false
-	for act in ["interact", "run", "aim", "inventory", "map", "pause", "move_forward", "move_back", "turn_left", "turn_right"]:
+	for act in ["interact", "run", "aim", "quick_heal", "inventory", "map", "pause", "move_forward", "move_back", "turn_left", "turn_right"]:
 		any = any or Input.is_action_pressed(act)
 	check(not any, "a touch in the middle of the screen presses nothing")
 	touch(tc, 5, Vector2(160, 100), false)

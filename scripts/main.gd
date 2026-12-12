@@ -3200,7 +3200,8 @@ func _physics_process(delta: float) -> void:
 		hud.set_prompt("")
 		open_map()
 		return
-	if Input.is_action_just_pressed("quick_heal") and _ui_cd <= 0.0 and player.can_act():
+	# Not with a weapon raised: aiming must never use up a heal item, whatever the buttons are.
+	if Input.is_action_just_pressed("quick_heal") and _ui_cd <= 0.0 and player.can_act() and not player.aiming:
 		quick_heal()
 	_quick_turn_lesson()
 	if Input.is_action_just_pressed("inventory") and _ui_cd <= 0.0 and player.can_act() and not player.aiming:
