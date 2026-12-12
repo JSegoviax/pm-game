@@ -82,7 +82,7 @@ func custom_action(level: Node) -> void:
 		_end("axe")
 		level.hud.show_message("One blow. It tries to get up, and then it doesn't." if real else "One blow. It was only a body.", 3.0)
 	else:
-		Sfx.play("impact", -2.0, 0.8)
+		Sfx.play_at("impact", global_position, -2.0, 0.8)
 		if not real:
 			level.hud.show_message("You stamp down. Nothing. It's just a body.", 2.5)
 			return
@@ -125,7 +125,7 @@ func _reveal() -> void:
 	state = State.RISING
 	_timer = REVEAL_RISE
 	_rise_from = REVEAL_RISE
-	Sfx.play("rise", -2.0)
+	Sfx.play_at("rise", global_position, -2.0)
 	spoke.emit(words("The body gets up."), 2.0)
 
 

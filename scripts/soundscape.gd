@@ -88,10 +88,10 @@ func _on_event(e: Dictionary) -> void:
 ## Doors, locks and the lift, from what the prompt said.
 func _on_interact(prompt: String) -> void:
 	if prompt == "Examine door":
-		_sfx("door_locked")
+		Sfx.play_at("door_locked", _nearest_door_pos())
 		return
 	if prompt.begins_with("Use ") and (prompt.ends_with("Key") or prompt.ends_with("Keycard")):
-		_sfx("unlock")
+		Sfx.play_at("unlock", _nearest_door_pos())
 		return
 	if prompt.contains("lift"):
 		_sfx("lift")
@@ -106,6 +106,17 @@ func _on_interact(prompt: String) -> void:
 		else:
 			_sfx("door_open")
 			_later("door_close", 1.25, -4.0)
+
+
+func _nearest_door_pos() -> Vector3:
+	var best: Vector3 = main.player.global_position
+	var best_d := INF
+	for d in main.doors:
+		var dist: float = main.player.global_position.distance_to(d.pos)
+		if dist < best_d:
+			best_d = dist
+			best = d.pos
+	return best
 
 
 func _nearest_door_room() -> String:
@@ -162,18 +173,19 @@ func _physics_process(delta: float) -> void:
 			continue
 		var near: float = r.global_position.distance_to(p.global_position)
 		var db := clampf(-near * 1.2, -16.0, 0.0)
+		var at: Vector3 = r.global_position
 		match st:
 			"stirring":
-				_sfx("stir", db)
+				Sfx.play_at("stir", at, db)
 			"stalking":
 				if last in ["idle", "talking", "asleep", "stirring"]:
 					_sfx("sting", -3.0)
-					_sfx("groan", db)
+					Sfx.play_at("groan", at, db)
 			"windup":
-				_sfx("groan", db, 1.15)
+				Sfx.play_at("groan", at, db, 1.15)
 			"lunge":
-				_sfx("lunge", db)
+				Sfx.play_at("lunge", at, db)
 			"down":
-				_sfx("body_fall", db)
+				Sfx.play_at("body_fall", at, db)
 			"rising":
-				_sfx("rise", db)
+				Sfx.play_at("rise", at, db)

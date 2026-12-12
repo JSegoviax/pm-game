@@ -186,6 +186,7 @@ func _ready() -> void:
 	endgame.main = self
 	add_child(endgame)
 	SteamService.overlay_toggled.connect(_on_steam_overlay)
+	Sfx.place = sound_place
 
 	player = CharacterBody3D.new()
 	player.set_script(PLAYER_SCRIPT)
@@ -420,6 +421,20 @@ func _start(mode: String) -> void:
 ## The title's Last edition choice (an Easter egg, scripts/easter_eggs.gd): who runs, or "".
 func eggs_last_edition_menu() -> String:
 	return await EGGS_SCRIPT.last_edition_menu(hud)
+
+
+## Where a place in the world is to the player's ears (see Sfx.play_at): left or right by where
+## it is on the screen, and "far" if it's outside the room the reporter is in.
+func sound_place(at: Vector3) -> Dictionary:
+	var pan := 0.0
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam:
+		if cam.is_position_behind(at):
+			pan = signf(cam.global_transform.basis.x.dot(at - cam.global_position))
+		else:
+			pan = clampf(cam.unproject_position(at).x / maxf(1.0, get_viewport().get_visible_rect().size.x) * 2.0 - 1.0, -1.0, 1.0)
+	var box: AABB = _bounds.get(_room, AABB())
+	return {"pan": pan, "far": _started and box.size != Vector3.ZERO and not box.has_point(at + Vector3(0, 0.5, 0))}
 
 
 const CARD_READ := 2.4   # seconds the card over the build is up at least

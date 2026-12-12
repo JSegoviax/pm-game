@@ -6,7 +6,8 @@ extends Node
 ## takes (footsteps, clicks) so repeats don't sound identical.
 ##
 ## Sfx.play("door_open") plays a sound on the "SFX" bus. `pitch` nudges it up or down, and
-## `volume_db` makes it quieter (negative) or louder.
+## `volume_db` makes it quieter (negative) or louder. Sfx.play_at("groan", where) plays one that
+## has a place in the world: it comes from the left or the right, and dulled through a wall.
 
 const RATE := 22050
 const VOICES := 12
@@ -25,6 +26,7 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
+	_setup_buses()
 	var t0 := Time.get_ticks_msec()
 	from_cache = _load_cache()
 	if not from_cache:
@@ -107,11 +109,74 @@ func _save_cache() -> void:
 	DirAccess.rename_absolute(CACHE + ".tmp", CACHE)
 
 
+# ---------------------------------------------------------------- where a sound comes from
+#
+# The sounds are mono. A sound with a place in the world (a Kept stirring, claws on tile, the
+# Keeper's keys behind a door) is sent left or right to match where it is on screen, and dulled
+# if it's behind a wall. That's done with a handful of buses: five positions across, clear and
+# dulled, all feeding "SFX" so the volume setting covers them.
+
+const PANS := [-0.8, -0.4, 0.0, 0.4, 0.8]
+const FAR_CUTOFF := 1100.0   # Hz: what's left of a sound that comes through a wall
+const FAR_DB := -5.0
+
+## Set by the level (main.gd) while a night is up: takes a place in the world and says where
+## that is to the player: {"pan": -1 (left) to 1 (right), "far": behind a wall}.
+var place := Callable()
+var last_bus := "SFX"   # where the last sound was sent (for tests)
+
+
+func _setup_buses() -> void:
+	if AudioServer.get_bus_index("SFX") == -1 or AudioServer.get_bus_index("SFX Far") != -1:
+		return
+	AudioServer.add_bus()
+	var far := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(far, "SFX Far")
+	AudioServer.set_bus_send(far, "SFX")
+	AudioServer.set_bus_volume_db(far, FAR_DB)
+	var dull := AudioEffectLowPassFilter.new()
+	dull.cutoff_hz = FAR_CUTOFF
+	AudioServer.add_bus_effect(far, dull)
+	for to in ["SFX", "SFX Far"]:
+		for i in PANS.size():
+			if i == 2 and to == "SFX":
+				continue   # straight ahead and clear is "SFX" itself
+			AudioServer.add_bus()
+			var b := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(b, bus_for(PANS[i], to == "SFX Far"))
+			AudioServer.set_bus_send(b, to)
+			if PANS[i] != 0.0:
+				var pan := AudioEffectPanner.new()
+				pan.pan = PANS[i]
+				AudioServer.add_bus_effect(b, pan)
+
+
+## The bus for a sound at `pan` (-1 left to 1 right), dulled or not.
+func bus_for(pan: float, far: bool) -> String:
+	var i := clampi(int(round(pan * 2.0)) + 2, 0, PANS.size() - 1)
+	if i == 2 and not far:
+		return "SFX"
+	return "%s %d" % ["SFX Far" if far else "SFX", i - 2]
+
+
+## Plays a sound that has a place in the world. `behind` says it's on the far side of a door or
+## a wall whatever the level thinks (the Keeper on his way).
+func play_at(name: String, at: Vector3, volume_db := 0.0, pitch := 1.0, behind := false) -> void:
+	var bus := "SFX Far 0" if behind else "SFX"
+	if place.is_valid():
+		var w: Dictionary = place.call(at)
+		bus = bus_for(float(w.get("pan", 0.0)), behind or bool(w.get("far", false)))
+	if AudioServer.get_bus_index(bus) == -1:
+		bus = "SFX"
+	play(name, volume_db, pitch, bus)
+
+
 func has(name: String) -> bool:
 	return _sounds.has(name)
 
 
-func play(name: String, volume_db := 0.0, pitch := 1.0) -> void:
+func play(name: String, volume_db := 0.0, pitch := 1.0, bus := "SFX") -> void:
+	last_bus = bus
 	if not _sounds.has(name):
 		return
 	var takes: Array = _sounds[name]
@@ -127,6 +192,7 @@ func play(name: String, volume_db := 0.0, pitch := 1.0) -> void:
 		p = _players[_next]
 		_next = (_next + 1) % VOICES
 	p.stream = takes[_rng.randi_range(0, takes.size() - 1)]
+	p.bus = bus
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * _rng.randf_range(0.96, 1.04)
 	p.play()

@@ -120,7 +120,7 @@ func damage_with(amount: int, from: Vector3, weapon: String) -> bool:
 			_face_disc.rotation.z = 0.2
 		else:
 			last_hit = "deflect"
-			Sfx.play("impact", -2.0, 1.6)
+			Sfx.play_at("impact", global_position, -2.0, 1.6)
 			_rouse()
 			return false
 	else:
@@ -207,7 +207,7 @@ func _physics_process(delta: float) -> void:
 				_scrape_t -= delta
 				if _scrape_t <= 0.0:
 					_scrape_t = 1.1
-					Sfx.play("scrape", -10.0)
+					Sfx.play_at("scrape", global_position, -10.0)
 				if ahead < -0.2 and dist < BEHIND_RANGE:
 					_behind_t += delta
 				else:
@@ -253,7 +253,7 @@ func _wind(move: String) -> void:
 		Sfx.play("chime", -6.0)
 		spoke.emit("A chime, inside the clock.", 1.0)
 	else:
-		Sfx.play("chain", -6.0)
+		Sfx.play_at("chain", global_position, -6.0)
 		spoke.emit("The chain goes taut behind him.", 1.0)
 
 
@@ -263,13 +263,13 @@ func _strike(dist: float, ahead: float) -> void:
 	_struck = false
 	_body.position.y = 0.0
 	if _move == "slam":
-		Sfx.play("slam", -2.0)
+		Sfx.play_at("slam", global_position, -2.0)
 		if dist < SLAM_REACH and ahead > SLAM_CONE:
 			_struck = true
 			blow = 2   # the whole clock comes down: two hits
 			hit_player.emit()
 	else:
-		Sfx.play("swing", 0.0, 0.6)
+		Sfx.play_at("swing", global_position, 0.0, 0.6)
 		if dist < SWEEP_REACH:
 			_struck = true
 			blow = 1

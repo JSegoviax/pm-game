@@ -112,7 +112,7 @@ func _hunt() -> void:
 	state = State.STALKING
 	_seen = true
 	turned_hostile.emit()
-	Sfx.play("hiss", -2.0)
+	Sfx.play_at("hiss", global_position, -2.0)
 	GameState.log_event("tireless_hunting", {"who": resident_id})
 
 
@@ -154,7 +154,7 @@ func _physics_process(delta: float) -> void:
 				elif _click_t <= 0.0 and dist < 12.0:
 					# It's in here with you, and it isn't still: claws on the tile, somewhere
 					_click_t = 4.0
-					Sfx.play("claws", -10.0)
+					Sfx.play_at("claws", global_position, -10.0)
 		State.STALKING:
 			if not here:
 				# You left. It prowls back and forth by the door you used, then settles.
@@ -170,7 +170,7 @@ func _physics_process(delta: float) -> void:
 				velocity.z = step.z
 				if _click_t <= 0.0:
 					_click_t = 0.35
-					Sfx.play("claws", clampf(-dist * 1.5, -14.0, -3.0))
+					Sfx.play_at("claws", global_position, clampf(-dist * 1.5, -14.0, -3.0))
 				if dist < SLASH_RANGE:
 					_slash = true
 					state = State.WINDUP
@@ -180,7 +180,7 @@ func _physics_process(delta: float) -> void:
 					state = State.WINDUP
 					_timer = LEAP_WINDUP / maxf(1.0, fury * 0.9)
 					_leap_dir = to_target.normalized()   # locked in now: step out of the line
-					Sfx.play("screech", 0.0)
+					Sfx.play_at("screech", global_position, 0.0)
 					GameState.log_event("tireless_leap", {"who": resident_id})
 					if not GameState.meta.get("hint_tireless", false):
 						GameState.meta["hint_tireless"] = true
@@ -195,7 +195,7 @@ func _physics_process(delta: float) -> void:
 				state = State.LUNGE
 				_hit_this_lunge = false
 				_timer = SLASH_TIME if _slash else LEAP_TIME
-				Sfx.play("lunge", -2.0, 1.3)
+				Sfx.play_at("lunge", global_position, -2.0, 1.3)
 		State.LUNGE:
 			if _slash:
 				if not _hit_this_lunge and dist < SLASH_RANGE + 0.2:
@@ -215,7 +215,7 @@ func _physics_process(delta: float) -> void:
 				_leap_cd = LEAP_COOL
 				_timer = (0.5 if _hit_this_lunge or _slash else MISS_RECOVER) / fury
 				if not _slash and not _hit_this_lunge:
-					Sfx.play("claws", -4.0, 0.8)   # skidding on the tile
+					Sfx.play_at("claws", global_position, -4.0, 0.8)   # skidding on the tile
 		State.RECOVER:
 			if not _slash and _timer > 0.3:
 				# Still skidding the way it jumped

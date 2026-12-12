@@ -320,8 +320,8 @@ func _arrive() -> void:
 	where = Where.HERE
 	chases += 1
 	GameState.flags["keeper_chases"] = chases
-	Sfx.play("door_bang", 0.0)
-	Sfx.play("keys", -2.0)
+	Sfx.play_at("door_bang", _arrive_at, 0.0)
+	Sfx.play_at("keys", _arrive_at, -2.0)
 	spoke.emit(ARRIVE_LINES[(chases - 1) % ARRIVE_LINES.size()] if chases > 1 else "The door opens. He has to stoop to come through it. Keys, a ring of them, in one huge hand.", 3.0)
 	GameState.log_event("keeper_arrived", {"room": to_room})
 	turned_hostile.emit()
@@ -478,8 +478,14 @@ func _physics_process(delta: float) -> void:
 			_cue_t -= delta
 			if eta < 7.0 and _cue_t <= 0.0:
 				_cue_t = 1.4 if eta > 3.0 else 0.7
-				Sfx.play("keys", lerpf(-6.0, -16.0, clampf(eta / 7.0, 0.0, 1.0)))
-				if eta < 3.5:
+				# From the door he'll come through, if that's settled, and through the door
+				if _arrive_room == main._room:
+					Sfx.play_at("keys", _arrive_at, lerpf(-6.0, -16.0, clampf(eta / 7.0, 0.0, 1.0)) + 4.0, 1.0, true)
+				else:
+					Sfx.play("keys", lerpf(-6.0, -16.0, clampf(eta / 7.0, 0.0, 1.0)))
+				if eta < 3.5 and _arrive_room == main._room:
+					Sfx.play_at("keeper_step", _arrive_at, -2.0, 1.0, true)
+				elif eta < 3.5:
 					Sfx.play("keeper_step", -6.0)
 					GameState.rumble(0.1, 0.25, 0.12)
 			if _pursuit > GIVE_UP and eta > 2.0:
@@ -603,21 +609,21 @@ func _here(delta: float) -> void:
 			_step_t -= delta
 			if _step_t <= 0.0:
 				_step_t = 0.75 / (_speed() / WALK)
-				Sfx.play("keeper_step", clampf(-dist * 1.4, -16.0, -4.0))
+				Sfx.play_at("keeper_step", global_position, clampf(-dist * 1.4, -16.0, -4.0))
 				if dist < 6.0:
 					GameState.rumble(0.05, 0.18, 0.08)
 			if dist < SWING_RANGE:
 				state = State.WINDUP
 				_timer = SWING_WINDUP / maxf(1.0, fury * 0.85)
-				Sfx.play("keys", -1.0)
-				Sfx.play("keeper_breath", -4.0)
+				Sfx.play_at("keys", global_position, -1.0)
+				Sfx.play_at("keeper_breath", global_position, -4.0)
 		State.WINDUP:
 			_face(to_target, delta * 0.6)   # slow to turn with the ring over his head
 			if _timer <= 0.0:
 				state = State.LUNGE
 				_timer = SWING_TIME
 				_hit_this_lunge = false
-				Sfx.play("keeper_swing", 0.0)
+				Sfx.play_at("keeper_swing", global_position, 0.0)
 		State.LUNGE:
 			var fwd := -global_transform.basis.z * 2.4
 			velocity.x = fwd.x
@@ -645,7 +651,7 @@ func _here(delta: float) -> void:
 		State.DOWN:
 			if _timer <= 3.0 and not _warned:
 				_warned = true
-				Sfx.play("keeper_breath", -3.0)
+				Sfx.play_at("keeper_breath", global_position, -3.0)
 				spoke.emit("The Keeper puts a hand on the floor and starts to stand.", 2.5)
 			if _timer <= 0.0:
 				state = State.RISING
