@@ -22,6 +22,9 @@ func floor_at(main: Node, p: Vector3) -> bool:
 	return not space.intersect_ray(q).is_empty()
 
 func _initialize() -> void:
+	# The scripted events take the stick and hold residents (R01 at the door, R03's count); this
+	# test checks other things, and test_story_slice.gd covers them
+	load("res://scripts/story_events.gd").muted = true
 	var gs = root.get_node("GameState")
 	var rec = root.get_node("Recorder")
 	gs.reset_all()

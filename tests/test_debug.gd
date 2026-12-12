@@ -11,6 +11,9 @@ func tap(a: String) -> void:
 	Input.action_press(a); await frames(2); Input.action_release(a); await frames(2)
 
 func _initialize() -> void:
+	# The scripted events take the stick and hold residents (R01 at the door, R03's count); this
+	# test checks other things, and test_story_slice.gd covers them
+	load("res://scripts/story_events.gd").muted = true
 	var gs = root.get_node("GameState")
 	var rec = root.get_node("Recorder")
 	gs.reset_all(); gs.pending = "night"; gs.tutorial_seen = true

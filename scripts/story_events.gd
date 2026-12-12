@@ -65,6 +65,7 @@ var _running := ""             # the event playing now, or ""
 var _queue: Array = []         # [{id, ctx}] waiting for the gap, or for the player to leave a safe room
 var _last_fired_at := -1000.0  # night_time when the last spaced event fired
 var debug_pending := ""        # an event the debug menu picked, fired once the game runs again
+static var muted := false      # tests of other systems turn the scripted events off (they're rebuilt each night)
 var beats: Node                # the longer beats (scripts/story_beats.gd)
 
 
@@ -304,7 +305,7 @@ func _anchor_matches(e: Dictionary, kind: String, ctx: Dictionary) -> bool:
 ## An event that could fire: checks its count and conditions, then the director's spacing.
 func _offer(id: String, ctx: Dictionary) -> void:
 	var e := event(id)
-	if e.is_empty() or not _countable(e):
+	if muted or e.is_empty() or not _countable(e):
 		return
 	if not holds(e.get("when", {}), ctx):
 		return

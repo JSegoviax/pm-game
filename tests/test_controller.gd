@@ -66,6 +66,9 @@ func key(code: Key) -> void:
 		for i in 4: await process_frame
 
 func _initialize() -> void:
+	# The scripted events take the stick and hold residents (R01 at the door, R03's count); this
+	# test checks other things, and test_story_slice.gd covers them
+	load("res://scripts/story_events.gd").muted = true
 	# Bindings
 	check(has_axis("aim", JOY_AXIS_TRIGGER_LEFT, 1.0), "L2 raises a weapon")
 	check(has_button("aim", JOY_BUTTON_LEFT_SHOULDER) and has_button("aim", JOY_BUTTON_RIGHT_SHOULDER), "L1 and R1 raise a weapon too")

@@ -16,6 +16,9 @@ func _initialize() -> void:
 	gs.reset_all()
 	gs.pending = "night"
 	gs.tutorial_seen = true
+	# This checks the residents' own rules; the scripted events (R02's tray, R03's count) would
+	# hold them for a while, and test_story_slice.gd covers those
+	load("res://scripts/story_events.gd").muted = true
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await frames(30)
