@@ -55,6 +55,7 @@ const HIT_RANGE := 0.95
 const TURN_RATE := 4.0
 const GRAVITY := 9.8
 const LINE_TIME := 3.0
+const FALL_TIME := 0.45     # how long a body takes to hit the floor
 
 ## Said when he notices you first.
 @export var lines: PackedStringArray = [
@@ -87,6 +88,9 @@ var _rise_from := RISE_TIME
 var _timer := 0.0
 var _hit_this_lunge := false
 var _knock := Vector3.ZERO
+var _fall := 0.0            # counts down while the body is falling
+var _fall_from := 0.0
+var _down_y := 0.32         # how high off the floor the model's middle lies once down
 var _body: Node3D
 var _bob := 0.0
 var _walk := 0.0
@@ -191,6 +195,11 @@ func damage(amount: int, from: Vector3) -> bool:
 	provoked = true
 	if hp <= 0:
 		_go_down()
+		if state == State.DOWN and _fall > 0.0:
+			# The blow that drops them carries them a little way
+			var away := global_position - from
+			away.y = 0.0
+			_knock = away.normalized() * 2.2 if away.length() > 0.01 else Vector3.ZERO
 		return true
 	# Any hit wakes a sleeper (he still has to get up) or ends the small talk
 	if state in [State.ASLEEP, State.STIRRING]:
@@ -220,8 +229,9 @@ func finish(how: String) -> void:
 		return
 	finished_by = how
 	state = State.DEAD
+	_fall = 0.0
 	_body.rotation.x = -PI / 2
-	_body.position.y = 0.32
+	_body.position.y = _down_y
 	if how == "burned":
 		_body.scorch()
 		var fire := OmniLight3D.new()
@@ -236,6 +246,7 @@ func finish(how: String) -> void:
 ## Puts the resident straight onto the floor as an already-finished body (resuming a paused night).
 func start_dead(how: String) -> void:
 	_go_down()
+	lie_down()
 	finish(how)
 
 
@@ -251,15 +262,25 @@ func _wake() -> void:
 	_rise_from = WAKE_RISE
 
 
+## Down on the floor. They fall over FALL_TIME rather than snapping flat (see the DOWN state);
+## `lie_down` puts a body straight on the floor, for one that was already there.
 func _go_down() -> void:
 	state = State.DOWN
 	_timer = down_time
 	_warned = false
 	_knock = Vector3.ZERO
-	_body.rotation = Vector3(-PI / 2, 0, 0)
-	_body.position = Vector3(0, 0.32, 0)
+	_fall = FALL_TIME
+	_fall_from = _body.rotation.x
+	_body.rotation.z = 0.0
 	collision_layer = 0
 	went_down.emit()
+
+
+func lie_down() -> void:
+	_fall = 0.0
+	_knock = Vector3.ZERO
+	_body.rotation = Vector3(-PI / 2, 0, 0)
+	_body.position = Vector3(0, _down_y, 0)
 
 
 func engage(by_player: bool) -> void:
@@ -300,6 +321,16 @@ func _physics_process(delta: float) -> void:
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	velocity.x = 0.0
 	velocity.z = 0.0
+	if state == State.DOWN and _fall > 0.0:
+		# Falling: slow at first, then all at once, sliding a little from the blow
+		_fall = maxf(0.0, _fall - delta)
+		var k := 1.0 - _fall / FALL_TIME
+		k *= k
+		_body.rotation.x = lerpf(_fall_from, -PI / 2, k)
+		_body.position = Vector3(0, _down_y * k, 0)
+		_knock = _knock.move_toward(Vector3.ZERO, delta * 7.0)
+		velocity.x = _knock.x
+		velocity.z = _knock.z
 	if target == null:
 		if state not in [State.ASLEEP, State.STIRRING]:
 			move_and_slide()
@@ -344,7 +375,7 @@ func _physics_process(delta: float) -> void:
 		State.RISING:
 			var k := clampf(_timer / _rise_from, 0.0, 1.0)
 			_body.rotation = Vector3(-PI / 2 * k, 0, 0)
-			_body.position = Vector3(0, 0.32 * k, 0)
+			_body.position = Vector3(0, _down_y * k, 0)
 			if _timer <= 0.0:
 				_body.rotation = Vector3.ZERO
 				_body.position = Vector3.ZERO

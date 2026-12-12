@@ -4,6 +4,6 @@
 # fails any check NOT listed here, or crashes. If a listed check starts passing, the summary says
 # so: take it off. Don't add a check here to make CI green; fix it, or say plainly why it fails.
 #
-# Fails on some nights only (each run is a new night): it failed on main v0.9.2 in the first CI run
-# (Dec 11, 2026) and passed in the second. The cause hasn't been looked into yet.
-test_compound_and_combat.gd | pipe reaches 1.85 m
+# (None at the moment. "pipe reaches 1.85 m" was here until v0.9.16: it failed on about one night
+# in four because the test stood the reporter inside a wall, not because of the pipe. The test
+# now stands the two of them in the open.)

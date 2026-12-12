@@ -434,7 +434,8 @@ var handed_over := false
 ## The compound's memory was just written (achievements.gd checks it for what it has earned).
 signal meta_saved
 var settings := {
-	"aim_assist": false,   # raising a weapon turns you toward the nearest hostile resident
+	"aim_assist": true,    # raising a weapon turns you toward the nearest hostile resident
+	"defaults": 2,         # which set of defaults these settings started from (see load_settings)
 	"direct_move": true,   # the left stick moves you the way you push it; off: tank controls on the stick too
 	"master": 8,           # volumes, 0 (off) to 10
 	"music": 8,
@@ -513,6 +514,11 @@ func load_settings() -> void:
 		for k in settings:
 			if data.has(k):
 				settings[k] = data[k]
+		# Settings saved before aim assist became the default (v0.9.16) carry the old "off" that
+		# nobody chose. Turn it on once; from then on the setting is the player's.
+		if int(data.get("defaults", 1)) < 2:
+			settings.aim_assist = true
+		settings.defaults = 2
 
 
 func save_settings() -> void:

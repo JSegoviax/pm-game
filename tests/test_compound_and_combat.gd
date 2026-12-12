@@ -21,6 +21,38 @@ func floor_at(main: Node, p: Vector3) -> bool:
 	q.exclude = [main.player.get_rid()]
 	return not space.intersect_ray(q).is_empty()
 
+## A spot in `who`'s room with clear floor there and `gap` metres to its south (+z), and nothing
+## solid between the two at chest height.
+func _open_floor(main: Node, who: Node3D, gap: float) -> Vector3:
+	var b: AABB = who.bounds
+	var space = main.get_world_3d().direct_space_state
+	var c := b.get_center()
+	var best: Vector3 = who.global_position
+	var best_d := INF
+	var x := b.position.x + 0.8
+	while x <= b.end.x - 0.8:
+		var z := b.position.z + 0.8
+		while z <= b.end.z - 0.8 - gap:
+			var at := Vector3(x, who.global_position.y, z)
+			var free := true
+			for spot in [at, at + Vector3(0, 0, gap)]:
+				var shape := PhysicsShapeQueryParameters3D.new()
+				var cap := CylinderShape3D.new()
+				cap.radius = 0.4
+				cap.height = 1.76
+				shape.shape = cap
+				shape.transform = Transform3D(Basis(), spot + Vector3(0, 0.92, 0))   # from just off the floor: a low pallet counts
+				shape.exclude = [main.player.get_rid(), who.get_rid()]   # anyone else standing there is in the way
+				if not space.intersect_shape(shape, 1).is_empty():
+					free = false
+			if free and main._clear_line(at, at + Vector3(0, 0, gap)) and at.distance_to(c) < best_d:
+				best = at
+				best_d = at.distance_to(c)
+			z += 0.4
+		x += 0.4
+	return best
+
+
 func _initialize() -> void:
 	# The scripted events take the stick and hold residents (R01 at the door, R03's count); this
 	# test checks other things, and test_story_slice.gd covers them
@@ -133,10 +165,12 @@ func _initialize() -> void:
 	check(main.player.aiming, "holding Aim raises the weapon")
 	var hp0: int = r.hp
 	await tap("interact")
+	check(r.hp == hp0, "the swing winds up first")
+	await frames(14)   # it lands SWING_HIT (0.16 s) after the button
 	check(r.hp == hp0 - 2, "a pipe swing does 2 (hp %d -> %d)" % [hp0, r.hp])
 	check(gs.wear.pipe == 5, "the pipe wears down")
 	r.state = r.State.STUNNED
-	await frames(40); await tap("interact")
+	await frames(40); await tap("interact"); await frames(14)
 	check(r.hp == hp0 - 6 and r.is_down(), "a hit on a stunned resident counts double and puts him down")
 	Input.action_release("aim"); await frames(3)
 	# 5. He gets back up
@@ -211,9 +245,17 @@ func _initialize() -> void:
 	victim.state = victim.State.WINDUP
 	victim.set_physics_process(false)
 	gs.add_item("pipe"); gs.equipped = "pipe"
-	main.player.global_position = victim.global_position + Vector3(0, 0, 1.85)
+	# Stand the two of them in the open. This check used to fail on about one night in four:
+	# the victim is whoever comes last tonight, and when they stood within 1.85 m of their
+	# room's far wall the reporter was put inside the wall and pushed out to 2 m or more.
+	var open_at: Vector3 = _open_floor(main, victim, 1.85)
+	victim.global_position = open_at
+	await frames(2)   # let the physics see the victim's new place before anyone stands near the old one
+	main.player.global_position = open_at + Vector3(0, 0.05, 1.85)
 	main.player.face(0.0)
 	await frames(3)
+	var apart: float = Vector2(main.player.global_position.x - open_at.x, main.player.global_position.z - open_at.z).length()
+	check(absf(apart - 1.85) < 0.03, "the two of them stand 1.85 m apart in the open (%.2f m)" % apart)
 	check(main._aim_target(2.0, 0.5) == victim, "pipe reaches 1.85 m")
 	victim.set_physics_process(true)
 

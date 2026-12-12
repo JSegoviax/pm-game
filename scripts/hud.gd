@@ -94,6 +94,14 @@ func _ready() -> void:
 	_message.offset_right = -16
 	_message.offset_bottom = -16
 
+	_card = _label(10, HORIZONTAL_ALIGNMENT_CENTER, UI.BRASS)
+	_card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_card.offset_left = 24
+	_card.offset_right = -24
+	_card.visible = false
+
 	_prompt = UI.prompts(self, Vector2.ZERO, Vector2(10, 12), 2)
 	_prompt.color = GOLD
 	_prompt.shadow = true
@@ -272,6 +280,34 @@ func set_black(on: bool) -> void:
 	_fade.color.a = 1.0 if on else 0.0
 
 
+## A card in the middle of the black screen, for the moments the game is busy building: the
+## night is being put together behind it, and the screen says where you're going meanwhile.
+## It stays until hide_card().
+var _card: Label
+var _card_hold := -1.0   # seconds left before the card starts to go; under 0, it stays
+var _card_fade := 0.8
+
+func show_card(text: String) -> void:
+	if text != "":
+		GameState.log_event("message", {"text": keys(text)})
+	_card.text = keys(text)
+	_card.modulate.a = 1.0
+	_card.visible = text != ""
+	_card_hold = -1.0
+
+
+## The card stays `hold` seconds more, then goes over `seconds`.
+func hide_card(hold := 0.0, seconds := 0.8) -> void:
+	if not _card.visible:
+		return
+	_card_hold = maxf(hold, 0.0)
+	_card_fade = maxf(seconds, 0.01)
+
+
+func card_text() -> String:
+	return _card.text if _card.visible else ""
+
+
 ## A hint that stays until replaced (tutorial steps).
 func set_hint(text: String) -> void:
 	_hint_persist = text
@@ -397,6 +433,17 @@ func _process(delta: float) -> void:
 		a = minf(a, _message_t / 0.35)
 	_message.modulate.a = clampf(a, 0.0, 1.0)
 	_place_band()
+	if _card.visible and _choice_active:
+		_card.visible = false   # a menu has the screen now
+		_card_hold = -1.0
+	if _card.visible and _card_hold >= 0.0:
+		if _card_hold > 0.0:
+			_card_hold = maxf(_card_hold - delta, 0.0)
+		else:
+			_card.modulate.a -= delta / _card_fade
+			if _card.modulate.a <= 0.0:
+				_card.visible = false
+				_card_hold = -1.0
 	if _cond_t > 0.0:
 		_cond_t -= delta
 		if _cond_t <= 0.0:

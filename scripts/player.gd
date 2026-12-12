@@ -21,6 +21,11 @@ const MODEL := preload("res://scripts/character_model.gd")
 
 const AIM_TURN_SPEED := 1.9
 const SWING_TIME := 0.45
+## A swing winds up before it lands: this long after the button, the blow is decided.
+const SWING_HIT := 0.16
+## After a blow lands on the reporter, nothing else can for this long: one mistake costs one
+## piece of health, not three.
+const MERCY_TIME := 1.0
 ## Stride: how far the limbs' cycle turns per metre. Running takes longer strides, so its cycle turns
 ## less per metre (about three strides a second at full run, which matches the run footsteps).
 const WALK_STRIDE := 4.2
@@ -38,6 +43,7 @@ var health := MAX_HEALTH
 var running := false
 var shove_cd := 0.0
 var _stagger := 0.0
+var _mercy := 0.0
 var _knock := Vector3.ZERO
 var _quick_turning := false
 var _body: Node3D
@@ -86,6 +92,7 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	shove_cd = maxf(0.0, shove_cd - delta)
 	attack_cd = maxf(0.0, attack_cd - delta)
+	_mercy = maxf(0.0, _mercy - delta)
 	running = false
 	var want_aim := Input.is_action_pressed("aim") and GameState.equipped != "" and not frozen and _stagger <= 0.0 and health > 0
 	if want_aim != aiming:
@@ -219,9 +226,15 @@ func attack_motion(gun: bool) -> void:
 		t.tween_property(_body, "position:z", 0.08, 0.04)
 		t.tween_property(_body, "position:z", 0.0, 0.2)
 	else:
-		t.tween_property(_body, "rotation:y", 0.5, 0.12)
-		t.tween_property(_body, "rotation:y", -0.6, 0.1)
-		t.tween_property(_body, "rotation:y", 0.0, 0.2)
+		# Draw back, then through fast: the blow lands as the swing crosses the middle (SWING_HIT)
+		t.tween_property(_body, "rotation:y", 0.6, SWING_HIT - 0.03).set_ease(Tween.EASE_OUT)
+		t.tween_property(_body, "rotation:y", -0.7, 0.08)
+		t.tween_property(_body, "rotation:y", 0.0, 0.22)
+
+
+## Whether a blow would be shrugged off right now (just hit, or still reeling).
+func safe() -> bool:
+	return _stagger > 0.0 or _mercy > 0.0
 
 
 func heal(amount: int) -> void:
@@ -231,8 +244,9 @@ func heal(amount: int) -> void:
 
 
 func take_hit(from: Vector3, amount := 1) -> void:
-	if health <= 0 or _stagger > 0.0:
+	if health <= 0 or _stagger > 0.0 or _mercy > 0.0:
 		return
+	_mercy = MERCY_TIME
 	health = maxi(0, health - amount)
 	GameState.health = health
 	var away := global_position - from

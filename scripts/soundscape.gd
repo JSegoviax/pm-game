@@ -65,10 +65,10 @@ func _on_event(e: Dictionary) -> void:
 		"dry_fire":
 			_sfx("door_locked", -12.0, 2.0)
 		"swing":
-			_sfx("swing")
+			# The whoosh plays when the swing starts (main.gd); this is the moment it lands
 			if str(e.get("hit", "")) != "":
-				_later("impact", 0.12)
-				GameState.rumble(0.4, 0.4, 0.12)
+				_sfx("impact")
+				GameState.rumble(0.5, 0.5, 0.14)
 		"shove":
 			_sfx("shove")
 			GameState.rumble(0.3, 0.5, 0.15)

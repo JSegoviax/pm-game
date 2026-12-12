@@ -54,12 +54,16 @@ func _initialize() -> void:
 	var r = main.get_node("Resident_hall")
 	r.set_physics_process(false)
 	r.start_hostile()
-	main.player.global_position = r.global_position + Vector3(2.0, 0, 3.0)  # he's ~34° off to the left
+	# He's about 25° off to one side. (Toward the middle of the hallway: where he stands changes
+	# with the night, and 2 m to the east of him is sometimes inside the wall.)
+	var toward: float = 1.4 if r.global_position.x < r.bounds.get_center().x else -1.4
+	main.player.global_position = r.global_position + Vector3(toward, 0, 3.0)
 	main.player.face(0.0)
 	main._update_camera(true)
 	await frames(30)
 	var yaw0: float = main.player.rotation.y
-	check(gs.settings.aim_assist == false, "aim assist is off by default")
+	check(gs.settings.aim_assist == true, "aim assist is on by default")
+	gs.settings.aim_assist = false
 	Input.action_press("aim"); await frames(20); Input.action_release("aim"); await frames(5)
 	check(absf(main.player.rotation.y - yaw0) < 0.01, "off: raising the gun doesn't turn you")
 	gs.settings.aim_assist = true
@@ -68,7 +72,6 @@ func _initialize() -> void:
 	var off: float = rad_to_deg((-main.player.global_transform.basis.z).angle_to(Vector3(to.x, 0, to.z)))
 	Input.action_release("aim"); await frames(5)
 	check(off < 3.0, "on: raising the gun turns you to face him (%.1f° off)" % off)
-	gs.settings.aim_assist = false
 	gs.debug.infinite_ammo = false
 
 	# The pause menu has a Debug entry in playtest builds, so it opens with a controller

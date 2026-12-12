@@ -298,6 +298,13 @@ func _start(mode: String) -> void:
 	player.dress(int(GameState.meta.reporter))   # tonight's reporter, in their own clothes
 	if last:
 		GameState.remember("story_printed")   # on the run's copy of the game, never the real one
+	# The compound takes a second or two to build, and the screen is black for it. Say where the
+	# night is going first, and give the card two frames to reach the screen before the work
+	# holds it still.
+	hud.show_card(_wait_card_text(loaded, last))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var build_from := Time.get_ticks_msec()
 	# Tonight's seed exists now: draw every room's layout, then frame every room
 	markers = MARKERS.duplicate()
 	if puzzles:
@@ -391,9 +398,14 @@ func _start(mode: String) -> void:
 	_started = true
 	Music.begin_night(self)   # the score follows the night from here (scripts/music.gd)
 
+	# How long the black lasted, for the play log: the number to watch on a real Deck
+	build_ms = Time.get_ticks_msec() - build_from
+	PlayLog.note("Night built in %d ms (sounds: %d ms%s)" % [build_ms, Sfx.build_ms, ", kept from last launch" if Sfx.from_cache else ", made fresh"])
+	# The card has been up for the build. It gets its reading time, then goes as the room comes up.
+	hud.hide_card(maxf(0.6, CARD_READ - build_ms / 1000.0), 0.9)
 	hud.fade(0.0, 2.0)
 	if loaded:
-		hud.show_message("You pick up where you left off.", 3.0)
+		pass   # the card said it
 	elif last:
 		hud.show_message(eggs.last_intro(), 7.0)
 	else:
@@ -410,6 +422,19 @@ func eggs_last_edition_menu() -> String:
 	return await EGGS_SCRIPT.last_edition_menu(hud)
 
 
+const CARD_READ := 2.4   # seconds the card over the build is up at least
+var build_ms := 0        # how long tonight's compound took to build
+
+
+## What the black screen says while the night is built (hud.show_card).
+func _wait_card_text(loaded: bool, last: bool) -> String:
+	if loaded:
+		return "You pick up where you left off."
+	if last:
+		return "The last edition"
+	return _night_intro_text()
+
+
 func _night_intro_text() -> String:
 	var mode := ENDGAME_SCRIPT.mode_name()
 	# The press pass: the Courier knows its reporters by name (the Fellowship only by number)
@@ -420,12 +445,12 @@ func _night_intro_text() -> String:
 ## The opening beat of a night: who you are, and what the earlier reporters sent home.
 func _night_intro() -> void:
 	var n: int = GameState.meta.reporter
-	hud.show_caption(_night_intro_text(), 4.5)
+	# The press pass was the card over the build, and it's still up as the room appears
 	var brief: Array = GameState.briefing()
 	var peace: String = eggs.at_peace_text() if eggs else ""
 	# X01: the evidence board, what the true ending still needs (the full board is in the papers)
 	var board: String = story.board_text(true) if story else ""
-	await get_tree().create_timer(4.5, false).timeout
+	await get_tree().create_timer(3.4, false).timeout
 	if brief.is_empty():
 		# The first reporter has nothing to read yet but the editor's note and the board. Neither
 		# stops the night.
@@ -2915,6 +2940,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_ui_cd = maxf(0.0, _ui_cd - delta)
+	_hit_stop_tick(delta)
 	_flicker_lights = _flicker_lights.filter(func(f) -> bool: return is_instance_valid(f.light))
 	for f in _flicker_lights:
 		f.t += delta
@@ -2937,6 +2963,7 @@ func _physics_process(delta: float) -> void:
 	_update_camera()
 	_tutorial_tick(delta)
 
+	_update_aim_mark()
 	if _busy or _dead:
 		hud.set_prompt("")
 		hud.set_weapon("")
@@ -2958,8 +2985,14 @@ func _physics_process(delta: float) -> void:
 		inventory_ui.open()
 		return
 
-	if player.aiming and not _was_aiming and GameState.settings.aim_assist:
-		_assist_turn()
+	if player.aiming and GameState.settings.aim_assist:
+		if not _was_aiming:
+			_assist_turn()
+		else:
+			# A tap left or right jumps to the next threat on that side, if there is one
+			var side := int(Input.is_action_just_pressed("turn_left")) - int(Input.is_action_just_pressed("turn_right"))
+			if side != 0:
+				_assist_switch(side)
 	_was_aiming = player.aiming
 	if player.aiming:
 		hud.set_weapon(GameState.weapon_label())
@@ -3145,16 +3178,35 @@ func _use_door(d: Dictionary) -> void:
 func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	_busy = true
 	player.frozen = true
-	await hud.fade(1.0, 0.45).finished
-	await get_tree().create_timer(1.6 if line != "" else 0.9, false).timeout  # the long door beat
+	var beat := door_beat(_room, room_name, line != "")
+	await hud.fade(1.0, beat.fade).finished
+	await get_tree().create_timer(beat.hold, false).timeout
 	player.global_position = to
 	player.face(yaw)
 	player.velocity = Vector3.ZERO
 	_update_camera(true)
-	await hud.fade(0.0, 0.45).finished
-	hud.show_message(line if line != "" else room_name, 3.5 if line != "" else 2.0)
+	await hud.fade(0.0, beat.fade).finished
+	hud.show_message(line if line != "" else room_name, 3.5 if line != "" else (2.0 if beat.long else 1.2))
 	player.frozen = false
 	_busy = false
+
+
+## How long going through a door takes: {fade, hold, long}. The first time through each doorway
+## tonight it's the long beat (1.8 s in the dark, not knowing what's on the other side). After
+## that the same doorway takes 0.75 s: by then it's a corridor you know, and the wait was only
+## a wait. A lift ride is always long, and so is any door while the Keeper is after you.
+func door_beat(from_room: String, to_room: String, ride: bool) -> Dictionary:
+	var pair := [from_room, to_room]
+	pair.sort()
+	var flag := "walked_%s_%s" % [str(pair[0]).to_snake_case(), str(pair[1]).to_snake_case()]
+	var known: bool = GameState.flags.get(flag, false)
+	GameState.flags[flag] = true
+	var hunted: bool = keeper != null and is_instance_valid(keeper) and keeper.where in [keeper.Where.COMING, keeper.Where.HERE, keeper.Where.WAITING]
+	if ride:
+		return {"fade": 0.45, "hold": 1.6, "long": true}
+	if known and not hunted:
+		return {"fade": 0.2, "hold": 0.35, "long": false}
+	return {"fade": 0.45, "hold": 0.9, "long": true}
 
 
 func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
@@ -3374,10 +3426,114 @@ func _aim_target(reach: float, min_dot: float) -> Node3D:
 			continue
 		if fwd.dot(to / d) < min_dot:
 			continue
-		if d < best_d:
+		if d < best_d and _clear_line(player.global_position, r.global_position):
 			best = r
 			best_d = d
 	return best
+
+
+## Whether nothing solid stands between two people (walls, pillars, a closed door). Checked at
+## chest height, so a table or a bed between them doesn't count.
+func _clear_line(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a + Vector3(0, 1.3, 0), b + Vector3(0, 1.1, 0))
+	q.exclude = _people_rids()
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _people_rids() -> Array[RID]:
+	var out: Array[RID] = [player.get_rid()]
+	for r in residents:
+		if is_instance_valid(r):
+			out.append(r.get_rid())
+	return out
+
+
+## Who the equipped weapon would hit if you attacked now, or null.
+func _weapon_target() -> Node3D:
+	var w := GameState.equipped
+	if w == "" or not GameState.ITEMS.has(w):
+		return null
+	var item: Dictionary = GameState.ITEMS[w]
+	return _aim_target(GUN_REACH, GUN_CONE) if item.kind == "gun" else _aim_target(float(item.reach), 0.5)
+
+
+const GUN_REACH := 11.0
+const GUN_CONE := 0.93
+var _aim_mark: MeshInstance3D
+## Who the mark is on this frame (null when it's hidden).
+var marked: Node3D
+
+
+## A small mark over whoever your weapon would hit right now. No mark, no hit: the fixed cameras
+## make it hard to judge a line by eye, so the game shows it.
+func _update_aim_mark() -> void:
+	marked = null
+	if player.aiming and not _busy and not _dead and not get_tree().paused:
+		marked = _weapon_target()
+	if marked == null:
+		if _aim_mark:
+			_aim_mark.visible = false
+		return
+	if _aim_mark == null:
+		# A small arrowhead pointing down at them, drawn over everything
+		_aim_mark = _flat_shape([Vector3(-0.09, 0.14, 0), Vector3(0.09, 0.14, 0), Vector3(0, 0, 0)], Color(0.96, 0.9, 0.78), true)
+		_aim_mark.name = "AimMark"
+		add_child(_aim_mark)
+	_aim_mark.visible = true
+	_aim_mark.global_position = marked.global_position + Vector3(0, _head_height(marked) + 0.12, 0)
+
+
+func _head_height(r: Node3D) -> float:
+	for c in r.get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape is CapsuleShape3D:
+			return c.position.y + ((c as CollisionShape3D).shape as CapsuleShape3D).height * 0.5
+	return 1.8
+
+
+# Hits freeze the two people in them for a few frames, and the camera takes a knock: the blow
+# reads as a blow. Kept here rather than on a timer in each of them so that nothing is left
+# frozen if one of them is gone by the time it ends.
+var _stopped: Array = []   # [{node, t}]
+var _kick_tween: Tween
+var kicks := 0   # how many times the camera has been knocked (tests read it)
+
+
+func _hit_stop(nodes: Array, seconds: float) -> void:
+	for n in nodes:
+		if not is_instance_valid(n) or not (n as Node).is_physics_processing():
+			continue
+		(n as Node).set_physics_process(false)
+		(n as Node).set_process(false)
+		_stopped.append({"node": n, "t": seconds})
+
+
+func _hit_stop_tick(delta: float) -> void:
+	if _stopped.is_empty():
+		return
+	for s in _stopped:
+		s.t -= delta
+		if s.t <= 0.0 and is_instance_valid(s.node):
+			(s.node as Node).set_physics_process(true)
+			(s.node as Node).set_process(true)
+	_stopped = _stopped.filter(func(s) -> bool: return s.t > 0.0 and is_instance_valid(s.node))
+
+
+## Knocks the picture `amount` metres off and lets it settle (a fixed camera can't shake any other way).
+func _camera_kick(amount: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	kicks += 1
+	if _kick_tween and _kick_tween.is_valid():
+		_kick_tween.custom_step(1.0)   # finish the last one first, so no camera is left off-centre
+		_kick_tween.kill()
+	_kick_tween = create_tween()
+	_kick_tween.tween_property(cam, "h_offset", amount, 0.03)
+	_kick_tween.parallel().tween_property(cam, "v_offset", -amount * 0.6, 0.03)
+	_kick_tween.tween_property(cam, "h_offset", -amount * 0.4, 0.05)
+	_kick_tween.parallel().tween_property(cam, "v_offset", amount * 0.2, 0.05)
+	_kick_tween.tween_property(cam, "h_offset", 0.0, 0.08)
+	_kick_tween.parallel().tween_property(cam, "v_offset", 0.0, 0.08)
 
 
 func _attack_prompt() -> String:
@@ -3405,18 +3561,33 @@ func _attack() -> void:
 		for r in residents:
 			if is_instance_valid(r):
 				r.hear(player.global_position)
-		var t := _aim_target(11.0, 0.93)
+		var t := _aim_target(GUN_REACH, GUN_CONE)
 		GameState.log_event("shot", {"hit": t.resident_id if t else "", "rounds_left": GameState.ammo})
+		_camera_kick(0.05)
 		if t:
 			var down: bool = _strike(t, int(item.damage) + GameState.gun_bonus(), w)
 			_hit_flash(t)
+			_hit_stop([t], 0.05)
 			if not down:
 				hud.show_message(t.hit_line() if t.has_method("hit_line") else t.words("{He} jerks back. {He} keeps coming."), 1.5)
+		else:
+			_miss_spark()
 		if GameState.ammo == 0 and not GameState.debug.infinite_ammo:
 			hud.flash_hint("That was the last round.", 3.0)
 		return
 
+	# A swing winds up before it lands. Who it hits is decided when it lands, not when the
+	# button goes down: step out of reach in time and it misses; get hit first and it never lands.
 	player.attack_motion(false)
+	Sfx.play("swing")
+	await get_tree().create_timer(player.SWING_HIT, false).timeout
+	if not is_inside_tree() or _dead or not is_instance_valid(player) or player.health <= 0:
+		return
+	if player._stagger > 0.0:
+		GameState.log_event("swing_broken", {"weapon": w})
+		return
+	if not GameState.has_item(w):
+		return
 	var t := _aim_target(float(item.reach), 0.5)
 	GameState.log_event("swing", {"weapon": w, "hit": t.resident_id if t else ""})
 	if t == null:
@@ -3424,6 +3595,8 @@ func _attack() -> void:
 	var stunned: bool = t.state == t.State.STUNNED
 	var down := _strike(t, int(item.damage), w)
 	_hit_flash(t)
+	_hit_stop([player, t], 0.07)
+	_camera_kick(0.04)
 	if stunned and w == "fire_axe" and t.is_down():
 		hud.show_message(t.words("While {he} reels, you bring the axe down."), 2.0)
 	elif not down and t.has_method("hit_line"):
@@ -3463,7 +3636,8 @@ func _say(line: String) -> void:
 	_ui_cd = 0.3
 
 
-## Aim assist (a setting, off by default): turn toward the nearest hostile resident within 45°.
+## Aim assist (a setting, on by default): raising a weapon turns you toward the nearest hostile
+## resident within 45° that you could actually hit from here.
 const ASSIST_CONE := 45.0
 const ASSIST_RANGE := 12.0
 
@@ -3483,7 +3657,7 @@ func _assist_turn() -> void:
 			continue
 		if rad_to_deg(fwd.angle_to(to / d)) > ASSIST_CONE:
 			continue
-		if d < best_d:
+		if d < best_d and _clear_line(player.global_position, r.global_position):
 			best = r
 			best_d = d
 	if best == null:
@@ -3493,6 +3667,32 @@ func _assist_turn() -> void:
 	var t := create_tween()
 	t.tween_property(player, "rotation:y", player.rotation.y + angle_difference(player.rotation.y, want), 0.12)
 	GameState.log_event("aim_assist", {"at": best.resident_id})
+
+
+## Aim assist: with a weapon raised, a tap left (side 1) or right (side -1) turns to the next
+## threat on that side. With nobody there, the tap is just the start of an ordinary turn.
+func _assist_switch(side: int) -> void:
+	var best: Node3D = null
+	var best_a := INF
+	for r in residents:
+		if not is_instance_valid(r) or not r.is_hostile() or r == marked:
+			continue
+		var to: Vector3 = r.global_position - player.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d < 0.01 or d > ASSIST_RANGE:
+			continue
+		var a := angle_difference(player.rotation.y, atan2(-to.x, -to.z)) * side
+		if a < deg_to_rad(4.0) or a > deg_to_rad(130.0) or a >= best_a:
+			continue
+		if _clear_line(player.global_position, r.global_position):
+			best = r
+			best_a = a
+	if best == null:
+		return
+	var t := create_tween()
+	t.tween_property(player, "rotation:y", player.rotation.y + best_a * side, 0.12)
+	GameState.log_event("aim_assist", {"at": best.resident_id, "switched": true})
 
 
 ## Debug switches for playtesting: pause menu > Debug, or F4 (playtest and debug builds only).
@@ -3590,13 +3790,80 @@ func _gunshot() -> void:
 		_shot_sound.bus = "SFX"
 		add_child(_shot_sound)
 	_shot_sound.play()
+	# The shot lights the whole room for an instant, and there's fire at the barrel
+	var muzzle := player.global_position + Vector3(0, 1.3, 0) - player.global_transform.basis.z * 0.6
 	var flash := OmniLight3D.new()
 	flash.light_color = Color(1.0, 0.85, 0.5)
-	flash.light_energy = 4.0
-	flash.omni_range = 6.0
+	flash.light_energy = 7.0
+	flash.omni_range = 11.0
 	add_child(flash)
-	flash.global_position = player.global_position + Vector3(0, 1.3, 0) - player.global_transform.basis.z * 0.6
-	create_tween().tween_property(flash, "light_energy", 0.0, 0.08).finished.connect(flash.queue_free)
+	flash.global_position = muzzle
+	var ft := create_tween()
+	ft.tween_interval(0.035)
+	ft.tween_property(flash, "light_energy", 0.0, 0.09)
+	ft.finished.connect(flash.queue_free)
+	_spark(muzzle - player.global_transform.basis.z * 0.12, 0.16, Color(1.0, 0.9, 0.55), 0.05)
+
+
+## Where the last shot that missed everyone struck (Vector3.INF if it hit nothing solid).
+var last_miss := Vector3.INF
+
+
+## A shot that hits nobody still lands somewhere: a spark and a crack where it meets the wall.
+func _miss_spark() -> void:
+	last_miss = Vector3.INF
+	var fwd := -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var from := player.global_position + Vector3(0, 1.3, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + fwd * 30.0)
+	q.exclude = _people_rids()
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	last_miss = hit.position
+	var at: Vector3 = hit.position + (hit.normal as Vector3) * 0.05
+	_spark(at, 0.1, Color(1.0, 0.8, 0.45), 0.12)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.75, 0.4)
+	l.light_energy = 1.6
+	l.omni_range = 2.2
+	add_child(l)
+	l.global_position = at
+	create_tween().tween_property(l, "light_energy", 0.0, 0.14).finished.connect(l.queue_free)
+	Sfx.play("tick", -6.0, 1.8)
+
+
+## A flat burst of light that faces the camera for a moment (muzzle fire, a ricochet).
+func _spark(at: Vector3, size: float, color: Color, seconds: float) -> void:
+	var h := size * 0.5
+	var w := size * 0.16
+	# A four-pointed star: two thin diamonds crossed
+	var s := _flat_shape([
+		Vector3(-h, 0, 0), Vector3(0, w, 0), Vector3(h, 0, 0), Vector3(-h, 0, 0), Vector3(h, 0, 0), Vector3(0, -w, 0),
+		Vector3(0, h, 0), Vector3(w, 0, 0), Vector3(0, -h, 0), Vector3(0, h, 0), Vector3(0, -h, 0), Vector3(-w, 0, 0)], color, false)
+	add_child(s)
+	s.global_position = at
+	get_tree().create_timer(seconds, false).timeout.connect(s.queue_free)
+
+
+## A flat, unlit shape made of triangles that always faces the camera.
+func _flat_shape(points: Array, color: Color, on_top: bool) -> MeshInstance3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = on_top
+	var m := ImmediateMesh.new()
+	m.surface_begin(Mesh.PRIMITIVE_TRIANGLES, mat)
+	for p in points:
+		m.surface_add_vertex(p)
+	m.surface_end()
+	var node := MeshInstance3D.new()
+	node.mesh = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
 
 
 ## Shows a lead you just found, then files it in the notebook.
@@ -3693,6 +3960,8 @@ func _save_prompt(title := "The typewriter") -> void:
 func _on_player_hurt(health: int) -> void:
 	GameState.log_event("hurt", {"room": _room, "health": health})
 	hud.flash()
+	_hit_stop([player], 0.08)
+	_camera_kick(0.09)
 	hud.show_condition(player.condition())
 
 

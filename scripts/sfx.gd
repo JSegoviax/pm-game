@@ -25,8 +25,86 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
-	_build_all()
-	_build_creatures()
+	var t0 := Time.get_ticks_msec()
+	from_cache = _load_cache()
+	if not from_cache:
+		_build_all()
+		_build_creatures()
+		_save_cache()
+	build_ms = Time.get_ticks_msec() - t0
+
+
+# ---------------------------------------------------------------- the sounds, kept between launches
+#
+# Making every sound takes the better part of a second, all of it before the first picture. The
+# sounds are the same every launch, so they're made once and kept in user://cache/sounds.bin.
+# The file is thrown away whenever the game's version or this script changes.
+
+const CACHE := "user://cache/sounds.bin"
+const CACHE_MARK := 0x504D5346   # "PMSF"
+
+var from_cache := false   # this launch read its sounds from the file
+var build_ms := 0         # how long the sounds took this launch, either way
+
+
+func _cache_key() -> String:
+	var script: GDScript = get_script()
+	return "%s|%d|%d" % [str(ProjectSettings.get_setting("application/config/version", "")), RATE,
+		script.source_code.hash() if script else 0]
+
+
+func _load_cache() -> bool:
+	if not FileAccess.file_exists(CACHE):
+		return false
+	var f := FileAccess.open(CACHE, FileAccess.READ)
+	if f == null or f.get_length() < 16:
+		return false
+	# The file says how long it should be, so one cut short is seen before it's read
+	if f.get_32() != CACHE_MARK or int(f.get_64()) != int(f.get_length()) - 12:
+		return false
+	var got: Variant = bytes_to_var(f.get_buffer(f.get_length() - 12))
+	f.close()
+	if not (got is Dictionary) or str(got.get("key", "")) != _cache_key() or not (got.get("sounds") is Dictionary):
+		return false
+	var made := {}
+	for name in got.sounds:
+		var list: Array = []
+		if not (got.sounds[name] is Array) or (got.sounds[name] as Array).is_empty():
+			return false
+		for data in got.sounds[name]:
+			if not (data is PackedByteArray) or (data as PackedByteArray).is_empty():
+				return false
+			var w := AudioStreamWAV.new()
+			w.format = AudioStreamWAV.FORMAT_16_BITS
+			w.mix_rate = RATE
+			w.stereo = false
+			w.data = data
+			list.append(w)
+		made[name] = list
+	if made.is_empty():
+		return false
+	_sounds = made
+	return true
+
+
+func _save_cache() -> void:
+	DirAccess.make_dir_recursive_absolute(CACHE.get_base_dir())
+	var sounds := {}
+	for name in _sounds:
+		var list: Array = []
+		for w in _sounds[name]:
+			list.append((w as AudioStreamWAV).data)
+		sounds[name] = list
+	# Written beside the real file and swapped in whole, so a launch cut short leaves the old one
+	var f := FileAccess.open(CACHE + ".tmp", FileAccess.WRITE)
+	if f == null:
+		return
+	var bytes := var_to_bytes({"key": _cache_key(), "sounds": sounds})
+	f.store_32(CACHE_MARK)
+	f.store_64(bytes.size())
+	f.store_buffer(bytes)
+	f.close()
+	DirAccess.rename_absolute(CACHE + ".tmp", CACHE)
 
 
 func has(name: String) -> bool:

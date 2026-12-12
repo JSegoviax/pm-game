@@ -117,9 +117,8 @@ func _hunt() -> void:
 
 
 func _go_down() -> void:
+	_down_y = 0.2   # it lies lower than the Kept do
 	super._go_down()
-	_body.rotation = Vector3(-PI / 2, 0, 0)
-	_body.position = Vector3(0, 0.2, 0)
 
 
 # ---------------------------------------------------------------- behavior
