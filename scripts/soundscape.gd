@@ -76,7 +76,7 @@ func _on_event(e: Dictionary) -> void:
 			_sfx("break")
 		"finished":
 			var how := str(e.get("how", ""))
-			if how != "shotgun":   # the shot is its own sound (main.gd)
+			if how not in ["shotgun", "shot"]:   # a shot into the body is its own sound (main.gd)
 				_sfx("burn" if how == "burned" else "chop")
 		"alert":
 			_later("bell" if int(e.get("level", 0)) == 1 else "speaker", 1.2, -2.0)

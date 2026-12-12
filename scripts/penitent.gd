@@ -7,7 +7,7 @@ extends "res://scripts/resident.gd"
 ## from behind. Linger behind him and he swings the pendulum around. Stand in front and the
 ## clock chimes, then he brings his arms down: two hits, and he's stuck for a moment after.
 ## Every wound that doesn't put him down is a mark of penance: he gets faster, and at three
-## marks he only sweeps. Burn him, or take an axe to him, once he's down.
+## marks he only sweeps. Burn him, take an axe to him, or put a round in him, once he's down.
 ## See /mnt/project-files design docs and README ("The endgame").
 
 const D := preload("res://scripts/dressing.gd")

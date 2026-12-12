@@ -63,21 +63,26 @@ func custom_active() -> bool:
 func custom_prompt(dist: float) -> String:
 	if dist > 1.7:
 		return ""
-	if GameState.has_item("lamp_oil"):
-		return "Burn the body"
-	if GameState.has_item("fire_axe"):
-		return "Finish with the axe"
-	return "Stomp the body"
+	return {"burned": "Burn the body", "axe": "Finish with the axe", "shotgun": "Shoot the body", "shot": "Shoot the body"}.get(GameState.finish_how(), "Stomp the body")
 
 
 func custom_action(level: Node) -> void:
 	level.player.face_point(global_position)
-	if GameState.has_item("lamp_oil"):
+	var how: String = level.finish_how()
+	if how == "shot":
+		level.shot_effects(self)
+		shot_on_floor(level)
+		return
+	if how == "shotgun":
+		level.shotgun_point_blank(self)
+		shot_on_floor(level, "shotgun")
+		return
+	if how == "burned":
 		GameState.remove_item("lamp_oil")
 		_end("burned")
 		level.hud.show_message(words("It screams while it burns. It was never dead.") if real \
 			else "It burns. It was only ever a body. That oil is gone.", 4.0)
-	elif GameState.has_item("fire_axe"):
+	elif how == "axe":
 		level._wear("fire_axe")
 		_end("axe")
 		level.hud.show_message("One blow. It tries to get up, and then it doesn't." if real else "One blow. It was only a body.", 3.0)
@@ -90,6 +95,20 @@ func custom_action(level: Node) -> void:
 		level.hud.show_message(words("You stamp down, and the body grabs your ankle."), 2.5)
 		_reveal()
 		return
+	GameState.flags["dead_" + resident_id] = finished_by
+	GameState.log_event("finished", {"who": resident_id, "how": finished_by})
+	if real and level.awake():
+		level._check_room_cleared(self)
+
+
+## A round fired into it where it lies (standing over it, or aimed from close by).
+## `how`: "shot" (a revolver round) or "shotgun" (a shell).
+func shot_on_floor(level: Node, how := "shot") -> void:
+	if not feigning and not is_down():
+		return
+	_end(how)
+	level.hud.show_message(words("You fire into it. It was never dead, and now it is.") if real \
+		else "You fire into it. It was only ever a body. That %s is gone." % ("shell" if how == "shotgun" else "round"), 3.5)
 	GameState.flags["dead_" + resident_id] = finished_by
 	GameState.log_event("finished", {"who": resident_id, "how": finished_by})
 	if real and level.awake():

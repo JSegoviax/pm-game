@@ -212,7 +212,7 @@ const ITEMS := {
 	},
 	"revolver": {
 		"name": "Revolver",
-		"desc": "Six chambers, mostly empty. Loud: anyone asleep in the room will wake. Hold [{aim}], then [{fire}] to fire. Something is scratched under the grip.",
+		"desc": "Six chambers, mostly empty. Loud: anyone asleep in the room will wake. Hold [{aim}], then [{fire}] to fire. A round into a body on the floor, from close, keeps it down. Something is scratched under the grip.",
 		"secret": "Scratched into the frame under the grip: FOR THE DOOR. NOT FOR HIM.",
 		"kind": "gun",
 		"damage": 3,
@@ -962,6 +962,26 @@ func spend_ammo(gun: String) -> void:
 static func ammo_words(slot: String, n: int) -> String:
 	var word := "shell" if slot == SHELLS else "round"
 	return "%d %s%s" % [n, word, "" if n == 1 else "s"]
+
+
+## How a body on the floor would be finished right now: "burned" (lamp oil), "axe", "shotgun"
+## (a shell), "shot" (a round from the revolver), or "" with nothing that can. Oil first, as it
+## always was. Then a gun in your hand, so holding the revolver over a body spends a round, not a
+## swing of the axe; then the axe, the shotgun and the revolver.
+func finish_how() -> String:
+	if has_item("lamp_oil"):
+		return "burned"
+	var gun := has_item("revolver") and can_fire("revolver")
+	var sg := has_item("shotgun") and can_fire("shotgun")
+	if gun and equipped == "revolver":
+		return "shot"
+	if sg and equipped == "shotgun":
+		return "shotgun"
+	if has_item("fire_axe"):
+		return "axe"
+	if sg:
+		return "shotgun"
+	return "shot" if gun else ""
 
 
 func has_item(id: String) -> bool:

@@ -3571,13 +3571,7 @@ func _resident_prompt(r: Node3D) -> String:
 			return ""
 		if not r.can_finish():
 			return "Examine"
-		if GameState.has_item("lamp_oil"):
-			return "Burn the body"
-		if GameState.has_item("fire_axe"):
-			return "Finish with the axe"
-		if GameState.has_item("shotgun") and GameState.can_fire("shotgun"):
-			return "Finish with the shotgun"
-		return "Examine"
+		return FINISH_PROMPTS.get(finish_how(), "Examine")
 	if r.kind == "founder":
 		return "Talk to the old man" if not GameState.flags.get("met_founder", false) else "Talk to Father Ashgrove"
 	if r.can_talk() and r.talk_lines.size() > 0:
@@ -3609,40 +3603,119 @@ func _resident_action(r: Node3D) -> void:
 		hud.show_message(r.words("You shove {him} back. Go."), 1.6)
 
 
+const FINISH_PROMPTS := {"burned": "Burn the body", "axe": "Finish with the axe", "shotgun": "Finish with the shotgun", "shot": "Finish with the revolver"}
+
+func finish_how() -> String:
+	return GameState.finish_how()
+
+
 ## Ends a downed resident for the night, so he doesn't get back up.
 func _finish_body(r: Node3D) -> void:
 	player.face_point(r.global_position)
 	if not r.can_finish():
 		hud.show_message(r.rest_line(), 3.5)
 		return
-	if GameState.has_item("lamp_oil"):
-		GameState.remove_item("lamp_oil")
-		r.finish("burned")
-		GameState.flags["dead_" + r.resident_id] = "burned"
-		GameState.log_event("finished", {"who": r.resident_id, "how": "burned"})
-		hud.show_message(r.words("You pour the oil and strike a match. {He} doesn't make a sound. That's the worst part."), 4.0)
-	elif GameState.has_item("fire_axe"):
-		r.finish("axe")
-		GameState.flags["dead_" + r.resident_id] = "axe"
-		GameState.log_event("finished", {"who": r.resident_id, "how": "axe"})
-		_wear("fire_axe")
-		hud.show_message("One blow. You don't look at what you did.", 3.5)
-	elif GameState.has_item("shotgun") and GameState.can_fire("shotgun"):
-		# A shell, point blank. It's loud: anyone asleep in the room wakes.
-		GameState.spend_ammo("shotgun")
-		GameState.flags["shotgun_loaded"] = maxi(0, GameState.shotgun_loaded() - 1)
-		_gunshot(true)
-		_camera_kick(0.07)
-		for x in residents:
-			if is_instance_valid(x):
-				x.hear(player.global_position)
-		r.finish("shotgun")
-		GameState.flags["dead_" + r.resident_id] = "shotgun"
-		GameState.log_event("finished", {"who": r.resident_id, "how": "shotgun", "shells_left": GameState.shells})
-		hud.show_message(r.words("You put the barrels to {him} and fire. {He} won't get up from that."), 3.5)
-	else:
-		hud.show_message(r.words("{He} isn't breathing. {He} wasn't breathing before, either. {He} won't stay down."), 4.0)
+	match finish_how():
+		"burned":
+			GameState.remove_item("lamp_oil")
+			r.finish("burned")
+			GameState.flags["dead_" + r.resident_id] = "burned"
+			GameState.log_event("finished", {"who": r.resident_id, "how": "burned"})
+			hud.show_message(r.words("You pour the oil and strike a match. {He} doesn't make a sound. That's the worst part."), 4.0)
+		"axe":
+			r.finish("axe")
+			GameState.flags["dead_" + r.resident_id] = "axe"
+			GameState.log_event("finished", {"who": r.resident_id, "how": "axe"})
+			_wear("fire_axe")
+			hud.show_message("One blow. You don't look at what you did.", 3.5)
+		"shotgun":
+			shotgun_point_blank(r)
+			r.finish("shotgun")
+			GameState.flags["dead_" + r.resident_id] = "shotgun"
+			GameState.log_event("finished", {"who": r.resident_id, "how": "shotgun", "shells_left": GameState.shells})
+			hud.show_message(r.words("You put the barrels to {him} and fire. {He} won't get up from that."), 3.5)
+		"shot":
+			shot_effects(r)
+			_shot_finish(r)
+			return
+		_:
+			hud.show_message(r.words("{He} isn't breathing. {He} wasn't breathing before, either. {He} won't stay down."), 4.0)
+			return
+	endgame.on_finished(r)
+	if awake():
+		_check_room_cleared(r)
+
+
+## Close enough that a shot into a body on the floor finishes it, aimed or standing over it.
+const FINISH_SHOT_REACH := 2.6
+
+## Whether a round would finish this one where it lies: a body on the floor that can be finished,
+## or a body that's only pretending to be one (a Mimic).
+func _shot_finishes(r: Node3D) -> bool:
+	if r.has_method("custom_active") and r.custom_active():
+		return true
+	return r.is_down() and not r.is_dead() and r.can_finish()
+
+
+## The body on the floor in front of you that a shot would finish, if nobody standing is in the
+## way of the shot first (see _attack).
+func _floor_target() -> Node3D:
+	var fwd := -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var best: Node3D = null
+	var best_d := INF
+	for r in residents:
+		if not is_instance_valid(r) or not _shot_finishes(r):
+			continue
+		var to: Vector3 = r.global_position - player.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > FINISH_SHOT_REACH or d < 0.01 or fwd.dot(to / d) < 0.6:
+			continue
+		if d < best_d and _clear_line(player.global_position, r.global_position):
+			best = r
+			best_d = d
+	return best
+
+
+## A shell, point blank, into a body on the floor. It's loud: anyone asleep in the room wakes.
+func shotgun_point_blank(_r: Node3D) -> void:
+	GameState.spend_ammo("shotgun")
+	GameState.flags["shotgun_loaded"] = maxi(0, GameState.shotgun_loaded() - 1)
+	_gunshot(true)
+	_camera_kick(0.07)
+	for x in residents:
+		if is_instance_valid(x):
+			x.hear(player.global_position)
+
+
+## A round fired into a body from close by, standing over it (the prompt) rather than aimed: a
+## round gone, the noise of it (sleepers in the room wake), and the knock of the shot.
+func shot_effects(r: Node3D) -> void:
+	GameState.spend_ammo("revolver")
+	player.attack_motion(true)
+	_gunshot()
+	for x in residents:
+		if is_instance_valid(x):
+			x.hear(player.global_position)
+	GameState.log_event("shot", {"hit": r.resident_id, "rounds_left": GameState.ammo, "finish": true})
+	_camera_kick(0.05)
+	_hit_flash(r)
+	_hit_stop([r], 0.05)
+	if GameState.ammo == 0 and not GameState.debug.infinite_ammo:
+		hud.flash_hint("That was the last round.", 3.0)
+
+
+## The round has been fired into the body on the floor: it doesn't get back up.
+func _shot_finish(r: Node3D) -> void:
+	if r.has_method("shot_on_floor"):
+		r.shot_on_floor(self)   # a Mimic, which knows what it was
 		return
+	r.finish("shot")
+	GameState.flags["dead_" + r.resident_id] = "shot"
+	GameState.log_event("finished", {"who": r.resident_id, "how": "shot"})
+	hud.show_message(r.words("One round, from close. {He} jerks once, and then {he} doesn't."), 3.5)
 	endgame.on_finished(r)
 	if awake():
 		_check_room_cleared(r)
@@ -3716,7 +3789,7 @@ func _on_resident_down(r: Node3D) -> void:
 	if not GameState.meta.get("hint_finish", false):
 		GameState.meta["hint_finish"] = true
 		GameState.save_meta()
-		hud.flash_hint("He'll get back up. Burn the body with lamp oil, or finish it with an axe.", 8.0)
+		hud.flash_hint("He'll get back up. Burn the body with lamp oil, or finish it with an axe or a round from close.", 8.0)
 	else:
 		_say_once("goes_down", r.words("{He} goes down."), 1.5)
 
@@ -3836,7 +3909,10 @@ func _weapon_target() -> Node3D:
 	if w == "shotgun":
 		var all := _spread_targets(SHOTGUN_REACH, SHOTGUN_CONE)
 		return null if all.is_empty() else all[0]
-	return _aim_target(GUN_REACH, GUN_CONE) if item.kind == "gun" else _aim_target(float(item.reach), 0.5)
+	if item.kind != "gun":
+		return _aim_target(float(item.reach), 0.5)
+	var t := _aim_target(GUN_REACH, GUN_CONE)
+	return t if t != null or not GameState.can_fire("revolver") else _floor_target()
 
 
 ## The shotgun spreads: it catches everyone in a wide cone in front of you, nearest first, up to
@@ -3899,7 +3975,8 @@ func _update_aim_mark() -> void:
 		_aim_mark.name = "AimMark"
 		add_child(_aim_mark)
 	_aim_mark.visible = true
-	_aim_mark.global_position = marked.global_position + Vector3(0, _head_height(marked) + 0.12, 0)
+	var over := 0.7 if _shot_finishes(marked) else _head_height(marked) + 0.12   # lower over a body on the floor
+	_aim_mark.global_position = marked.global_position + Vector3(0, over, 0)
 
 
 func _head_height(r: Node3D) -> float:
@@ -3986,9 +4063,17 @@ func _attack() -> void:
 			if is_instance_valid(r):
 				r.hear(player.global_position)
 		var t := _aim_target(GUN_REACH, GUN_CONE)
-		GameState.log_event("shot", {"hit": t.resident_id if t else "", "rounds_left": GameState.ammo})
+		# Nobody standing in the line of the shot: a body on the floor close in front takes it,
+		# and stays down
+		var f: Node3D = null if t else _floor_target()
+		var hit: Node3D = t if t else f
+		GameState.log_event("shot", {"hit": hit.resident_id if hit else "", "rounds_left": GameState.ammo, "finish": f != null})
 		_camera_kick(0.05)
-		if t:
+		if f:
+			_hit_flash(f)
+			_hit_stop([f], 0.05)
+			_shot_finish(f)
+		elif t:
 			var down: bool = _strike(t, int(item.damage) + GameState.gun_bonus(), w)
 			_hit_flash(t)
 			_hit_stop([t], 0.05)

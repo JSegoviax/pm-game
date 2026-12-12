@@ -81,7 +81,7 @@ var _steer_t := 0.0
 var _steer_think := 0.0
 var state := State.IDLE
 var hp := MAX_HP
-var finished_by := ""   # "burned" or "axe" once the body is finished
+var finished_by := ""   # "burned", "axe" or "shot" once the body is finished
 var down_time := DOWN_TIME
 ## How much faster and meaner than usual. 1.0 is a normal night; after the story runs, the Kept
 ## are awake and it goes up (see main.gd, "the Kept are awake").
@@ -231,7 +231,7 @@ func can_finish() -> bool:
 	return true
 
 
-## Ends it for the night. `how`: "burned" or "axe".
+## Ends it for the night. `how`: "burned", "axe" or "shot".
 func finish(how: String) -> void:
 	if not is_down():
 		return

@@ -8,7 +8,7 @@ extends "res://scripts/resident.gd"
 ## of the line and it sails past and skids, open for a moment. If it lands, it takes two
 ## pieces out of you. Up close it slashes instead: quicker, but only one.
 ##
-## It can be put down, and burned or axed like the Kept. It stays in its room.
+## It can be put down, and burned, axed or shot on the floor like the Kept. It stays in its room.
 
 const CREATURE := preload("res://scripts/creature_model.gd")
 
