@@ -2,6 +2,7 @@ extends Node3D
 ## P.M. — the vertical slice level.
 ## Rooms are built in code from simple shapes so we can iterate fast before real assets.
 
+const DebugShot := preload("res://scripts/debug_shot.gd")
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
 const LISTENER_SCRIPT := preload("res://scripts/listener.gd")   # blind, hunts by sound
@@ -3934,22 +3935,28 @@ func _speed_test() -> void:
 func _debug_menu(from_pause := false) -> void:
 	_busy = true
 	get_tree().paused = true
+	var shot_note := ""
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Close"]
+		var opts := ["Save a screenshot", "Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
-			"For playtesting. Every run report records which switches were on.")
+			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
+		shot_note = ""
 		if i == 0:
+			var shot: String = await DebugShot.take(self, _room)
+			shot_note = ("Saved %s in the PMLogs folder (Home > PMLogs on the Deck)." % shot) if shot != "" \
+				else "Couldn't save a screenshot here."
+		elif i == 1:
 			GameState.debug.infinite_ammo = not on
 			GameState.log_event("debug", {"infinite_ammo": GameState.debug.infinite_ammo})
 			if GameState.debug.infinite_ammo:
 				_debug_give_gun()
-		elif i == 1:
+		elif i == 2:
 			GameState.log_event("debug", {"keeper": "sent"})
 			if keeper and keeper.where in [keeper.Where.DORMANT, keeper.Where.AWAY]:
 				keeper.release_now()
 			break
-		elif i == 2:
+		elif i == 3:
 			var ids: Array = story.events.map(func(e) -> String: return str(e.id)) if story else []
 			var j: int = await hud.choose("Fire a scripted event", ids + ["Back"], true,
 				"Fires it here, now, whatever its trigger and conditions say.")
@@ -3957,14 +3964,14 @@ func _debug_menu(from_pause := false) -> void:
 				GameState.log_event("debug", {"story_event": ids[j]})
 				story.debug_pending = ids[j]   # fires as soon as the game is running again
 				break
-		elif i == 3:
+		elif i == 4:
 			GameState.log_event("debug", {"demo_end": true})
 			get_tree().paused = false
 			_busy = false
 			if story and story.beats:
 				await story.beats.demo_end()
 			return
-		elif i == 4:
+		elif i == 5:
 			await _speed_test()
 		else:
 			break

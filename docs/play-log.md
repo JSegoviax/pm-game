@@ -34,6 +34,10 @@ When something feels wrong, press the **right stick in (R3)** on the Deck, or **
 The log gets a MARK line with where you are, and a screenshot is saved next to the log. You can
 also mark from **Menu > Play log > Mark this moment**. Then tell Claude what you saw.
 
+In a build with the Debug menu, **Debug > Save a screenshot** saves a bigger, clean picture of the
+screen without the menu over it, named for the time and the room (like
+`PM-shot-2026-12-12_214503_Welcome-Hall.png`), in the same folder. The log gets a SHOT line.
+
 ## Where the logs are
 
 | Where you play | Folder |
@@ -54,7 +58,7 @@ also mark from **Menu > Play log > Mark this moment**. Then tell Claude what you
 3. Open a web browser on the Deck and go to Claude Duet on the web (claude.ai/messages), signed in
    with your account.
 4. In the chat, tap the attach button and pick **Home > PMLogs**. The newest file is the session
-   you just played. Attach the screenshots too if you marked moments.
+   you just played. Attach the screenshots too if you marked moments or saved any from the Debug menu (`PM-shot-...png`).
 5. Say what you'd like looked at, or just "here's my session".
 
 If the Deck has no browser, copy the file to your phone instead (a USB stick, a cloud folder you

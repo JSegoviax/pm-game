@@ -318,6 +318,7 @@ Twelve fixes from the second review (`fable-review.md` in the P.M. design folder
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
 
+- **Save a screenshot (v0.9.17):** closes the menu, saves a picture of the game screen as you see it (the night stays paused), and opens the menu again with the file's name. It goes in the play log folder (**Home > PMLogs** on the Deck), named for the time and the room, like `PM-shot-2026-12-12_214503_Welcome-Hall.png`, scaled up 4x with sharp pixels. The play log gets a SHOT line with the room and your health. The newest 60 are kept. On the web build the picture downloads instead.
 - **Revolver, unlimited ammo:** hands you the revolver, readied, and it never runs out. It stays on for later reporters until you switch it off or quit the game.
 - **Send the Keeper now:** opens one of his stretches and sends him after you, from wherever you are.
 - **Fire a scripted event:** plays any scripted event by its id where you are standing, whatever its trigger says (for checking a beat and taking clips).
