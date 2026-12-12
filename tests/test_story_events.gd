@@ -159,7 +159,12 @@ func _initialize() -> void:
 			bell_seen += 1
 		main.player.global_position = main.INFIRMARY + Vector3(0, 0.05, 0)
 		main._update_camera(true)
-		await frames_talking(main, 240)
+		# Leaving the Records Room Uneasy also sets off R06 (package 4), and R09 waits its turn
+		# behind it: up to 20 seconds
+		for w in 1200:
+			if gs.events.any(func(e) -> bool: return e.type == "message" and str(e.text).contains("found the kitchen")):
+				break
+			await frames_talking(main, 1)
 		if main.story.fired_tonight("R09_the_founder_speaks"):
 			r09 += 1
 		if gs.events.any(func(e) -> bool: return e.type == "message" and str(e.text).contains("found the kitchen")):
