@@ -53,6 +53,7 @@ func _carry(items: Array, rounds := 0, hold := "") -> void:
 	gs.inventory.clear()
 	gs.equipped = ""
 	gs.ammo = 0
+	gs.shells = 0
 	for id in items:
 		gs.add_item(id)
 	if rounds > 0:
@@ -101,6 +102,15 @@ func _initialize() -> void:
 	check(main._resident_prompt(r) == "Finish with the revolver", "with the revolver in hand, the revolver (%s)" % main._resident_prompt(r))
 	_carry(["revolver", "lamp_oil"], 3, "revolver")
 	check(main._resident_prompt(r) == "Burn the body", "oil still goes first (%s)" % main._resident_prompt(r))
+	_carry(["revolver", "shotgun"], 3, "revolver")
+	gs.shells = 2
+	check(main._resident_prompt(r) == "Finish with the revolver", "the revolver in hand goes before the shotgun (%s)" % main._resident_prompt(r))
+	gs.equipped = "shotgun"
+	check(main._resident_prompt(r) == "Finish with the shotgun", "the shotgun in hand goes before the revolver (%s)" % main._resident_prompt(r))
+	gs.equipped = ""
+	check(main._resident_prompt(r) == "Finish with the shotgun", "with neither in hand, the shotgun before the revolver (%s)" % main._resident_prompt(r))
+	gs.shells = 0
+	check(main._resident_prompt(r) == "Finish with the revolver", "and with no shells, the revolver (%s)" % main._resident_prompt(r))
 	_carry(["revolver"], 3, "")
 	check(main._resident_prompt(r) == "Finish with the revolver", "the revolver alone, carried, can do it (%s)" % main._resident_prompt(r))
 
