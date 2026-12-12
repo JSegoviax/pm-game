@@ -259,7 +259,7 @@ All of P.M.'s music and sound is made in code as it starts, so there are no soun
 
 So a silent start on Linux starts the game once more, with Steam's runtime folders taken out of that path and the sound server's address spelled out (`scripts/sound_check.gd`). It tries once (`PM_SOUND_RETRY` stops a loop), never in tests, the editor or headless runs, and never if a driver was picked with `--audio-driver`. Every start writes a line beginning `Sound:` to Godot's log, `~/.local/share/PM-Postmortem/logs/godot.log` on the Deck, and Settings says so when no output was found. `test_sound` checks when it tries again, what it changes, and that the title music and a footstep reach the main bus.
 
-Since v0.9.21 a start by Steam also tries once more when it only reached ALSA: with Steam's libraries in the way, ALSA can still open a device nobody listens to (the Deck's HDMI port) and play into it with no error. Settings shows the sound output in its help line ("Sound output: PulseAudio"), so a silent Deck can be checked without a log. The web build asks iPads and iPhones to play its sound through Silent Mode and wakes the sound on the first tap (`docs/web.md`).
+Since v0.9.22 a start by Steam also tries once more when it only reached ALSA: with Steam's libraries in the way, ALSA can still open a device nobody listens to (the Deck's HDMI port) and play into it with no error. Settings shows the sound output in its help line ("Sound output: PulseAudio"), so a silent Deck can be checked without a log. The web build asks iPads and iPhones to play its sound through Silent Mode and wakes the sound on the first tap (`docs/web.md`).
 
 ## The item screen on the Deck (v0.9.8)
 
@@ -369,7 +369,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Real plants and soft things (v0.9.9):** the green blocks in the conservatory, greenhouse, herb garden and hedge walk are real plants, pots, planters, ivy and hedges; straw, roots, sacks and coal have real shapes
 - [x] **Rounds are an item (v0.9.11):** revolver rounds take one slot on the item screen with their own model and a count, however they were found
 - [x] **Sound on the Steam Deck (v0.9.6):** a silent start tries once more without Steam's runtime libraries, and every start logs which sound output it got
-- [x] **Sound, second pass (v0.9.21):** a Steam start that only reached ALSA tries again too; Settings names the sound output; the web build plays through iPad Silent Mode and wakes on the first tap
+- [x] **Sound, second pass (v0.9.22):** a Steam start that only reached ALSA tries again too; Settings names the sound output; the web build plays through iPad Silent Mode and wakes on the first tap
 - [x] **Puzzle close-ups and credits (v0.9.5):** the hymn board, the donor wall and the coolant panel drawn beside their menus and changing as you work them; credits roll over the compound at night; prompts in play drawn as key caps and Deck buttons (face, shoulder, Menu and View)
 - [x] **Polish pass (v0.9.3):** a pixel font for the whole game, the item screen rebuilt, menus in framed panels that fit and scroll on the Deck, a title screen, map text that fits (the ranked list of what's left is in the P.M. design folder, `polish-review.md`)
 - [x] **Play log:** a readable log of every session in `~/PMLogs` for Claude to read, with rooms, items, puzzles, fights, frame rate, sound and errors
