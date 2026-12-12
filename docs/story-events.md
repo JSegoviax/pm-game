@@ -147,7 +147,7 @@ event and gives no reactive line.
 
 ## Firing one by hand
 
-Playtest builds only: pause menu > Debug > Fire a scripted event. It fires the event in the room
+Builds with the Debug menu only (see the README): pause menu > Debug > Fire a scripted event. It fires the event in the room
 you are in, whatever its trigger, conditions, count and spacing say. From a script:
 `main.story.debug_fire("R04_the_bell_below")`. The shot tool uses this for clips.
 
