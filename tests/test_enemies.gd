@@ -19,6 +19,9 @@ func _night() -> void:
 	if main:
 		main.queue_free()
 		await frames(3)
+	# The scripted events would hold residents and move the alert; this test checks the
+	# enemies, and test_story_slice.gd covers the events
+	load("res://scripts/story_events.gd").muted = true
 	gs.pending = "night"
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
