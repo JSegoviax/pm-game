@@ -423,6 +423,11 @@ var meta := {}
 ## Player settings. Saved on their own, so "Start over" never resets them.
 const SETTINGS_PATH := "user://settings.json"
 const SAVE_FOLDER := preload("res://scripts/save_folder.gd")
+## Every save file is written through this, so a crash mid-write can't lose it (safe_file.gd).
+const SAFE := preload("res://scripts/safe_file.gd")
+## How the save files are laid out. A file written by a later layout than this build knows is
+## left alone rather than read wrongly.
+const SAVE_FORMAT := 1
 const SOUND_CHECK := preload("res://scripts/sound_check.gd")
 ## True in the silent first copy that started a second one and is quitting (play_log.gd skips it).
 var handed_over := false
@@ -503,9 +508,7 @@ func rumble(weak: float, strong: float, seconds: float) -> void:
 
 
 func load_settings() -> void:
-	if not FileAccess.file_exists(SETTINGS_PATH):
-		return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+	var data = SAFE.read(SETTINGS_PATH)
 	if typeof(data) == TYPE_DICTIONARY:
 		for k in settings:
 			if data.has(k):
@@ -513,16 +516,14 @@ func load_settings() -> void:
 
 
 func save_settings() -> void:
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(settings))
-		f.close()
+	SAFE.write(SETTINGS_PATH, JSON.stringify(settings))
 	settings_saved.emit()
 
 
 func _blank_meta() -> Dictionary:
 	return {
 		"version": VERSION,
+		"format": SAVE_FORMAT,
 		"reporter": 0,        # how many reporters have been sent
 		"sent": [],           # lead ids the office has received
 		"dispatches": [],     # [{"reporter": n, "text": String}]
@@ -542,25 +543,45 @@ func meta_path() -> String:
 
 func load_meta() -> void:
 	meta = _blank_meta()
-	if not FileAccess.file_exists(meta_path()):
-		return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(meta_path()))
+	meta_locked = false
+	# If the file can't be read, its backup (the memory as it was one save earlier) is used
+	var data = SAFE.read(meta_path())
 	if typeof(data) == TYPE_DICTIONARY:
+		if int(data.get("format", 1)) > SAVE_FORMAT:
+			# Written by a newer build: play on a blank memory, and never write over the file
+			meta_locked = true
+			return
 		meta.merge(data, true)
 		meta.reporter = int(meta.reporter)
 		meta.channel = int(meta.channel)
 
 
+## True when the memory on disk comes from a newer build of the game: nothing is written over it.
+var meta_locked := false
+
+
 func save_meta() -> bool:
 	if last_edition != "":
 		return true   # a Last edition run leaves the real game as it was
-	var f := FileAccess.open(meta_path(), FileAccess.WRITE)
-	if f == null:
+	if meta_locked:
 		return false
-	f.store_string(JSON.stringify(meta))
-	f.close()
+	meta.version = VERSION
+	meta.format = SAVE_FORMAT
+	if not SAFE.write(meta_path(), JSON.stringify(meta), true):
+		return false
 	meta_saved.emit()
 	return true
+
+
+## One line for the title screen when a save file had to be put right at start-up, or "".
+func save_notice() -> String:
+	if meta_locked:
+		return "This save comes from a newer build of P.M. It's left as it is, and nothing here will be kept."
+	if SAFE.recovered.has(META_PATH):
+		return "The compound's memory couldn't be read, so the copy from one save earlier was loaded."
+	if SAFE.lost.has(META_PATH):
+		return "The compound's memory couldn't be read and there was no earlier copy. The unreadable file was kept as meta.json.broken."
+	return ""
 
 
 func has_history() -> bool:
@@ -570,6 +591,7 @@ func has_history() -> bool:
 ## Erase everything: the first reporter starts from absolute zero again.
 func reset_all() -> void:
 	meta = _blank_meta()
+	SAFE.remove(meta_path())   # starting over leaves no earlier copy to come back from
 	save_meta()
 	clear_save()
 
@@ -612,10 +634,9 @@ func story_meta() -> Dictionary:
 	if profile == "main":
 		return meta
 	var out := _blank_meta()
-	if FileAccess.file_exists(META_PATH):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
-		if typeof(data) == TYPE_DICTIONARY:
-			out.merge(data, true)
+	var data = SAFE.read(META_PATH)
+	if typeof(data) == TYPE_DICTIONARY:
+		out.merge(data, true)
 	return out
 
 
@@ -629,18 +650,15 @@ func story_record(key: String, value) -> void:
 		return
 	var out := story_meta()
 	out[key] = value
-	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(out))
-		f.close()
+	if int(out.get("format", 1)) > SAVE_FORMAT:
+		return
+	if SAFE.write(META_PATH, JSON.stringify(out), true):
 		meta_saved.emit()
 
 
 ## Erases an endgame mode's own compound.
 func erase_mode(m: String) -> void:
-	var path := "user://meta_%s.json" % m
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	SAFE.remove("user://meta_%s.json" % m)
 	if save_mode() == m:
 		clear_save()
 
@@ -649,7 +667,7 @@ func erase_mode(m: String) -> void:
 func save_mode() -> String:
 	if not has_save():
 		return ""
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var data = SAFE.read(SAVE_PATH)
 	if typeof(data) != TYPE_DICTIONARY:
 		return ""
 	return str(data.get("mode", "story"))
@@ -1077,7 +1095,7 @@ func has_save() -> bool:
 
 func clear_save() -> void:
 	if last_edition == "" and has_save():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+		SAFE.remove(SAVE_PATH)
 
 
 ## Pauses the night so you can stop and pick it up later. It never protects you from death.
@@ -1091,6 +1109,7 @@ func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 				remember("kept_" + k)
 	var data := {
 		"version": VERSION,
+		"format": SAVE_FORMAT,
 		"pos": [pos.x, pos.y, pos.z],
 		"yaw": yaw,
 		"health": hp,
@@ -1111,19 +1130,18 @@ func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 		"run_file": run_file,
 		"saved_at": Time.get_datetime_string_from_system(),
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(data))
-	return true
+	# No backup copy of a paused night: once it has ended, nothing can bring it back
+	return SAFE.write(SAVE_PATH, JSON.stringify(data))
 
 
 func load_game() -> bool:
 	if not has_save():
 		return false
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var data = SAFE.read(SAVE_PATH)
 	if typeof(data) != TYPE_DICTIONARY or not data.has("night_seed"):
 		return false  # saves from before v0.4 can't be resumed
+	if int(data.get("format", 1)) > SAVE_FORMAT:
+		return false  # paused in a newer build: left as it is
 	var m := str(data.get("mode", "story"))
 	var prof := str(data.get("profile", "main"))
 	if m != mode or prof != profile:

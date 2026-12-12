@@ -96,10 +96,7 @@ func title_menu() -> String:
 
 
 func _mode_meta(m: String) -> Dictionary:
-	var path := "user://meta_%s.json" % m
-	if not FileAccess.file_exists(path):
-		return {}
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var data = GameState.SAFE.read("user://meta_%s.json" % m)
 	return data if typeof(data) == TYPE_DICTIONARY else {}
 
 

@@ -214,6 +214,9 @@ func _ready() -> void:
 	_start(mode)
 
 
+var _save_notice_shown := false
+
+
 func _title_screen() -> String:
 	Music.title()
 	PlayLog.title_screen()
@@ -242,6 +245,11 @@ func _title_screen() -> String:
 		var found := ENDINGS_SCRIPT.title_line()
 		if found != "":
 			tag += "\n\n" + found
+		# Said once, the first time the title comes up after a save file had to be put right
+		if not _save_notice_shown and GameState.save_notice() != "":
+			_save_notice_shown = true
+			tag = GameState.save_notice()
+			PlayLog.note("Save files: " + tag)
 		var i: int = await hud.choose("P.M.", opts, false, tag, true)
 		if opts[i] == cont:
 			return "continue"
