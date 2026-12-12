@@ -843,16 +843,26 @@ func turn_page(step: int) -> void:
 		_refresh("")
 
 
+func _held(action: String, delta: float) -> bool:
+	if hud and hud.has_method("held"):
+		return hud.held(action, delta)
+	return Input.is_action_just_pressed(action)
+
+
 func _files_input() -> void:
 	var fs := files()
-	if Input.is_action_just_pressed("move_forward") and not fs.is_empty():
-		_file_sel = (_file_sel - 1 + fs.size()) % fs.size()
-		Sfx.play("ui_move", -6.0)
-		_refresh("")
-	elif Input.is_action_just_pressed("move_back") and not fs.is_empty():
-		_file_sel = (_file_sel + 1) % fs.size()
-		Sfx.play("ui_move", -6.0)
-		_refresh("")
+	var dt := get_process_delta_time()
+	# Holding up or down runs through the list (a tap at an end wraps; a hold stops there)
+	if not fs.is_empty() and _held("move_forward", dt):
+		if not (hud.repeated and _file_sel == 0):
+			_file_sel = (_file_sel - 1 + fs.size()) % fs.size()
+			Sfx.play("ui_move", -6.0)
+			_refresh("")
+	elif not fs.is_empty() and _held("move_back", dt):
+		if not (hud.repeated and _file_sel == fs.size() - 1):
+			_file_sel = (_file_sel + 1) % fs.size()
+			Sfx.play("ui_move", -6.0)
+			_refresh("")
 	elif Input.is_action_just_pressed("interact"):
 		read_file()
 	elif Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("inventory"):

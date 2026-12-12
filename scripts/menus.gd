@@ -228,6 +228,7 @@ func controls() -> void:
 		rows.append(["Flick right stick down", "quick turn"])
 	rows += [
 		["Use, talk, pick up, shove", "{interact}"],
+		["Use the best medicine you carry", "{heal}"],
 		["Raise a weapon", "Hold {aim}"],
 		["Fire or swing (weapon raised)", "{fire}"],
 		["Items and notebook", "{inventory}"],

@@ -2918,7 +2918,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	r.rose.connect(func() -> void:
 		GameState.log_event("resident_rose", {"who": r.resident_id})
 		if _room == c.room:
-			hud.show_message(r.words("{He}'s getting up."), 2.0))
+			_say_once("getting_up", r.words("{He}'s getting up."), 2.0))
 	var dead: String = str(GameState.flags.get("dead_" + c.id, ""))
 	if dead != "":
 		r.start_dead(dead)
@@ -2979,6 +2979,9 @@ func _physics_process(delta: float) -> void:
 		hud.set_prompt("")
 		open_map()
 		return
+	if Input.is_action_just_pressed("quick_heal") and _ui_cd <= 0.0 and player.can_act():
+		quick_heal()
+	_quick_turn_lesson()
 	if Input.is_action_just_pressed("inventory") and _ui_cd <= 0.0 and player.can_act() and not player.aiming:
 		hud.set_prompt("")
 		GameState.log_event("inventory", {})
@@ -3404,7 +3407,72 @@ func _on_resident_down(r: Node3D) -> void:
 		GameState.save_meta()
 		hud.flash_hint("He'll get back up. Burn the body with lamp oil, or finish it with an axe.", 8.0)
 	else:
-		hud.show_message(r.words("{He} goes down."), 1.5)
+		_say_once("goes_down", r.words("{He} goes down."), 1.5)
+
+
+## The X button (H on a keyboard): bind the worst of it without opening the bag. It takes the
+## smallest thing that brings the reporter all the way back, and if nothing does, the biggest
+## thing there is. Returns what was used, or "".
+func quick_heal() -> String:
+	if player.health >= player.MAX_HEALTH:
+		Sfx.play("ui_deny", -6.0)
+		hud.show_message("You don't need it yet.", 1.6)
+		return ""
+	var need: int = player.MAX_HEALTH - player.health
+	var pick := ""
+	for id in GameState.inventory:
+		if str(GameState.ITEMS.get(id, {}).get("kind", "")) != "heal":
+			continue
+		if pick == "":
+			pick = id
+			continue
+		var a := int(GameState.ITEMS[id].amount)
+		var b := int(GameState.ITEMS[pick].amount)
+		if (a >= need and (b < need or a < b)) or (a < need and b < need and a > b):
+			pick = id
+	if pick == "":
+		Sfx.play("ui_deny", -6.0)
+		hud.show_message("Nothing to bind it with.", 1.6)
+		return ""
+	GameState.log_event("use", {"id": pick, "health": player.health, "quick": true})
+	player.heal(int(GameState.ITEMS[pick].amount))
+	GameState.remove_item(pick)
+	_ui_cd = 0.3
+	hud.show_message("You use the %s." % GameState.item_name(pick), 2.0)
+	return pick
+
+
+const TURN_LESSON_RANGE := 4.5
+
+## The quick turn is taught the first time it would help: something after the reporter, close,
+## and behind them. Once per save, like the other lessons.
+func _quick_turn_lesson() -> void:
+	if GameState.meta.get("hint_quick_turn", false) or _busy or _dead or not player.can_act():
+		return
+	var fwd := -player.global_transform.basis.z
+	for r in residents:
+		if not is_instance_valid(r) or not r.is_hostile() or r.state == r.State.STUNNED:
+			continue
+		var to: Vector3 = r.global_position - player.global_position
+		to.y = 0.0
+		if to.length() > TURN_LESSON_RANGE or to.length() < 0.3 or fwd.dot(to.normalized()) > -0.5:
+			continue
+		if not _clear_line(player.global_position, r.global_position):
+			continue
+		GameState.meta["hint_quick_turn"] = true
+		GameState.save_meta()
+		GameState.log_event("lesson", {"what": "quick_turn"})
+		hud.flash_hint("Behind you. " + ("Flick the right stick down to turn around." if hud.pad else "Hold back and tap [{run}] to turn around."), 6.0)
+		return
+
+
+## A line for something the player can see and hear happen: said the first time tonight, and
+## left to the motion and the sound after that.
+func _say_once(key: String, text: String, seconds: float) -> void:
+	if GameState.flags.get("said_" + key, false):
+		return
+	GameState.flags["said_" + key] = true
+	hud.show_message(text, seconds)
 
 
 # ---------------------------------------------------------------- fighting
@@ -3568,8 +3636,10 @@ func _attack() -> void:
 			var down: bool = _strike(t, int(item.damage) + GameState.gun_bonus(), w)
 			_hit_flash(t)
 			_hit_stop([t], 0.05)
-			if not down:
-				hud.show_message(t.hit_line() if t.has_method("hit_line") else t.words("{He} jerks back. {He} keeps coming."), 1.5)
+			if not down and t.has_method("hit_line"):
+				hud.show_message(t.hit_line(), 1.5)
+			elif not down:
+				_say_once("keeps_coming", t.words("{He} jerks back. {He} keeps coming."), 1.5)
 		else:
 			_miss_spark()
 		if GameState.ammo == 0 and not GameState.debug.infinite_ammo:

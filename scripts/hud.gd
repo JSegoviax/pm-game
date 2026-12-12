@@ -9,12 +9,12 @@ const UI := preload("res://scripts/ui_skin.gd")
 const KEYS := {
 	"move": "W/S", "turn": "A/D", "run": "Shift", "interact": "E",
 	"inventory": "Tab", "cancel": "Esc", "debug": "F3", "debug_menu": "F4 or `", "aim": "Q / Right-click",
-	"fire": "E / Left-click", "pause": "Esc", "map": "M", "adjust": "A/D", "flag": "F9",
+	"fire": "E / Left-click", "pause": "Esc", "map": "M", "adjust": "A/D", "flag": "F9", "heal": "H",
 }
 const PAD := {
 	"move": "D-pad up/down", "turn": "D-pad left/right", "run": "B", "interact": "A",
 	"inventory": "Y", "cancel": "B", "debug": "F3", "aim": "L2 / R1",
-	"fire": "R2 / A", "pause": "Menu", "map": "View", "adjust": "Left/Right", "flag": "Pressing the right stick (R3)",
+	"fire": "R2 / A", "pause": "Menu", "map": "View", "adjust": "Left/Right", "flag": "Pressing the right stick (R3)", "heal": "X",
 }
 const TEXT := Color(0.92, 0.90, 0.86)
 const GOLD := Color(0.90, 0.76, 0.45)
@@ -44,6 +44,7 @@ var _menu_down: Label
 var _menu_help: Control
 var _menu_logo_line: Label
 var _menu_big := false
+var _skyline: Control        # the compound at night, behind the title screen
 var _menu_first := 0         # the first option row shown, when there are more than fit
 var _menu_fit := 0           # how many option rows fit
 var _menu_layout := {}
@@ -93,6 +94,13 @@ func _ready() -> void:
 	_message.offset_left = 16
 	_message.offset_right = -16
 	_message.offset_bottom = -16
+
+	_held = _label(10, HORIZONTAL_ALIGNMENT_CENTER, DIM)
+	_held.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_held.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_held.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_held.offset_left = 16
+	_held.offset_right = -16
 
 	_card = _label(10, HORIZONTAL_ALIGNMENT_CENTER, UI.BRASS)
 	_card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -148,6 +156,10 @@ func _ready() -> void:
 	var shade := _Vignette.new()
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_menu.add_child(shade)
+	_skyline = _Skyline.new()
+	_skyline.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_skyline.visible = false
+	_menu.add_child(_skyline)
 	_menu_panel = UI.frame(_menu, Vector2.ZERO, Vector2(10, 10))
 	_menu_title = _label(16, HORIZONTAL_ALIGNMENT_CENTER, UI.BRASS, _menu)
 	_menu_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -209,16 +221,50 @@ func keys(text: String) -> String:
 	return text
 
 
+## How long a line takes to read: a beat to find it, then about sixteen letters a second.
+static func read_time(text: String) -> float:
+	return 0.9 + text.length() / 16.0
+
+
+const HOLD_OVER := 44    # a line longer than this many letters is worth finishing
+const HOLD_ROOM := 190   # letters on screen at most, kept line and new line together
+
+## Says a line at the bottom of the screen. `seconds` is the least it stays: a line always gets
+## the time it takes to read. A long line that hasn't had that time yet when the next one
+## arrives isn't cut off: it moves up and stays, dimmer, until it has been read.
 func show_message(text: String, seconds := 2.5) -> void:
+	var shown := keys(text)
 	if text != "":
-		GameState.log_event("message", {"text": keys(text)})
-	if keys(text) != _message.text:
+		GameState.log_event("message", {"text": shown})
+	if shown == "" or seconds <= 0.0:
+		_held.text = ""   # cleared on purpose, or dialogue: nothing lingers
+		_held_t = 0.0
+	elif shown != _message.text and _message.text != "" and _message_t > 0.0 and not _typing:
+		var need := minf(read_time(_message.text), _message_age + _message_t)
+		if _message.text.length() > HOLD_OVER and _message_age < need \
+				and _message.text.length() + shown.length() <= HOLD_ROOM:
+			_held.text = _message.text
+			_held_t = need - _message_age
+		elif _held.text.length() + shown.length() > HOLD_ROOM:
+			_held.text = ""
+			_held_t = 0.0
+	if shown == _held.text:
+		_held.text = ""
+		_held_t = 0.0
+	if shown != "" and seconds > 0.0:
+		seconds = maxf(seconds, read_time(shown))
+	if shown != _message.text:
 		_message_age = 0.0
-	_message.text = keys(text)
+	_message.text = shown
 	_message_t = seconds
 	_typing = false
 	_message.visible_characters = -1
 	_message.add_theme_color_override("font_color", TEXT)
+
+
+## The line that was kept on screen to be finished, if any (see show_message).
+func held_text() -> String:
+	return _held.text
 
 
 ## The night's opening caption: typed out in brass, then gone.
@@ -283,6 +329,8 @@ func set_black(on: bool) -> void:
 ## A card in the middle of the black screen, for the moments the game is busy building: the
 ## night is being put together behind it, and the screen says where you're going meanwhile.
 ## It stays until hide_card().
+var _held: Label         # a long line still being read while a newer one shows under it
+var _held_t := 0.0
 var _card: Label
 var _card_hold := -1.0   # seconds left before the card starts to go; under 0, it stays
 var _card_fade := 0.8
@@ -421,7 +469,15 @@ func _process(delta: float) -> void:
 	if _message_t > 0.0:
 		_message_t -= delta
 		if _message_t <= 0.0:
-			_message.text = ""
+			# The newer line is done. If the kept one still has time, it takes the place back.
+			_message.text = _held.text if _held_t > delta else ""
+			_message_t = _held_t - delta if _held_t > delta else 0.0
+			_held.text = ""
+			_held_t = 0.0
+	if _held_t > 0.0:
+		_held_t -= delta
+		if _held_t <= 0.0:
+			_held.text = ""
 	_message_age += delta
 	if _typing and _message.visible_characters >= 0:
 		_message.visible_characters = int(_message_age * 45.0)
@@ -455,6 +511,8 @@ func _process(delta: float) -> void:
 	var quiet := _choice_active or _overlay
 	_hint.visible = not quiet
 	_message.visible = not quiet
+	_held.visible = not quiet and _held.text != ""
+	_held.modulate.a = clampf(_held_t / 0.35, 0.0, 1.0)
 	_weapon.visible = not quiet
 	_prompt.visible = not quiet
 	_condition.visible = not quiet
@@ -470,7 +528,7 @@ func _process(delta: float) -> void:
 		_update_debug()
 
 	if _choice_active:
-		_menu_input()
+		_menu_input(delta)
 
 
 ## A full screen of its own is up (or gone): hide what's said over play meanwhile.
@@ -503,21 +561,51 @@ func _update_debug() -> void:
 	_debug.text = text
 
 
-func _menu_input() -> void:
+const REPEAT_WAIT := 0.38    # holding a direction: this long before it repeats
+const REPEAT_EVERY := 0.09   # and this long between repeats
+var _rep_action := ""
+var _rep_t := 0.0
+var repeated := false        # the last held() that was true was a repeat, not a fresh press
+
+## True the moment `action` is pressed, and again and again while it's held: a list or a slider
+## moves once on a tap and runs on a hold. Call it once a frame for each direction.
+func held(action: String, delta: float) -> bool:
+	if Input.is_action_just_pressed(action):
+		_rep_action = action
+		_rep_t = REPEAT_WAIT
+		repeated = false
+		return true
+	if _rep_action != action:
+		return false
+	if not Input.is_action_pressed(action):
+		_rep_action = ""
+		return false
+	_rep_t -= delta
+	if _rep_t > 0.0:
+		return false
+	_rep_t = REPEAT_EVERY
+	repeated = true
+	return true
+
+
+func _menu_input(delta := 0.0) -> void:
 	if _arm > 0:
 		_arm -= 1
 		return
 	var n := _options.size()
-	if Input.is_action_just_pressed("move_forward"):
-		_sel = (_sel - 1 + n) % n
-		_refresh_menu()
-		Sfx.play("ui_move", -6.0)
-	elif Input.is_action_just_pressed("move_back"):
-		_sel = (_sel + 1) % n
-		_refresh_menu()
-		Sfx.play("ui_move", -6.0)
-	elif adjuster.is_valid() and (Input.is_action_just_pressed("turn_left") or Input.is_action_just_pressed("turn_right")):
-		var dir := -1 if Input.is_action_just_pressed("turn_left") else 1
+	if held("move_forward", delta):
+		# A tap at the top wraps to the bottom; a hold stops there
+		if not (repeated and _sel == 0):
+			_sel = (_sel - 1 + n) % n
+			_refresh_menu()
+			Sfx.play("ui_move", -6.0)
+	elif held("move_back", delta):
+		if not (repeated and _sel == n - 1):
+			_sel = (_sel + 1) % n
+			_refresh_menu()
+			Sfx.play("ui_move", -6.0)
+	elif adjuster.is_valid() and (held("turn_left", delta) or held("turn_right", delta)):
+		var dir := -1 if Input.is_action_pressed("turn_left") else 1
 		var labels = adjuster.call(_sel, dir)
 		if labels is Array and labels.size() == _options.size():
 			_options = labels
@@ -552,6 +640,7 @@ func _layout_menu() -> void:
 	_menu_panel.visible = not _menu_big
 	_menu_rule.visible = not _menu_big
 	_menu_logo_line.visible = _menu_big
+	_skyline.visible = _menu_big
 	if _menu_big:
 		_menu_style(false)
 		# The title screen: the name, a red line under it, the tagline, and the options
@@ -735,9 +824,16 @@ func _place_band() -> void:
 	var widest := 0.0
 	for line in t.split("\n"):
 		widest = maxf(widest, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
+	# A line kept to be finished sits just above the new one, inside the same band
+	var kept := 0.0
+	if _held.text != "":
+		_held.offset_bottom = -16.0 - h - 3.0
+		kept = ThemeDB.fallback_font.get_multiline_string_size(_held.text, HORIZONTAL_ALIGNMENT_CENTER, w, 10).y + 3.0
+		for line in _held.text.split("\n"):
+			widest = maxf(widest, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
 	var bw := minf(scr.x, minf(widest, w) + 72.0)
-	_message_band.position = Vector2(floorf((scr.x - bw) / 2.0), scr.y - 16.0 - h - 4.0)
-	_message_band.size = Vector2(bw, h + 7.0)
+	_message_band.position = Vector2(floorf((scr.x - bw) / 2.0), scr.y - 16.0 - h - kept - 4.0)
+	_message_band.size = Vector2(bw, h + kept + 7.0)
 	_message_band.modulate.a = _message.modulate.a
 	_message_band.queue_redraw()
 
@@ -751,6 +847,98 @@ class _Band extends Control:
 		for i in steps:
 			var x0 := floorf(edge * float(i) / steps)
 			draw_rect(Rect2(x0, 0, size.x - x0 * 2.0, size.y), Color(0, 0, 0, 0.6 / steps))
+
+
+## The compound on its hill at night, behind the title: a chapel steeple, the long roof, the
+## clock tower, two windows still lit. Drawn in flat shapes and a few colours, like the rest.
+class _Skyline extends Control:
+	var _t := 0.0
+	var _stars: Array = []
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1931
+		for i in 46:
+			_stars.append([rng.randf(), rng.randf() * 0.62, rng.randf_range(0.18, 0.5), rng.randf_range(0.0, TAU)])
+
+	func _process(delta: float) -> void:
+		if is_visible_in_tree():
+			_t += delta
+			queue_redraw()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED:
+			queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		# The sky: a few flat bands, a little lighter toward the hill
+		var bands := 9
+		var sky_h := h * 0.86
+		for i in bands:
+			var k := float(i) / (bands - 1)
+			draw_rect(Rect2(0, floorf(sky_h * i / bands), w, ceilf(sky_h / bands) + 1.0),
+				Color(0.012, 0.012, 0.022).lerp(Color(0.055, 0.05, 0.085), k * k))
+		for s in _stars:
+			var a: float = s[2] * (0.75 + 0.25 * sin(_t * 0.7 + s[3]))
+			draw_rect(Rect2(floorf(s[0] * w), floorf(s[1] * h), 1, 1), Color(0.75, 0.78, 0.9, a))
+		# A thin moon, top right
+		var moon := Vector2(w * 0.86, h * 0.13)
+		draw_circle(moon, 7.0, Color(0.62, 0.62, 0.55, 0.55))
+		draw_circle(moon + Vector2(3.0, -1.5), 6.5, Color(0.016, 0.016, 0.028))
+		# Mist lying on the hill
+		for i in 3:
+			draw_rect(Rect2(0, floorf(h * (0.70 + 0.035 * i)), w, 5), Color(0.2, 0.2, 0.28, 0.05))
+		var dark := Color(0.004, 0.004, 0.008)
+		# The hill
+		var hill := PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.84)])
+		for i in 17:
+			var x := w * i / 16.0
+			hill.append(Vector2(x, h * (0.84 - 0.045 * sin(PI * i / 16.0)) + (1.0 if i % 3 == 0 else 0.0)))
+		hill.append(Vector2(w, h))
+		draw_colored_polygon(hill, dark)
+		var ground := h * 0.80
+		# The long roof between the two towers
+		draw_rect(Rect2(w * 0.17, ground - 15.0, w * 0.68, 20.0), dark)
+		draw_colored_polygon(PackedVector2Array([Vector2(w * 0.16, ground - 15.0), Vector2(w * 0.24, ground - 23.0),
+			Vector2(w * 0.78, ground - 23.0), Vector2(w * 0.86, ground - 15.0)]), dark)
+		for cx in [0.33, 0.52, 0.69]:
+			draw_rect(Rect2(floorf(w * cx), ground - 30.0, 4, 8), dark)   # chimneys
+		# The chapel and its steeple, left
+		var sx := floorf(w * 0.135)
+		draw_rect(Rect2(sx - 13.0, ground - 30.0, 26.0, 36.0), dark)
+		draw_colored_polygon(PackedVector2Array([Vector2(sx - 15.0, ground - 30.0), Vector2(sx, ground - 44.0), Vector2(sx + 15.0, ground - 30.0)]), dark)
+		draw_rect(Rect2(sx - 4.0, ground - 58.0, 8.0, 20.0), dark)
+		draw_colored_polygon(PackedVector2Array([Vector2(sx - 5.0, ground - 58.0), Vector2(sx, ground - 80.0), Vector2(sx + 5.0, ground - 58.0)]), dark)
+		draw_rect(Rect2(sx - 0.5, ground - 87.0, 1.0, 8.0), dark)
+		draw_rect(Rect2(sx - 2.5, ground - 85.0, 5.0, 1.0), dark)
+		# The clock tower, right
+		var tx := floorf(w * 0.875)
+		draw_rect(Rect2(tx - 9.0, ground - 62.0, 18.0, 68.0), dark)
+		draw_colored_polygon(PackedVector2Array([Vector2(tx - 11.0, ground - 62.0), Vector2(tx, ground - 74.0), Vector2(tx + 11.0, ground - 62.0)]), dark)
+		var face := Vector2(tx, ground - 50.0)
+		draw_circle(face, 5.5, Color(0.42, 0.37, 0.24, 0.5))
+		draw_circle(face, 4.5, Color(0.5, 0.45, 0.3, 0.55))
+		draw_line(face, face + Vector2(-0.9, -3.6), dark, 1.0)   # eight minutes to midnight
+		draw_line(face, face + Vector2(-2.4, -1.6), dark, 1.0)
+		# Two windows still lit: one steady in the chapel, one that falters in the long wing
+		var amber := Color(0.86, 0.6, 0.24)
+		draw_rect(Rect2(sx - 2.0, ground - 22.0, 4.0, 8.0), Color(amber, 0.6))
+		draw_rect(Rect2(sx - 2.0, ground - 18.0, 4.0, 1.0), dark)
+		var falter := 0.2 if fmod(_t, 5.3) < 0.09 or fmod(_t, 7.9) < 0.05 else 1.0
+		draw_rect(Rect2(floorf(w * 0.745), ground - 10.0, 4.0, 5.0), Color(amber, 0.5 * falter))
+		draw_rect(Rect2(floorf(w * 0.745) + 2.0, ground - 10.0, 1.0, 5.0), dark)
+		# The lamp over the front door
+		draw_rect(Rect2(floorf(w * 0.5) - 1.0, ground - 7.0, 2.0, 2.0), Color(0.8, 0.2, 0.15, 0.55))
+		# The fence along the bottom of the hill
+		var fy := h * 0.905
+		draw_rect(Rect2(0, fy, w, 1), Color(0.03, 0.03, 0.045))
+		var x := 3.0
+		while x < w:
+			draw_rect(Rect2(x, fy - 4.0, 1, 9), Color(0.03, 0.03, 0.045))
+			x += 9.0
 
 
 ## A dark edge round the screen behind a menu, so the panel sits in a pool of light.
