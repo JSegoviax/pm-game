@@ -2264,9 +2264,9 @@ class Picture extends Control:
 		box(70, 88, 34, 2, Color(0.56, 0.57, 0.60))
 		box(36, 48, 40, 26, CREAM)
 		frame(36, 48, 40, 26, Color(0.4, 0.36, 0.28))
-		text_c("0", 56, 50, BLACK)
-		tiny_c("SUBJECT", 56, 60, BLACK)
-		box(40, 68, 32, 1, Color(PENCIL, 0.7))
+		tiny_c("SUBJECT", 56, 51, BLACK)
+		text_c("0", 56, 59, BLACK)
+		box(40, 70, 32, 1, Color(PENCIL, 0.7))
 
 	## The whiteboard: this quarter's tonic.
 	func _f_egg_roadmap() -> void:

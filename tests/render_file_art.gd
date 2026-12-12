@@ -1,5 +1,5 @@
 extends SceneTree
-## Every file's picture, six to a sheet, each with its title and what it is under it.
+## Every file's picture, six to a sheet, each with its list mark and its title under it.
 ## Needs a screen (or a virtual one):
 ##   godot --path . --rendering-driver opengl3 -s tests/render_file_art.gd -- <output folder>
 
@@ -47,14 +47,16 @@ func _initialize() -> void:
 			pic.position = Vector2((scr.x - 3 * 132) / 2 + (k % 3) * 132 + 4, 2 + (k / 3) * 131)
 			bg.add_child(pic)
 			var l := Label.new()
-			l.text = "%s  (%s)" % [str(titles[id]).left(20), ART.kind(id, info)]
-			l.position = pic.position + Vector2(0, 117)
+			l.text = str(titles[id])
+			l.position = pic.position + Vector2(13, 117)
+			l.size = Vector2(124 - 13, 11)
+			l.clip_text = true
 			l.add_theme_font_size_override("font_size", 8)
 			bg.add_child(l)
 			var ic := _Icon.new()
 			ic.fam = ART.family(id, info)
 			ic.art = ART
-			ic.position = pic.position + Vector2(112, 118)
+			ic.position = pic.position + Vector2(1, 118)
 			bg.add_child(ic)
 		for t in 6:
 			await process_frame
