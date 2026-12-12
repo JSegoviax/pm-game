@@ -51,7 +51,7 @@ const MAX_CUT := 6.0
 const DEFAULT_GAP := 90.0
 ## Placeholders a line may use, and where each comes from (see _fill).
 const PLACEHOLDERS := ["n", "n_prev", "last_room", "time", "name", "next_name", "list",
-	"prev_surname_caps"]
+	"prev_surname_caps", "prev_name"]
 ## Who may say a reporter's name. The Courier knows its people by name; the Fellowship, and
 ## everyone else in the compound, only ever says the number (spec: "Numbers and names").
 const COURIER_SPEAKERS := ["courier", "editor", "telex", "press"]
@@ -297,6 +297,7 @@ func _fill(text: String, _ctx := {}) -> String:
 		"time": GameState.clock_time() if GameState.has_method("clock_time") else "",
 		"name": GameState.reporter_name() if GameState.has_method("reporter_name") else "",
 		"next_name": GameState.reporter_name(rep + 1) if GameState.has_method("reporter_name") else "",
+		"prev_name": GameState.reporter_name(maxi(rep - 1, 1)) if GameState.has_method("reporter_name") else "",
 		"list": str(_ctx.get("list", "")),
 		"prev_surname_caps": (GameState.reporter_name(maxi(rep - 1, 1)).split(" ")[-1].to_upper()
 			if GameState.has_method("reporter_name") else ""),

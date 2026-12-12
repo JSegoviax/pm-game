@@ -12,6 +12,7 @@ const MIMIC_SCRIPT := preload("res://scripts/mimic.gd")
 const CHOIR_PACK_SCRIPT := preload("res://scripts/choir_pack.gd")
 const SHEPHERD_SCRIPT := preload("res://scripts/shepherd.gd")
 const ENDGAME_SCRIPT := preload("res://scripts/endgame.gd")
+const INTRO_SCRIPT := preload("res://scripts/intro.gd")      # the opening: the letter, the newsroom, the road, the gate
 ## Hardcore's Kept take a little more and get up sooner, but still talk as they do in the story.
 const HARDCORE_HP := 8
 const HARDCORE_DOWN_TIME := 28.0
@@ -139,6 +140,9 @@ var _room := ""
 var _current_zone := -1
 var front_lamp := {}           # the lamp over the front door: {light, bulb, door}. R01 turns it red
 var _started := false
+var _intro_asked := false   # tonight started from the title or a post-mortem, so it may get its intro
+var _intro_briefed := false # the intro already showed what the earlier reporters sent
+var intro_skipped := false  # Menu skipped tonight's intro (the play log and the tests read it)
 var _busy := false
 var _dead := false
 var _ui_cd := 0.0
@@ -210,6 +214,8 @@ func _ready() -> void:
 
 	hud.set_black(true)
 	var mode := GameState.pending
+	_intro_asked = mode == "" or GameState.intro_due
+	GameState.intro_due = false
 	GameState.pending = ""
 	if GameState.last_edition != "":
 		GameState.end_last_edition()   # a Last edition run ended without its front page: put the real game back
@@ -237,6 +243,7 @@ func _title_screen() -> String:
 		if ENDINGS_SCRIPT.found().has("expose"):
 			opts.append("Endgame")
 			opts.append("The last edition")
+		opts.append("Watch the intro")
 		opts.append("Settings")
 		if ENDINGS_SCRIPT.found().has("expose"):
 			opts.append("Credits")
@@ -266,6 +273,13 @@ func _title_screen() -> String:
 					return "mode:" + m
 			"Settings":
 				await menus.settings()
+			"Watch the intro":
+				# The whole opening, as the next reporter would see it, then back to the title
+				var was: int = GameState.meta.reporter
+				GameState.meta.reporter = was + 1
+				await play_intro("full")
+				GameState.meta.reporter = was
+				Music.title()
 			"The last edition":
 				var who: String = await eggs_last_edition_menu()
 				if who != "":
@@ -300,6 +314,9 @@ func _start(mode: String) -> void:
 	if not loaded:
 		GameState.new_night()
 	player.dress(int(GameState.meta.reporter))   # tonight's reporter, in their own clothes
+	var intro := INTRO_SCRIPT.version_for(_intro_asked, loaded, last, awake())
+	if intro != "":
+		await play_intro(intro)
 	if last:
 		GameState.remember("story_printed")   # on the run's copy of the game, never the real one
 	# The compound takes a second or two to build, and the screen is black for it. Say where the
@@ -471,8 +488,9 @@ func _night_intro() -> void:
 	# X01: the evidence board, what the true ending still needs (the full board is in the papers)
 	var board: String = story.board_text(true) if story else ""
 	await get_tree().create_timer(3.4, false).timeout
-	if brief.is_empty():
-		# The first reporter has nothing to read yet but the editor's note and the board. Neither
+	if brief.is_empty() or _intro_briefed:
+		# The first reporter has nothing to read yet (a later one may have read it in the intro) but
+		# the editor's note and the board. Neither
 		# stops the night.
 		if peace != "" and not _dead:
 			hud.show_message(peace, 9.0)
@@ -489,12 +507,33 @@ func _night_intro() -> void:
 		return
 	_busy = true
 	get_tree().paused = true
-	var who := "The last reporter never came back." if n == 2 else "%d reporters have gone in. None came back." % (n - 1)
-	await hud.choose("Before you left", ["Go in"], false,
-		who + " The office has what they sent:\n\n" + "\n".join(brief.slice(-8)) + ("\n\n" + board if board != "" else ""))
+	await briefing_choice("Go in", board)
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
+
+
+## "Before you left": what the earlier reporters sent the office, and the board when it's known.
+func briefing_choice(button: String, board := "") -> void:
+	var n: int = GameState.meta.reporter
+	var brief: Array = GameState.briefing()
+	var who := "The last reporter never came back." if n == 2 else "%d reporters have gone in. None came back." % (n - 1)
+	await hud.choose("Before you left", [button], false,
+		who + " The office has what they sent:\n\n" + "\n".join(brief.slice(-8)) + ("\n\n" + board if board != "" else ""))
+
+
+## Plays the intro (scripts/intro.gd): "full" or "short". It ends on a black screen.
+func play_intro(version: String) -> void:
+	var intro := INTRO_SCRIPT.new()
+	intro.name = "Intro"
+	intro.main = self
+	intro.hud = hud
+	intro.version = version
+	add_child(intro)
+	await intro.play()
+	_intro_briefed = intro.briefed
+	intro_skipped = intro.skipped
+	intro.queue_free()
 
 
 # ---------------------------------------------------------------- environment
@@ -4559,6 +4598,7 @@ func _on_player_died() -> void:
 			hud.paper_next()
 			await hud.choose("POST-MORTEM", ["Send the next reporter"], false, _post_mortem_text(summary))
 			GameState.pending = "night"
+			GameState.intro_due = true
 	get_tree().reload_current_scene()
 
 
@@ -4818,6 +4858,7 @@ func _ending_his_story() -> void:
 		hud.paper_next()
 		await hud.choose("POST-MORTEM", ["Send the next reporter"], false, "\n".join(lines))
 		GameState.pending = "night"
+		GameState.intro_due = true
 	get_tree().reload_current_scene()
 
 

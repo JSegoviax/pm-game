@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.18"
+const VERSION := "0.9.20"
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -442,6 +442,9 @@ var run_file := ""              # the Recorder's file for this night
 
 ## Set before reloading the scene: "continue", "night" (new reporter) or "reset" skips the title.
 var pending := ""
+## A post-mortem's "Send the next reporter" sets this: the next night gets its intro (scripts/intro.gd),
+## as a night started from the title does. Nights a test starts never do.
+var intro_due := false
 ## "photographer" or "bottle" while a Last edition run is on (an Easter egg, scripts/easter_eggs.gd).
 ## Nothing is saved during one: the real game's meta waits in _kept_meta and comes back after.
 var last_edition := ""
@@ -493,6 +496,7 @@ var settings := {
 	"show_stats": false,   # the FPS / frame time readout in the corner
 	"record_runs": false,  # write run reports to ~/PMRuns (always on in test builds)
 	"play_log": true,      # write a play log of each session to ~/PMLogs (scripts/play_log.gd)
+	"intro": 1,            # the opening before a night (scripts/intro.gd): 0 off, 1 short after the first reporter, 2 always full
 }
 ## Settings were just written (the play log notes what changed).
 signal settings_saved

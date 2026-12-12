@@ -267,6 +267,10 @@ The game opens the item screen from its physics step, and the screen reads its o
 
 The story's scripted beats are data, not code: `data/story/events.json` lists each event (what it hangs on, what sets it off, what it does, step by step) and `data/story/lines.json` holds every line they show or say. `scripts/story_events.gd` plays them and keeps them 90 seconds apart, out of the safe rooms and puzzle screens, and remembers what has fired tonight and between reporters. The bell below (Uneasy) and the founder on the speakers (Roused) are the first two events moved into data. The format is in `docs/story-events.md`; the build spec's check of all 25 events against the code is `docs/story-spec-check.md`.
 
+## The intro (v0.9.20)
+
+Before a night, the Courier sends you. The first reporter gets the whole opening, about two and a half minutes: Nell Garrow's letter under a desk lamp, the title, Frank Dunleavy's briefing in the Courier's newsroom (the Fellowship, Ashgrove, the tonic, Perennial, Walter Penn and the river, the leased wire, the mission, the press pass), the drive up the Lisle road with the tonic's ad on the radio, and the gate, where a member has you sign the book and gives you a number. Every reporter after gets the short one, about thirty seconds: Frank names who didn't come back, "Before you left" shows what they sent, and the gate. The action button moves it on, Menu skips the rest; the night still opens at the front doors at 11:52. **Settings > Intro** picks Short (the default), Full every time, or Off, and the title screen has **Watch the intro**. The endgame modes, The last edition, nights after the story ran and loaded nights never get one. Built in `scripts/intro.gd` on its own sets; the words are `intro.*` in `data/story/lines.json`. `test_intro` checks it, and `tools/shots/shoot_intro.gd` saves a still of every shot.
+
 ## The briefing and reactive lines (v0.9.15)
 
 Story spec, package 5. `tests/test_briefing.gd` checks it.
@@ -370,6 +374,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **A picture for every file (v0.9.12):** 75 drawings, shown in the Files list, beside the page being read and beside a file read where it lies
 - [x] **The review build (v0.9.16):** twelve fixes from the second review: safe saves, hits with weight, short doors, the Kept going round furniture, five rooms shot and lit by hand, sounds with direction, less work for the Deck and a speed test, lines timed by length, menu and controller fixes
 - [x] **The shotgun (v0.9.18):** a double-barrelled shotgun on the gate's gun rack, its own shells, a spread that stops and throws back, a break-open reload, and finishing a body with one shell
+- [x] **The intro (v0.9.20):** Nell's letter, Frank Dunleavy's briefing in the newsroom, the Lisle road and the gate; a short version for later reporters, skippable with Menu, set in Settings > Intro
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

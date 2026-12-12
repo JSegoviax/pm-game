@@ -13,7 +13,7 @@ extends Node3D
 
 ## Everyone the game can build.
 const KINDS := ["reporter", "member", "benefactor", "worshipper", "nurse", "sleeper", "subject",
-	"observer", "choir", "founder"]
+	"observer", "choir", "founder", "editor"]
 
 const SKIN_TONES := [
 	Color(0.96, 0.82, 0.70), Color(0.90, 0.72, 0.58), Color(0.80, 0.60, 0.45),
@@ -351,6 +351,28 @@ func build_kind(what: String, seed_text := "", she := false) -> void:
 			_head += Vector3(0, -0.02, -0.035)   # stooped: the head hangs forward
 			_head_and_face(skin, Color(0.9, 0.9, 0.88), false, "beard", 0.0, true)
 			_hair("long", Color(0.92, 0.92, 0.90))
+		"editor":
+			# Frank Dunleavy, the Courier's city editor (the intro, scripts/intro.gd): shirt sleeves
+			# rolled, a loosened tie, braces, reading glasses and grey hair. Sixty-odd, and heavy.
+			_begin(0.98, 1.12)
+			skin = Color(0.90, 0.74, 0.62)
+			turned = false
+			var shirt := Color(0.86, 0.84, 0.76)
+			var slacks := Color(0.24, 0.22, 0.20)
+			_legs(slacks, Color(0.18, 0.10, 0.06))
+			_torso(shirt, slacks)
+			_shell(shirt, 0.012)
+			_belt(Color(0.12, 0.08, 0.05), _hip_y + 0.12)
+			# The tie, pulled loose: the knot sits low and a little to one side
+			_box("body", Vector3(0.015, _shoulder_y - 0.08, _surface_z(_shoulder_y - 0.08) - 0.012), Vector3(0.05, 0.045, 0.02), Color(0.40, 0.12, 0.10))
+			_front_strip(Color(0.40, 0.12, 0.10), _shoulder_y - 0.36, 0.04, -0.006)
+			# Braces over the shoulders
+			for x in [-0.09, 0.09]:
+				_skirt_panel(x * _w, 0.025, _hip_y + 0.12, _shoulder_y + 0.02, Color(0.30, 0.12, 0.10), 0.004)
+			_arms(shirt, skin, false, 1.0, true)   # sleeves rolled to the elbow
+			_head_and_face(skin, Color(0.62, 0.60, 0.56), false, "mustache", 0.3)
+			_hair("balding", Color(0.70, 0.69, 0.66))
+			_glasses(Color(0.10, 0.08, 0.06))
 	look.skin = skin
 	look.turned = turned
 	_finish()

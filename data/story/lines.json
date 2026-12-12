@@ -596,6 +596,320 @@
       "priority": 0,
       "once": false,
       "text": "On them when they went missing: {list}."
+    },
+    {
+      "id": "intro.newsroom.caption",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The Lisle Courier. Front Street. 10:40 P.M."
+    },
+    {
+      "id": "intro.newsroom.sit",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"{name}. Sit. You've read it?\""
+    },
+    {
+      "id": "intro.newsroom.letter",
+      "speaker": "reporter",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"The Garrow letter. Her brother joined a church.\""
+    },
+    {
+      "id": "intro.newsroom.job",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"He took a job. Forty dollars a week to sleep up there and drink their tonic.\""
+    },
+    {
+      "id": "intro.newsroom.fellowship",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"The Fellowship of the Quiet Hour. The old sanatorium at Lisle Springs.\""
+    },
+    {
+      "id": "intro.newsroom.founder",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Father Silas Ashgrove opened it in 1931. They still sell the tonic by mail.\""
+    },
+    {
+      "id": "intro.newsroom.perennial",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Now a drug company rents their basement. Perennial Biosciences. Nobody will say what for.\""
+    },
+    {
+      "id": "intro.newsroom.penn",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"This paper sent Walter Penn up there in 1964.\""
+    },
+    {
+      "id": "intro.newsroom.river",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"They pulled his car out of the river. We never ran a word.\""
+    },
+    {
+      "id": "intro.newsroom.why_now",
+      "speaker": "reporter",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"So why now?\""
+    },
+    {
+      "id": "intro.newsroom.open_evening",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Because tonight they're letting the press in. An open evening.\""
+    },
+    {
+      "id": "intro.newsroom.called",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I called to ask. They said yes before I'd finished.\""
+    },
+    {
+      "id": "intro.newsroom.wire",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"There's a wire from that place to ours. They leased it in the fifties for his sermons.\""
+    },
+    {
+      "id": "intro.newsroom.type",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Any typewriter up there prints on that machine. Type it up as you find it.\""
+    },
+    {
+      "id": "intro.newsroom.carrying",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Whatever you're carrying if you go missing goes missing with you.\""
+    },
+    {
+      "id": "intro.newsroom.mission",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Find Tom Garrow. Find out what Perennial is doing. Find out who pays for it.\""
+    },
+    {
+      "id": "intro.newsroom.files",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Nell Garrow's letter and the assignment sheet are in your Files."
+    },
+    {
+      "id": "intro.newsroom.come_back",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Don't eat anything. Don't drink anything. Come back.\""
+    },
+    {
+      "id": "intro.newsroom.short.gone",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"{name}. {prev_name} didn't come back.\""
+    },
+    {
+      "id": "intro.newsroom.short.others",
+      "speaker": "editor",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Neither did the others.\""
+    },
+    {
+      "id": "intro.newsroom.short.read",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Read what they sent. Then go further.\""
+    },
+    {
+      "id": "intro.newsroom.short.wire",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Nothing's come over the wire. Not one line.\""
+    },
+    {
+      "id": "intro.road.caption",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The Lisle road. 11:40 P.M."
+    },
+    {
+      "id": "intro.road.radio.sleep",
+      "speaker": "radio",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Can't sleep? Mind won't settle?\""
+    },
+    {
+      "id": "intro.road.radio.spoonful",
+      "speaker": "radio",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Quiet Hour Tonic. One spoonful before bed. Rest, the way it was meant to be.\""
+    },
+    {
+      "id": "intro.road.radio.since",
+      "speaker": "radio",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"From the Fellowship of the Quiet Hour, Lisle Springs. Since 1946.\""
+    },
+    {
+      "id": "intro.road.radio.write",
+      "speaker": "radio",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Write to us. There's plenty for everyone.\""
+    },
+    {
+      "id": "intro.road.sign",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "LISLE SPRINGS. THE FELLOWSHIP OF THE QUIET HOUR. ALL ARE WELCOME."
+    },
+    {
+      "id": "intro.gate.caption",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The Fellowship of the Quiet Hour. 11:49 P.M."
+    },
+    {
+      "id": "intro.gate.evening",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good evening. You'll be from the Courier.\""
+    },
+    {
+      "id": "intro.gate.sign",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Everyone signs the book. Just your name and the time.\""
+    },
+    {
+      "id": "intro.gate.number",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Thank you. Number {n}.\""
+    },
+    {
+      "id": "intro.gate.straight_up",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Go straight up to the house. The doors are open.\""
+    },
+    {
+      "id": "intro.gate.cup",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"We'll find you a cup inside.\""
+    },
+    {
+      "id": "intro.gate.short.evening",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good evening. Number {n}.\""
+    },
+    {
+      "id": "intro.gate.short.welcome.place",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"We kept your place.\""
+    },
+    {
+      "id": "intro.gate.short.welcome.again",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You found us again.\""
+    },
+    {
+      "id": "intro.gate.short.welcome.better",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"It's a better night for it.\""
+    },
+    {
+      "id": "intro.gate.short.doors",
+      "speaker": "gatekeeper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"The doors are open.\""
     }
   ]
 }

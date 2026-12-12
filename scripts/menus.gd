@@ -8,7 +8,7 @@ var main: Node   # set by main.gd
 const ROWS := [
 	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"],
 	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
-	["show_stats", "Performance stats"], ["play_log", "Play log"], ["record_runs", "Save run reports"],
+	["intro", "Intro"], ["show_stats", "Performance stats"], ["play_log", "Play log"], ["record_runs", "Save run reports"],
 ]
 
 
@@ -148,12 +148,13 @@ func play_log() -> void:
 # ---------------------------------------------------------------- settings
 
 ## On/off settings whose two states read better as words.
-const CHOICES := {"direct_move": ["Tank", "Direct"]}
+## Settings with named choices. An on/off one names off first; a numbered one names each value from 0.
+const CHOICES := {"direct_move": ["Tank", "Direct"], "intro": ["Off", "Short", "Full"]}
 
 func _label(key: String, title: String) -> String:
 	var v = GameState.settings[key]
 	if CHOICES.has(key):
-		return "%s: %s" % [title, CHOICES[key][1 if v else 0]]
+		return "%s: %s" % [title, CHOICES[key][(1 if v else 0) if typeof(v) == TYPE_BOOL else clampi(int(v), 0, CHOICES[key].size() - 1)]]
 	if typeof(v) == TYPE_BOOL:
 		return "%s: %s" % [title, "On" if v else "Off"]
 	return "%s: %d" % [title, int(v)]
@@ -175,6 +176,8 @@ func _change(row: int, dir: int) -> void:
 	var v = GameState.settings[key]
 	if typeof(v) == TYPE_BOOL:
 		GameState.settings[key] = not v
+	elif CHOICES.has(key):
+		GameState.settings[key] = posmod(int(v) + dir, CHOICES[key].size())
 	else:
 		GameState.settings[key] = clampi(int(v) + dir, 0, 10)
 	if key == "show_stats" and main != null:
@@ -207,7 +210,7 @@ func settings() -> void:
 
 
 func _settings_help() -> String:
-	var help := "Left and right change a setting. Settings are kept even if you start over."
+	var help := "Left and right change a setting. Settings are kept even if you start over. Intro: Short plays the whole opening for the first reporter and a short one after."
 	if not GameState.SOUND_CHECK.has_sound():
 		help += " No sound output was found, so the game is silent. The game's log says why."
 	return help
