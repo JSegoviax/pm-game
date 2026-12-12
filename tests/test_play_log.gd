@@ -88,5 +88,9 @@ func _initialize() -> void:
 	gs.settings = kept_settings
 	gs.save_settings()
 	gs.reset_all()
+	var share := preload("res://scripts/web_share.gd")
+	check(not share.available(), "the web share helper is off outside the web build")
+	check(not share.send_log("x", "a.txt") and not log.send_to_claude(), "sending the log does nothing outside the web build")
+	check(not log.download(), "downloading the log does nothing outside the web build")
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)

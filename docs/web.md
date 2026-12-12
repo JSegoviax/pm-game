@@ -28,3 +28,10 @@ What's different on the web, and only there:
   mutes a page's sound. A small script in the page (`html/head_include` in the Web preset) asks
   for media playback, which plays through Silent Mode, and plays a moment of silence on the first
   tap, which also wakes the sound on older iPads.
+- **Files out of the page** (`tools/web/pm_share.js`, inlined into `index.html` by
+  `small_loader.py`, and `scripts/web_share.gd`): the claude.ai page runs in a sandboxed frame that
+  refuses plain downloads ("File downloads aren't available for this artifact"). The page declares
+  the `db` and `downloads` capabilities, and `window.pmShare` uses them: **Play log > Send the log
+  to Claude** writes the log into the page's data (`playlogs/...`), and **Save the log** and
+  **Debug > Save a screenshot** go through the page's Save (the share sheet on iPad). Without
+  `pmShare` (the plain `build/web` on any other host) they fall back to Godot's own download.

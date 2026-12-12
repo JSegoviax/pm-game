@@ -1,4 +1,5 @@
-"""Adds the loader for the packed index.wasm and index.pck to an exported index.html (see build_web.sh)."""
+"""Adds the loader for the packed index.wasm and index.pck, and the share helper (pm_share.js), to an exported index.html (see build_web.sh)."""
+import os
 import sys
 
 LOADER = """<script>
@@ -48,7 +49,8 @@ path = sys.argv[1]
 html = open(path, encoding="utf-8").read()
 anchor = '<script src="index.js"></script>'
 assert anchor in html, "index.js script tag not found"
-html = html.replace(anchor, LOADER + "\t\t" + anchor, 1)
+share = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pm_share.js"), encoding="utf-8").read()
+html = html.replace(anchor, LOADER + "\t\t<script>\n" + share + "</script>\n\t\t" + anchor, 1)
 html = html.replace("</title>\n", "</title>\n\t\t" + SEARCH, 1)
 open(path, "w", encoding="utf-8").write(html)
 print("added the gzip loader to", path)

@@ -29,7 +29,7 @@ static func take(node: Node, room: String) -> String:
 	var shot := file_name(room, Time.get_datetime_dict_from_system())
 	var saved := false
 	if OS.has_feature("web"):
-		JavaScriptBridge.download_buffer(img.save_png_to_buffer(), shot, "image/png")
+		preload("res://scripts/web_share.gd").save(img.save_png_to_buffer(), shot, "image/png")
 		saved = true
 	else:
 		var dir_path := folder()

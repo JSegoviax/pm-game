@@ -5,6 +5,7 @@ extends Node
 var main: Node   # set by main.gd
 
 ## How each setting reads in the menu, in order.
+const WebShare := preload("res://scripts/web_share.gd")
 const ROWS := [
 	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"],
 	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
@@ -121,22 +122,32 @@ func play_log() -> void:
 	while true:
 		var opts := ["Mark this moment"]
 		if OS.has_feature("web"):
-			opts.append("Download the log")
+			if WebShare.available():
+				opts.append("Send the log to Claude")
+				opts.append("Save the log")
+			else:
+				opts.append("Download the log")
 		elif DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 			opts.append("Copy the log")
 		opts.append("Back")
 		var where := "This session's log is saved as you play:\n%s" % PlayLog.pretty_path() if not OS.has_feature("web") \
-			else "This session's log is kept in the browser. Download it to send it to Claude."
+			else ("This session's log is kept in the browser. Send it straight to Claude, or save it as a file." if WebShare.available() \
+			else "This session's log is kept in the browser. Download it to send it to Claude.")
 		var i: int = await hud.choose("Play log", opts, true,
-			where + "\n\nAttach it in Claude Duet so Claude can look at your session. " + hud.keys("{flag}") + " marks a moment while you play.")
+			where + ("\n\n" if WebShare.available() else "\n\nAttach it in Claude Duet so Claude can look at your session. ") \
+			+ hud.keys("{flag}") + " marks a moment while you play.")
 		var pick: String = opts[i] if i >= 0 else "Back"
 		match pick:
 			"Mark this moment":
 				PlayLog.mark("marked from the pause menu")
 				hud.show_message("Marked. Tell Claude what you saw.", 2.5)
 				return
-			"Download the log":
+			"Send the log to Claude":
+				PlayLog.send_to_claude()
+				return
+			"Download the log", "Save the log":
 				PlayLog.download()
+				return
 			"Copy the log":
 				DisplayServer.clipboard_set(PlayLog.text())
 				hud.show_message("The log is copied. Paste it into Claude Duet.", 2.5)

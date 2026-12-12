@@ -44,7 +44,7 @@ screen without the menu over it, named for the time and the room (like
 |---|---|
 | Steam Deck and Linux | `~/PMLogs` (on the Deck that's `/home/deck/PMLogs`, the **PMLogs** folder in Home) |
 | Windows and Mac | `Documents/PMLogs` |
-| iPad (web build) | inside the browser: **Menu > Play log > Download the log** saves a copy to Files |
+| iPad (web build) | inside the page: **Menu > Play log > Send the log to Claude** puts it in the page's own data |
 
 **Menu > Play log** in the game shows this session's file name.
 
@@ -64,10 +64,18 @@ screen without the menu over it, named for the time and the room (like
 If the Deck has no browser, copy the file to your phone instead (a USB stick, a cloud folder you
 already use, or anything you normally use to move files), then attach it in Claude Duet on the phone.
 
-### From the iPad
+### From the iPad (the web build on its claude.ai page)
 
-1. **Menu > Play log > Download the log.** Safari saves it to **Files > Downloads**.
-2. In Claude Duet, tap attach and pick the file.
+The page can't start plain downloads, so the menu offers two other ways:
+
+1. **Menu > Play log > Send the log to Claude.** The log is saved into the page's own data
+   (`playlogs/<file name>`, in parts of 100,000 characters under `parts/`). A notice at the top
+   says when it's in. Then tell Claude in the chat. Claude reads it with the artifact data tools
+   (`db_list` on `playlogs`, then `db_get` on each part, using the page's slug).
+2. **Menu > Play log > Save the log.** The page asks to save the file (on iPad, the share sheet),
+   to attach in Claude Duet like any file.
+
+The same Save is how **Debug > Save a screenshot** hands out the picture on the web build.
 
 ### Later: Claude reads the logs directly (needs your OK, not set up)
 

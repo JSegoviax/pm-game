@@ -8,7 +8,7 @@ extends Node
 ## Where it goes (a folder you can see in a file manager, not a hidden one):
 ##   Linux and Steam Deck  ~/PMLogs        (on the Deck: /home/deck/PMLogs)
 ##   Windows and macOS     Documents/PMLogs
-##   Web (iPad)            the browser's own storage; Menu > Play log > Download the log
+##   Web (iPad)            the browser's own storage; Menu > Play log > Send the log to Claude (or Save the log)
 ##
 ## The file has a summary at the top (rooms and time in each, deaths, saves, errors, frame rate,
 ## whether the game made any sound), then the timeline. It's rewritten every few seconds, so a
@@ -25,6 +25,7 @@ extends Node
 ## R3 on a controller (F9 on a keyboard) marks a moment: a line in the log and a screenshot next to
 ## it, for "something felt wrong here".
 
+const WebShare := preload("res://scripts/web_share.gd")
 const KEEP := 30               # newest session logs kept; older ones are deleted
 const WRITE_EVERY := 5.0       # seconds between rewrites of the file
 var _write_task := -1          # the rewrite going on off the main thread, if one is
@@ -768,15 +769,20 @@ func text() -> String:
 	return FileAccess.get_file_as_string(path())
 
 
-## The web build: hands the log to the browser as a download.
+## The web build: offers the log as a file (the page's Save, or a browser download).
 func download() -> bool:
 	if not OS.has_feature("web"):
 		return false
 	var t := text()
 	if t == "":
 		return false
-	JavaScriptBridge.download_buffer(t.to_utf8_buffer(), file_name, "text/plain")
+	WebShare.save(t.to_utf8_buffer(), file_name, "text/plain")
 	return true
+
+
+## The web build on its claude.ai page: puts the log in the page's own data, where Claude reads it.
+func send_to_claude() -> bool:
+	return WebShare.send_log(text(), file_name)
 
 
 ## Keeps the newest KEEP logs and their screenshots.
