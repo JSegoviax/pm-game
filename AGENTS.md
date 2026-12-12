@@ -17,7 +17,7 @@ P.M. (Postmortem) is a PS1-style survival horror game. It ships on Steam for Win
 - Rooms: `scripts/rooms_*.gd` and `scripts/regions.gd` (random rooms between the story rooms, Dead Cells style).
 - Enemies: `resident.gd`, `listener.gd`, `tireless.gd`, `keeper.gd`, and the endgame Kept (`penitent.gd`, `mimic.gd`, `choir_pack.gd`, `shepherd.gd`).
 - Play log: `play_log.gd` (autoload `PlayLog`), one readable file per session in `~/PMLogs` (see `docs/play-log.md`). New things the player does should go through `GameState.log_event` so the log sees them.
-- UI: `hud.gd`, `inventory_ui.gd`, `menus.gd`, `map_screen.gd`. Story files: `lore.gd`. Steam: `steam_service.gd`, `achievements.gd`.
+- UI: `hud.gd`, `inventory_ui.gd`, `menus.gd`, `map_screen.gd`. Story files: `lore.gd`, and their pictures: `file_art.gd` (every file has a drawing of its own; a new file needs a `_f_<id>` drawing and a `KIND` entry there, or `tests/test_file_art.gd` fails). Steam: `steam_service.gd`, `achievements.gd`.
 - Scripted events: `story_events.gd` (one per night, `main.story`) runs the events in `data/story/events.json` and the lines in `data/story/lines.json`. New story beats and lines go in those files, not in main.gd; `docs/story-events.md` has the format, and `tests/test_story_events.gd` validates them.
 
 ## Rules for the game

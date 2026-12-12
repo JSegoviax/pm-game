@@ -124,6 +124,8 @@ puzzle says it will.
 
 **Files.** Letters, logs, diary pages and notices lie around the compound (`scripts/lore.gd`). Since v0.9.7 none of them lies on the floor: each is put somewhere it belongs, on a table, desk, bed or shelf, pinned to a wall, on a brass plate, or in a drawer, box or trunk that one press opens (a nightstand in the house, a steel cabinet in the lab, a lidded box below), and two files in one room go on different things. Rooms with nowhere to put one get a small wall shelf. The evidence pages are lifted off the floor the same way. Press interact on one to read it; it goes in the Files folder under the item slots, where it can be read again (up from the top row of slots, then turn the pages left and right). Files are read on paper. Files take no slot. A reporter arrives with two papers: Nell Garrow's letter and the assignment sheet. There are 66 files: at least one in every fixed room, and more for the random rooms (the house rooms now, the grounds, lab and crypt rooms once those regions are built). Some are written fresh each night from what really happened: the Observer's log, the last reporter's notebook (from the second night on), the gate book and the roll of the Kept. The story they tell is in the P.M. story bible. Files follow the typewriter rule: what you read tonight goes home as copies the next time you use a typewriter or the telex, and every reporter after that starts with them. To add a file, add an entry to `FILES` in `scripts/lore.gd` (title, writer, date, room, text); another script can also call `lore.add_file()` and `lore.place()`.
 
+**A picture for every file (v0.9.12).** The Files folder used to be a list of titles. Now every file has a picture of the thing itself, drawn in code like the rest of the art (`scripts/file_art.gd`): Nell's letter with its envelope, the boat log with its anchor and cord, June's diary open at the date, the child's prayer card with its lamb, the 1902 brochure, the headstone with NOT HERE scratched into it, and so on for all 66 files and the Easter egg papers, 75 drawings in all, each made for its file. Words on the pictures are set in a five-pixel face so a card can say what it says. In the folder the picked file's picture lies in the viewfinder where an item would, with what it is under it (Letter, Log book, Prayer card) and who wrote it and when under that; the list stands beside it with a small mark on each title (letter, book, notice, card, plaque, stone, music), and on the Deck eighteen titles fit before the list scrolls. Reading a file keeps its picture beside the page, and the pages are now cut by measuring the words in the pixel font against the paper, so nothing runs off it at any screen size. A file read where it lies shows its picture beside the words on any screen 400 pixels wide or more (the Deck and every 16:9 screen); at 320x240 it reads as before. The Easter egg things you read (the specimen jar, the whiteboard, the tall clock) get their drawing the same way. A new file with no drawing yet gets one picked from its title (a letter, a book, a notice, a card, a plaque or a sheet), but `test_file_art` fails until it has its own: add a `_f_<id>` drawing and a `KIND` entry in `scripts/file_art.gd`. To see every drawing on sheets: `godot --path . --rendering-driver opengl3 -s tests/render_file_art.gd -- <folder>`; the folder and the readers with their pictures: `tests/render_file_pictures.gd`.
+
 Pictures of the title, menus, map, item screen, files and post-mortem at Steam Deck size (needs a screen):
 
 ```
@@ -311,6 +313,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Polish pass (v0.9.3):** a pixel font for the whole game, the item screen rebuilt, menus in framed panels that fit and scroll on the Deck, a title screen, map text that fits (the ranked list of what's left is in the P.M. design folder, `polish-review.md`)
 - [x] **Play log:** a readable log of every session in `~/PMLogs` for Claude to read, with rooms, items, puzzles, fights, frame rate, sound and errors
 - [x] **Files where they belong (v0.9.7):** no file or evidence page on the floor; each on a table, bed, shelf or wall, or in a drawer, box or trunk that one press opens
+- [x] **A picture for every file (v0.9.12):** 75 drawings, shown in the Files list, beside the page being read and beside a file read where it lies
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
@@ -341,6 +344,7 @@ godot --headless --path . -s tests/test_puzzles.gd
 godot --headless --path . -s tests/test_endgame.gd
 godot --headless --path . -s tests/test_enemies.gd
 godot --headless --path . -s tests/test_lore.gd
+godot --headless --path . -s tests/test_file_art.gd
 godot --headless --path . -s tests/test_easter_eggs.gd
 godot --headless --path . -s tests/test_steam.gd
 ```
