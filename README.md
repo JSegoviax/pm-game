@@ -37,6 +37,7 @@ The Linux build also runs on Steam Deck. Release builds have no debug menu. The 
 | Quick 180° turn | Hold back, tap Shift | Hold back, tap B |
 | Open doors, talk, pick up, shove | E, Space or Enter | A |
 | Items | Tab or I | Y |
+| Use the best medicine you carry | H | X |
 | Back / close | Esc | B |
 | Performance stats on/off | F3 | Back / View |
 
@@ -249,7 +250,7 @@ P.M. is ready to connect to Steam through [GodotSteam](https://godotsteam.com) o
 
 On the title screen. Settings are saved separately, so **Start over** never resets them.
 
-- **Aim assist** (off by default): raising a weapon turns you toward the nearest resident who's already hostile, within 45°. Calm residents are never targeted.
+- **Aim assist** (on by default since v0.9.16): raising a weapon turns you toward the nearest resident who's already hostile, within 45°. Calm residents are never targeted. Settings saved by an older version are switched on once; switch it off and it stays off.
 
 ## Sound on the Steam Deck (v0.9.6)
 
@@ -296,14 +297,32 @@ The shot tool makes a contact sheet and a GIF of any event: `xvfb-run tools/shot
 
 Every reporter has a name, from the name table in `data/story/names.json` (`GameState.reporter_name(n)`). A number always gets the same name, a bearded face gets a man's name, no two reporters share a surname, and the names are kept with the compound's memory (`meta.names`). The Courier uses the name: the press pass at the start of the night and on the item screen, the editor's assignment, the post-mortem, the credits, the true ending's byline (tonight's reporter, then everyone the compound kept), the roll of the Kept and the gate book. The Fellowship only ever says the number: Ashgrove, the Observer and the Kept. `tests/test_names.gd` checks the table and that no Fellowship line, in the line table or the scripts, says a name.
 
+## The review build (v0.9.16)
+
+Twelve fixes from the second review (`fable-review.md` in the P.M. design folder), on top of the story build.
+
+- **Saves can't be cut short.** The paused night, the compound's memory and the settings are written beside the old file and swapped in, with the last good copy kept. A file that won't read falls back to that copy.
+- **Hits have weight.** A blow that lands stops the game for a few frames and kicks the camera; one that puts someone down, longer. A raised weapon marks who it will hit.
+- **Doors are short once you know them.** The first time through a door plays the whole door; after that it is a beat.
+- **The black waits say something.** A card while the night is built, and the sounds are made once and kept, so the game opens faster after its first start.
+- **The Kept go round furniture** inside their own room instead of pushing at a desk. They still don't follow you through doors.
+- **Five rooms are shot and lit by hand:** the Foyer, the East Hallway, the Records Room, the Welcome Hall and the Chapel each have a camera placed for the look of the room, one warm key light, quieter fill and a faint rim light on the reporter. Where that camera can't see you, the usual one takes over. Every other room keeps the formula.
+- **Sounds come from where things are:** left or right of the camera, and muffled from the next room.
+- **The Deck does less work.** One light a room casts shadows, cameras stop at their own room, and the play log is written off the game's thread. **Debug > Run the speed test** looks through every camera and puts frame times and draw calls on screen and in the play log; `tests/bench_walk.gd` does the same from a terminal.
+- **Lines stay up as long as they take to read,** and a long one that is interrupted moves up instead of vanishing.
+- **Menus run on a hold, X heals** with the best medicine you carry, the first Kept behind you teaches the quick turn, and the title has the compound's skyline.
+- **A Kept on the floor when you pause at a typewriter** is still on the floor, with the time it had left, when you continue.
+- **The Debug menu is a switch on the build** (below).
+
 ## Debug menu (playtesting only)
 
-Press **F4** or the **backtick key (`)** while playing from Godot. On a Mac, F4 may need **fn**. The menu only exists in debug builds.
+Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
 
 - **Revolver, unlimited ammo:** hands you the revolver, readied, and it never runs out. It stays on for later reporters until you switch it off or quit the game.
 - **Send the Keeper now:** opens one of his stretches and sends him after you, from wherever you are.
 - **Fire a scripted event:** plays any scripted event by its id where you are standing, whatever its trigger says (for checking a beat and taking clips).
 - **Play the demo's ending:** the interim report, the next press pass and the last card, as a demo build shows them at the gate.
+- **Run the speed test:** looks through every camera in tonight's compound and shows the average frame time, the slowest rooms and their draw calls. The full table goes in the play log.
 
 The stats overlay shows "DEBUG" while a switch is on, and every run report records it.
 
@@ -346,6 +365,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Play log:** a readable log of every session in `~/PMLogs` for Claude to read, with rooms, items, puzzles, fights, frame rate, sound and errors
 - [x] **Files where they belong (v0.9.7):** no file or evidence page on the floor; each on a table, bed, shelf or wall, or in a drawer, box or trunk that one press opens
 - [x] **A picture for every file (v0.9.12):** 75 drawings, shown in the Files list, beside the page being read and beside a file read where it lies
+- [x] **The review build (v0.9.16):** twelve fixes from the second review: safe saves, hits with weight, short doors, the Kept going round furniture, five rooms shot and lit by hand, sounds with direction, less work for the Deck and a speed test, lines timed by length, menu and controller fixes
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

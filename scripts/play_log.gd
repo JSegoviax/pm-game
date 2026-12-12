@@ -27,6 +27,8 @@ extends Node
 
 const KEEP := 30               # newest session logs kept; older ones are deleted
 const WRITE_EVERY := 5.0       # seconds between rewrites of the file
+var _write_task := -1          # the rewrite going on off the main thread, if one is
+var writes_behind := 0         # how many rewrites have gone that way
 const SLOW_FPS := 25           # a second under this many frames counts as slow
 const HITCH_MS := 250          # one frame longer than this counts as a hitch
 const SLOW_QUIET := 15.0       # at most one slow line this often (the rest are counted)
@@ -446,7 +448,7 @@ func _process(delta: float) -> void:
 	if _write_t <= 0.0:
 		_write_t = WRITE_EVERY
 		if _dirty:
-			write()
+			_write_behind()
 
 
 func _frame(delta: float) -> void:
@@ -698,17 +700,51 @@ func summary() -> Array[String]:
 	return out
 
 
-## Rewrites the whole file: header, summary, timeline.
+## Rewrites the whole file: header, summary, timeline. Returns once it is on disk.
 func write() -> void:
 	if not _enabled or file_name == "":
 		return
+	_wait_for_write()
 	_dirty = false
-	var f := FileAccess.open(path(), FileAccess.WRITE)
-	if f == null:
+	_store(path(), _whole_text())
+
+
+## The same, but the disk work happens off the game's own thread: the rewrite every few seconds
+## was a hitch on a slow card once a session's log had grown. If the last one is still going,
+## this one waits for the next turn.
+func _write_behind() -> void:
+	if not _enabled or file_name == "":
 		return
+	if not OS.has_feature("threads"):
+		write()
+		return
+	if _write_task != -1:
+		if not WorkerThreadPool.is_task_completed(_write_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_write_task)
+		_write_task = -1
+	_dirty = false
+	_write_task = WorkerThreadPool.add_task(_store.bind(path(), _whole_text()))
+	writes_behind += 1
+
+
+func _wait_for_write() -> void:
+	if _write_task != -1:
+		WorkerThreadPool.wait_for_task_completion(_write_task)
+		_write_task = -1
+
+
+func _whole_text() -> String:
 	var head := "\n".join(_header)
 	var sum := "\n".join(summary())
-	f.store_string(head + "\n\n" + sum + "\n\n" + "    TIME   NIGHT  WHAT\n" + "\n".join(lines) + "\n")
+	return head + "\n\n" + sum + "\n\n" + "    TIME   NIGHT  WHAT\n" + "\n".join(lines) + "\n"
+
+
+static func _store(to: String, what: String) -> void:
+	var f := FileAccess.open(to, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(what)
 	f.close()
 
 

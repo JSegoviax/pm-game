@@ -76,7 +76,7 @@ func _initialize() -> void:
 
 	# The pause menu has a Debug entry in playtest builds, so it opens with a controller
 	await frames(30)
-	check(gs.debug_tools(), "debug tools are on in this playtest build")
+	check(gs.debug_tools(), "debug tools are on when run from the project folder")
 	main.menus.pause()
 	await frames(5)
 	check(main.hud._choice_active and paused, "the pause menu opens")

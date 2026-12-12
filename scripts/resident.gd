@@ -56,6 +56,10 @@ const TURN_RATE := 4.0
 const GRAVITY := 9.8
 const LINE_TIME := 3.0
 const FALL_TIME := 0.45     # how long a body takes to hit the floor
+const STEER_LOOK := 0.7     # metres ahead it feels for furniture
+const STEER_THINK := 0.12   # seconds between feeling ahead
+const STEER_KEEP := 1.4     # seconds it keeps to the side it chose
+const STEER_ANGLES := [0.6, 1.1, 1.57, 2.1]   # how far off the straight line it will turn, in radians
 
 ## Said when he notices you first.
 @export var lines: PackedStringArray = [
@@ -71,6 +75,10 @@ const FALL_TIME := 0.45     # how long a body takes to hit the floor
 
 var target: Node3D
 var bounds: AABB  # the room it can't leave
+var _steer_side := 0      # going round something: 1 one way, -1 the other, 0 straight at you
+var _steer_angle := 0.0
+var _steer_t := 0.0
+var _steer_think := 0.0
 var state := State.IDLE
 var hp := MAX_HP
 var finished_by := ""   # "burned" or "axe" once the body is finished
@@ -250,6 +258,23 @@ func start_dead(how: String) -> void:
 	finish(how)
 
 
+## Already on the floor when the night is picked up, with this long left before getting up.
+func start_down(seconds: float) -> void:
+	provoked = true
+	hp = 0
+	state = State.DOWN
+	_timer = maxf(seconds, 0.1)
+	_warned = _timer <= RISE_WARNING
+	_knock = Vector3.ZERO
+	collision_layer = 0
+	lie_down()
+
+
+## How long a body on the floor has before it gets up (0 when it isn't one).
+func down_left() -> float:
+	return maxf(_timer, 0.1) if state == State.DOWN else 0.0
+
+
 func start_asleep() -> void:
 	state = State.ASLEEP
 	_body.rotation.x = -PI / 2
@@ -407,8 +432,9 @@ func _physics_process(delta: float) -> void:
 			_face(to_target, delta * 0.6)
 		State.STALKING:
 			if target_here:
-				_face(to_target, delta)
-				var step := to_target.normalized() * STALK_SPEED * fury
+				var way := _way_round(to_target.normalized(), dist, delta)
+				_face(to_target if _steer_side == 0 else way, delta)
+				var step := way * STALK_SPEED * fury
 				velocity.x = step.x
 				velocity.z = step.z
 				_bob += delta * 5.0
@@ -452,6 +478,60 @@ func _physics_process(delta: float) -> void:
 	# Lying on a bed or gurney: stay put. Its collision box would push the sleeper off it.
 	if state not in [State.ASLEEP, State.STIRRING]:
 		move_and_slide()
+
+
+## Walking at you with a table in the way: feels a little ahead and, when something that
+## isn't you is there, goes round it by the first clear side, and keeps to that side until
+## it is past. Only inside its own room; it never plans a route, it just doesn't stand
+## pushing at a desk any more.
+func _way_round(dir: Vector3, dist: float, delta: float) -> Vector3:
+	_steer_t -= delta
+	_steer_think -= delta
+	if dist < LUNGE_TRIGGER + 0.2:
+		_steer_side = 0
+		return dir
+	if _steer_think > 0.0:
+		return dir.rotated(Vector3.UP, _steer_angle) if _steer_side != 0 else dir
+	_steer_think = STEER_THINK
+	if not _blocked(dir, minf(STEER_LOOK, dist - 0.4)):
+		if _steer_t <= 0.0:
+			_steer_side = 0
+			_steer_angle = 0.0
+		if _steer_side == 0:
+			return dir
+		# Just past the corner: ease back toward you, but not yet straight at you
+		_steer_angle = move_toward(_steer_angle, 0.0, 0.35)
+		if not _blocked(dir.rotated(Vector3.UP, _steer_angle), STEER_LOOK):
+			return dir.rotated(Vector3.UP, _steer_angle)
+	var sides: Array = [_steer_side] if _steer_side != 0 else [1, -1]
+	for a: float in STEER_ANGLES:
+		var open: Array = []
+		for side: int in sides:
+			if not _blocked(dir.rotated(Vector3.UP, a * side), STEER_LOOK):
+				open.append(side)
+		if open.is_empty():
+			continue
+		var pick: int = open[0]
+		if open.size() == 2 and _blocked(dir.rotated(Vector3.UP, a), STEER_LOOK * 2.2) and not _blocked(dir.rotated(Vector3.UP, -a), STEER_LOOK * 2.2):
+			pick = -1   # both open here, but only one stays open
+		_steer_side = pick
+		_steer_angle = a * pick
+		_steer_t = STEER_KEEP
+		return dir.rotated(Vector3.UP, _steer_angle)
+	return dir   # boxed in: push on as before
+
+
+## Whether something other than its target is in the way of a step in this direction.
+func _blocked(dir: Vector3, reach: float) -> bool:
+	if reach <= 0.05:
+		return false
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, dir * reach, hit):
+		return false
+	for i in hit.get_collision_count():
+		if hit.get_collider(i) != target and hit.get_normal(i).y < 0.7:
+			return true
+	return false
 
 
 func _face(dir: Vector3, weight: float) -> void:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every tests/test_*.gd script test with Godot and writes a summary.
 # Usage: tools/ci/run_tests.sh [log folder]   (GODOT=path/to/godot to pick the binary)
-# test_recorder runs with a screen (its "flag screenshot saved" check needs one); the rest run headless.
+# test_recorder and test_speed run with a screen (a saved screenshot and the draw-call budget need one); the rest run headless.
 # Exits 1 if a test fails that isn't listed in tests/known_failures.txt.
 set -u
 cd "$(dirname "$0")/../.."
@@ -9,7 +9,7 @@ GODOT="${GODOT:-godot}"
 LOGS="${1:-ci-logs}"
 mkdir -p "$LOGS"
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
-NEEDS_SCREEN=" test_recorder.gd "
+NEEDS_SCREEN=" test_recorder.gd test_speed.gd "
 # known_checks FILE: the checks of FILE listed in tests/known_failures.txt, one per line
 known_checks() { grep -v '^#' tests/known_failures.txt 2>/dev/null | awk -F ' [|] ' -v f="$1" '$1 == f {print $2}'; }
 

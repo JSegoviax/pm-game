@@ -7,11 +7,11 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.15"
+const VERSION := "0.9.16"
 const HourKeys := preload("res://scripts/hour_keys.gd")
-## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
-## so it works on the Steam Deck. Turn off for the Steam release.
-const PLAYTEST := true
+## The file that switches the Debug menu on in a build, when it sits beside the game.
+const DEBUG_MARKER := "debug-tools.txt"
+var _debug_tools := -1   # -1 until asked, then 0 or 1
 
 
 ## The demo build: an export with the "demo" feature tag, or a playtest switch. The demo slice
@@ -20,8 +20,21 @@ func is_demo() -> bool:
 	return OS.has_feature("demo") or bool(debug.get("demo", false))
 
 
+## Whether this copy of the game has the Debug menu (the pause menu and F4).
+## Run from the project's own folder (the editor, the tests): yes. A build: only with the file
+## debug-tools.txt beside the game, or exported with the "debug_tools" feature tag. Your own
+## Deck zips carry the file; a zip for an outside playtester leaves it out, and the menu and
+## its key are not there at all.
 func debug_tools() -> bool:
-	return PLAYTEST or OS.is_debug_build()
+	if _debug_tools == -1:
+		var beside := OS.get_executable_path().get_base_dir().path_join(DEBUG_MARKER)
+		_debug_tools = 1 if debug_tools_for(ResourceLoader.exists("res://tests/test_debug.gd"),
+			FileAccess.file_exists(beside), OS.has_feature("debug_tools")) else 0
+	return _debug_tools == 1
+
+
+static func debug_tools_for(from_project_folder: bool, marker_beside: bool, tagged: bool) -> bool:
+	return from_project_folder or marker_beside or tagged
 
 
 ## The game is laid out for a 320x240 screen. On a wider screen (the Steam Deck is 16:10) the

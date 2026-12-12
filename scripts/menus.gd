@@ -94,6 +94,7 @@ func _status() -> String:
 ## title. Death still ends the night.
 func suspend() -> void:
 	GameState.log_event("paused", {})
+	main.note_downed()
 	GameState.save_game(main.player.global_position, main.player.rotation.y, main.player.health)
 	Recorder.finish("paused")
 	get_tree().paused = false

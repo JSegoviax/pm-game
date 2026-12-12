@@ -56,8 +56,11 @@ func _initialize() -> void:
 	var p = main.player
 	var shared := true
 	for v in p.find_children("*", "VisualInstance3D", true, false):
-		if v.layers != 1: shared = false
-	check(shared, "the reporter is on the shared layer, seen from every room")
+		if v.layers & 1 == 0 or v.layers & 0xFFFFE != 0: shared = false
+	check(shared, "the reporter is on the shared layer and on no room's layer, seen from every room")
+	var rooms_mask := 0
+	for z in main.zones: rooms_mask |= z.camera.cull_mask
+	check(main.RIM_LAYER & rooms_mask == 0, "the rim light's layer is no room's layer")
 	ok = true
 	for r in main.residents:
 		var room_i := -1

@@ -394,6 +394,7 @@ func _start(mode: String) -> void:
 	if GameState.debug.infinite_ammo:
 		_debug_give_gun()
 	Recorder.flush()
+	_key_lights()
 	_layer_rooms()
 	_update_camera(true)
 	_started = true
@@ -658,17 +659,20 @@ func _bed(parent: Node3D, pos: Vector3, kind := "iron", bunk := false) -> void:
 	_solid(parent, Vector3(0.95, 0.6, 2.0), pos + Vector3(0, 0.3, 0))
 
 
-func _light(room: Node3D, pos: Vector3, color: Color, energy: float, range_: float, flicker := false) -> void:
+## Every light starts with shadows; once the compound is built, _key_lights leaves them on
+## one light a room.
+func _light(room: Node3D, pos: Vector3, color: Color, energy: float, range_: float, flicker := false) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = pos
 	l.light_color = color
 	l.light_energy = energy
 	l.omni_range = range_
-	l.shadow_enabled = true
+	l.shadow_enabled = true   # until _key_lights picks the one that keeps them
 	room.add_child(l)
 	_fixture(room, pos)
 	if flicker:
 		_flicker_lights.append({"light": l, "base": energy, "t": randf() * 10.0})
+	return l
 
 
 ## Something for a ceiling light to come from. Kept at the ceiling, above every camera.
@@ -694,9 +698,9 @@ func _camera(room: Node3D, pos: Vector3, look_at_point: Vector3, fov := 55.0) ->
 	return cam
 
 
-func _zone(room: Node3D, room_name: String, from: Vector3, to: Vector3, cam: Camera3D) -> void:
+func _zone(room: Node3D, room_name: String, from: Vector3, to: Vector3, cam: Camera3D, directed := false) -> void:
 	var box := AABB(room.global_position + from, Vector3.ZERO).expand(room.global_position + to)
-	zones.append({"box": box, "camera": cam, "room": room_name})
+	zones.append({"box": box, "camera": cam, "room": room_name, "directed": directed})
 
 
 func _add_interactable(pos: Callable, range_: float, prompt: Callable, action: Callable) -> Dictionary:
@@ -1200,13 +1204,17 @@ func _build_foyer() -> void:
 	if GameState.last_edition == "":
 		_front_door(foyer)
 
-	_light(foyer, Vector3(0, 3.3, -1.5), Color(1.0, 0.78, 0.5), 1.6, 9.0, true)
-	_light(foyer, Vector3(-4.0, 2.5, 3.5), Color(0.6, 0.7, 1.0), 0.9, 6.0)
-	_light(foyer, Vector3(2.5, 2.8, 3.0), Color(1.0, 0.8, 0.55), 1.1, 6.5)
+	# One warm key over the pillars, and the rest turned down so it has something to be warmer than
+	_light(foyer, Vector3(0, 3.3, -1.5), Color(1.0, 0.76, 0.46), 1.8, 9.0, true).set_meta("key", true)
+	_light(foyer, Vector3(-4.0, 2.5, 3.5), Color(0.6, 0.7, 1.0), 0.6, 6.0)
+	_light(foyer, Vector3(2.5, 2.8, 3.0), Color(1.0, 0.8, 0.55), 0.7, 6.5)
 
-	var cam_south := _camera(foyer, Vector3(5.4, 3.6, -4.5), Vector3(-1.5, 0.6, 2.0))
+	# Coming in: from the east wall at about head height, across the rug, the way someone
+	# already in the room would look up at you. The front door you came through and the
+	# Welcome Hall's door are both in the frame, with nothing between the camera and you.
+	var cam_south := _camera(foyer, Vector3(5.6, 1.55, -0.2), Vector3(-2.5, 1.15, 1.9), 58.0)
 	var cam_north := _camera(foyer, Vector3(-5.4, 3.4, 4.6), Vector3(1.5, 0.8, -2.5))
-	_zone(foyer, "Foyer", Vector3(-6, -1, 0.5), Vector3(6, 4, 5), cam_south)
+	_zone(foyer, "Foyer", Vector3(-6, -1, 0.5), Vector3(6, 4, 5), cam_south, true)
 	_zone(foyer, "Foyer", Vector3(-6, -1, -5), Vector3(6, 4, 0.5), cam_north)
 	_bounds["Foyer"] = AABB(FOYER + Vector3(-6, -1, -5), Vector3(12, 5, 10))
 
@@ -1249,12 +1257,14 @@ func _build_hallway() -> void:
 	for z in [-6.0, -4.5, -1.0, 1.5]:
 		P.sconce(hall, Vector3(-1.97, 2.0, z), Vector3(1, 0, 0))
 
-	_light(hall, Vector3(0, 3.3, 4.0), Color(1.0, 0.8, 0.55), 1.0, 6.0)
-	_light(hall, Vector3(0, 3.3, -4.5), Color(0.9, 0.95, 1.0), 0.9, 6.0, true)
+	_light(hall, Vector3(0, 3.3, 4.0), Color(1.0, 0.78, 0.5), 1.2, 6.5).set_meta("key", true)
+	_light(hall, Vector3(0, 3.3, -4.5), Color(0.9, 0.95, 1.0), 0.6, 6.0, true)
 
-	var cam_south := _camera(hall, Vector3(1.6, 3.4, -7.6), Vector3(-0.2, 0.6, 3.5), 50.0)
+	# The long way down: from the floor at the far end, so the hall looks as long as it feels
+	# and the dormitory door is a dark gap on the way.
+	var cam_south := _camera(hall, Vector3(1.25, 0.85, -7.4), Vector3(-0.3, 1.5, 4.0), 46.0)
 	var cam_north := _camera(hall, Vector3(-1.6, 3.2, 7.6), Vector3(0.2, 0.8, -4.0), 50.0)
-	_zone(hall, "East Hallway", Vector3(-2, -1, 0), Vector3(2, 4, 8), cam_south)
+	_zone(hall, "East Hallway", Vector3(-2, -1, 0), Vector3(2, 4, 8), cam_south, true)
 	_zone(hall, "East Hallway", Vector3(-2, -1, -8), Vector3(2, 4, 0), cam_north)
 	_bounds["East Hallway"] = AABB(HALL + Vector3(-2, -1, -8), Vector3(4, 5, 16))
 
@@ -1293,13 +1303,15 @@ func _build_records_room() -> void:
 	_mark("records_desk", RECORDS + desk + Vector3(0.6 * -side, 0.83, 0.1), [LOCK_RECORDS])
 	_mark("records_cot", RECORDS + Vector3(2.4, 0.43, 1.4), [LOCK_RECORDS])
 
-	_light(room, Vector3(1.4 * side, 2.0, -1.6), Color(1.0, 0.76, 0.45), 1.7, 7.0)
-	_light(room, Vector3(1.5, 3.2, 1.5), Color(1.0, 0.85, 0.65), 0.6, 6.0)
+	_light(room, Vector3(1.4 * side, 2.0, -1.6), Color(1.0, 0.76, 0.45), 1.8, 7.0).set_meta("key", true)
+	_light(room, Vector3(1.5, 3.2, 1.5), Color(1.0, 0.85, 0.65), 0.4, 6.0)
 
 	var cam_a := _camera(room, Vector3(2.6, 3.2, 2.6), Vector3(-1.2, 0.6, -1.6), 60.0)
-	var cam_b := _camera(room, Vector3(-2.6, 3.2, -2.6), Vector3(1.0, 0.5, 1.6), 60.0)
+	# Coming in: from the desk, over the typewriter and its lamp, at the door you'll shut behind
+	# you. The one room that is glad to see you.
+	var cam_b := _camera(room, Vector3(2.6 * side, 1.75, -2.8), Vector3(-0.7 * side, 0.95, 1.8), 62.0)
 	_zone(room, "Records Room", Vector3(-3, -1, -3), Vector3(3, 4, 0), cam_a)
-	_zone(room, "Records Room", Vector3(-3, -1, 0), Vector3(3, 4, 3), cam_b)
+	_zone(room, "Records Room", Vector3(-3, -1, 0), Vector3(3, 4, 3), cam_b, true)
 	_bounds["Records Room"] = AABB(RECORDS + Vector3(-3, -1, -3), Vector3(6, 5, 6))
 
 	_ldoor(room, "Records Room", Vector3(0, 0, 2.94), "hall_records", "b")
@@ -1374,12 +1386,14 @@ func _build_welcome_hall() -> void:
 	D.box(room, Vector3(0.7, 0.06, 0.5), lectern + Vector3(0, 1.05, 0), D.mat("wood"), Vector3(-0.2, 0, 0))
 	D.box(room, Vector3(0.7, 0.04, 0.04), lectern + Vector3(0, 1.0, 0.25), D.mat("wood"))
 
-	_light(room, Vector3(0, 3.6, 0), Color(1.0, 0.82, 0.5), 2.0, 10.0)
-	_light(room, Vector3(-4.0, 2.2, -2.0), Color(1.0, 0.75, 0.45), 1.0, 5.0, true)
+	_light(room, Vector3(0, 3.6, 0), Color(1.0, 0.8, 0.48), 2.0, 10.0).set_meta("key", true)
+	_light(room, Vector3(-4.0, 2.2, -2.0), Color(1.0, 0.75, 0.45), 0.65, 5.0, true)
 
-	var cam_a := _camera(room, Vector3(4.4, 3.6, 5.4), Vector3(-1.5, 0.5, -1.5))
+	# Coming in: from the floor in the far corner, along the carpet. The door you came by and
+	# the chapel's doors are both in the frame, and the room is bigger than you are.
+	var cam_a := _camera(room, Vector3(-2.9, 1.0, 5.5), Vector3(3.0, 1.4, -2.5), 57.0)
 	var cam_b := _camera(room, Vector3(-4.4, 3.5, -5.4), Vector3(1.0, 0.6, 2.5))
-	_zone(room, "Welcome Hall", Vector3(-5, -1, -1), Vector3(5, 4, 6), cam_a)
+	_zone(room, "Welcome Hall", Vector3(-5, -1, -1), Vector3(5, 4, 6), cam_a, true)
 	_zone(room, "Welcome Hall", Vector3(-5, -1, -6), Vector3(5, 4, -1), cam_b)
 	_bounds["Welcome Hall"] = AABB(WELCOME + Vector3(-5, -1, -6), Vector3(10, 5, 12))
 
@@ -1444,12 +1458,17 @@ func _build_chapel() -> void:
 	for z in [-5.0, 0.0, 5.0]:
 		for x in [-4.8, 4.8]:
 			P.speaker(room, Vector3(x, 3.3, z), Vector3(-signf(x), 0, 0))
-	_light(room, Vector3(0, 1.7, -6.0), Color(1.0, 0.6, 0.3), 1.6, 7.0, true)
-	_light(room, Vector3(0, 3.6, 3.0), Color(0.75, 0.35, 0.35), 0.8, 9.0)
+	# The altar's candles are the key, and now reach the first pews. The nave has enough of its
+	# own light to read the room by, and the doors a little, so you can see where you came in.
+	_light(room, Vector3(0, 1.7, -6.0), Color(1.0, 0.62, 0.32), 2.1, 9.0, true).set_meta("key", true)
+	_light(room, Vector3(0, 3.6, 2.0), Color(0.85, 0.5, 0.42), 1.0, 10.0)
+	_light(room, Vector3(0, 3.0, 6.6), Color(1.0, 0.8, 0.6), 0.55, 5.5)
 
-	var cam_a := _camera(room, Vector3(4.4, 3.7, 7.6), Vector3(-1.0, 0.4, -2.0), 52.0)
+	# Coming in: from behind the altar, over its candles, at whoever has just come through the
+	# doors at the far end. You are small in it, and you walk toward it.
+	var cam_a := _camera(room, Vector3(0.7, 2.25, -7.35), Vector3(-0.1, 0.9, 5.0), 56.0)
 	var cam_b := _camera(room, Vector3(-4.4, 3.6, -7.6), Vector3(1.0, 0.6, 3.0), 55.0)
-	_zone(room, "Chapel", Vector3(-5, -1, -1), Vector3(5, 4, 8), cam_a)
+	_zone(room, "Chapel", Vector3(-5, -1, -1), Vector3(5, 4, 8), cam_a, true)
 	_zone(room, "Chapel", Vector3(-5, -1, -8), Vector3(5, 4, -1), cam_b)
 	_bounds["Chapel"] = AABB(CHAPEL + Vector3(-5, -1, -8), Vector3(10, 5, 16))
 
@@ -2361,7 +2380,7 @@ func _plan_cameras() -> void:
 			cam.fov = z.fov
 			add_child(cam)
 			cam.global_transform = z.xform
-			zones.append({"box": z.box, "camera": cam, "room": z.room})
+			zones.append({"box": z.box, "camera": cam, "room": z.room, "directed": z.get("directed", false)})
 	if not todo.is_empty():
 		await get_tree().physics_frame
 		await get_tree().physics_frame
@@ -2369,7 +2388,8 @@ func _plan_cameras() -> void:
 		_ensure_door_views(todo)
 		for room in todo:
 			_plan_cache[_room_key(room)] = zones.filter(func(z) -> bool: return z.room == room).map(func(z) -> Dictionary:
-				return {"box": z.box, "xform": (z.camera as Camera3D).global_transform, "fov": (z.camera as Camera3D).fov, "room": z.room})
+				return {"box": z.box, "xform": (z.camera as Camera3D).global_transform, "fov": (z.camera as Camera3D).fov, "room": z.room,
+					"directed": z.get("directed", false)})
 	_current_zone = -1
 	_update_camera(true)
 
@@ -2425,11 +2445,35 @@ func _ensure_room_coverage(only := {}) -> void:
 		if _coverage(z.camera, pts) >= COVER_NEEDED:
 			i += 1
 			continue
-		var replacement := _plan_box(room, (z.box as AABB).intersection(_bounds[room]), 0)
+		var area: AABB = (z.box as AABB).intersection(_bounds[room])
+		var replacement: Array = _keep_directed(room, area, z.camera, 0) if z.get("directed", false) else _plan_box(room, area, 0)
 		zones.remove_at(i)
 		for r in replacement:
 			zones.insert(i, r)
 			i += 1
+
+
+## A camera placed by hand for the look of a room keeps every part of its area where it can
+## see the reporter; only the parts it can't see go to a camera the formula picks.
+func _keep_directed(room: String, box: AABB, cam: Camera3D, depth: int) -> Array:
+	var pts := _floor_points(room, box)
+	if pts.is_empty():
+		return []
+	if _coverage(cam, pts) >= COVER_NEEDED:
+		return [{"box": box.grow(0.01), "camera": cam, "room": room, "directed": true}]
+	if depth >= 2:
+		return _plan_box(room, box, 2)
+	var half := box
+	var other := box
+	if box.size.x >= box.size.z:
+		half.size.x /= 2.0
+		other.size.x /= 2.0
+		other.position.x += half.size.x
+	else:
+		half.size.z /= 2.0
+		other.size.z /= 2.0
+		other.position.z += half.size.z
+	return _keep_directed(room, half, cam, depth + 1) + _keep_directed(room, other, cam, depth + 1)
 
 
 ## Finds the camera that best keeps the reporter in view across `box`; splits the box in two
@@ -2935,8 +2979,15 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 		if _room == c.room:
 			_say_once("getting_up", r.words("{He}'s getting up."), 2.0))
 	var dead: String = str(GameState.flags.get("dead_" + c.id, ""))
+	var floor_: Variant = GameState.flags.get("down_" + c.id)
 	if dead != "":
 		r.start_dead(dead)
+	elif floor_ is Dictionary:
+		# On the floor when the night was put down: still there, with the time that was left
+		var at := Vector3(float(floor_.get("x", pos.x)), pos.y, float(floor_.get("z", pos.z)))
+		if (_bounds[c.room] as AABB).grow(0.5).has_point(Vector3(at.x, _bounds[c.room].get_center().y, at.z)):
+			r.global_position = at
+		r.start_down(float(floor_.get("t", 1.0)))
 	elif GameState.flags.get("met_" + c.id, false):
 		r.start_hostile()
 	elif c.kind in ["sleeper", "subject"]:
@@ -2976,6 +3027,7 @@ func _physics_process(delta: float) -> void:
 		GameState.night_time += delta
 		endgame.tick(delta)
 	_update_camera()
+	_update_rim(delta)
 	_tutorial_tick(delta)
 
 	_update_aim_mark()
@@ -3045,6 +3097,33 @@ func _physics_process(delta: float) -> void:
 ## the walls. Halves the draw calls in the busiest rooms (a big help on the Steam Deck).
 ## The Monitor Room's screens see only the room they show. Anything made later stays on the
 ## shared layer. It also keeps each room under the renderer's limit on lights, so no lamp drops out.
+## One light a room casts shadows, its key light: every shadowed light draws the room again,
+## and on the Deck that was most of what a busy room cost. The key is the one a room names
+## (meta "key" on the light), or else its strongest, or the one nearest the middle of the room.
+func _key_lights() -> void:
+	var lights := find_children("*", "OmniLight3D", true, false)
+	for room in _bounds:
+		var box: AABB = (_bounds[room] as AABB).grow(0.5)
+		var mid := box.get_center()
+		var best: OmniLight3D = null
+		var best_score := -INF
+		var here: Array = []
+		for l: OmniLight3D in lights:
+			if not l.shadow_enabled or not box.has_point(l.global_position):
+				continue
+			here.append(l)
+			var score := l.light_energy * 10.0 - Vector2(l.global_position.x - mid.x, l.global_position.z - mid.z).length()
+			if l.has_meta("key"):
+				score += 1000.0
+			if score > best_score:
+				best_score = score
+				best = l
+		for l: OmniLight3D in here:
+			l.shadow_enabled = l == best
+
+
+const CAMERA_PAST_ROOM := 4.0   # metres a camera sees past its room's far corner
+
 func _layer_rooms() -> void:
 	var names: Array = _bounds.keys()
 	# 19 layers to share out. With more rooms than that, rooms far apart share one: a camera
@@ -3065,7 +3144,47 @@ func _layer_rooms() -> void:
 			v.layers = 1 << layer_of.call(hits[0])
 	for z in zones:
 		if names.has(z.room):
-			(z.camera as Camera3D).cull_mask = 1 | (1 << layer_of.call(z.room))
+			var cam := z.camera as Camera3D
+			cam.cull_mask = 1 | (1 << layer_of.call(z.room))
+			# And no further than its own room: rooms that share a layer, and everything on the
+			# shared one, stop being drawn from across the compound.
+			var reach := 0.0
+			for i in 8:
+				reach = maxf(reach, cam.global_position.distance_to((_bounds[z.room] as AABB).get_endpoint(i)))
+			cam.far = reach + CAMERA_PAST_ROOM
+
+
+## A faint cool light from behind the reporter, away from the camera, in the rooms that are lit
+## by hand: it draws an edge down one side so the figure stands off a dark floor. It only
+## lights the reporter.
+const RIM_ROOMS := {"Foyer": 2.2, "East Hallway": 2.4, "Records Room": 1.5, "Welcome Hall": 2.2, "Chapel": 2.8}
+## Rooms take render layers 2 to 20 (bits 1 to 19), so the rim light has the next bit to itself.
+const RIM_LAYER := 1 << 20
+var _rim: OmniLight3D
+
+func _update_rim(delta: float) -> void:
+	if _rim == null:
+		_rim = OmniLight3D.new()
+		_rim.light_color = Color(0.72, 0.84, 1.0)
+		_rim.omni_range = 3.2
+		_rim.light_energy = 0.0
+		_rim.shadow_enabled = false
+		_rim.light_cull_mask = RIM_LAYER
+		add_child(_rim)
+	if Engine.get_physics_frames() % 120 == 0 or _rim.get_meta("fresh", true):
+		_rim.set_meta("fresh", false)
+		for v in player.find_children("*", "VisualInstance3D", true, false):
+			(v as VisualInstance3D).layers |= RIM_LAYER
+	var cam := get_viewport().get_camera_3d()
+	var want: float = RIM_ROOMS.get(_room, 0.0)
+	_rim.light_energy = move_toward(_rim.light_energy, want, delta * 4.0)
+	_rim.visible = _rim.light_energy > 0.01
+	if cam == null or not _rim.visible:
+		return
+	var away := player.global_position - cam.global_position
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
+	_rim.global_position = player.global_position + away * 0.45 + away.cross(Vector3.UP) * 0.8 + Vector3(0, 2.2, 0)
 
 
 func _update_camera(force := false) -> void:
@@ -3781,12 +3900,43 @@ func _assist_switch(side: int) -> void:
 
 
 ## Debug switches for playtesting: pause menu > Debug, or F4 (playtest and debug builds only).
+## Before the night is written down: who is on the floor, where, and for how much longer.
+## Without it a Kept you had put down was standing over the typewriter when you came back.
+func note_downed() -> void:
+	for r in residents:
+		if not is_instance_valid(r) or not r.has_method("down_left"):
+			continue
+		var key := "down_" + str(r.resident_id)
+		if r.down_left() > 0.0:
+			GameState.flags[key] = {"t": snappedf(r.down_left(), 0.1), "x": snappedf(r.global_position.x, 0.01), "z": snappedf(r.global_position.z, 0.01)}
+		else:
+			GameState.flags.erase(key)
+
+
+## Looks through every camera in the compound and times it. The numbers go on screen and
+## into the play log, so a Deck run can be compared with the last one.
+func _speed_test() -> void:
+	var bench = load("res://scripts/benchmark.gd").new()
+	bench.main = self
+	bench.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(bench)
+	hud.show_card("Speed test\nLooking through every camera.")
+	await bench.run()
+	hud.hide_card(0.0, 0.2)
+	for line in bench.report():
+		PlayLog.note(line)
+	GameState.log_event("debug", {"speed_test": bench.summary()})
+	var page: String = bench.page()
+	bench.queue_free()
+	await hud.choose("Speed test", ["Back"], true, page)
+
+
 func _debug_menu(from_pause := false) -> void:
 	_busy = true
 	get_tree().paused = true
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Close"]
+		var opts := ["Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			"For playtesting. Every run report records which switches were on.")
 		if i == 0:
@@ -3814,6 +3964,8 @@ func _debug_menu(from_pause := false) -> void:
 			if story and story.beats:
 				await story.beats.demo_end()
 			return
+		elif i == 4:
+			await _speed_test()
 		else:
 			break
 	if from_pause:
