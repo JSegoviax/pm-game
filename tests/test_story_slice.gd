@@ -74,6 +74,7 @@ func _initialize() -> void:
 		gs.pending = "night"
 		paused = false
 		var main = scene.instantiate(); root.add_child(main)
+		await until(main, func() -> bool: return main._started, 900)   # the night is built behind its card
 		await frames(6)
 		var s = main.story
 		var marks := {}

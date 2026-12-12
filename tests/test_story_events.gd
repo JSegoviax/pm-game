@@ -149,6 +149,9 @@ func _initialize() -> void:
 		gs.pending = "night"
 		paused = false
 		main = scene.instantiate(); root.add_child(main)
+		for w in 900:   # the night is built behind its card
+			if main._started: break
+			await physics_frame
 		await frames(12)
 		main.player.global_position = main.RECORDS + Vector3(0, 0.05, 0)
 		main._update_camera(true)
