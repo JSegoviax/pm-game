@@ -25,7 +25,7 @@ godot --headless --path . --export-release "Windows Desktop" build/windows/PM.ex
 godot --headless --path . --export-release "Linux" build/linux/PM.x86_64
 ```
 
-The Linux build also runs on Steam Deck. Release builds have no debug menu. The title screen has a **Quit** option in desktop builds.
+The Linux build also runs on Steam Deck. A build has no debug menu unless `debug-tools.txt` sits beside the game (see Debug menu below). The title screen has a **Quit** option in desktop builds.
 
 ## Controls (tank controls)
 
