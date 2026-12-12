@@ -27,6 +27,9 @@ func before_test() -> void:
 	gs.reset_all()
 	gs.pending = "night"
 	gs.tutorial_seen = true
+	# The scripted events take the stick (R01 at the door) and hold residents: this suite checks
+	# the reporter can get around, and test_story_slice.gd covers the events
+	load("res://scripts/story_events.gd").muted = true
 	runner = scene_runner(MAIN_SCENE)
 	main = runner.scene()
 	await frames(40)
