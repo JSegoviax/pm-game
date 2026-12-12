@@ -24,3 +24,7 @@ What's different on the web, and only there:
   the browser's website data deletes them, and Safari can clear a site's storage after weeks
   without a visit.
 - The title menu has no Quit there (a tab doesn't need one).
+- **Sound on an iPad or iPhone.** Browsers there keep a page silent until a tap, and Silent Mode
+  mutes a page's sound. A small script in the page (`html/head_include` in the Web preset) asks
+  for media playback, which plays through Silent Mode, and plays a moment of silence on the first
+  tap, which also wakes the sound on older iPads.

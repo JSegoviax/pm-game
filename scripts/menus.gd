@@ -211,6 +211,7 @@ func settings() -> void:
 
 func _settings_help() -> String:
 	var help := "Left and right change a setting. Settings are kept even if you start over. Intro: Short plays the whole opening for the first reporter and a short one after."
+	help += " Sound output: %s." % GameState.SOUND_CHECK.summary()
 	if not GameState.SOUND_CHECK.has_sound():
 		help += " No sound output was found, so the game is silent. The game's log says why."
 	return help
