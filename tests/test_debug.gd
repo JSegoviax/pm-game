@@ -29,7 +29,7 @@ func _initialize() -> void:
 	await frames(5)
 	check(gs.debug.infinite_ammo, "switch turns on")
 	check(gs.has_item("revolver") and gs.equipped == "revolver", "you're handed the revolver, ready")
-	main.hud._picked.emit(6)
+	main.hud._picked.emit(7)
 	await frames(5)
 	check(not main._busy, "Close returns to the game")
 	await frames(30)  # the game ignores input for a moment after a menu closes
@@ -87,7 +87,7 @@ func _initialize() -> void:
 	main.hud._picked.emit(1)
 	await frames(5)
 	check(gs.debug.infinite_ammo and gs.equipped == "revolver", "and the switch works from there")
-	main.hud._picked.emit(6)
+	main.hud._picked.emit(7)
 	await frames(5)
 	check(main.hud._choice_active and paused, "Close goes back to the pause menu, still paused")
 	main.hud._picked.emit(0)

@@ -73,7 +73,7 @@ func _initialize() -> void:
 		check(main.hud._choice_active and main.hud._menu_sub.text.contains(name), "the Debug menu comes back and says where it went")
 		var text: String = FileAccess.get_file_as_string(log.path())
 		check(text.contains("SHOT") and text.contains(name) and text.contains(" in " + room), "the play log has a SHOT line with the room")
-	main.hud._picked.emit(6)   # Close
+	main.hud._picked.emit(7)   # Close
 	await frames(5)
 	check(not main._busy and not paused, "Close goes back to the game")
 	# Only the newest are kept

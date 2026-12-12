@@ -431,8 +431,8 @@ func _put_model(pivot: Node3D, id: String) -> void:
 		return
 	var look := Node3D.new()
 	pivot.add_child(look)
-	if id == GameState.ROUNDS:
-		main._item_look(look, id, "ammo", GameState.ammo)   # as many rounds as there are
+	if id == GameState.ROUNDS or id == GameState.SHELLS:
+		main._item_look(look, id, "ammo", GameState.ammo_of(id))   # as many rounds (or shells) as there are
 	else:
 		main._item_look(look, id, str(GameState.ITEMS[id].kind))
 	var box := _bounds(look, Transform3D.IDENTITY)
@@ -469,7 +469,7 @@ func _refresh_slot_models() -> void:
 
 ## What a slot's model was built from: the item, and for rounds how many (they're drawn one by one).
 func _model_key(id: String) -> String:
-	return "%s:%d" % [id, mini(GameState.ammo, 7)] if id == GameState.ROUNDS else id
+	return "%s:%d" % [id, mini(GameState.ammo_of(id), 7)] if id == GameState.ROUNDS or id == GameState.SHELLS else id
 
 
 func _bounds(n: Node, xf: Transform3D) -> AABB:
@@ -1081,7 +1081,7 @@ func _use() -> void:
 		"ribbon":
 			_refresh("It fits a typewriter. Each use of one takes a ribbon.")
 		"ammo":
-			_refresh(Combine.load_gun())
+			_refresh(Combine.load_gun(id))
 		"curio":
 			_refresh("It isn't any use here. Maybe somewhere else. Try examining it.")
 		"mend":
@@ -1105,9 +1105,9 @@ func _kind_line(id: String) -> String:
 	if k == "gun":
 		if GameState.debug.infinite_ammo:
 			return "Ready" if ready else "Firearm"
-		return "%s, %d %s" % ["Ready" if ready else "Firearm", GameState.ammo, "round" if GameState.ammo == 1 else "rounds"]
+		return "%s, %s" % ["Ready" if ready else "Firearm", GameState.ammo_words(GameState.ammo_slot(id), GameState.ammo_of(id))]
 	if k == "ammo":
-		return "%d %s" % [GameState.ammo, "round" if GameState.ammo == 1 else "rounds"]
+		return GameState.ammo_words(GameState.ammo_slot(id), GameState.ammo_of(id))
 	return str(KIND_NAMES.get(k, ""))
 
 
@@ -1157,9 +1157,9 @@ func _refresh(note: String) -> void:
 			if it.kind == "melee" and not it.get("unbreakable", false):
 				badge.text = str(int(GameState.wear.get(id, 0)))
 			elif it.kind == "ammo":
-				badge.text = str(GameState.ammo)
-			elif it.kind == "gun" and not GameState.debug.infinite_ammo and not GameState.inventory.has(GameState.ROUNDS):
-				badge.text = str(GameState.ammo)   # empty (0), or rounds that have no slot yet
+				badge.text = str(GameState.ammo_of(id))
+			elif it.kind == "gun" and not GameState.debug.infinite_ammo and not GameState.inventory.has(GameState.ammo_slot(id)):
+				badge.text = str(GameState.ammo_of(id))   # empty (0), or rounds that have no slot yet
 			tag.text = "READY" if id == GameState.equipped else ""
 			if _mode == "combine" and i == _combine_from:
 				tag.text = "WITH"
@@ -1171,6 +1171,8 @@ func _refresh(note: String) -> void:
 	var who := GameState.reporter_name()   # the press pass: the Courier's name for them
 	if GameState.ammo > 0 and not GameState.inventory.has(GameState.ROUNDS):
 		who += "   Rounds %d" % GameState.ammo
+	if GameState.shells > 0 and not GameState.inventory.has(GameState.SHELLS):
+		who += "   Shells %d" % GameState.shells
 	if GameState.ribbons > 0:
 		who += "   Ribbons %d" % GameState.ribbons
 	_pass_who.text = who

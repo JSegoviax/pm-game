@@ -214,6 +214,19 @@ static func _spill(room: Node3D, pos: Vector3, radius := 0.5) -> void:
 
 
 ## A typewriter on a desk and what using it does (save), as in the Guest Writing Room.
+## A gun rack on a side wall (x = `wall_x`, the room's inside face of it): a dark board with two
+## pegs, where the shotgun hangs (main.gd puts it there, add_gun_rack). `z` is along the wall.
+static func _gun_rack(m: Node3D, room: Node3D, c: Dictionary, wall_x: float, z: float, y := 1.35) -> void:
+	var inward := -signf(wall_x)
+	var face := wall_x + inward * 0.02
+	D.box(room, Vector3(0.04, 0.34, 1.0), Vector3(wall_x, y - 0.02, z), D.mat("wood_dark"))
+	for dz in [-0.28, 0.24]:
+		# A peg with a lip, under the barrels and under the stock
+		D.box(room, Vector3(0.1, 0.03, 0.04), Vector3(face + inward * 0.05, y - 0.06, z + dz), D.mat("wood_dark"))
+		D.box(room, Vector3(0.02, 0.05, 0.04), Vector3(face + inward * 0.1, y - 0.04, z + dz), D.mat("wood_dark"))
+	m.add_gun_rack(c, Vector3(face + inward * 0.01, y, z), Vector3(PI / 2, PI / 2 * inward, 0))
+
+
 static func _typewriter_desk(m: Node3D, room: Node3D, c: Dictionary, desk: Vector3, size: Vector3, front: Vector3, wood := "wood") -> void:
 	m._table(room, desk, size, wood)
 	m._chair(room, desk + front * 0.75, D.yaw_to(-front))
@@ -1005,6 +1018,8 @@ static func build_gatehouse(m: Node3D, room: Node3D, v: String, c: Dictionary) -
 	var front := Vector3(1, 0, 0) if west else Vector3(-1, 0, 0)
 	_typewriter_desk(m, room, c, desk, Vector3(0.8, 0.8, 1.4), front, "wood_dark")
 	P.book_open(room, desk + Vector3(0, 0.8, 0.45), D.yaw_to(front))
+	# The gate's gun rack, on the desk's wall, nearer the drive door
+	_gun_rack(m, room, c, -2.47 if west else 2.47, -1.9 if west else 1.9)
 	# The key board on the wall across from the desk: one hook is empty
 	var wall_x := 2.47 if west else -2.47
 	var bx := Vector3(wall_x, 1.6, -0.6)
@@ -1034,6 +1049,8 @@ static func build_groundskeepers_cottage(m: Node3D, room: Node3D, v: String, c: 
 	_window(room, Vector3(2.0, 2.0, -2.47), Vector3(0, 0, 1), Vector2(0.8, 0.6))
 	_moon(m, room, Vector3(2.0, 2.0, -2.0), 0.3, 4.0)
 	m._light(room, Vector3(0.5, 3.2, 0.6), WARM, 0.9, 7.0)
+	# A gun rack by the door, on the west wall
+	_gun_rack(m, room, c, -2.97, 1.6)
 	if kept:
 		# Kettle on, a coat on the peg
 		D.cyl(room, 0.1, 0.15, stove + Vector3(0.1, 0.525, 0), D.mat("steel_dark"), 6, 0.06)

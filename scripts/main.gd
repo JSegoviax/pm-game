@@ -152,6 +152,8 @@ var _feeds: Array = []         # the Monitor Room's live screens
 var _link_doors := {}          # link id -> {"a": door, "b": door}: story-room doors random rooms go between
 var room_graph := {}           # region -> tonight's plan (regions.gd), for the map and the tests
 var random_rooms := {}         # room name -> {"region", "tags", "id"}: tonight's random rooms
+## Gun racks tonight's rooms put up (the Grounds' safe rooms each have one): where the shotgun hangs.
+var gun_racks: Array = []      # [{"pos", "turn", "room", "needs"}]
 var _feed_t := 0.0
 var _feed_i := 0
 
@@ -385,6 +387,7 @@ func _start(mode: String) -> void:
 	if not last:
 		eggs.spawn()
 		_spawn_combine_parts()
+		_spawn_shotgun()
 	_spawn_wanderers()
 	if not last:
 		await lore.spawn()   # after the residents, so no file lies where someone stands
@@ -951,7 +954,8 @@ func _door_look(door: Node3D, style: String, local_in: Vector3) -> void:
 			D.cyl(door, 0.04, 0.06, Vector3(0.45, 1.08, 0) + local_in * 0.08, D.mat("brass"), 6, -1.0, Vector3(PI / 2, 0, 0))
 
 
-func _pickup(id: String, pos: Vector3) -> void:
+## `turn`: how the item's model is turned where it lies (the shotgun stands on its rack).
+func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO) -> void:
 	if GameState.flags.get("picked_" + id, false):
 		return
 	var item := id.get_slice("#", 0)   # "rounds#1" is a second copy of "rounds"
@@ -968,6 +972,8 @@ func _pickup(id: String, pos: Vector3) -> void:
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "lead" or kind == "melee":
 		look.rotation.y = GameState.rng("dressing").randf() * TAU
+	if turn != Vector3.ZERO:
+		look.rotation = turn
 	var glint := OmniLight3D.new()
 	glint.light_color = Color(1.0, 0.92, 0.7)
 	glint.light_energy = 0.4
@@ -992,6 +998,49 @@ func _pickup(id: String, pos: Vector3) -> void:
 	if is_lead:
 		entry.lead = {"at": at, "node": node, "blob": blob}
 	entry.action = func() -> void: _take(id, node, entry)
+
+
+## The shotgun, lying on its side as the revolver does: x runs along it (muzzle at +x), y is its
+## thickness, and +z is underneath (where the stock drops, the trigger and the fore-end are).
+func _shotgun_look(n: Node3D, dark: Material, wood: Material, brass: Material) -> void:
+	# Two barrels side by side, stacked in y because it lies on its side, with a rib between them
+	for y in [0.013, 0.047]:
+		D.cyl(n, 0.017, 0.46, Vector3(0.2, y, -0.008), dark, 6, -1.0, Vector3(0, 0, PI / 2))
+	D.box(n, Vector3(0.46, 0.014, 0.012), Vector3(0.2, 0.03, -0.026), dark)
+	# The fore-end, wood under the barrels, and the action where they break open
+	D.box(n, Vector3(0.17, 0.04, 0.03), Vector3(0.06, 0.03, 0.016), wood)
+	D.box(n, Vector3(0.09, 0.05, 0.05), Vector3(-0.07, 0.03, 0.0), dark)
+	# Two hammers on top, the trigger guard underneath
+	for y in [0.017, 0.043]:
+		D.box(n, Vector3(0.022, 0.01, 0.026), Vector3(-0.09, y, -0.032), dark, Vector3(0, 0, -0.4))
+	D.box(n, Vector3(0.05, 0.008, 0.024), Vector3(-0.07, 0.03, 0.036), dark)
+	# The stock, dropping away behind the grip, with a brass butt plate
+	D.box(n, Vector3(0.1, 0.038, 0.034), Vector3(-0.16, 0.03, 0.012), wood, Vector3(0, -0.22, 0))
+	D.box(n, Vector3(0.17, 0.042, 0.06), Vector3(-0.29, 0.03, 0.04), wood, Vector3(0, -0.16, 0))
+	D.box(n, Vector3(0.012, 0.044, 0.066), Vector3(-0.378, 0.03, 0.054), brass, Vector3(0, -0.16, 0))
+
+
+## Shotgun shells: fat red paper hulls on brass heads, lying in a row (as many as there are, up
+## to six), or a squat card box of them with two spilled out.
+func _shells_look(n: Node3D, item: String, have: int, g: float, brass: Material) -> void:
+	var hull := D.flat(Color(0.55, 0.12, 0.10), g)
+	var crimp := D.flat(Color(0.42, 0.08, 0.07), g)
+	var head := func(x: float, z: float) -> void:
+		D.cyl(n, 0.018, 0.05, Vector3(x, 0.019, z), hull, 8, -1.0, Vector3(PI / 2, 0, 0))
+		D.cyl(n, 0.0185, 0.016, Vector3(x, 0.019, z + 0.032), brass, 8, -1.0, Vector3(PI / 2, 0, 0))
+		D.cyl(n, 0.013, 0.004, Vector3(x, 0.019, z - 0.026), crimp, 8, -1.0, Vector3(PI / 2, 0, 0))
+	if item == "shells_box":
+		D.box(n, Vector3(0.11, 0.06, 0.08), Vector3(0, 0.03, 0), D.mat("cardboard", Vector2(1, 1), Color(0.75, 0.78, 0.55), g))
+		D.box(n, Vector3(0.08, 0.035, 0.002), Vector3(0, 0.032, 0.041), D.flat(Color(0.86, 0.80, 0.66), g))
+		D.box(n, Vector3(0.06, 0.008, 0.0025), Vector3(0, 0.038, 0.042), D.flat(Color(0.55, 0.12, 0.10), g))
+		head.call(-0.09, 0.03)
+		head.call(0.095, -0.02)
+		return
+	var shown := clampi(have, 1, 6)
+	for i in shown:
+		head.call((i - (shown - 1) / 2.0) * 0.042, 0.008 * (1 if i % 2 == 0 else -1))
+	if have > 6:
+		D.box(n, Vector3(0.11, 0.06, 0.08), Vector3(0, 0.03, -0.1), D.mat("cardboard", Vector2(1, 1), Color(0.75, 0.78, 0.55), g))
 
 
 ## The shape of an item lying where you find it. It glows a little, as the boxes did.
@@ -1040,11 +1089,18 @@ func _item_look(n: Node3D, item: String, kind: String, count := 0) -> void:
 				D.box(n, Vector3(0.05, 0.05, 0.08), Vector3(-0.35, 0.025, 0.015), D.mat("iron", Vector2(1, 1), Color(1.5, 1.5, 1.5), g))
 		"gun":
 			var dark := D.mat("steel_dark", Vector2(1, 1), Color(1.4, 1.4, 1.4), g)
+			if item == "shotgun":
+				# Blued steel, darker than the revolver's, and a plain walnut stock
+				_shotgun_look(n, D.mat("steel_dark", Vector2(1, 1), Color(0.85, 0.88, 0.95), g), D.flat(Color(0.34, 0.19, 0.09), g), brass)
+				return
 			D.cyl(n, 0.012, 0.16, Vector3(0.07, 0.03, 0), dark, 6, -1.0, Vector3(0, 0, PI / 2))
 			D.cyl(n, 0.025, 0.05, Vector3(-0.02, 0.03, 0), dark, 6, -1.0, Vector3(0, 0, PI / 2))
 			D.box(n, Vector3(0.08, 0.03, 0.025), Vector3(-0.06, 0.03, 0), dark)
 			D.box(n, Vector3(0.035, 0.025, 0.1), Vector3(-0.1, 0.02, 0.05), D.mat("wood_dark", Vector2(1, 1), Color.WHITE, g), Vector3(0, 0.3, 0))
 		"ammo":
+			if GameState.ammo_slot(item) == GameState.SHELLS:
+				_shells_look(n, item, count if count > 0 else int(GameState.ITEMS[item].amount), g, brass)
+				return
 			if item == GameState.ROUNDS:
 				# Loose rounds on the brown paper sleeve they came in: as many as there are, up to
 				# six in a row, with a card box behind them when there are more than that
@@ -2795,6 +2851,64 @@ func _spawn_combine_parts() -> void:
 	place.call("friction_tape#2", above_crypt, r.randf() < 0.4)
 
 
+## A gun rack on a wall of a random room (the Grounds' safe rooms put one up). `local_pos` is
+## where the gun hangs, `turn` how its model is turned to stand in the pegs.
+func add_gun_rack(c: Dictionary, local_pos: Vector3, turn: Vector3) -> void:
+	gun_racks.append({"pos": (c.center as Vector3) + local_pos, "turn": turn, "room": c.name, "needs": c.needs})
+
+
+## The shotgun and its shells. The shotgun hangs on the gun rack in the Grounds' safe room (the
+## Gatehouse or the Groundskeeper's Cottage, whichever came tonight): out past the Vespers door,
+## halfway through the night's route. Shells are scattered on spots nothing else took, from a
+## stream of their own, so nothing placed before them moves (a paused night comes back the same).
+## In the Randomizer the shotgun is anywhere too.
+func _spawn_shotgun() -> void:
+	var r := GameState.rng("shotgun")
+	var taken: Array = eggs._used if eggs else []
+	var free := _free_markers.filter(func(m) -> bool:
+		return not taken.has(m) and not (m.id as String).ends_with("_key"))
+	var place := func(id: String, ok: Callable, show: bool) -> void:
+		var pool := free.filter(ok)
+		if pool.is_empty():
+			return
+		var m = pool[r.randi_range(0, pool.size() - 1)]
+		free.erase(m)
+		_free_markers.erase(m)
+		if show:
+			_pickup(id, m.pos)
+			Recorder.placed[id] = m.id
+	var grounds_ids: Array = random_rooms.values().filter(func(x) -> bool: return x.region == "grounds").map(func(x) -> String: return x.id)
+	var grounds := func(m) -> bool: return grounds_ids.any(func(id) -> bool: return (m.id as String).begins_with(id + "_"))
+	var anywhere := func(_m) -> bool: return true
+	var above_crypt := func(m) -> bool: return not (m.needs as Array).has(LOCK_CRYPT)
+	var lab_open := func(m) -> bool: return (m.needs as Array).has("lab") and not (m.needs as Array).has(LOCK_MONITOR) and not (m.needs as Array).has(LOCK_CRYPT)
+	var chance := func(p: float) -> bool: return r.randf() < p
+	if GameState.mode == "randomizer":
+		place.call("shotgun", anywhere, true)
+		place.call("shells", anywhere, true)
+		place.call("shells#2", anywhere, true)
+		place.call("shells_box", anywhere, chance.call(0.3))
+		return
+	if not gun_racks.is_empty():
+		var rack: Dictionary = gun_racks[0]
+		_pickup("shotgun", rack.pos, rack.turn)
+		Recorder.placed["shotgun"] = rack.room
+	else:
+		place.call("shotgun", grounds, true)   # no rack tonight (shouldn't happen): somewhere outside
+	# Two shells come in it. A few more: always some out in the Grounds, more on luck further on.
+	var more: bool = chance.call(0.5)
+	var further: bool = chance.call(0.35)
+	var boxed: bool = chance.call(0.2)
+	place.call("shells", grounds, true)
+	place.call("shells#2", lab_open, more)
+	place.call("shells#3", above_crypt, further)
+	place.call("shells_box", func(m) -> bool: return grounds.call(m) or lab_open.call(m), boxed)
+	if awake():
+		# A fight every night now: there are always shells to go with it
+		place.call("shells#4", above_crypt, true)
+		place.call("shells#5", lab_open, true)
+
+
 ## Who is where tonight. Each room has a few spots and a chance; the hallway always has someone.
 const CAST := [
 	{"id": "hall", "kind": "member", "room": "East Hallway", "chance": 1.0, "threshold": 1, "turn": "He stops smiling.", "spots": "East Hallway"},
@@ -3373,10 +3487,17 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 	GameState.log_event("pickup", {"id": id})
 	interactables.erase(entry)
 	node.queue_free()
-	if spare_gun:
+	if spare_gun and id == "shotgun":
+		hud.show_message("You already have a shotgun. You break this one open and take its two shells.", 3.0)
+	elif spare_gun:
 		hud.show_message("You already have a revolver. You take the rounds from this one.", 3.0)
 	elif GameState.ITEMS[id].kind == "ammo":
-		hud.show_message("Picked up the %s. You have %d now." % [GameState.item_name(id).to_lower() if id != "rounds" else "rounds", GameState.ammo], 2.5)
+		var what := GameState.item_name(id).to_lower()
+		if id in [GameState.ROUNDS, GameState.SHELLS]:
+			what = "rounds" if id == GameState.ROUNDS else "shells"
+		hud.show_message("Picked up the %s. You have %s now." % [what, GameState.ammo_words(GameState.ammo_slot(id), GameState.ammo_of(id))], 2.5)
+	elif id == "shotgun":
+		hud.show_message("Picked up the shotgun. It's loaded: two shells.", 3.0)
 	else:
 		hud.show_message("Picked up the %s." % GameState.item_name(id), 2.5)
 	var kind: String = GameState.ITEMS[id].kind
@@ -3414,6 +3535,8 @@ func _resident_prompt(r: Node3D) -> String:
 			return "Burn the body"
 		if GameState.has_item("fire_axe"):
 			return "Finish with the axe"
+		if GameState.has_item("shotgun") and GameState.can_fire("shotgun"):
+			return "Finish with the shotgun"
 		return "Examine"
 	if r.kind == "founder":
 		return "Talk to the old man" if not GameState.flags.get("met_founder", false) else "Talk to Father Ashgrove"
@@ -3464,6 +3587,19 @@ func _finish_body(r: Node3D) -> void:
 		GameState.log_event("finished", {"who": r.resident_id, "how": "axe"})
 		_wear("fire_axe")
 		hud.show_message("One blow. You don't look at what you did.", 3.5)
+	elif GameState.has_item("shotgun") and GameState.can_fire("shotgun"):
+		# A shell, point blank. It's loud: anyone asleep in the room wakes.
+		GameState.spend_ammo("shotgun")
+		GameState.flags["shotgun_loaded"] = maxi(0, GameState.shotgun_loaded() - 1)
+		_gunshot(true)
+		_camera_kick(0.07)
+		for x in residents:
+			if is_instance_valid(x):
+				x.hear(player.global_position)
+		r.finish("shotgun")
+		GameState.flags["dead_" + r.resident_id] = "shotgun"
+		GameState.log_event("finished", {"who": r.resident_id, "how": "shotgun", "shells_left": GameState.shells})
+		hud.show_message(r.words("You put the barrels to {him} and fire. {He} won't get up from that."), 3.5)
 	else:
 		hud.show_message(r.words("{He} isn't breathing. {He} wasn't breathing before, either. {He} won't stay down."), 4.0)
 		return
@@ -3657,7 +3793,47 @@ func _weapon_target() -> Node3D:
 	if w == "" or not GameState.ITEMS.has(w):
 		return null
 	var item: Dictionary = GameState.ITEMS[w]
+	if w == "shotgun":
+		var all := _spread_targets(SHOTGUN_REACH, SHOTGUN_CONE)
+		return null if all.is_empty() else all[0]
 	return _aim_target(GUN_REACH, GUN_CONE) if item.kind == "gun" else _aim_target(float(item.reach), 0.5)
+
+
+## The shotgun spreads: it catches everyone in a wide cone in front of you, nearest first, up to
+## SHOTGUN_MOST of them, as long as nothing solid stands between.
+const SHOTGUN_REACH := 8.0
+const SHOTGUN_CONE := 0.8     # about 37 degrees either side (the revolver's GUN_CONE is about 21)
+const SHOTGUN_MOST := 3
+const SHOTGUN_STUN := 1.4     # seconds a hit that doesn't drop them leaves them reeling
+const SHOTGUN_THROW := 1.7    # how much further than a revolver shot it throws them back
+const SHOTGUN_RELOAD := 1.5   # breaking it open and loading two more
+
+func _spread_targets(reach: float, min_dot: float) -> Array:
+	var fwd := -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var found := []
+	for r in residents:
+		if not is_instance_valid(r) or not r.is_target():
+			continue
+		var to: Vector3 = r.global_position - player.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > reach or d < 0.01 or fwd.dot(to / d) < min_dot:
+			continue
+		if _clear_line(player.global_position, r.global_position):
+			found.append([d, r])
+	found.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+	return found.slice(0, SHOTGUN_MOST).map(func(x): return x[1])
+
+
+## How hard the shotgun hits at a distance: everything close in, less as it spreads.
+static func shotgun_damage(base: int, d: float) -> int:
+	if d <= 3.0:
+		return base
+	if d <= 5.5:
+		return base - 2
+	return base - 4
 
 
 const GUN_REACH := 11.0
@@ -3744,13 +3920,18 @@ func _attack_prompt() -> String:
 	if w == "":
 		return ""
 	if GameState.ITEMS[w].kind == "gun":
-		return "[{fire}] Fire" if GameState.can_fire() else "No rounds"
+		if w == "shotgun" and GameState.can_fire() and GameState.shotgun_loaded() <= 0:
+			return "[{fire}] Load"
+		return "[{fire}] Fire" if GameState.can_fire() else ("No shells" if w == "shotgun" else "No rounds")
 	return "[{fire}] Swing"
 
 
 func _attack() -> void:
 	var w := GameState.equipped
 	var item: Dictionary = GameState.ITEMS[w]
+	if w == "shotgun":
+		_fire_shotgun(item)
+		return
 	if item.kind == "gun":
 		if not GameState.can_fire():
 			hud.show_message("Click. Empty.", 1.5)
@@ -3807,6 +3988,77 @@ func _attack() -> void:
 	elif not down and t.has_method("hit_line"):
 		hud.show_message(t.hit_line(), 1.5)
 	_wear(w)
+
+
+## The shotgun: one barrel, everyone in the spread, thrown back. After the second barrel it's
+## broken open and loaded again, which takes a moment you stand there for.
+func _fire_shotgun(item: Dictionary) -> void:
+	var w := "shotgun"
+	if not GameState.can_fire(w):
+		hud.show_message("Click. Both barrels are empty.", 1.5)
+		GameState.log_event("dry_fire", {"weapon": w})
+		player.attack_cd = 0.5
+		return
+	if GameState.shotgun_loaded() <= 0:
+		_load_shotgun()   # shells picked up since it emptied: load first, fire next time
+		return
+	GameState.spend_ammo(w)
+	GameState.flags["shotgun_loaded"] = GameState.shotgun_loaded() - 1
+	player.attack_motion(true)
+	player.attack_cd = 0.9
+	_gunshot(true)
+	for r in residents:
+		if is_instance_valid(r):
+			r.hear(player.global_position)
+	var hits := _spread_targets(SHOTGUN_REACH, SHOTGUN_CONE)
+	GameState.log_event("shot", {"weapon": w, "hit": hits[0].resident_id if not hits.is_empty() else "",
+		"hits": hits.map(func(x) -> String: return str(x.resident_id)), "shells_left": GameState.shells})
+	_camera_kick(0.1)
+	GameState.rumble(1.0, 1.0, 0.3)
+	if hits.is_empty():
+		_miss_spark()
+	var thrown := 0
+	for t in hits:
+		var to: Vector3 = t.global_position - player.global_position
+		to.y = 0.0
+		var down := _strike(t, shotgun_damage(int(item.damage), to.length()), w)
+		_hit_flash(t)
+		if not is_instance_valid(t):
+			continue
+		if not down and t.is_hostile() and t.has_method("stagger"):
+			# The load stops them where they stand and throws them back, further than a round does
+			t.stagger(player.global_position, SHOTGUN_STUN)
+			if "_knock" in t:
+				t._knock = (t._knock as Vector3) * SHOTGUN_THROW
+			thrown += 1
+		if not down and t.has_method("hit_line"):
+			hud.show_message(t.hit_line(), 1.5)
+	_hit_stop(hits, 0.09)
+	if hits.size() > 1:
+		_say_once("shotgun_two", "The spread catches %s at once." % ("both of them" if hits.size() == 2 else "all three"), 1.6)
+	elif thrown > 0:
+		_say_once("shotgun_thrown", hits[0].words("The blast throws {him} back."), 1.5)
+	if GameState.shotgun_loaded() <= 0:
+		if GameState.can_fire(w):
+			_load_shotgun(0.9)
+		else:
+			hud.flash_hint("That was the last shell.", 3.0)
+
+
+## Breaks the shotgun open and pushes in up to two shells. `after`: seconds already spent (the
+## shot that emptied it), so the whole pause is the shot plus SHOTGUN_RELOAD.
+func _load_shotgun(after := 0.0) -> void:
+	var n := 2 if GameState.debug.infinite_ammo else mini(2, GameState.shells)
+	GameState.flags["shotgun_loaded"] = n
+	player.attack_cd = after + SHOTGUN_RELOAD
+	GameState.log_event("reload", {"weapon": "shotgun", "loaded": n})
+	# The break, then each shell going in, then it snaps shut
+	var clicks := [after + 0.15, after + 0.55, after + 0.85, after + 1.25] if n == 2 else [after + 0.15, after + 0.6, after + 1.0]
+	for i in clicks.size():
+		var last: bool = i == clicks.size() - 1
+		get_tree().create_timer(clicks[i], false).timeout.connect(func() -> void:
+			Sfx.play("tick", -2.0 if last else -6.0, 0.6 if (i == 0 or last) else 0.9))
+	_say_once("shotgun_load", "You break it open and push the shells in.", 1.6)
 
 
 ## A blow that lands. Some of the Kept care what hit them (the Clock Hand cracks the Penitent's face).
@@ -3938,7 +4190,7 @@ func _debug_menu(from_pause := false) -> void:
 	var shot_note := ""
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Save a screenshot", "Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Close"]
+		var opts := ["Save a screenshot", "Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -3973,6 +4225,10 @@ func _debug_menu(from_pause := false) -> void:
 			return
 		elif i == 5:
 			await _speed_test()
+		elif i == 6:
+			_debug_give_shotgun()
+			hud.show_message("Debug: the shotgun, loaded, and %s." % GameState.ammo_words(GameState.SHELLS, GameState.shells), 3.0)
+			break
 		else:
 			break
 	if from_pause:
@@ -3980,6 +4236,16 @@ func _debug_menu(from_pause := false) -> void:
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
+
+
+## Hands the reporter the shotgun and ten shells (even with full pockets) and readies it.
+func _debug_give_shotgun() -> void:
+	GameState.log_event("debug", {"shotgun": true})
+	if not GameState.has_item("shotgun"):
+		GameState.inventory.append("shotgun")
+	GameState.shells += 10
+	GameState.flags["shotgun_loaded"] = 2
+	GameState.equipped = "shotgun"
 
 
 ## Hands the reporter the revolver (even with full pockets) and readies it.
@@ -4011,8 +4277,13 @@ func _hit_flash(r: Node3D) -> void:
 
 
 var _shot_sound: AudioStreamPlayer
+var _blast_sound: AudioStreamPlayer
 
-func _gunshot() -> void:
+## `heavy`: the shotgun, a deeper, longer boom and a bigger flash.
+func _gunshot(heavy := false) -> void:
+	if heavy:
+		_shotgun_blast()
+		return
 	if _shot_sound == null:
 		_shot_sound = AudioStreamPlayer.new()
 		var rate := 16000
@@ -4047,6 +4318,45 @@ func _gunshot() -> void:
 	ft.tween_property(flash, "light_energy", 0.0, 0.09)
 	ft.finished.connect(flash.queue_free)
 	_spark(muzzle - player.global_transform.basis.z * 0.12, 0.16, Color(1.0, 0.9, 0.55), 0.05)
+
+
+func _shotgun_blast() -> void:
+	if _blast_sound == null:
+		_blast_sound = AudioStreamPlayer.new()
+		var rate := 16000
+		var n := rate / 2
+		var data := PackedByteArray()
+		data.resize(n * 2)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 23
+		var low := 0.0
+		for i in n:
+			# Noise run through a soft low-pass, longer tail than the revolver, and a deep thump
+			var env := exp(-float(i) / (rate * 0.09))
+			low = lerpf(low, rng.randf() * 2.0 - 1.0, 0.35)
+			var v := low * env * 1.6 + sin(TAU * 48.0 * i / rate) * exp(-float(i) / (rate * 0.12)) * 0.8
+			data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32767.0 * 0.85))
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = rate
+		wav.data = data
+		_blast_sound.stream = wav
+		_blast_sound.volume_db = -2.0
+		_blast_sound.bus = "SFX"
+		add_child(_blast_sound)
+	_blast_sound.play()
+	var muzzle := player.global_position + Vector3(0, 1.3, 0) - player.global_transform.basis.z * 0.75
+	var flash := OmniLight3D.new()
+	flash.light_color = Color(1.0, 0.8, 0.45)
+	flash.light_energy = 9.0
+	flash.omni_range = 13.0
+	add_child(flash)
+	flash.global_position = muzzle
+	var ft := create_tween()
+	ft.tween_interval(0.05)
+	ft.tween_property(flash, "light_energy", 0.0, 0.12)
+	ft.finished.connect(flash.queue_free)
+	_spark(muzzle - player.global_transform.basis.z * 0.15, 0.26, Color(1.0, 0.85, 0.5), 0.07)
 
 
 ## Where the last shot that missed everyone struck (Vector3.INF if it hit nothing solid).

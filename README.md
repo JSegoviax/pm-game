@@ -194,8 +194,9 @@ Every night starts **Calm**: residents talk to you, watch you and let you pass. 
 - **Ready a weapon** from the inventory (picking one up readies it if your hands are empty). Hold **Aim** (Q, right-click, or R1) to raise it: your feet stay planted and you can still turn. Press **interact** to swing or fire.
 - **Lead Pipe** (2 damage, 6 uses, 2 m reach) is always somewhere you can reach. **Fire Axe** (3 damage, 4 uses, 2.2 m reach) turns up on about half the nights. Weapons wear out and break.
 - **Revolver** (3 damage) turns up on about a third of nights, with a few rounds. It's loud: sleepers in the same room wake up.
+- **Shotgun** (v0.9.18, 6 damage up close) hangs on a gun rack in the Grounds' safe room (the Gatehouse or the Groundskeeper's Cottage), past the Vespers door, every night, loaded with two shells. Its **shells** have their own slot, apart from the revolver's rounds: two out in the Grounds every night, more on luck further on (a Box of Shells holds five). It fires a spread: everyone in a wide cone in front, up to three, hardest within 3 m (6), less at 5.5 m (4) and least at its 8 m reach (2). Whoever it hits is stopped for 1.4 s and thrown back. Two shots, then you break it open and load (about 1.5 s standing still). It's loud like the revolver, and one shell finishes a body on the floor. `test_shotgun` checks all of it.
 - **Shove** still stuns. Any hit on a stunned resident counts double, so shove-then-axe puts someone down in one blow.
-- **They get back up.** A downed resident rises again after about 40 seconds, weaker. To stop that, burn the body with **Lamp Oil** or finish it with the **Fire Axe**.
+- **They get back up.** A downed resident rises again after about 40 seconds, weaker. To stop that, burn the body with **Lamp Oil** or finish it with the **Fire Axe** or the **Shotgun**.
 
 ## The Tireless and the Keeper
 
@@ -320,6 +321,7 @@ Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. O
 
 - **Save a screenshot (v0.9.17):** closes the menu, saves a picture of the game screen as you see it (the night stays paused), and opens the menu again with the file's name. It goes in the play log folder (**Home > PMLogs** on the Deck), named for the time and the room, like `PM-shot-2026-12-12_214503_Welcome-Hall.png`, scaled up 4x with sharp pixels. The play log gets a SHOT line with the room and your health. The newest 60 are kept. On the web build the picture downloads instead.
 - **Revolver, unlimited ammo:** hands you the revolver, readied, and it never runs out. It stays on for later reporters until you switch it off or quit the game.
+- **Hand me the shotgun:** puts the shotgun in your hands, loaded, with ten more shells.
 - **Send the Keeper now:** opens one of his stretches and sends him after you, from wherever you are.
 - **Fire a scripted event:** plays any scripted event by its id where you are standing, whatever its trigger says (for checking a beat and taking clips).
 - **Play the demo's ending:** the interim report, the next press pass and the last card, as a demo build shows them at the gate.
@@ -367,6 +369,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Files where they belong (v0.9.7):** no file or evidence page on the floor; each on a table, bed, shelf or wall, or in a drawer, box or trunk that one press opens
 - [x] **A picture for every file (v0.9.12):** 75 drawings, shown in the Files list, beside the page being read and beside a file read where it lies
 - [x] **The review build (v0.9.16):** twelve fixes from the second review: safe saves, hits with weight, short doors, the Kept going round furniture, five rooms shot and lit by hand, sounds with direction, less work for the Deck and a speed test, lines timed by length, menu and controller fixes
+- [x] **The shotgun (v0.9.18):** a double-barrelled shotgun on the gate's gun rack, its own shells, a spread that stops and throws back, a break-open reload, and finishing a body with one shell
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
@@ -399,6 +402,7 @@ godot --headless --path . -s tests/test_enemies.gd
 godot --headless --path . -s tests/test_lore.gd
 godot --headless --path . -s tests/test_file_art.gd
 godot --headless --path . -s tests/test_easter_eggs.gd
+godot --headless --path . -s tests/test_shotgun.gd
 godot --headless --path . -s tests/test_steam.gd
 ```
 

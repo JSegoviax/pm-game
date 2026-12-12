@@ -52,8 +52,12 @@ static func combine(i: int, j: int) -> Dictionary:
 	# Rounds with the revolver: loaded and readied, and both keep their slots
 	var kinds := [str(GameState.ITEMS.get(a, {}).get("kind", "")), str(GameState.ITEMS.get(b, {}).get("kind", ""))]
 	if kinds.has("ammo") and kinds.has("gun"):
-		GameState.log_event("combine", {"a": a, "b": b, "loaded": GameState.ammo})
-		return {"ok": true, "text": load_gun(), "slot": i if kinds[0] == "gun" else j}
+		var gun_id := a if kinds[0] == "gun" else b
+		var ammo_id := b if gun_id == a else a
+		if GameState.ammo_slot(gun_id) != GameState.ammo_slot(ammo_id):
+			return {"ok": false, "text": "Those don't fit the %s." % GameState.item_name(gun_id).to_lower(), "slot": i}
+		GameState.log_event("combine", {"a": a, "b": b, "loaded": GameState.ammo_of(gun_id)})
+		return {"ok": true, "text": load_gun(ammo_id), "slot": i if kinds[0] == "gun" else j}
 	var r := recipe(a, b)
 	if r.is_empty():
 		return {"ok": false, "text": "The %s and the %s don't go together." % [GameState.item_name(a), GameState.item_name(b)], "slot": i}
@@ -85,16 +89,24 @@ static func combine(i: int, j: int) -> Dictionary:
 	return {"ok": true, "text": text, "slot": keep if gone > keep else keep - 1}
 
 
-## Loads the revolver from the rounds carried, and readies it. Returns what to say. The revolver
-## fires as long as there's a round in the case, so this never uses anything up.
-static func load_gun() -> String:
-	var n: int = GameState.ammo
+## Loads the gun that takes `ammo` (rounds, unless shells are named) from what's carried, and
+## readies it. Returns what to say. A gun fires as long as there's something in its slot, so this
+## never uses anything up.
+static func load_gun(ammo := "rounds") -> String:
+	var slot := GameState.ammo_slot(ammo)
+	var n: int = GameState.ammo_of(ammo)
 	var gun := ""
 	for id in GameState.inventory:
-		if GameState.ITEMS.get(id, {}).get("kind", "") == "gun":
+		if GameState.ITEMS.get(id, {}).get("kind", "") == "gun" and GameState.ammo_slot(id) == slot:
 			gun = id
+	if gun == "" and slot == GameState.SHELLS:
+		return "%s for a shotgun, and you don't have one. Keep them: they're no use until you do." % ("One shell" if n == 1 else "%d shells" % n)
 	if gun == "":
 		return "%s for a revolver, and you don't have one. Keep them: they're no use until you do." % ("One round" if n == 1 else "%d rounds" % n)
 	GameState.equipped = gun
+	if gun == "shotgun":
+		GameState.flags["shotgun_loaded"] = 2 if GameState.debug.infinite_ammo else mini(2, GameState.shells)
+		Sfx.play("item", -6.0)
+		return "You break the shotgun open, push two shells in and snap it shut. Ready: %s. Hold [{aim}] to raise it." % GameState.weapon_label()
 	Sfx.play("item", -6.0)
 	return "You thumb the rounds into the %s and snap it shut. Ready: %s. Hold [{aim}] to raise it." % [GameState.item_name(gun).to_lower(), GameState.weapon_label()]

@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.17"
+const VERSION := "0.9.18"
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -88,6 +88,8 @@ const META_PATH := "user://meta.json"   # everything that carries over
 const MAX_SLOTS := 6
 ## The item every round carried lies under: one slot of rounds, with a count (see add_rounds).
 const ROUNDS := "rounds"
+## The shotgun's shells lie together the same way, in a slot of their own (see add_shells).
+const SHELLS := "shells"
 var key_ring: Array = []   # hour keys: they open several doors each and take no slot
 const MAX_HEALTH := 5
 
@@ -214,6 +216,33 @@ const ITEMS := {
 		"secret": "Scratched into the frame under the grip: FOR THE DOOR. NOT FOR HIM.",
 		"kind": "gun",
 		"damage": 3,
+		"ammo": "rounds",
+	},
+	# The shotgun (v0.9.18): a double-barrelled gun from the gate's rack in the Grounds. It hits
+	# everyone in a wide cone, hardest up close, and knocks them back; two shots, then it's
+	# broken open and loaded again (main.gd, _fire_shotgun).
+	"shotgun": {
+		"name": "Shotgun",
+		"desc": "Double-barrelled, the kind kept by a gate. Two shots, then you break it open to load. Up close it stops anyone and throws them back, and it can catch two at once. Hold [{aim}], then [{fire}]. Something is burned into the stock.",
+		"secret": "Burned into the underside of the stock with a hot nail: FOR WHAT COMES UP THE DRIVE. NEVER FOR WHAT COMES OUT OF THE HOUSE. L.A.",
+		"kind": "gun",
+		"damage": 6,
+		"ammo": "shells",
+	},
+	# Every shell you carry shares this one slot (see add_shells)
+	"shells": {
+		"name": "Shotgun Shells",
+		"desc": "Fat paper shells, oxblood red, brass at the base. Every shell you find ends up here, and the shotgun loads from them.",
+		"kind": "ammo",
+		"slot": "shells",
+		"amount": 2,
+	},
+	"shells_box": {
+		"name": "Box of Shells",
+		"desc": "A squat card box of shotgun shells, its label foxed with damp: GAME LOADS. KEEP DRY.",
+		"kind": "ammo",
+		"slot": "shells",
+		"amount": 5,
 	},
 	# Every round you carry shares this one slot, however it was found (see add_rounds)
 	"rounds": {
@@ -388,6 +417,11 @@ var wear := {}          # uses left per melee weapon: {"pipe": 4}
 var ammo := 0:
 	set(v):
 		ammo = maxi(0, v)
+		_sort_rounds()
+## Shotgun shells carried, in their own slot (SHELLS), the same way as the rounds.
+var shells := 0:
+	set(v):
+		shells = maxi(0, v)
 		_sort_rounds()
 var ribbons := 0        # ink ribbons carried (Hardcore: one per use of a typewriter)
 
@@ -724,6 +758,7 @@ func new_night() -> void:
 	equipped = ""
 	wear = {}
 	ammo = 0
+	shells = 0
 	ribbons = 0
 	flags = {}
 	health = MAX_HEALTH
@@ -891,8 +926,38 @@ func count_events(type: String) -> int:
 
 # ---------------------------------------------------------------- items and leads
 
-func can_fire() -> bool:
-	return debug.infinite_ammo or ammo > 0
+## Whether `gun` (the weapon in hand when it's "") has anything to fire.
+func can_fire(gun := "") -> bool:
+	return debug.infinite_ammo or ammo_of(gun if gun != "" else equipped) > 0
+
+
+## Which slot a gun loads from, or an ammo item goes into: ROUNDS or SHELLS.
+func ammo_slot(id: String) -> String:
+	var it: Dictionary = ITEMS.get(id, {})
+	if it.get("kind", "") == "gun":
+		return str(it.get("ammo", ROUNDS))
+	return str(it.get("slot", ROUNDS))
+
+
+## How many a gun (or an ammo item's slot) has to fire: rounds for the revolver, shells for the shotgun.
+func ammo_of(id: String) -> int:
+	return shells if ammo_slot(id) == SHELLS else ammo
+
+
+## Spends one of what `gun` fires.
+func spend_ammo(gun: String) -> void:
+	if debug.infinite_ammo:
+		return
+	if ammo_slot(gun) == SHELLS:
+		shells -= 1
+	else:
+		ammo -= 1
+
+
+## "3 rounds", "1 shell".
+static func ammo_words(slot: String, n: int) -> String:
+	var word := "shell" if slot == SHELLS else "round"
+	return "%d %s%s" % [n, word, "" if n == 1 else "s"]
 
 
 func has_item(id: String) -> bool:
@@ -918,18 +983,25 @@ func add_item(id: String) -> bool:
 		if not key_ring.has(id):
 			key_ring.append(id)
 		return true
-	# Rounds, loose or boxed, all go in the one slot of rounds
+	# Rounds, loose or boxed, all go in the one slot of rounds; shells in the one slot of shells
 	if ITEMS.get(id, {}).get("kind", "") == "ammo":
+		if ammo_slot(id) == SHELLS:
+			return add_shells(int(ITEMS[id].amount))
 		return add_rounds(int(ITEMS[id].amount))
 	if ITEMS.get(id, {}).get("kind", "") == "ribbon":
 		ribbons += 1
 		return true
-	# A second revolver is only worth its rounds.
+	# A second revolver is only worth its rounds, a second shotgun its two shells.
 	if ITEMS.get(id, {}).get("kind", "") == "gun" and inventory.has(id):
-		return add_rounds(2)
+		return add_shells(2) if id == "shotgun" else add_rounds(2)
 	if inventory.size() >= MAX_SLOTS:
 		return false
 	inventory.append(id)
+	if id == "shotgun":
+		# It comes off the rack loaded: two shells, which go with any others (no slot of their
+		# own until one is free, like rounds a full case has no room for)
+		shells += 2
+		flags["shotgun_loaded"] = 2
 	if ITEMS.get(id, {}).get("kind", "") == "melee":
 		wear[id] = int(ITEMS[id].uses)
 	if equipped == "" and ITEMS.get(id, {}).get("kind", "") in ["melee", "gun"]:
@@ -940,6 +1012,9 @@ func add_item(id: String) -> bool:
 func remove_item(id: String) -> void:
 	if id == ROUNDS:
 		ammo = 0
+		return
+	if id == SHELLS:
+		shells = 0
 		return
 	inventory.erase(id)
 	wear.erase(id)
@@ -957,6 +1032,15 @@ func add_rounds(n: int) -> bool:
 	return true
 
 
+## Adds shells to the slot of shells, the same way. False when there's no slot of them yet and
+## no room to start one.
+func add_shells(n: int) -> bool:
+	if not inventory.has(SHELLS) and inventory.size() >= MAX_SLOTS:
+		return false
+	shells += n
+	return true
+
+
 ## Keeps the slot of rounds in step with how many are carried. A night paused before v0.9.11
 ## with a full case and rounds has no slot for them: they still fire, and take the first slot
 ## that empties.
@@ -965,6 +1049,12 @@ func _sort_rounds() -> void:
 		inventory.erase(ROUNDS)
 	elif not inventory.has(ROUNDS) and inventory.size() < MAX_SLOTS:
 		inventory.append(ROUNDS)
+	# Shells the same way. The setters run in any order while a paused night loads, so either
+	# slot may be missing for a moment.
+	if shells <= 0:
+		inventory.erase(SHELLS)
+	elif not inventory.has(SHELLS) and inventory.size() < MAX_SLOTS:
+		inventory.append(SHELLS)
 
 
 ## The equipped weapon's name with its state, e.g. "Lead Pipe (4)" or "Revolver: 3 rounds".
@@ -974,10 +1064,18 @@ func weapon_label() -> String:
 	if ITEMS[equipped].kind == "gun":
 		if debug.infinite_ammo:
 			return "%s: unlimited (debug)" % item_name(equipped)
-		return "%s: %d %s" % [item_name(equipped), ammo, "round" if ammo == 1 else "rounds"]
+		var text := "%s: %s" % [item_name(equipped), ammo_words(ammo_slot(equipped), ammo_of(equipped))]
+		if equipped == "shotgun" and shells > 0:
+			text += ", %d loaded" % mini(shotgun_loaded(), shells)
+		return text
 	if ITEMS[equipped].get("unbreakable", false):
 		return item_name(equipped)
 	return "%s (%d)" % [item_name(equipped), int(wear.get(equipped, 0))]
+
+
+## How many of the shotgun's two barrels are loaded (it's broken open and loaded after both fire).
+func shotgun_loaded() -> int:
+	return int(flags.get("shotgun_loaded", mini(2, shells)))
 
 
 func item_name(id: String) -> String:
@@ -1137,6 +1235,7 @@ func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 		"equipped": equipped,
 		"wear": wear.duplicate(),
 		"ammo": ammo,
+		"shells": shells,
 		"ribbons": ribbons,
 		"mode": mode,
 		"profile": profile,
@@ -1175,6 +1274,7 @@ func load_game() -> bool:
 	for k in wear:
 		wear[k] = int(wear[k])
 	ammo = int(data.get("ammo", 0))
+	shells = int(data.get("shells", 0))
 	flags = data.get("flags", {})
 	health = int(data.get("health", MAX_HEALTH))
 	spawn = {"pos": data.get("pos", [0, 0, 0]), "yaw": float(data.get("yaw", 0.0))}
