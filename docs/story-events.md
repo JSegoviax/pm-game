@@ -63,7 +63,9 @@ starting at 2), `world` and `not_world` (the compound's memory), `flag` and `not
 flags), `room`, `moment`, `event` (for lines: the event being played), `modes`,
 `night_time_at_least`, `calm_member_here` (a calm member stands in the room), `dispatches_at_most`
 and `dispatches_at_least` (dispatches the office has had), `dispatch_has` (lead ids in the dispatch
-just sent) and `why_mentions` (words in the reason the alert was raised, such as "Infirmary").
+just sent), `why_mentions` (words in the reason the alert was raised, such as "Infirmary"),
+`hurt` and `running` (the reporter), `near_clock` (a wall clock within a few metres),
+`visited_tonight` (a room) and `office_has_file` (a lore file the office holds).
 
 Timing: a `night_time` event fires at `at_seconds`. Any event may also have `or_at_seconds`: it
 fires at that time if its own trigger hasn't come first (R03: the Welcome Hall, or six minutes in).
@@ -113,6 +115,28 @@ other speaker's line may contain a surname from the name table. The validator re
 
 The line table stands in for a translation table: the game has no translations yet, and every
 event already names its text by key, so a Godot translation file can be made from it later.
+
+## Reactive lines
+
+A resident who is spoken to, or who turns at Uneasy, asks the runner for a line: `talk.<speaker>`
+or `turn.<speaker>`, where the speaker is `ames` (the hallway member), `kell`, or the resident's
+kind (`member`, `benefactor`). The line is picked like any other. When the reporter speaks to them
+it comes after their opener, and when they speak first it is the one line they say. With no line
+that holds, they say what they always did.
+
+## The evidence board
+
+`story_events.gd` keeps `BOARD`: the three things the true ending needs (the consent forms, the
+trial tapes, and one of the sermon reel, the cornerstone or the congregation photograph), the same
+test as the founder's verdict. `board_text()` writes the page in every reporter's folder (the
+`evidence_board` lore file), and `board_text(true)` the short line shown after the night's opening
+or added to the briefing screen. Its words are the `board.*` lines.
+
+## Tests of other systems
+
+Main rebuilds the runner each night, so a test that isn't about the story sets
+`load("res://scripts/story_events.gd").muted = true` before it loads main. A muted runner fires no
+event and gives no reactive line.
 
 ## What the runner keeps
 

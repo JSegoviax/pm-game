@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless test: the story's names and dates agree everywhere a player can read them.
-## Reads every string in the scripts (the 66 lore files, the Easter eggs, items, messages) and
+## Reads every string in the scripts (the 67 lore files, the Easter eggs, items, messages) and
 ## the story's line table, and checks the facts the story spine depends on.
 ## Run: godot --headless --path . -s tests/test_continuity.gd
 var fails := 0
@@ -49,7 +49,7 @@ func _initialize() -> void:
 	for l in lines.lines:
 		texts.append(["lines.json", str(l.text)])
 	var lore = load("res://scripts/lore.gd")
-	check(lore.FILES.size() == 66, "the 66 lore files are all read (%d)" % lore.FILES.size())
+	check(lore.FILES.size() == 67, "the 67 lore files are all read, the evidence board too (%d)" % lore.FILES.size())
 	for id in lore.FILES:
 		texts.append(["lore " + id, str(lore.FILES[id].get("text", ""))])
 		texts.append(["lore " + id, str(lore.FILES[id].get("date", ""))])

@@ -51,6 +51,12 @@ const FILES := {
 		"title": "Assignment sheet", "by": "Frank Dunleavy, city editor", "date": "Tonight", "room": "start",
 		"text": "REPORTER #{reporter}: {name}\n\nThe Fellowship of the Quiet Hour, up the Lisle road. They are letting the press in tonight for their \"open evening\". Find out what happened to Thomas Garrow. Find out what Perennial Biosciences is doing up there. Find out who pays for it.\n\nThere is a teleprinter line into the compound. The church leased it from the phone company in the fifties, and it still runs straight to our wire room. Any typewriter wired to it sends what you type. Use it. Type up what you find as you find it. Anything you are still carrying when you go missing goes missing with you.\n\n{lost_line}Don't eat anything. Don't drink anything. Come back.\n\nF.D.",
 	},
+	# X01: what the office still lacks for the true ending. Its words come from the line table
+	# (board.*), filled in for tonight, so a reporter always arrives knowing what's missing.
+	"evidence_board": {
+		"title": "Evidence board", "by": "Frank Dunleavy, city editor", "date": "Tonight", "room": "start",
+		"text": "{board}",
+	},
 
 	# ------------------------------------------------------------ Foyer
 	"visitor_rules": {
@@ -417,7 +423,7 @@ func text(id: String) -> String:
 	t = t.replace("{reporter}", str(int(GameState.meta.reporter)))
 	t = t.replace("{name}", GameState.reporter_name().to_upper())
 	t = t.replace("{lost_line}", _lost_line())
-	for k in ["observer", "notebook", "last_by", "gate", "roll"]:
+	for k in ["observer", "notebook", "last_by", "gate", "roll", "board"]:
 		if t.contains("{%s}" % k):
 			t = t.replace("{%s}" % k, call("_" + k))
 	return t
@@ -472,6 +478,11 @@ func _observer() -> String:
 
 
 ## The gate book: everyone who came up the road from the Courier.
+func _board() -> String:
+	var story = main.get("story") if main else null
+	return story.board_text() if story else ""
+
+
 func _gate() -> String:
 	var out := ["VISITORS AT THE GATE.", "April 9, 1964. W. Penn, Lisle Courier. In: 11:52 P.M. Out: (blank)"]
 	for e in GameState.meta.history:

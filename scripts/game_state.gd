@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.14"
+const VERSION := "0.9.15"
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## Playtest builds: the Debug menu is in the pause menu (and on F4) even in release builds,
 ## so it works on the Steam Deck. Turn off for the Steam release.
@@ -1039,6 +1039,7 @@ func end_night(cause: String) -> Dictionary:
 		"found": count_events("lead_found"),
 		"sent": sent_ids.map(func(id) -> String: return item_name(id)),
 		"lost": leads.map(func(id) -> String: return item_name(id)),
+		"carried": carried_names(),
 		"hits": count_events("hurt"),
 		"shoves": count_events("shove"),
 		"opened": events.filter(func(e) -> bool: return e.type == "opened").map(func(e) -> String: return e.what),
@@ -1049,6 +1050,23 @@ func end_night(cause: String) -> Dictionary:
 	save_meta()
 	clear_save()
 	return summary
+
+
+## What the reporter has on them, by name: the inventory and the key ring, with a count where
+## there's more than one (the post-mortem's list, X02). Leads not yet sent are listed apart.
+func carried_names() -> Array:
+	var counts := {}
+	var order := []
+	var all: Array = []
+	all.append_array(inventory)
+	all.append_array(key_ring)
+	for id in all:
+		var nm := item_name(str(id))
+		if not counts.has(nm):
+			order.append(nm)
+			counts[nm] = 0
+		counts[nm] += 1
+	return order.map(func(nm) -> String: return nm if counts[nm] == 1 else "%s (%d)" % [nm, counts[nm]])
 
 
 # ---------------------------------------------------------------- pausing a night

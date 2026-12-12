@@ -319,6 +319,283 @@
       "priority": 0,
       "once": false,
       "text": "The gate opens from the other side."
+    },
+    {
+      "id": "talk.member.clock",
+      "speaker": "member_calm",
+      "when": {
+        "near_clock": true,
+        "alert_below": "uneasy"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"We don't wind them. You'll get used to the quiet.\""
+    },
+    {
+      "id": "talk.member.hurt",
+      "speaker": "member_calm",
+      "when": {
+        "hurt": true,
+        "alert_below": "uneasy"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You look tired. It's the drive. Sit, if you like.\""
+    },
+    {
+      "id": "talk.member.uneasy",
+      "speaker": "member_uneasy",
+      "when": {
+        "alert_at_least": "uneasy"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"You've been in the files. He'll want to hear what you thought.\""
+    },
+    {
+      "id": "talk.member.running",
+      "speaker": "member_uneasy",
+      "when": {
+        "alert_at_least": "uneasy",
+        "running": true
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Walk, please.\""
+    },
+    {
+      "id": "talk.ames.second",
+      "speaker": "ames",
+      "when": {
+        "reporter_is": 2
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"Another from the Courier. The last one signed the book too.\""
+    },
+    {
+      "id": "talk.ames.later",
+      "speaker": "ames",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"Number {n}. I've stopped putting the pen away.\""
+    },
+    {
+      "id": "talk.ames.ledger",
+      "speaker": "ames",
+      "when": {
+        "office_has": "lead_ledger"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You've read our accounts. They balance. They always balance.\""
+    },
+    {
+      "id": "turn.ames.records",
+      "speaker": "ames",
+      "when": {
+        "visited_tonight": "Records Room"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"You've opened the files. He'll have heard that.\"",
+      "note": "He turns once the compound is Uneasy, so this is what he says as he turns"
+    },
+    {
+      "id": "talk.kell.key",
+      "speaker": "kell",
+      "when": {
+        "carrying": "key_infirmary"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"That's mine. I'll want it back before the morning.\""
+    },
+    {
+      "id": "talk.benefactor.seat",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I gave a great deal for my seat. I'd keep yours near the door.\""
+    },
+    {
+      "id": "ashgrove.speakers.gate",
+      "speaker": "ashgrove_speakers",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The speakers crackle: \"Someone has opened my gate. That's all right. A house should have a way back up.\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.june",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "flag": "june_named"
+      },
+      "priority": 3,
+      "once": false,
+      "text": "The speakers crackle: \"You've been talking to Thirteen. She's nearly ready. Don't tire her.\"",
+      "note": "Waits for package 6: nothing sets june_named until June can be called by name"
+    },
+    {
+      "id": "ashgrove.sanctum.clara",
+      "speaker": "ashgrove_sanctum",
+      "when": {
+        "office_has_file": "clara_letters"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You read my post. I only opened it this autumn. She was always early.\""
+    },
+    {
+      "id": "june.subject",
+      "speaker": "june",
+      "when": {
+        "flag": "june_called_subject"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Thirteen. Yes, Father.\"",
+      "note": "Waits for package 6 (calling June)"
+    },
+    {
+      "id": "june.named",
+      "speaker": "june",
+      "when": {
+        "flag": "june_called_name"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"June. Yes. June Hadley. Carrow, nineteen sixty-one. Write that down. Please write it down.\"",
+      "note": "Waits for package 6 (calling June)"
+    },
+    {
+      "id": "june.named.again",
+      "speaker": "june",
+      "when": {
+        "flag": "june_called_name",
+        "world": "june_named_before"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"You came back. It's a different coat. It's always a different coat.\"",
+      "note": "Waits for package 6 (calling June)"
+    },
+    {
+      "id": "board.head",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "What Legal has to see before the Garrow story runs. Pinned up by F.D."
+    },
+    {
+      "id": "board.item.forms",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "THE CONSENT FORMS"
+    },
+    {
+      "id": "board.item.tapes",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "THE TRIAL TAPES"
+    },
+    {
+      "id": "board.item.who",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "WHO HE IS (his sermon reel, the cornerstone or the congregation photograph)"
+    },
+    {
+      "id": "board.in",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "IN"
+    },
+    {
+      "id": "board.missing",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "NOT YET"
+    },
+    {
+      "id": "board.note.none",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Legal won't run half a trial. Forms, tapes, and proof of who he is. Don't go down to him with less. F.D.\""
+    },
+    {
+      "id": "board.note.some",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Half a trial is a libel suit. Don't go down to him until all three are in. F.D.\""
+    },
+    {
+      "id": "board.note.all",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"It's all here. Now get the man himself on the record. F.D.\""
+    },
+    {
+      "id": "board.short.lead",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The board at the office:"
+    },
+    {
+      "id": "board.short.forms",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Consent forms"
+    },
+    {
+      "id": "board.short.tapes",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Trial tapes"
+    },
+    {
+      "id": "board.short.who",
+      "speaker": "editor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Who he is"
+    },
+    {
+      "id": "press.postmortem.carried",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "On them when they went missing: {list}."
     }
   ]
 }

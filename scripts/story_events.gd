@@ -29,7 +29,7 @@ const STORY_ROOMS := ["Foyer", "East Hallway", "Records Room", "Basement Stairs"
 const SAFE_ROOMS := ["Records Room", "Staff Lounge"]
 ## The moments main.gd announces with trigger("moment", {"name": ...}).
 const MOMENTS := ["hymn_wrong", "skull_wrong", "seal_set", "drawer_opened", "lift_ride", "gate_examined",
-	"gate_reached", "sleeper_stirred"]
+	"gate_reached", "sleeper_stirred", "gate_lifted"]
 ## What a step can do, and the fields it needs. Limits from the spec: the stick is never taken
 ## for more than 3 s, a camera cut never lasts more than 6 s.
 const STEPS := {
@@ -198,6 +198,11 @@ func holds(when: Dictionary, ctx := {}) -> bool:
 			"dispatches_at_least": ok = (GameState.meta.get("dispatches", []) as Array).size() >= int(v)
 			"dispatch_has": ok = _as_list(v).any(func(x) -> bool: return str(x) in (ctx.get("ids", []) as Array))
 			"why_mentions": ok = str(ctx.get("why", "")).contains(str(v))
+			"hurt": ok = _player_hurt() == bool(v)
+			"running": ok = (main != null and main.player != null and bool(main.player.running)) == bool(v)
+			"near_clock": ok = _near_clock() == bool(v)
+			"visited_tonight": ok = _as_list(v).all(func(x) -> bool: return _visited(str(x)))
+			"office_has_file": ok = _as_list(v).all(func(x) -> bool: return (GameState.meta.get("files", []) as Array).has(str(x)))
 			_: ok = false   # an unknown condition never holds (the validator names it)
 		if not ok:
 			return false
@@ -209,7 +214,33 @@ const CONDITIONS := ["reporter_at_least", "reporter_at_most", "reporter_is", "al
 	"fired_this_night", "not_fired_this_night", "fired_ever", "not_fired_ever", "june_at_least",
 	"june_at_most", "world", "not_world", "flag", "not_flag", "room", "moment", "event", "modes",
 	"night_time_at_least", "calm_member_here", "dispatches_at_most", "dispatches_at_least",
-	"dispatch_has", "why_mentions"]
+	"dispatch_has", "why_mentions", "hurt", "running", "near_clock", "visited_tonight", "office_has_file"]
+
+
+func _player_hurt() -> bool:
+	return main != null and main.player != null and int(main.player.health) < int(main.player.MAX_HEALTH)
+
+
+## A wall clock in the reporter's room, within a few steps (they all read 11:52).
+func _near_clock() -> bool:
+	if main == null or main.player == null or not is_inside_tree():
+		return false
+	var room := str(main.get("_room"))
+	var b = main._bounds.get(room)
+	var p: Vector3 = main.player.global_position
+	for c in get_tree().get_nodes_in_group("wall_clock"):
+		var at: Vector3 = (c as Node3D).global_position
+		if (b == null or (b as AABB).grow(0.3).has_point(at)) and Vector2(at.x - p.x, at.z - p.z).length() < 5.0:
+			return true
+	return false
+
+
+## Whether the reporter has been in `room` tonight.
+static func _visited(room: String) -> bool:
+	for e in GameState.events:
+		if str(e.get("type", "")) == "room" and str(e.get("room", "")) == room:
+			return true
+	return false
 
 
 # ---------------------------------------------------------------- lines
@@ -273,6 +304,61 @@ func _fill(text: String, _ctx := {}) -> String:
 	for k in map:
 		text = text.replace("{%s}" % k, map[k])
 	return text
+
+
+# ---------------------------------------------------------------- reactive lines
+
+## What a resident says because of what the reporter has done (the spec's reactive lines).
+## `how` is "talk" (the reporter spoke first), "notice" (the resident did) or "turn" (turning
+## hostile). The lines are talk.<speaker>.* and turn.<speaker>.*; "" when none fits, and the
+## resident says their own lines.
+func react(r: Node, how: String) -> String:
+	if muted or r == null:
+		return ""
+	var key := ("turn." if how == "turn" else "talk.") + speaker_of(r)
+	return line(key, {"room": str(main.get("_room")) if main else "", "how": how})
+
+
+## Who a resident is to the line table: Brother Ames keeps the East Hallway desk, Sister Kell
+## is R07's nurse, and everyone else goes by their kind (member, benefactor, nurse).
+static func speaker_of(r: Node) -> String:
+	match str(r.get("resident_id")):
+		"hall": return "ames"
+		"kell": return "kell"
+	return str(r.get("kind"))
+
+
+# ---------------------------------------------------------------- the evidence board (X01)
+
+## What the true ending needs the office to hold, as the board shows it: the consent forms, the
+## trial tapes, and one proof of who he is (main._founder_verdict decides on the same three).
+const BOARD := [
+	{"key": "forms", "leads": ["lead_trial"]},
+	{"key": "tapes", "leads": ["lead_tapes"]},
+	{"key": "who", "leads": ["lead_reel", "lead_founding", "lead_congregation"]},
+]
+
+
+## How many of the board's three are in at the office.
+static func board_in() -> int:
+	return BOARD.filter(func(b) -> bool: return (b.leads as Array).any(func(id) -> bool: return GameState.is_sent(str(id)))).size()
+
+
+## The board in full (the file a reporter arrives with), or `short`: one line for the briefing.
+func board_text(short := false) -> String:
+	var parts := []
+	for b in BOARD:
+		var got: bool = (b.leads as Array).any(func(id) -> bool: return GameState.is_sent(str(id)))
+		var state := line("board.in" if got else "board.missing")
+		if short:
+			parts.append("%s, %s." % [line("board.short." + str(b.key)), state.to_lower()])
+		else:
+			parts.append("%s: %s" % [line("board.item." + str(b.key)), state])
+	if short:
+		return line("board.short.lead") + " " + " ".join(parts)
+	var n := board_in()
+	var note := line("board.note.all" if n == BOARD.size() else ("board.note.some" if n > 0 else "board.note.none"))
+	return line("board.head") + "\n\n" + "\n".join(parts) + "\n\n" + note
 
 
 # ---------------------------------------------------------------- firing

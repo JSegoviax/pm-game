@@ -415,14 +415,22 @@ func _night_intro() -> void:
 	hud.show_caption(_night_intro_text(), 4.5)
 	var brief: Array = GameState.briefing()
 	var peace: String = eggs.at_peace_text() if eggs else ""
-	if brief.is_empty() and peace == "":
-		return
+	# X01: the evidence board, what the true ending still needs (the full board is in the papers)
+	var board: String = story.board_text(true) if story else ""
 	await get_tree().create_timer(4.5, false).timeout
-	if peace != "":
-		# The first reporter has nothing to read yet but the editor's note. It doesn't stop the night.
-		if not _dead:
+	if brief.is_empty():
+		# The first reporter has nothing to read yet but the editor's note and the board. Neither
+		# stops the night.
+		if peace != "" and not _dead:
 			hud.show_message(peace, 9.0)
 			eggs.find("at_peace")
+		# The board waits its turn behind whatever's being said (the note, or an event's line)
+		var waited := 0.0
+		while board != "" and hud._message_t > 0.0 and waited < 30.0 and not _dead:
+			await get_tree().create_timer(0.5, false).timeout
+			waited += 0.5
+		if board != "" and not _dead and not _busy:
+			hud.show_message(board, 7.0)
 		return
 	if _dead or _busy:
 		return
@@ -430,7 +438,7 @@ func _night_intro() -> void:
 	get_tree().paused = true
 	var who := "The last reporter never came back." if n == 2 else "%d reporters have gone in. None came back." % (n - 1)
 	await hud.choose("Before you left", ["Go in"], false,
-		who + " The office has what they sent:\n\n" + "\n".join(brief.slice(-8)))
+		who + " The office has what they sent:\n\n" + "\n".join(brief.slice(-8)) + ("\n\n" + board if board != "" else ""))
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
@@ -2867,6 +2875,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	r.bounds = _bounds[c.room]
 	r.spoke.connect(hud.show_message)
 	r.say_line = _say
+	r.react = func(who: Node, how: String) -> String: return story.react(who, how) if story else ""
 	r.hit_player.connect(func() -> void: player.take_hit(r.global_position, r.blow))
 	r.turned_hostile.connect(func() -> void: _on_resident_hostile(r))
 	r.stirred.connect(func() -> void:
@@ -3099,6 +3108,8 @@ func _use_door(d: Dictionary) -> void:
 		GameState.remember(d.flag)
 		GameState.log_event("opened", {"what": d.label})
 		hud.show_message(d.text, 4.5)
+		if story and d.flag == GATE_LOCK.flag:
+			story.trigger("moment", {"room": _room, "name": "gate_lifted"})   # Ashgrove hears it
 		return
 	if d.has("key") and not GameState.world(d.flag):
 		if GameState.has_item(d.key):
@@ -3751,11 +3762,17 @@ func _post_mortem_text(s: Dictionary) -> String:
 	var t := int(s.time)
 	var lines := [
 		"%s went missing in the compound after %d:%02d. Last seen: %s." % [_who(s), t / 60, t % 60, s.cause.trim_prefix("caught in ")],
+	]
+	# X02: what they had on them (the leads they never sent are under What didn't)
+	var carried: Array = s.get("carried", [])
+	if not carried.is_empty() and story:
+		lines.append(story.line("press.postmortem.carried", {"list": _join(carried)}))
+	lines.append_array([
 		"",
 		"What went well: " + ("sent %s home." % _join(s.sent) if not s.sent.is_empty() else "nothing reached the office.") + (eggs.went_well_extra() if eggs else ""),
 		"What didn't: " + ("lost %s with them." % _join(s.lost) if not s.lost.is_empty() else "%d %s taken." % [s.hits, "hit" if s.hits == 1 else "hits"]),
 		"Action items for the next reporter: " + (eggs.action_item(s) if eggs else "send home what you find."),
-	]
+	])
 	if not s.opened.is_empty():
 		lines.append("Left open for the next reporter: " + _join(s.opened) + ".")
 	if eggs:
@@ -3826,6 +3843,11 @@ func _founder_talk(r: Node3D) -> void:
 		await hud.choose(title, ["Go on"], false,
 			"\"I want you to print it. All of it. A man who laid that cornerstone in 1931, still preaching. Do you know how many bottles that headline sells?\"")
 	await eggs.founder_lenses(title)
+	# He has read what went home: Clara's letter, if the office has a copy (a reactive line)
+	var clara: String = story.line("ashgrove.sanctum", {"room": _room}) if story else ""
+	if clara != "" and not GameState.flags.get("founder_clara", false):
+		GameState.flags["founder_clara"] = true
+		await hud.choose(title, ["Go on"], false, clara)
 	var outcome := ""
 	while outcome == "":
 		var i: int = await hud.choose(title, ["Why do you want it printed?", "The story isn't about you living forever.", "Leave"], true,

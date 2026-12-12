@@ -285,6 +285,38 @@
         }
       ],
       "test": "tests/test_story_slice.gd"
+    },
+    {
+      "id": "Y01_my_gate",
+      "purpose": "pay_off",
+      "note": "Not in the spec's catalogue: it carries the seed line \"Ashgrove, speakers: the chain has been lifted\". A few seconds after the chain comes off the basement gate (from the Cold Storage side), he says so over the speakers, without stopping the reporter. Once ever, since the gate stays open.",
+      "anchor": {
+        "story_room": "Cold Storage",
+        "moment": "gate_lifted"
+      },
+      "trigger": "moment",
+      "repeat": "once_ever",
+      "when": {},
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 5.0
+        },
+        {
+          "do": "sound",
+          "cue": "speaker",
+          "volume_db": -8.0
+        },
+        {
+          "do": "message",
+          "line": "ashgrove.speakers.gate",
+          "seconds": 7.0
+        }
+      ],
+      "test": "tests/test_briefing.gd"
     }
   ]
 }

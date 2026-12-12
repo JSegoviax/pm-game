@@ -266,7 +266,15 @@ func engage(by_player: bool) -> void:
 	if state != State.IDLE:
 		return
 	state = State.TALKING
-	_talk(talk_lines if by_player else lines)
+	var say := talk_lines if by_player else lines
+	# A line from the story's table for what the reporter has done (story spec, the reactive lines)
+	var extra := str(react.call(self, "talk" if by_player else "notice")) if react.is_valid() else ""
+	if extra != "":
+		if by_player and not say.is_empty():
+			say = PackedStringArray([say[0], extra]) + say.slice(1)   # after the opener
+		else:
+			say = PackedStringArray([extra])   # said in passing: the one line
+	_talk(say)
 
 
 ## Used when loading a save after he has already turned.
@@ -362,7 +370,7 @@ func _physics_process(delta: float) -> void:
 			if target_here and dist < NOTICE_RANGE and not _talked and not lines.is_empty() and fury <= 1.0:
 				engage(false)
 			elif target_here and dist < TALK_RANGE * 2.0 * fury and wants_you():
-				spoke.emit(turn_line, 2.5)
+				spoke.emit(_turn_words(), 2.5)
 				_turn()
 		State.TALKING:
 			_face(to_target, delta * 0.6)
@@ -424,6 +432,16 @@ func _face(dir: Vector3, weight: float) -> void:
 
 ## Set by the level: shows a line and waits for the player to press the action button.
 var say_line: Callable
+var react: Callable   # (resident, "talk" | "notice" | "turn") -> a reactive line, or ""
+
+
+## What he says as he turns: a reactive line if one fits, or his own. An event that blanked his
+## turn line (R06's cut says it) keeps it blank.
+func _turn_words() -> String:
+	if turn_line == "" or not react.is_valid():
+		return turn_line
+	var extra := str(react.call(self, "turn"))
+	return extra if extra != "" else turn_line
 
 func _talk(say: PackedStringArray) -> void:
 	for line in say:

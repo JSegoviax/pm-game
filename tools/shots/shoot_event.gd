@@ -21,6 +21,8 @@ const SETUP := {
 	# caught before the clip ends
 	"R09_the_founder_speaks": {"at": "CHAPEL", "ctx": {"level": 2, "why": "entered the Infirmary"}, "seconds": 24.0},
 	"R10_the_gate": {"at": "STAIRS", "offset": Vector3(0, -2.35, -4.0), "face": PI},
+	# The chain has just come off, from the Cold Storage side
+	"Y01_my_gate": {"at": "COLD", "offset": Vector3(-2.6, 0.05, -1.5), "face": -PI / 2, "ctx": {"room": "Cold Storage", "name": "gate_lifted"}, "still": ["tireless"]},
 }
 
 
@@ -69,6 +71,10 @@ func _initialize() -> void:
 	gs.flags["story_fired"] = before
 	if id != "R01_the_threshold":
 		main.story.beats.lamp_red(true)
+	# A clip of the room, not a fight: what would come for the reporter stands still
+	for r in main.residents:
+		if is_instance_valid(r) and str(r.get("kind")) in setup.get("still", []):
+			r.process_mode = Node.PROCESS_MODE_DISABLED
 	var at: Vector3 = main.get(str(setup.at)) + setup.get("offset", Vector3(0, 0.05, 0))
 	main.player.global_position = at
 	main.player.rotation.y = float(setup.get("face", main.player.rotation.y))

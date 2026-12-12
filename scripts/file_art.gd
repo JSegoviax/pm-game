@@ -15,7 +15,7 @@ const CANVAS := 112          # every picture is drawn on a square this many pixe
 
 ## What each file is, in a word or two: shown under its picture.
 const KIND := {
-	"nell_letter": "Letter", "assignment": "Typed sheet", "visitor_rules": "Printed notice",
+	"nell_letter": "Letter", "assignment": "Typed sheet", "evidence_board": "Corkboard", "visitor_rules": "Printed notice",
 	"desk_log": "Log book", "june_1": "Diary", "door_lamps": "Chit", "line_card": "Line card",
 	"warden_rule": "Letter", "mail_order": "Letter", "diamond_letter": "Letter",
 	"portrait_plaque": "Brass plaque", "usher_note": "Note", "first_sermon": "Sermon",
@@ -49,7 +49,7 @@ const FAMILY := {
 	"Notebook": "book", "Music book": "music", "Hymn sheet": "music", "Scrapbook": "book",
 	"Printed notice": "notice", "Notice": "notice", "Sign": "notice", "Placard": "notice",
 	"Roster": "notice", "Chart": "notice", "Index": "notice", "Framed rule": "notice", "Rota": "notice",
-	"Whiteboard": "notice",
+	"Whiteboard": "notice", "Corkboard": "notice",
 	"Prayer card": "card", "Instruction card": "card", "Line card": "card", "Seating card": "card",
 	"Library card": "card", "Card": "card", "Chit": "card", "Sticky note": "card", "Press badge": "card",
 	"Brass plaque": "plaque", "Label": "plaque",
@@ -740,6 +740,31 @@ class Picture extends Control:
 		box(64, 95, 18, 1, RED)
 		cup_ring(38, 80, 8)
 		paperclip(77, 9)
+
+	## The city desk's evidence board: a corkboard, three index cards in a row, red string to a
+	## photograph of the compound, and F.D.'s note in grease pencil along the bottom.
+	func _f_evidence_board() -> void:
+		box(8, 16, 96, 78, Color(0.20, 0.13, 0.07))
+		box(11, 19, 90, 72, Color(0.62, 0.45, 0.27))
+		for k in 40:
+			box(12 + _r.randi_range(0, 86), 20 + _r.randi_range(0, 68), 1, 1, Color(0.40, 0.27, 0.14, 0.5))
+		# the compound, from the road
+		paper(40, 23, 32, 22, WHITE, 0.2)
+		box(42, 25, 28, 18, Color(0.22, 0.24, 0.25))
+		box(46, 31, 20, 12, Color(0.12, 0.12, 0.13))
+		box(54, 27, 4, 4, Color(0.12, 0.12, 0.13))
+		pin(56, 22)
+		# three cards, and the string from each to the picture
+		for i in 3:
+			var x := 15 + i * 30
+			line(x + 12, 52, 56, 40, Color(0.70, 0.14, 0.11))
+			paper(x, 50, 24, 18, WHITE, 0.3)
+			box(x + 2, 53, 20, 1, Color(0.70, 0.14, 0.11, 0.6))
+			typed(x + 2, 57, 20, 2, 4, BLACK, 0.5)
+			pin(x + 12, 50)
+		# F.D., in grease pencil
+		hand(16, 76, 60, 1, 5, RED, 1.0, 0.3)
+		tiny("F.D.", 80, 76, RED)
 
 	# ------------------------------------------------------------ Foyer
 

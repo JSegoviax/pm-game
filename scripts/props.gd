@@ -341,6 +341,13 @@ static func speaker(p: Node3D, pos: Vector3, front: Vector3) -> void:
 ## A clock on the wall, stopped.
 static func clock(p: Node3D, pos: Vector3, front: Vector3) -> void:
 	D.decal(p, Vector2(0.4, 0.4), pos, D.cutout("clock"), Vector3(0, _yaw(front), 0))
+	# A mark where it hangs, for the members' line about the clocks (story_events, near_clock).
+	# The decal itself is folded into the room's merged mesh.
+	var mark := Marker3D.new()
+	mark.name = "Clock"
+	mark.position = pos
+	mark.add_to_group("wall_clock")
+	p.add_child(mark)
 
 
 ## A long fluorescent light flush with the ceiling. Glows; doesn't light anything.
