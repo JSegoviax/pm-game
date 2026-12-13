@@ -7,7 +7,7 @@ extends SceneTree
 ##   The last reporter's evidence: a reporter who goes missing is the one in Cold Storage the next
 ##   night, and putting them down gives back everything they carried. What doesn't fit is left on
 ##   the floor beside them. It happens once a night.
-##   Lenore at the wellhead (L08): the Well Shaft is in the Crypt every night, with her chair, her
+##   Lenore at the wellhead (L08_her_water): the Well Shaft is in the Crypt every night, with her chair, her
 ##   shoes and the cups. Leaning over the rim, a child is heard humming, then glimpsed in the water.
 ##   The tonic: a full heal that costs the reporter their name. X never takes it; the item screen
 ##   asks once before it's drunk; the reporter is a number from then on.

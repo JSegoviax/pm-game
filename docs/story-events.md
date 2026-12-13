@@ -42,7 +42,7 @@ events, keeps them out of safe rooms and puzzle screens, and remembers what has 
 | `id` | The spec's event id and name. |
 | `purpose` | One of teach, reveal, scare, pay_off, stake, dread. |
 | `anchor` | What it hangs on: `{"story_room": "Records Room"}` (one of the 16 story rooms), `{"alert": "uneasy"}`, or `{"slot": "tag"}` in a room template. A story-room anchor can add `"moment"`. |
-| `trigger` | `room_entered`, `room_exited`, `alert_raised`, `dispatch_sent`, `moment` (main.gd names one: hymn_wrong, skull_wrong, seal_set, drawer_opened, lift_ride, gate_examined) or `night_time` (with `at_seconds`). |
+| `trigger` | `room_entered`, `room_exited`, `alert_raised`, `dispatch_sent`, `moment` (main.gd or story_beats.gd names one: hymn_wrong, skull_wrong, seal_set, drawer_opened, lift_ride, gate_examined, gate_reached, sleeper_stirred, gate_lifted, wellhead_reached) or `night_time` (with `at_seconds`). |
 | `when` | Conditions that must all hold. See below. |
 | `repeat` | `once_per_reporter` (the default), `once_ever` (kept in the compound's memory) or `recurring`. |
 | `min_gap_seconds` | How long since the last spaced event, 90 by default. 0 marks an event the catalogue lets fire at once (the alert beats). |
@@ -156,6 +156,13 @@ trial tapes, and one of the sermon reel, the cornerstone or the congregation pho
 test as the founder's verdict. `board_text()` writes the page in every reporter's folder (the
 `evidence_board` lore file), and `board_text(true)` the short line shown after the night's opening
 or added to the briefing screen. Its words are the `board.*` lines.
+
+## Jaime's decisions (v0.9.30)
+
+- **L08_her_water** hangs on `{"slot": "wellhead", "moment": "wellhead_reached"}`. The Well Shaft template carries the `wellhead` tag and is a special room of the Crypt (regions.gd), so it is planned every night; its build leaves a `wellhead` Marker3D on the water. story_beats.gd announces the moment when the reporter comes within 1.7 m of it, and `beat_well` plays the hum (`well_hum`), the line `lenore.well.heard`, the glimpse (a pale shape built at run time, never in the merged room mesh) with `well_splash`, and `lenore.well.glimpsed`.
+- **The last reporter's things:** `end_night` keeps `meta.last_carried` (their stacks and unsent leads) when they were caught, and drops it when they got out. While it waits, the turned reporter in Cold Storage is always placed. Finishing them calls `main._recover_last_carried`, which takes everything back (`GameState.recover_last_carried`), leaves what doesn't fit on the floor, and says `former.recovered` and `former.recovered_left`.
+- **The founder on Clara's letter** is gone (`ashgrove.sanctum.clara`): it stays unspoken.
+- **The tonic** is an item (`tonic` in GameState.ITEMS, `costs_name`). `GameState.drink_tonic` adds the reporter's number to `meta.nameless`, and `reporter_name` gives "Number N" for them from then on.
 
 ## Tests of other systems
 
