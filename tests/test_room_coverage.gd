@@ -33,12 +33,24 @@ func _initialize() -> void:
 	print("cameras: %d zones" % main.zones.size())
 	# A night with the same seed draws the same layouts and gets the same camera plan back.
 	# (Each room has several layouts; test_lab_and_crypt checks every one of them.)
+	# A camera put back from the plan can differ from the planned one in the last bit of a float,
+	# so cameras are matched with is_equal_approx, not by their printed numbers: on some nights a
+	# printed 0.55316 came back as 0.553159 and the check failed for a camera that hadn't moved.
 	var plan_of := func(m) -> Array:
 		var out := []
 		for z in m.zones:
-			out.append([z.room, z.box, (z.camera as Camera3D).global_transform])
-		out.sort_custom(func(a, b) -> bool: return str(a) < str(b))
+			var t: Transform3D = (z.camera as Camera3D).global_transform
+			out.append([z.room, z.box, t, str([z.room, z.box, t.origin.snapped(Vector3.ONE * 0.01), (-t.basis.z).snapped(Vector3.ONE * 0.01)])])
+		out.sort_custom(func(a, b) -> bool: return a[3] < b[3])
 		return out
+	var same_plan := func(a: Array, b: Array) -> bool:
+		if a.size() != b.size():
+			return false
+		for i in a.size():
+			if a[i][0] != b[i][0] or a[i][1] != b[i][1] or not (a[i][2] as Transform3D).is_equal_approx(b[i][2]):
+				print("  differs: %s" % a[i][3])
+				return false
+		return true
 	var before: Array = plan_of.call(main)
 	var seed: int = gs.night_seed
 	main.queue_free(); await process_frame
@@ -50,7 +62,7 @@ func _initialize() -> void:
 		if main._started: break
 		await process_frame
 	var after: Array = plan_of.call(main)
-	check(before.size() == after.size() and str(before) == str(after), "the same layouts get the same camera plan back (%d zones)" % after.size())
+	check(same_plan.call(before, after), "the same layouts get the same camera plan back (%d zones)" % after.size())
 	gs.reset_all()
 	print("FAILS: %d" % fails)
 	quit(1 if fails else 0)
