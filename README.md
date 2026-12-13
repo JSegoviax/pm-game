@@ -188,7 +188,7 @@ Every night starts **Calm**: residents talk to you, watch you and let you pass. 
 - **Uneasy** when you first unlock or enter the Records Room: a bell rings below. The hallway member and the dormitory sleepers now turn when they see you.
 - **Roused** when you first unlock or enter the Infirmary, or go down the Basement Stairs: the founder speaks over the speakers. The worshipper and the nurse now turn too.
 - **Roused** also as soon as you step into the lab or the crypt (the Staff Lounge excepted).
-- **Roused spreads** (v0.9.32): the room where it woke turns at once, and the news reaches one more room (counted in doors) for every 20 seconds you spend on that floor. Upstairs and below keep their own time, so coming back up from the lab finds the house still waking, not all turned at once.
+- **Roused spreads** (v0.9.33): the room where it woke turns at once, and the news reaches one more room (counted in doors) for every 20 seconds you spend on that floor. Upstairs and below keep their own time, so coming back up from the lab finds the house still waking, not all turned at once.
 - The benefactor and the Observer never turn unless attacked. The choir only turns when Father Ashgrove tells it to.
 
 ## Fighting
@@ -360,7 +360,7 @@ Four of Jaime's answers to the story spec's open decisions (12 Dec 2026). The fi
 
 `test_packs`, `test_rounds`, `test_shotgun`, `test_item_box` and `test_debug` check all of it.
 
-## Coming back up (v0.9.32)
+## Coming back up (v0.9.33)
 
 Jaime's Deck play (13 Dec 2026): after the lift back up, the Keeper came out of nowhere, everyone turned at once, and it wasn't clear what to do next.
 

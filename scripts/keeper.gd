@@ -10,7 +10,7 @@ extends "res://scripts/resident.gd"
 ## You can't kill him. Enough damage drops him to one knee for about a minute, and each time
 ## he goes down in a night something falls out of his habit: rounds, then bandages, then a
 ## heavy hammer spring for the revolver, then a whole box of rounds (KEEPER_DROPS). Then, as
-## in RE3 (v0.9.32, Jaime's pick), he's done with you for that stretch: he gets up and goes,
+## in RE3 (v0.9.33, Jaime's pick), he's done with you for that stretch: he gets up and goes,
 ## or doesn't follow if you leave first, and only the next stretch brings him back. What you
 ## can do is lose him: he won't set foot in a safe room (he waits outside, then gives up),
 ## the lift won't take his weight, and he won't follow you into Ashgrove's Sanctum. Keep

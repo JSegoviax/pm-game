@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless test: coming back up from below is clear and fair (v0.9.32).
+## Headless test: coming back up from below is clear and fair (v0.9.33).
 ## - R11_nothing_comes_back_up: the first time the reporter comes back up from below on a roused
 ##   night, Father Ashgrove says on the speakers that the doorkeeper's rule is older than his, and
 ##   only then is the Keeper let loose (flag keeper_loose). He waits until then.

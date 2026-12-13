@@ -3,7 +3,7 @@
 The story spine's events and the compound's lines live in two data files, so a beat can change
 without touching code:
 
-- `data/story/events.json`: the scripted events (R01 to R11 (all ten since v0.9.11; R11, the Keeper's rule on coming back up, in v0.9.32), L01 to L07, C01 to C04, X01 to X04
+- `data/story/events.json`: the scripted events (R01 to R11 (all ten since v0.9.11; R11, the Keeper's rule on coming back up, in v0.9.33), L01 to L07, C01 to C04, X01 to X04
   as they are built).
 - `data/story/lines.json`: every line an event shows or says. Events name lines by key, never by
   their words.
