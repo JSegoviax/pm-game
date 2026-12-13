@@ -10,7 +10,7 @@ func check(ok: bool, what: String) -> void:
 
 const PL := preload("res://scripts/plants.gd")
 ## The rooms that had stand-in blocks, besides everything tagged garden
-const ALSO := ["stables", "root_tunnel", "cold_press", "boiler_room", "water_tower_base", "service_lane", "hedge_walk"]
+const ALSO := ["wine_cellar", "laundry", "bathroom", "stables", "root_tunnel", "cold_press", "boiler_room", "water_tower_base", "service_lane", "hedge_walk"]
 
 
 func _initialize() -> void:

@@ -78,12 +78,13 @@ static func body_mat(key: String, tint := Color.WHITE, tile := 1.0, glow := 0.0)
 
 
 ## A flat see-through stain or scatter for the floor (spilled tonic, loose straw).
-static func spill_mat(key: String, glow := 0.0) -> StandardMaterial3D:
-	var k := "spill|%s|%.2f" % [key, glow]
+static func spill_mat(key: String, glow := 0.0, tint := Color.WHITE) -> StandardMaterial3D:
+	var k := "spill|%s|%.2f|%s" % [key, glow, tint.to_html()]
 	if _mats.has(k):
 		return _mats[k]
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _body_tex(key)
+	m.albedo_color = tint
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.alpha_scissor_threshold = 0.5
@@ -251,8 +252,8 @@ static func planter(p: Node3D, centre: Vector3, size: Vector3, wood := "wood_old
 # ================================================================ other soft things
 
 ## Spilled tonic (or anything) on the floor: an uneven puddle and a few splashes. pos on the floor.
-static func spill(p: Node3D, pos: Vector3, radius: float, sd := 0, glow := 0.7) -> void:
-	var m := spill_mat("spill_tonic", glow)
+static func spill(p: Node3D, pos: Vector3, radius: float, sd := 0, glow := 0.7, tint := Color.WHITE) -> void:
+	var m := spill_mat("spill_tonic", glow, tint)
 	var b := _Build.new()
 	b.flat(Vector3(pos.x, 0.012, pos.z), radius * 2.2, _r(sd, 1) * TAU, Rect2(0, 0, 1, 1))
 	for i in 3:
@@ -755,3 +756,50 @@ static func _paint_spill(base: Color, r: RandomNumberGenerator) -> Image:
 		var q := Vector2(16, 16) + Vector2.from_angle(a) * r.randf_range(12, 15)
 		D._rect(img, int(q.x), int(q.y), 1 + r.randi() % 2, 1, Color(base.r, base.g, base.b, 1.0))
 	return img
+
+
+# ================================================================ cellar and wash-house things
+
+## A wine barrel lying along Z: bulged staves, iron hoops, dark heads and a brass tap on the +Z head.
+static func barrel(p: Node3D, centre: Vector3, radius: float, span: float, tap := true) -> void:
+	var wood := D.mat("wood", Vector2.ONE, Color(0.95, 0.85, 0.78))
+	var iron := D.mat("iron")
+	var end_r := radius * 0.86
+	var x := Vector3(PI / 2, 0, 0)
+	D.cyl(p, end_r, span / 2.0, centre - Vector3(0, 0, span / 4.0), wood, 10, radius, x)
+	D.cyl(p, radius, span / 2.0, centre + Vector3(0, 0, span / 4.0), wood, 10, end_r, x)
+	for f in [-0.44, -0.2, 0.2, 0.44]:
+		var t: float = 1.0 - absf(f) / 0.5
+		D.cyl(p, lerpf(end_r, radius, t) + 0.012, 0.045, centre + Vector3(0, 0, f * span), iron, 10, -1.0, x)
+	for sz in [-1.0, 1.0]:
+		D.cyl(p, end_r * 0.9, 0.02, centre + Vector3(0, 0, sz * (span / 2.0 + 0.005)), D.mat("wood_dark"), 10, -1.0, x)
+	if tap:
+		var head := centre + Vector3(0, -end_r * 0.45, span / 2.0)
+		D.cyl(p, 0.025, 0.12, head + Vector3(0, 0, 0.05), D.mat("brass"), 6, -1.0, x)
+		D.box(p, Vector3(0.025, 0.07, 0.025), head + Vector3(0, 0.04, 0.08), D.mat("brass"))
+
+
+## A bottle lying on its side, its base at `base` and its neck pointing along `dir` (a unit vector in XZ).
+static func bottle_lying(p: Node3D, base: Vector3, dir: Vector3, glass: Material, cap: Material, size := 1.0) -> void:
+	var basis := Basis.from_euler(Vector3(0, atan2(dir.x, dir.z), 0))
+	var along := basis * Vector3(0, 0, 1)
+	var b := D.cyl(p, 0.04 * size, 0.24 * size, base + along * 0.12 * size, glass, 6)
+	b.basis = basis * Basis.from_euler(Vector3(PI / 2, 0, 0))
+	var n := D.cyl(p, 0.016 * size, 0.08 * size, base + along * 0.28 * size, glass, 5, -1.0)
+	n.basis = b.basis
+	var c := D.cyl(p, 0.019 * size, 0.03 * size, base + along * 0.33 * size, cap, 5)
+	c.basis = b.basis
+
+
+## A sheet or shirt pegged on a line at `top`: a few hanging strips at slight angles for folds,
+## with pegs along the top. Faces Z.
+static func hung_cloth(p: Node3D, top: Vector3, width: float, drop: float, m: Material, sd := 0) -> void:
+	var strips := 3
+	var w := width / strips
+	for i in strips:
+		var x := -width / 2.0 + w * (i + 0.5)
+		var d := drop * (0.92 + _r(sd, 40 + i) * 0.12)
+		var z := (_r(sd, 50 + i) - 0.5) * 0.06
+		D.box(p, Vector3(w + 0.02, d, 0.015), top + Vector3(x, -d / 2.0, z), m, Vector3(0.03 * (i - 1), (i - 1) * 0.12, 0))
+	for i in 3:
+		D.box(p, Vector3(0.025, 0.07, 0.03), top + Vector3(-width / 2.0 + 0.05 + i * (width - 0.1) / 2.0, -0.01, 0), D.mat("wood_light"))
