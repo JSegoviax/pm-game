@@ -18,6 +18,9 @@ var _next := 0
 var _rng := RandomNumberGenerator.new()
 
 
+var _logged_first := false   # the play log has the first sound effect
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # menu sounds play while the game is paused
 	_rng.seed = 1931
@@ -196,6 +199,11 @@ func play(name: String, volume_db := 0.0, pitch := 1.0, bus := "SFX") -> void:
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * _rng.randf_range(0.96, 1.04)
 	p.play()
+	if not _logged_first:
+		_logged_first = true
+		var log := get_node_or_null("/root/PlayLog")
+		if log != null:
+			log.sound_started("effect", name, bus)
 
 
 # ---------------------------------------------------------------- building blocks

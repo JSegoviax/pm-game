@@ -147,3 +147,71 @@ static func retry_if_silent() -> bool:
 		print("Sound: could not start again; carrying on without sound.")
 		return false
 	return true
+
+
+# ---------------------------------------------------------------- the Debug menu's sound check
+
+## Milliseconds since Godot last mixed sound. While the game makes sound this stays under about
+## 100; a sound output that has stopped asking for sound lets it grow without end.
+static func ms_since_mix() -> int:
+	return int(AudioServer.get_time_since_last_mix() * 1000.0)
+
+
+## Everything about the sound path, a line each, for the Debug screen and the play log.
+static func status_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	var devices := AudioServer.get_output_device_list()
+	out.append("Output: %s, device \"%s\" of %d (%s)" % [summary(), AudioServer.output_device, devices.size(), ", ".join(devices)])
+	out.append("%d Hz, %d ms latency, last mix %d ms ago" % [int(AudioServer.get_mix_rate()), int(AudioServer.get_output_latency() * 1000.0), ms_since_mix()])
+	var buses: PackedStringArray = []
+	for name in ["Master", "Music", "SFX"]:
+		var i := AudioServer.get_bus_index(name)
+		if i < 0:
+			buses.append("%s missing" % name)
+		else:
+			buses.append("%s %.0f dB%s" % [name, AudioServer.get_bus_volume_db(i), " MUTED" if AudioServer.is_bus_mute(i) else ""])
+	out.append("Buses: " + ", ".join(buses))
+	out.append("Game v%s from %s" % [GameState.VERSION, OS.get_executable_path().get_base_dir()])
+	out.append("Started by Steam: %s, Steam runtime folders in LD_LIBRARY_PATH: %d, second start: %s" % [
+		"yes" if OS.has_environment("SteamAppId") or OS.has_environment("SteamGameId") else "no",
+		steam_path_count(OS.get_environment("LD_LIBRARY_PATH")), "yes" if OS.has_environment(RETRY_ENV) else "no"])
+	return out
+
+
+## A plain one-second tone, made here so the check needs nothing else in the game to work.
+static func test_tone(seconds := 1.0, hz := 440.0) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(seconds * rate)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var env := minf(1.0, minf(t * 40.0, (seconds - t) * 40.0))
+		data.encode_s16(i * 2, int(sin(TAU * hz * t) * env * 0.5 * 32767.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.stereo = false
+	w.data = data
+	return w
+
+
+## What a test tone showed, in words: `peak_db` is the loudest the main bus got while it played,
+## `mixing` whether Godot kept mixing all the while.
+static func verdict(peak_db: float, mixing: bool) -> String:
+	if driver() == DUMMY:
+		return "The test sound played into the silent Dummy output: the game found no way to the speakers."
+	if not mixing:
+		return "The test sound never left the game: the sound output (%s) stopped asking for sound, so nothing is mixed." % driver()
+	if peak_db <= -60.0:
+		return "The game mixed the test sound but it came out silent: a volume or mute in the game is at zero."
+	return "The test sound left the game at %d dB on %s, device \"%s\". If you heard nothing, it is lost after the game: try Next sound output." % [int(round(peak_db)), driver(), AudioServer.output_device]
+
+
+## The next output device in the list after the current one ("Default" comes round again).
+static func next_device() -> String:
+	var list := AudioServer.get_output_device_list()
+	if list.is_empty():
+		return AudioServer.output_device
+	var i := list.find(AudioServer.output_device)
+	return list[(i + 1) % list.size()]

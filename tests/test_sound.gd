@@ -84,5 +84,30 @@ func _initialize() -> void:
 	gs.settings = saved
 	gs.apply_settings()
 
+	# --- the Debug sound check: its status, its test tone and its verdicts
+	var lines: PackedStringArray = SC.status_lines()
+	check(lines.size() == 5 and "Output:" in lines[0] and "Buses: Master" in lines[2] and "Game v" in lines[3] and "Started by Steam" in lines[4],
+		"the sound check lists output, timing, buses and Steam (%s)" % " | ".join(lines))
+	var tone: AudioStreamWAV = SC.test_tone()
+	check(tone.data.size() == 22050 * 2 and tone.mix_rate == 22050, "the test tone is one second long")
+	var tp := AudioStreamPlayer.new()
+	tp.stream = tone
+	root.add_child(tp)
+	tp.play()
+	peak = -200.0
+	for i in 30:
+		await process_frame
+		peak = maxf(peak, maxf(AudioServer.get_bus_peak_volume_left_db(master, 0), AudioServer.get_bus_peak_volume_right_db(master, 0)))
+	check(peak > -20.0, "the test tone is heard on the main bus (peak %.1f dB)" % peak)
+	tp.queue_free()
+	check(SC.ms_since_mix() < 500, "Godot keeps mixing while the game runs (%d ms)" % SC.ms_since_mix())
+	check("Dummy" in SC.verdict(-10.0, true), "in tests (Dummy output) the verdict names the silent output")
+	check(SC.next_device() in AudioServer.get_output_device_list(), "the next output is one of the outputs")
+	check(gs.settings.has("sound_device") and gs.settings.sound_device == "", "the sound output setting starts at the default")
+	check(gs.VERSION == str(ProjectSettings.get_setting("application/config/version")),
+		"the version the game shows (%s) matches project.godot (%s)" % [gs.VERSION, ProjectSettings.get_setting("application/config/version")])
+	var log = root.get_node("PlayLog")
+	check(log.has_method("sound_started"), "the play log can note the first sound played")
+
 	print("RESULT %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
 	quit(1 if fails > 0 else 0)

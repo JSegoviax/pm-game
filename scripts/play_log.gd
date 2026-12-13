@@ -95,6 +95,8 @@ var _worst_where := ""
 var _slow_quiet_t := 0.0
 var _slow_held := 0
 var _peak_db := -200.0
+var _first_sound := {}         # "effect" / "music" -> true once the first one has been logged
+var _mix_stalled := false      # the sound output stopped asking for sound (logged once until it comes back)
 
 # Errors arrive from any thread; they wait here until the main thread writes them.
 var _catcher: Catcher = null
@@ -462,6 +464,7 @@ func _frame(delta: float) -> void:
 	var peak := maxf(AudioServer.get_bus_peak_volume_left_db(0, 0), AudioServer.get_bus_peak_volume_right_db(0, 0))
 	_win_peak_db = maxf(_win_peak_db, peak)
 	_peak_db = maxf(_peak_db, peak)
+	_watch_mixer()
 	_slow_quiet_t -= delta
 	if ms > _worst_ms and _all_time > 3.0:
 		_worst_ms = ms
@@ -575,6 +578,32 @@ static func clock(seconds: float) -> String:
 	if s >= 3600:
 		return "%d:%02d:%02d" % [s / 3600, (s / 60) % 60, s % 60]
 	return "%d:%02d" % [s / 60, s % 60]
+
+
+## Logs the first sound effect and the first piece of music the game starts, with where it went,
+## so a silent session shows whether the game ever tried to make a sound and on what.
+func sound_started(kind: String, name: String, bus: String) -> void:
+	if not _enabled or _first_sound.has(kind):
+		return
+	_first_sound[kind] = true
+	var i := AudioServer.get_bus_index(bus)
+	var level := "missing" if i < 0 else ("%.0f dB%s" % [AudioServer.get_bus_volume_db(i), " MUTED" if AudioServer.is_bus_mute(i) else ""])
+	add("sound", "first %s played: %s on the %s bus (%s, Master %.0f dB), driver %s, output \"%s\", last mix %d ms ago" % [
+		kind, name, bus, level, AudioServer.get_bus_volume_db(0), AudioServer.get_driver_name(),
+		AudioServer.output_device, GameState.SOUND_CHECK.ms_since_mix()])
+
+
+## Notes once when Godot stops mixing sound (the output no longer asks for it), and when it starts again.
+func _watch_mixer() -> void:
+	if _all_time < 3.0:
+		return
+	var ms := GameState.SOUND_CHECK.ms_since_mix()
+	if ms > 1000 and not _mix_stalled:
+		_mix_stalled = true
+		add("sound", "the sound output stopped asking for sound: nothing mixed for %d ms (driver %s, output \"%s\")" % [ms, AudioServer.get_driver_name(), AudioServer.output_device])
+	elif ms < 200 and _mix_stalled:
+		_mix_stalled = false
+		add("sound", "the sound output is asking for sound again")
 
 
 ## Adds one line to the timeline: session time, night time (while a night is on), what happened.

@@ -4315,7 +4315,7 @@ func _debug_menu(from_pause := false) -> void:
 	var shot_note := ""
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Save a screenshot", "Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Close"]
+		var opts := ["Save a screenshot", "Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -4354,6 +4354,8 @@ func _debug_menu(from_pause := false) -> void:
 			_debug_give_shotgun()
 			hud.show_message("Debug: the shotgun, loaded, and %s." % GameState.ammo_words(GameState.SHELLS, GameState.shells), 3.0)
 			break
+		elif i == 7:
+			await _sound_check()
 		else:
 			break
 	if from_pause:
@@ -4361,6 +4363,59 @@ func _debug_menu(from_pause := false) -> void:
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
+
+
+## Debug > Sound check: shows everything about the way to the speakers, plays a test tone and
+## says what became of it, and lets the player move the game to another sound output.
+func _sound_check() -> void:
+	var SC = GameState.SOUND_CHECK
+	var note := ""
+	PlayLog.add("sound", "sound check opened: " + " | ".join(SC.status_lines()))
+	while true:
+		var opts := ["Play test sound", "Next sound output", "Back"]
+		var sub := "\n".join(SC.status_lines())
+		if note != "":
+			sub = note + "\n\n" + sub
+		var i: int = await hud.choose("Sound check", opts, true, sub)
+		if i == 0:
+			note = await _play_test_sound()
+		elif i == 1:
+			var before := AudioServer.output_device
+			var dev: String = SC.next_device()
+			AudioServer.output_device = dev
+			GameState.settings["sound_device"] = "" if dev == "Default" else dev
+			GameState.save_settings()
+			# Moving the output takes a moment; let it settle before the tone.
+			for _f in 10:
+				await get_tree().process_frame
+			PlayLog.add("sound", "sound output moved from \"%s\" to \"%s\" (now \"%s\")" % [before, dev, AudioServer.output_device])
+			note = "Moved to \"%s\". " % AudioServer.output_device + await _play_test_sound()
+		else:
+			break
+
+
+## Plays a one-second tone on the main bus while paused, watches what Godot mixes, and says what happened.
+func _play_test_sound() -> String:
+	var SC = GameState.SOUND_CHECK
+	var p := AudioStreamPlayer.new()
+	p.process_mode = Node.PROCESS_MODE_ALWAYS
+	p.bus = "Master"
+	p.stream = SC.test_tone()
+	add_child(p)
+	p.play()
+	var peak := -200.0
+	var mixing := true
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 1200:
+		await get_tree().process_frame
+		peak = maxf(peak, maxf(AudioServer.get_bus_peak_volume_left_db(0, 0), AudioServer.get_bus_peak_volume_right_db(0, 0)))
+		if Time.get_ticks_msec() - t0 > 300 and SC.ms_since_mix() > 500:
+			mixing = false
+	p.queue_free()
+	var said: String = SC.verdict(peak, mixing)
+	PlayLog.add("sound", "test sound: peak %.0f dB, mixing %s. %s" % [peak, "yes" if mixing else "NO", said])
+	GameState.log_event("debug", {"test_sound_peak_db": int(peak), "mixing": mixing, "device": AudioServer.output_device})
+	return said
 
 
 ## Hands the reporter the shotgun and ten shells (even with full pockets) and readies it.

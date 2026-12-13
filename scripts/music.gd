@@ -418,6 +418,9 @@ func _take_pending() -> void:
 				break
 		p.play(at)
 		_players[name] = p
+		var log := get_node_or_null("/root/PlayLog")
+		if log != null:
+			log.sound_started("music", name, "Music")
 
 
 static func _wav(data: PackedByteArray, loop: bool) -> AudioStreamWAV:

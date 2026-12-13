@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.22"
+const VERSION := "0.9.24"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -497,6 +497,7 @@ var settings := {
 	"record_runs": false,  # write run reports to ~/PMRuns (always on in test builds)
 	"play_log": true,      # write a play log of each session to ~/PMLogs (scripts/play_log.gd)
 	"intro": 1,            # the opening before a night (scripts/intro.gd): 0 off, 1 short after the first reporter, 2 always full
+	"sound_device": "",    # the sound output picked in Debug > Sound check; "" is the system's default
 }
 ## Settings were just written (the play log notes what changed).
 signal settings_saved
@@ -537,6 +538,9 @@ func apply_settings() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), vol.call(settings.master))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), vol.call(settings.music))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), vol.call(settings.effects))
+	var dev := str(settings.get("sound_device", ""))
+	if dev != "" and dev != AudioServer.output_device and dev in AudioServer.get_output_device_list():
+		AudioServer.output_device = dev
 	if get_tree() == null:
 		return
 	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):

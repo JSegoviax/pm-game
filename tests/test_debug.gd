@@ -29,7 +29,7 @@ func _initialize() -> void:
 	await frames(5)
 	check(gs.debug.infinite_ammo, "switch turns on")
 	check(gs.has_item("revolver") and gs.equipped == "revolver", "you're handed the revolver, ready")
-	main.hud._picked.emit(7)
+	main.hud._picked.emit(8)
 	await frames(5)
 	check(not main._busy, "Close returns to the game")
 	await frames(30)  # the game ignores input for a moment after a menu closes
@@ -87,12 +87,35 @@ func _initialize() -> void:
 	main.hud._picked.emit(1)
 	await frames(5)
 	check(gs.debug.infinite_ammo and gs.equipped == "revolver", "and the switch works from there")
-	main.hud._picked.emit(7)
+	main.hud._picked.emit(8)
 	await frames(5)
 	check(main.hud._choice_active and paused, "Close goes back to the pause menu, still paused")
 	main.hud._picked.emit(0)
 	await frames(5)
 	check(not paused and not main._busy, "Resume goes back to the game")
+	# Debug > Sound check: plays a test tone, says what became of it, and goes back
+	main.menus.pause()
+	await frames(5)
+	main.hud._picked.emit(4)
+	await frames(5)
+	check(main.hud._options[7] == "Sound check", "the debug menu has a sound check")
+	main.hud._picked.emit(7)
+	await frames(5)
+	check(main.hud._choice_active and main.hud._options[0] == "Play test sound", "the sound check opens")
+	main.hud._picked.emit(0)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 2000:
+		await process_frame
+	await frames(5)
+	check(main.hud._choice_active and main.hud._options[0] == "Play test sound", "after the test sound the check is back on screen")
+	check("test sound" in main.hud._menu_sub.text and "Buses:" in main.hud._menu_sub.text, "the result and the sound path are shown (%s)" % main.hud._menu_sub.text.left(160))
+	main.hud._picked.emit(2)   # Back
+	await frames(5)
+	main.hud._picked.emit(8)   # Close
+	await frames(5)
+	main.hud._picked.emit(0)   # Resume
+	await frames(5)
+	check(not paused and not main._busy, "the sound check closes back to the game")
 	gs.debug.infinite_ammo = false
 	gs.reset_all()
 	print("FAILS: %d" % fails)
