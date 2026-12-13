@@ -5,10 +5,10 @@ extends SceneTree
 ##   X01  the evidence board: what the true ending still needs, in the reporter's papers, under
 ##        the press pass, and on the "Before you left" screen. It agrees with the founder's verdict.
 ##   X02  the post-mortem names the reporter and lists what they had on them.
-##   The 28 seed lines are all in the line table, and the reactive ones are said when they should
+##   The seed lines (27 of the 28) are in the line table, and the reactive ones are said when they should
 ##   be: the members (a clock, hurt, Uneasy, running), Brother Ames (reporter two, three on, the
 ##   ledger, turning after the Records Room), Sister Kell with her key, the benefactor, the
-##   founder on Clara's letter, and Y01_my_gate, his line when the chain comes off the gate.
+##   founder's silence on Clara's letter, and Y01_my_gate, his line when the chain comes off the gate.
 var fails := 0
 func check(ok: bool, what: String) -> void:
 	print(("PASS " if ok else "FAIL ") + what)
@@ -16,7 +16,8 @@ func check(ok: bool, what: String) -> void:
 func frames(n: int) -> void:
 	for i in n: await physics_frame
 
-## The spec's 28 seed lines, as written there (placeholders as the table fills them).
+## The spec's 28 seed lines, as written there (placeholders as the table fills them), less the
+## founder's line on Clara's letter: Jaime chose to leave it unspoken (12 Dec).
 const SEED := [
 	"Have you had your cup? There's plenty.",
 	"You'll stay for the morning. Everyone says they won't.",
@@ -37,7 +38,6 @@ const SEED := [
 	"You have the forms. Forms are paper. Come and see who signed them.",
 	"Someone has opened my gate. That's all right. A house should have a way back up.",
 	"You've been talking to Thirteen. She's nearly ready. Don't tire her.",
-	"You read my post. I only opened it this autumn. She was always early.",
 	"RECEIVED. FIRST COPY OUT OF THAT PLACE SINCE 1964. KEEP TYPING. F.D.",
 	"RECEIVED LEDGER. FOLLOW THE MONEY DOWNSTAIRS. F.D.",
 	"GOT LESS THAN THIS OUT. GO FURTHER. F.D.",
@@ -84,12 +84,12 @@ func resident(main, id: String) -> Node:
 func _initialize() -> void:
 	gs = root.get_node("GameState")
 
-	# ---- the table: all 28 seed lines, and every line passes the validator
+	# ---- the table: the seed lines, and every line passes the validator
 	var all_text := []
 	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/story/lines.json")).lines:
 		all_text.append(str(l.text))
 	var missing := SEED.filter(func(t) -> bool: return not all_text.any(func(x) -> bool: return str(x).contains(t)))
-	check(missing.is_empty(), "the line table holds all 28 seed lines %s" % str(missing))
+	check(missing.is_empty(), "the line table holds the 27 seed lines still wanted %s" % str(missing))
 
 	# ---- reporter one: the board is in the papers and comes up after the press pass
 	var main = await night(5150, 0, [])
@@ -195,11 +195,11 @@ func _initialize() -> void:
 	check(heard.size() >= 3 and str(heard[2]).contains("They balance"),
 		"the office has the ledger: Ames answers with it, after the reporter speaks %s" % str(heard))
 	gs.meta.sent = []
-	# The founder and Clara's letter; June's lines wait for package 6
-	check(s.line("ashgrove.sanctum") == "", "the founder says nothing of Clara's letter until it's gone home")
+	# Clara's last letter stays unspoken: no founder line for it, even once it has gone home
 	gs.meta.files = ["clara_letters"]
-	check(s.line("ashgrove.sanctum").contains("She was always early"), "once it has, he mentions it")
+	check(s.line("ashgrove.sanctum") == "", "the founder never speaks of Clara's letter")
 	gs.meta.files = []
+	# June's lines wait for package 6
 	gs.flags["june_called_name"] = true
 	check(s.line("june").contains("June Hadley"), "June's line for her name is in the table, for package 6")
 	gs.flags.erase("june_called_name")

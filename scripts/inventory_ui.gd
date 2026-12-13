@@ -515,6 +515,7 @@ func set_angle(yaw: float, pitch: float) -> void:
 func open() -> void:
 	visible = true
 	_opened_frame = Engine.get_process_frames()
+	_tonic_asked = false
 	get_tree().paused = true
 	_layout()
 	_sel = clampi(_sel, 0, FILES_SLOT + GameState.key_ring.size())
@@ -1047,12 +1048,32 @@ func _selected_id() -> String:
 	return GameState.inventory[_sel] if _sel < GameState.MAX_SLOTS and _sel < GameState.inventory.size() else ""
 
 
+var _tonic_asked := false   # Use on the tonic once to read the label, twice to drink it
+
+
+## The tonic heals everything and takes the reporter's name. It asks first.
+func _use_tonic(id: String) -> void:
+	if not _tonic_asked:
+		_tonic_asked = true
+		_refresh("It would mend everything. The label says you won't need your name. Use it again to drink it.")
+		return
+	_tonic_asked = false
+	player.heal(player.MAX_HEALTH)
+	var was: String = GameState.drink_tonic()
+	Sfx.play("bandage", -4.0)
+	_refresh("It tastes of nothing, and then of nothing else. Every hurt is gone. Your press pass says Number %d now. %s was someone else." % [int(GameState.meta.reporter), was])
+
+
 func _use() -> void:
 	var id := _selected_id()
 	if id == "":
 		return
 	var item: Dictionary = GameState.ITEMS[id]
 	GameState.log_event("use", {"id": id, "health": player.health})
+	if item.get("costs_name", false):
+		_use_tonic(id)
+		return
+	_tonic_asked = false
 	match item.kind:
 		"heal":
 			if player.health >= player.MAX_HEALTH:

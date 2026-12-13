@@ -317,6 +317,28 @@
         }
       ],
       "test": "tests/test_briefing.gd"
+    },
+    {
+      "id": "L08_her_water",
+      "purpose": "scare",
+      "anchor": {
+        "slot": "wellhead",
+        "moment": "wellhead_reached"
+      },
+      "trigger": "moment",
+      "when": {},
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 20,
+      "if_spaced": "defer",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "well"
+        }
+      ],
+      "if_abandoned": "The humming stops; nothing is left in the water.",
+      "test": "tests/test_decisions.gd",
+      "note": "Jaime's answer on Lenore (12 Dec): something is at the wellhead, for a bigger scare and a darker game. The player only hears her and glimpses her shape in the water; she is never shown clearly. The Well Shaft is in the Crypt every night; leaning over its rim, a child is heard humming far down, then a small pale shape turns over just under the surface and is gone."
     }
   ]
 }

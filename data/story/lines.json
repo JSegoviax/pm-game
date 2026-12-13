@@ -442,14 +442,33 @@
       "note": "Waits for package 6: nothing sets june_named until June can be called by name"
     },
     {
-      "id": "ashgrove.sanctum.clara",
-      "speaker": "ashgrove_sanctum",
-      "when": {
-        "office_has_file": "clara_letters"
-      },
+      "id": "former.recovered",
+      "speaker": "narration",
       "priority": 0,
       "once": false,
-      "text": "\"You read my post. I only opened it this autumn. She was always early.\""
+      "text": "{prev_name} never let go of any of it. You take it all back: {list}.",
+      "note": "Jaime, 12 Dec: the last reporter's evidence is everything they carried"
+    },
+    {
+      "id": "former.recovered_left",
+      "speaker": "narration",
+      "priority": 0,
+      "once": false,
+      "text": "Your hands are full. You leave the {list} on the floor beside them."
+    },
+    {
+      "id": "lenore.well.heard",
+      "speaker": "narration",
+      "priority": 0,
+      "once": false,
+      "text": "Far down the shaft, a little girl is humming. She stops when you lean over."
+    },
+    {
+      "id": "lenore.well.glimpsed",
+      "speaker": "narration",
+      "priority": 0,
+      "once": false,
+      "text": "Something small and pale turns over in the black water, and is gone."
     },
     {
       "id": "june.subject",

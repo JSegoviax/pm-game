@@ -280,7 +280,7 @@ Story spec, package 5. `tests/test_briefing.gd` checks it.
 
 - **X01 The briefing:** every reporter's folder has an evidence board from Frank Dunleavy: the three things Legal needs before the Garrow story runs (the consent forms, the trial tapes, proof of who he is), each IN or NOT YET, with a note. Its short form shows after the night's opening, or on the "Before you left" screen. The board uses the same test as the founder's verdict, so it never says the story is ready when it isn't.
 - **X02 The post-mortem:** also lists what the reporter had on them.
-- **Reactive lines:** residents answer what they see. Calm members speak to a hurt reporter or one near a wall clock, Uneasy ones to a running one; the hallway member (Ames) knows the reporter number and the ledger at the office; Sister Kell wants her key back; the founder mentions Clara's letters. June's lines are in the table and wait for package 6.
+- **Reactive lines:** residents answer what they see. Calm members speak to a hurt reporter or one near a wall clock, Uneasy ones to a running one; the hallway member (Ames) knows the reporter number and the ledger at the office; Sister Kell wants her key back. The founder never speaks of Clara's last letter; the slit envelope is all there is. June's lines are in the table and wait for package 6.
 - **Y01 My gate:** lifting the basement gate's chain from Cold Storage puts the founder on the speakers, once ever.
 - Tests of other systems set `story_events.gd`'s `muted` before loading main, so they test only their own system.
 

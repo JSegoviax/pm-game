@@ -175,6 +175,14 @@ const ITEMS := {
 		"amount": 2,
 	},
 	# Halves of something: put together by hand on the item screen (scripts/combine.gd)
+	# Jaime, 12 Dec: the tonic as an item, built now. A full heal that costs the reporter their name.
+	"tonic": {
+		"name": "Perennial Tonic",
+		"desc": "A small green bottle, still sealed, the Fellowship's ring pressed into the wax. The label promises it mends anything. Under that, smaller: \"Drink, and be one of us. You won't need your name.\"",
+		"kind": "heal",
+		"amount": 99,
+		"costs_name": true,
+	},
 	"iodine": {
 		"name": "Iodine",
 		"desc": "A small brown bottle of iodine, the cork stained dark. It stings and does little on its own. Poured on bandages, it would make a proper dressing.",
@@ -818,6 +826,9 @@ func reporter_name(n := -1) -> String:
 	if not meta.has("names") or not (meta.names is Dictionary):
 		meta.names = {}
 	var key := str(n)
+	# A reporter who drank the tonic gave their name for it: from then on they're only a number
+	if (meta.get("nameless", []) as Array).has(n):
+		return "Number %d" % n
 	if meta.names.has(key):
 		return str(meta.names[key])
 	# Name the reporters before this one first, so a number always gets the same name
@@ -1203,6 +1214,16 @@ func drop_item(id: String, pos: Vector3) -> Dictionary:
 	return st
 
 
+## Leaves a stack that came from somewhere else (not the reporter's case) on the floor at `pos`.
+func leave_on_floor(st: Dictionary, pos: Vector3) -> Dictionary:
+	var d := st.duplicate()
+	_drop_n += 1
+	d.key = "%d_%d" % [int(night_time * 10.0), _drop_n]
+	d.pos = [pos.x, pos.y, pos.z]
+	dropped.append(d)
+	return d
+
+
 ## Picks up an item a swap left on the floor. False when there's no room.
 func take_dropped(key: String) -> bool:
 	for i in dropped.size():
@@ -1354,10 +1375,64 @@ func end_night(cause: String) -> Dictionary:
 		"cause": cause,
 	}
 	meta.history.append(summary)
+	# A reporter who doesn't make it out is the one in Cold Storage tomorrow, in their coat, with
+	# everything they had on them (Jaime, 12 Dec: "Everything they carried").
+	if cause.begins_with("caught in "):
+		meta["last_carried"] = {"reporter": int(meta.reporter), "stacks": inventory.map(func(id) -> Dictionary: return stack_of(id)),
+			"leads": leads.duplicate()}
+	else:
+		meta.erase("last_carried")
 	leads.clear()
 	save_meta()
 	clear_save()
 	return summary
+
+
+## The tonic: the reporter is whole again, and nameless for good. Returns the name they gave up.
+func drink_tonic() -> String:
+	var n := int(meta.reporter)
+	var was := reporter_name(n)
+	if not meta.has("nameless") or not (meta.nameless is Array):
+		meta.nameless = []
+	if not (meta.nameless as Array).has(n):
+		meta.nameless.append(n)
+	remove_item("tonic")
+	log_event("tonic", {"name": was})
+	save_meta()
+	return was
+
+
+## Whether the last reporter went missing with something on them, still waiting in Cold Storage.
+func last_carried_waiting() -> bool:
+	var lc: Dictionary = meta.get("last_carried", {})
+	return int(lc.get("reporter", 0)) == int(meta.reporter) - 1 and not flags.get("took_last_carried", false) \
+		and not ((lc.get("stacks", []) as Array).is_empty() and (lc.get("leads", []) as Array).is_empty())
+
+
+## The turned reporter is put down: everything they carried comes back. Evidence they never sent
+## (and that hasn't gone home since) joins tonight's; things go in the case while there's room.
+## Returns {"name", "got": names taken, "left": stacks with no room, for the floor beside them}.
+func recover_last_carried() -> Dictionary:
+	var out := {"name": reporter_name(int(meta.reporter) - 1), "got": [], "left": []}
+	if not last_carried_waiting():
+		return out
+	flags["took_last_carried"] = true
+	var lc: Dictionary = meta.last_carried
+	for id in lc.get("leads", []):
+		var lid := str(id)
+		if LEADS.has(lid) and not leads.has(lid) and not is_sent(lid):
+			add_lead(lid)
+			out.got.append(item_name(lid))
+	for raw in lc.get("stacks", []):
+		var st := _clean_stack(raw)
+		if not ITEMS.has(str(st.id)) and str(st.id) != ROUNDS and str(st.id) != SHELLS:
+			continue
+		if take_stack(st):
+			out.got.append(stack_label(st))
+		else:
+			out.left.append(st)
+	log_event("recovered", {"from": int(meta.reporter) - 1, "got": out.got.size(), "left": out.left.size()})
+	return out
 
 
 ## What the reporter has on them, by name: the inventory and the key ring, with a count where

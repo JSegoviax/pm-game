@@ -1242,6 +1242,14 @@ func _item_look(n: Node3D, item: String, kind: String, count := 0) -> void:
 			for i in 3:
 				D.cyl(n, 0.006, 0.02, Vector3(-0.065, 0.006, -0.02 + i * 0.02), brass, 6, -1.0, Vector3(0, 0, PI / 2))
 		"heal":
+			if item == "tonic":
+				# The Fellowship's green bottle, sealed in wax, with the tonic label
+				var green := D.flat(Color(0.20, 0.62, 0.30), g + 0.15)
+				D.cyl(n, 0.024, 0.08, Vector3(0, 0.04, 0), green, 8)
+				D.cyl(n, 0.009, 0.025, Vector3(0, 0.092, 0), green, 6)
+				D.cyl(n, 0.013, 0.012, Vector3(0, 0.108, 0), D.flat(Color(0.55, 0.08, 0.06), g), 6)
+				D.box(n, Vector3(0.034, 0.034, 0.002), Vector3(0, 0.04, 0.024), D.mat("label_tonic", Vector2(0.034, 0.034), Color(1.2, 1.0, 0.6), g))
+				return
 			if item == "iodine":
 				# A small brown bottle, corked, with a paper label
 				var glass := D.flat(Color(0.32, 0.16, 0.06), g + 0.1)
@@ -3071,6 +3079,8 @@ func _spawn_pickups() -> void:
 	# Evidence the office doesn't have yet. Sent leads don't come back.
 	for id in ["lead_code", "lead_ledger", "lead_benefactors", "lead_reel"]:
 		place.call(id, upstairs, unsent.call(id))
+	# The tonic, sealed, where the Fellowship keeps it: placed last so it changes nothing before it
+	place.call("tonic", lab_open, chance.call(0.5) or awake())
 	_free_markers = free
 	endgame.place_pickups()   # ink ribbons (Hardcore), the Clock Hand (endgame)
 
@@ -3241,7 +3251,7 @@ func _spawn_residents() -> void:
 		spots = spots.filter(func(s) -> bool: return not taken.has(s))
 		var spot = GameState.pick("residents", spots)
 		match c.get("when", ""):
-			"former": here = here and int(GameState.meta.reporter) > 1
+			"former": here = (here or GameState.last_carried_waiting()) and int(GameState.meta.reporter) > 1
 			"unprinted": here = here and not GameState.world("story_printed")
 			"printed": here = here and awake()
 			"gate": here = here and GameState.world(LOCK_GATE)
@@ -3872,7 +3882,7 @@ func _finish_body(r: Node3D) -> void:
 		_:
 			hud.show_message(r.words("{He} isn't breathing. {He} wasn't breathing before, either. {He} won't stay down."), 4.0)
 			return
-	endgame.on_finished(r)
+	_on_finished(r)
 	if awake():
 		_check_room_cleared(r)
 
@@ -3938,6 +3948,42 @@ func shot_effects(r: Node3D) -> void:
 		hud.flash_hint("That was the last round.", 3.0)
 
 
+## A body is finished for good: the endgame's Kept leave what they held, and the last reporter
+## gives back everything they carried.
+func _on_finished(r: Node3D) -> void:
+	endgame.on_finished(r)
+	if r.get("kind") == "reporter":
+		_recover_last_carried(r)
+
+
+## The turned reporter in Cold Storage, put down: their coat and pockets hold everything they had
+## on them when they went missing. What doesn't fit is left on the floor beside them.
+func _recover_last_carried(r: Node3D) -> void:
+	var got: Dictionary = GameState.recover_last_carried()
+	if (got.got as Array).is_empty() and (got.left as Array).is_empty():
+		return
+	var at: Vector3 = r.global_position
+	for st in got.left:
+		var d := GameState.leave_on_floor(st, at + Vector3(randf_range(-0.5, 0.5), 0.05, randf_range(-0.5, 0.5)))
+		_pickup("", Vector3(d.pos[0], d.pos[1], d.pos[2]), Vector3.ZERO, d)
+	await get_tree().create_timer(3.6, false).timeout
+	if _dead:
+		return
+	var said: String = story.line("former.recovered", {"room": _room, "list": _and_list(got.got)}) if story else ""
+	if said == "":
+		return
+	if not (got.left as Array).is_empty():
+		said += " " + story.line("former.recovered_left", {"room": _room, "list": _and_list((got.left as Array).map(func(st) -> String: return GameState.stack_label(st)))})
+	hud.show_message(said, 6.0)
+
+
+## "a, b and c".
+static func _and_list(names: Array) -> String:
+	if names.size() <= 1:
+		return "".join(names)
+	return ", ".join(names.slice(0, -1)) + " and " + str(names[-1])
+
+
 ## The round has been fired into the body on the floor: it doesn't get back up.
 func _shot_finish(r: Node3D) -> void:
 	if r.has_method("shot_on_floor"):
@@ -3947,7 +3993,7 @@ func _shot_finish(r: Node3D) -> void:
 	GameState.flags["dead_" + r.resident_id] = "shot"
 	GameState.log_event("finished", {"who": r.resident_id, "how": "shot"})
 	hud.show_message(r.words("One round, from close. {He} jerks once, and then {he} doesn't."), 3.5)
-	endgame.on_finished(r)
+	_on_finished(r)
 	if awake():
 		_check_room_cleared(r)
 
@@ -4036,8 +4082,8 @@ func quick_heal() -> String:
 	var need: int = player.MAX_HEALTH - player.health
 	var pick := ""
 	for id in GameState.inventory:
-		if str(GameState.ITEMS.get(id, {}).get("kind", "")) != "heal":
-			continue
+		if str(GameState.ITEMS.get(id, {}).get("kind", "")) != "heal" or GameState.ITEMS[id].get("costs_name", false):
+			continue   # the tonic is never taken without choosing it
 		if pick == "":
 			pick = id
 			continue
@@ -5238,11 +5284,7 @@ func _founder_talk(r: Node3D) -> void:
 		await hud.choose(title, ["Go on"], false,
 			"\"I want you to print it. All of it. A man who laid that cornerstone in 1931, still preaching. Do you know how many bottles that headline sells?\"")
 	await eggs.founder_lenses(title)
-	# He has read what went home: Clara's letter, if the office has a copy (a reactive line)
-	var clara: String = story.line("ashgrove.sanctum", {"room": _room}) if story else ""
-	if clara != "" and not GameState.flags.get("founder_clara", false):
-		GameState.flags["founder_clara"] = true
-		await hud.choose(title, ["Go on"], false, clara)
+	# Clara's last letter stays unspoken: he slit it open this autumn, and never says so (Jaime, 12 Dec).
 	var outcome := ""
 	while outcome == "":
 		var i: int = await hud.choose(title, ["Why do you want it printed?", "The story isn't about you living forever.", "Leave"], true,

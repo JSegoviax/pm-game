@@ -602,6 +602,32 @@ func _build_all() -> void:
 			_tone(b, 0.0, 2.0, f, f * 1.005, 0.25, 0.8, 0.4)
 		return _wav(b, 0.5))
 
+	# Lenore, at the wellhead: a child humming a hymn's first line, from a long way down the
+	# shaft, with the shaft's echo under it (Jaime, 12 Dec: only heard and glimpsed)
+	_takes("well_hum", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(4.2)
+		var tune := [[392.0, 0.5], [440.0, 0.5], [493.9, 0.7], [440.0, 0.4], [392.0, 0.5], [329.6, 0.9]]
+		if i == 1:
+			tune = [[493.9, 0.6], [440.0, 0.4], [392.0, 0.9], [392.0, 0.5]]
+		for echo in [[0.0, 0.32], [0.21, 0.14], [0.47, 0.06]]:
+			var at: float = 0.1 + echo[0]
+			for nt in tune:
+				var f: float = nt[0]
+				# A small voice: the note, a soft octave, and breath
+				_tone(b, at, nt[1] + 0.12, f * 0.995, f * 1.004, echo[1], 1.2, 0.06)
+				_tone(b, at, nt[1] + 0.1, f * 2.0, f * 2.01, echo[1] * 0.18, 1.6, 0.06)
+				_noise(b, at, nt[1], 900.0, 3200.0, echo[1] * 0.12, 1.4, 0.05)
+				at += nt[1]
+		return _wav(b, 0.45))
+	# Something under the water, close, and gone: a slap and a long drip
+	_takes("well_splash", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.4)
+		_noise(b, 0.0, 0.35, 150.0, 2400.0, 1.0, 3.0, 0.004)
+		_tone(b, 0.0, 0.25, 140.0, 60.0, 0.6, 4.0)
+		for k in 4:
+			_tone(b, 0.45 + k * 0.22, 0.08, 1400.0 - k * 90.0, 900.0, 0.25, 6.0)
+		return _wav(b, 0.6))
+
 # ---------------------------------------------------------------- the Tireless and the Keeper
 
 func _build_creatures() -> void:

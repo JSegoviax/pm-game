@@ -452,7 +452,7 @@ func _notebook() -> String:
 	out.append(("Sent home: " + ", ".join(sent) + ".") if not sent.is_empty() else "Haven't sent anything yet. Have to find a typewriter.")
 	var lost: Array = l.get("lost", [])
 	if not lost.is_empty():
-		out.append("Still carrying, not sent: " + ", ".join(lost) + ". If you're reading this, they're gone. Find them again.")
+		out.append("Still carrying, not sent: " + ", ".join(lost) + ". If you're reading this, they're still on me. Wherever I am.")
 	var cause := str(l.get("cause", ""))
 	if cause.begins_with("caught in "):
 		out.append("Something is following me through the doors. Keys. I can hear keys. " + cause.substr(10) + " next. Don't stay in one place.")

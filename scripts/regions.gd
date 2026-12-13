@@ -36,7 +36,8 @@ const REGIONS := {
 		"locks": ["compline_records"]},
 	"lab": {"name": "The Lab", "fillers": [3, 6], "specials": ["garden", "safe", "storage"], "chain": 0.7, "row": 1,
 		"locks": ["compline_infirmary", "matins_cold"]},
-	"crypt": {"name": "The Crypt", "fillers": [3, 5], "specials": ["garden", "safe"], "chain": 0.7, "row": 2,
+	# The wellhead is in the Crypt every night: Lenore is heard there (Jaime, 12 Dec)
+	"crypt": {"name": "The Crypt", "fillers": [4, 6], "specials": ["garden", "safe", "wellhead"], "chain": 0.7, "row": 2,
 		"locks": ["matins_bell", "matins_ossuary", "lauds_chapel"]},
 	# Outside, between the house's front door and the works' service door in the Lab Corridor
 	"grounds": {"name": "The Grounds", "fillers": [6, 9], "specials": ["garden", "safe", "storage"], "chain": 0.8, "row": 3,
@@ -82,7 +83,7 @@ const LINKS := [
 		"needs": ["door_vespers_grounds"], "lock_a": "vespers_grounds", "lock_b": "compline_lab", "bow": 1.0},
 ]
 
-const SPECIAL_TAGS := ["garden", "safe", "storage", "dead_end"]
+const SPECIAL_TAGS := ["garden", "safe", "storage", "dead_end", "wellhead"]
 
 
 static func links_in(region: String) -> Array:

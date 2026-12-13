@@ -71,7 +71,7 @@ const TEMPLATES := [
 		"size": Vector2(5, 5), "floor": "floor_chapel", "wall": "wall_crypt", "ceil": "ceil_stone", "fixture": "pendant",
 		"sockets": [Vector3(0, 0, 2.44), Vector3(2.44, 0, 1.0)],
 		"variants": ["west_desk", "north_desk"], "build": "build_crypt_keepers_room"},
-	{"id": "well_shaft", "name": "Well Shaft", "region": "crypt", "tags": ["dead_end"],
+	{"id": "well_shaft", "name": "Well Shaft", "region": "crypt", "tags": ["dead_end", "wellhead"],
 		"size": Vector2(4, 4), "floor": "floor_crypt", "wall": "wall_rock", "ceil": "ceil_stone", "fixture": "none",
 		"sockets": [Vector3(0, 0, 1.94)],
 		"variants": ["rope", "grated"], "build": "build_well_shaft"},
@@ -525,6 +525,30 @@ static func build_well_shaft(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 		m._light(room, Vector3(0, 3.0, -0.6), BLUE, 0.4, 5.0)
 		m.tpl_mark(c, "rim", well + Vector3(-0.55, 0.48, 0.3))
 	m.tpl_mark(c, "floor", Vector3(1.4, 0.06, -1.5))
+	# The wellhead: the spring the founder drank from the night she died. A child's chair faces
+	# the water, her shoes beside it, and cups set out on the rim for 63 years.
+	var seat := Node3D.new()
+	room.add_child(seat)
+	var at := Vector3(-1.0, 0.0, 0.45)
+	var to := (well - at) * Vector3(1, 0, 1)
+	seat.position = at
+	seat.rotation.y = atan2(-to.x, -to.z)
+	seat.scale = Vector3.ONE * 0.62
+	P.chair(seat, "wood_old")
+	var shoe := D.flat(Color(0.16, 0.08, 0.05))
+	for k in 2:
+		D.box(room, Vector3(0.07, 0.05, 0.15), at + Vector3(0.32 + k * 0.09, 0.025, 0.1 + k * 0.02), shoe, Vector3(0, 0.2 - k * 0.15, 0))
+	for k in 9:
+		var a := -2.4 + k * 0.6
+		P.mug(room, well + Vector3(cos(a) * 0.63, 0.45, sin(a) * 0.63))
+	for k in 5:
+		P.mug(room, Vector3(-1.5 + k * 0.17, 0.0, -1.45 - (k % 2) * 0.12))
+	var mark := Marker3D.new()
+	mark.name = "Wellhead"
+	mark.position = well + Vector3(0, 0.47, 0)
+	mark.set_meta("grated", v == "grated")
+	mark.add_to_group("wellhead")
+	room.add_child(mark)
 
 
 static func build_candle_store(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:

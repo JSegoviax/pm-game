@@ -30,7 +30,7 @@ const STORY_ROOMS := ["Foyer", "East Hallway", "Records Room", "Basement Stairs"
 const SAFE_ROOMS := ["Records Room", "Staff Lounge"]
 ## The moments main.gd announces with trigger("moment", {"name": ...}).
 const MOMENTS := ["hymn_wrong", "skull_wrong", "seal_set", "drawer_opened", "lift_ride", "gate_examined",
-	"gate_reached", "sleeper_stirred", "gate_lifted"]
+	"gate_reached", "sleeper_stirred", "gate_lifted", "wellhead_reached"]
 ## What a step can do, and the fields it needs. Limits from the spec: the stick is never taken
 ## for more than 3 s, a camera cut never lasts more than 6 s.
 const STEPS := {

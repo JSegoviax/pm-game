@@ -26,6 +26,9 @@ var story: Node
 var _cut_cam: Camera3D
 var _cut_timer: SceneTreeTimer
 var _gate_near := false
+var _well_near := false
+## How close to the wellhead's water counts as leaning over it (L08).
+const WELL_REACH := 1.7
 var _beast: Node3D            # R10's Tireless beyond the bars, while it plays
 var _beast_crouch := 0.6
 var _watch: Control           # R01's wristwatch, while it shows
@@ -49,6 +52,20 @@ func _process(_delta: float) -> void:
 		_gate_near = near
 	else:
 		_gate_near = false
+	# L08 hangs on leaning over the wellhead in the Crypt
+	var well := wellhead_near()
+	if well != null and not _well_near:
+		story.trigger("moment", {"room": str(main.get("_room")), "name": "wellhead_reached"})
+	_well_near = well != null
+
+
+## The wellhead's water, if the reporter is at its rim; else null.
+func wellhead_near() -> Node3D:
+	for w in get_tree().get_nodes_in_group("wellhead"):
+		var d: Vector3 = (w as Node3D).global_position - main.player.global_position
+		if absf(d.y) < 2.0 and Vector2(d.x, d.z).length() < WELL_REACH:
+			return w
+	return null
 
 
 # ---------------------------------------------------------------- helpers
@@ -743,3 +760,85 @@ class PressPass extends Control:
 
 	func _process(_d: float) -> void:
 		queue_redraw()
+
+
+# ---------------------------------------------------------------- L08 her water
+
+## The wellhead (Jaime, 12 Dec: something is at the wellhead; she's only heard and glimpsed).
+## A child humming far down the shaft. She stops when the reporter leans over. Then something
+## small and pale turns over just under the black water and is gone, with a slap of water. She is
+## never shown clearly: no face, a shape for a little over half a second, half under the surface.
+func beat_well(_s: Dictionary, _ctx: Dictionary) -> void:
+	var w := wellhead_near()
+	if w == null:
+		return
+	Sfx.play("well_hum", -10.0, 1.0)
+	await _wait(1.6)
+	var heard := _line("lenore.well.heard")
+	if heard != "":
+		main.hud.show_message(heard, 4.0)
+	await _wait(3.2)
+	if not is_instance_valid(w):
+		return
+	var shape := _glimpse(w)
+	Sfx.play("well_splash", -4.0)
+	if main.has_method("_camera_kick"):
+		main._camera_kick(0.06)
+	var t := shape.create_tween()
+	t.tween_property(shape, "position:y", shape.position.y + 0.1, 0.22)
+	t.tween_interval(0.35)
+	t.tween_property(shape, "position:y", shape.position.y - 0.5, 0.45)
+	t.tween_callback(shape.queue_free)
+	GameState.log_event("glimpsed", {"what": "wellhead"})
+	await _wait(1.2)
+	var seen := _line("lenore.well.glimpsed")
+	if seen != "":
+		main.hud.show_message(seen, 4.5)
+	await _wait(0.5)
+
+
+## Her shape in the water, never clear: something pale and small, face down, dark hair spread
+## around it, just under the surface. Built here, not in the room, so it isn't folded into the
+## room's merged mesh.
+func _glimpse(w: Node3D) -> Node3D:
+	var n := Node3D.new()
+	w.add_child(n)
+	n.position = Vector3(0.05, -0.08, 0.02)
+	n.rotation.y = 0.7
+	var pale := StandardMaterial3D.new()
+	pale.albedo_color = Color(0.78, 0.82, 0.80, 0.55)
+	pale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var hair := StandardMaterial3D.new()
+	hair.albedo_color = Color(0.03, 0.025, 0.02, 0.8)
+	hair.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hair.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var head := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.11
+	sm.height = 0.16
+	sm.radial_segments = 6
+	sm.rings = 3
+	head.mesh = sm
+	head.material_override = pale
+	n.add_child(head)
+	for k in 2:
+		var hand := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.05, 0.02, 0.12)
+		hand.mesh = bm
+		hand.material_override = pale
+		hand.position = Vector3(-0.17 + k * 0.34, -0.02, 0.1)
+		hand.rotation.y = 0.5 - k
+		n.add_child(hand)
+	for k in 5:
+		var strand := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.03, 0.01, 0.2)
+		strand.mesh = bm
+		strand.material_override = hair
+		var a := -1.2 + k * 0.6
+		strand.position = Vector3(sin(a) * 0.14, 0.04, -cos(a) * 0.14)
+		strand.rotation.y = -a
+		n.add_child(strand)
+	return n
