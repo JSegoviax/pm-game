@@ -129,7 +129,8 @@ func _initialize() -> void:
 		gs.inventory.append(id)
 	gs.leads.append("lead_benefactors")
 	var summary: Dictionary = gs.end_night("caught in the Chapel")
-	main.hud.choose("POST-MORTEM", ["Send the next reporter"], false, main._post_mortem_text(summary))
+	var pm_first: Dictionary = main._post_mortem_pages(summary)[0]
+	main.hud.choose(pm_first.title, ["Send the next reporter"], false, "\n".join(main._trim_blocks(pm_first.blocks)))
 	await ticks(40)
 	await snap("x02_post_mortem")
 	gs.debug.erase("demo_stay")

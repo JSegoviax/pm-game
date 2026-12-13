@@ -5229,14 +5229,13 @@ func _on_player_died() -> void:
 					_who(summary), hour, GameState.clock_time(), _room, rest.x, rest.y, ENDGAME_SCRIPT.hour_at(best).name])
 			GameState.pending = ""
 		"unbroken":
-			hud.paper_next()
-			await hud.choose("POST-MORTEM", ["Back to the title"], false,
-				_post_mortem_text(summary) + "\n\nUnbroken ends with one reporter. The next run starts from nothing.")
+			var pages := _post_mortem_pages(summary)
+			pages[-1].blocks.append_array(["", "Unbroken ends with one reporter. The next run starts from nothing."])
+			await _show_pages(pages, ["Back to the title"])
 			GameState.erase_mode("unbroken")
 			GameState.pending = ""
 		_:
-			hud.paper_next()
-			await hud.choose("POST-MORTEM", ["Send the next reporter"], false, _post_mortem_text(summary))
+			await _show_pages(_post_mortem_pages(summary), ["Send the next reporter"])
 			GameState.pending = "night"
 			GameState.intro_due = true
 	get_tree().reload_current_scene()
@@ -5269,37 +5268,163 @@ func _who(s: Dictionary) -> String:
 	return str(s.name) if s.has("name") and str(s.name) != "" else GameState.reporter_name(int(s.get("reporter", 0)))
 
 
+## The post-mortem as one text (tests and the shot tools): every page, in order.
 func _post_mortem_text(s: Dictionary) -> String:
-	var t := int(s.time)
-	var lines := [
-		"%s went missing in the compound after %d:%02d. Last seen: %s." % [_who(s), t / 60, t % 60, s.cause.trim_prefix("caught in ")],
-	]
-	# X02: what they had on them (the leads they never sent are under What didn't)
+	var out := []
+	for p in _post_mortem_pages(s):
+		if not out.is_empty():
+			out.append("\n" + str(p.title))
+		out.append("\n".join(_trim_blocks(p.blocks)))
+	return "\n".join(out)
+
+
+## The post-mortem (X02). Two pages, written by the office: tonight (who, where and when, what
+## reached the office and what it showed, what went with them, what's left open), then the story
+## so far (what everything sent home adds up to, what's still unknown, the board). Each page is a
+## list of lines ("" for a gap); _show_pages splits a page that's too long for the screen.
+func _post_mortem_pages(s: Dictionary) -> Array:
+	var t := float(s.get("time", 0.0))
+	var mins := int(t / 60.0)
+	var room := str(s.get("cause", "")).trim_prefix("caught in ").trim_prefix("the ")
+	var tonight := [_pm("press.pm.missing", {"name": _who(s), "room": room, "clock": GameState.clock_at(t),
+		"minutes": "less than a minute" if mins < 1 else ("a minute" if mins == 1 else "%d minutes" % mins)}), ""]
+	# What reached the office tonight, and what each piece showed
+	var sent_ids: Array = s.get("sent_ids", _lead_ids(s.get("sent", [])))
+	if (s.get("sent", []) as Array).is_empty():
+		tonight.append(_pm("press.pm.went_well_none"))
+	else:
+		tonight.append(_pm("press.pm.went_well", {"list": _join(s.sent)}))
+		for id in sent_ids:
+			var means := _pm("means." + str(id))
+			if means != "":
+				tonight.append("- " + means)
+	if eggs and eggs.dropped_in_first():
+		tonight.append(_pm("press.pm.drop_in"))
+	var lost: Array = s.get("lost", [])
+	var hits := int(s.get("hits", 0))
+	tonight.append(_pm("press.pm.didnt_lost", {"list": _join(lost)}) if not lost.is_empty()
+		else _pm("press.pm.didnt_hits", {"list": "%d %s" % [hits, "hit" if hits == 1 else "hits"]}))
+	# X02: what they had on them. Since v0.9.30 it all waits on them for the next reporter.
 	var carried: Array = s.get("carried", [])
-	if not carried.is_empty() and story:
-		lines.append(story.line("press.postmortem.carried", {"list": _join(carried)}))
-	lines.append_array([
-		"",
-		"What went well: " + ("sent %s home." % _join(s.sent) if not s.sent.is_empty() else "nothing reached the office.") + (eggs.went_well_extra() if eggs else ""),
-		"What didn't: " + ("lost %s with them." % _join(s.lost) if not s.lost.is_empty() else "%d %s taken." % [s.hits, "hit" if s.hits == 1 else "hits"]),
-		"Action items for the next reporter: " + (eggs.action_item(s) if eggs else "send home what you find."),
-	])
-	if not s.opened.is_empty():
-		lines.append("Left open for the next reporter: " + _join(s.opened) + ".")
-	if eggs:
-		lines.append("Compound explored: %.2f%%" % eggs.explored(_bounds.size()))
-	lines.append("")
+	var on_them := []
+	if not carried.is_empty():
+		on_them.append(_pm("press.postmortem.carried", {"list": _join(carried)}))
+	if (not carried.is_empty() or not lost.is_empty()) and str(s.get("cause", "")).begins_with("caught in "):
+		on_them.append(_pm("press.pm.find_them"))
+	if not on_them.is_empty():
+		tonight.append(" ".join(on_them))
+	tonight.append(_pm("press.pm.action", {"list": eggs.action_item(s) if eggs else "send home what you find."}))
+	var opened: Array = s.get("opened", [])
+	if not opened.is_empty():
+		tonight.append(_pm("press.pm.left_open", {"list": _join(opened)}))
 	if awake():
 		var rest := put_to_rest()
 		var best := maxi(int(GameState.meta.get("best_rest", 0)), rest.x)
 		GameState.meta["best_rest"] = best
 		GameState.save_meta()
-		lines.append("Put to rest: %d of %d Kept. Best night so far: %d." % [rest.x, rest.y, best])
-	lines.append_array(endgame.post_mortem_lines())
+		tonight.append("")
+		tonight.append("Put to rest: %d of %d Kept. Best night so far: %d." % [rest.x, rest.y, best])
+	var extra: Array = endgame.post_mortem_lines() if endgame else []
+	if not extra.is_empty():
+		tonight.append("")
+		tonight.append_array(extra)
+
+	# The story so far: everything every reporter sent home, put together
+	var file := []
+	var known: Array = story.office_file() if story else []
+	if known.is_empty():
+		file.append(_pm("press.pm.so_far_nothing"))
+	else:
+		var n := (GameState.meta.get("history", []) as Array).size()
+		file.append(_pm("press.pm.so_far_head", {"count": "one reporter" if n <= 1 else "%d reporters" % n}))
+		for k in known:
+			file.append("- " + str(k))
+	var open_q: Array = story.teases() if story else []
+	if not open_q.is_empty():
+		file.append("")
+		file.append(_pm("press.pm.unknown"))
+		for q in open_q:
+			file.append("- " + str(q))
+	if story:
+		# The editor's note on the board says what comes next (the next briefing shows the board)
+		file.append(story.board_note())
+	var lost_names := GameState.lost_names()
+	if not lost_names.is_empty():
+		file.append(_pm("press.pm.lost_names", {"list": _join(lost_names)}))
+	# The small print: how much of tonight's compound has been walked, and the night's seed
+	var foot := []
+	if eggs:
+		var pct: float = eggs.explored(_bounds.keys())
+		foot.append(_pm("press.pm.explored_past" if pct > 100.0 else "press.pm.explored", {"list": "%.2f%%" % pct}))
+	foot.append("Night seed %d" % int(s.get("night_seed", 0)))
+	tonight.append("   ".join(foot))
 	if GameState.world("met_observer"):
-		lines.append("Filed by the Observer, Monitor Room.")
-	lines.append("Night seed %d" % s.night_seed)
-	return "\n".join(lines)
+		tonight.append("Filed by the Observer, Monitor Room.")
+	return [{"title": "POST-MORTEM", "blocks": tonight}, {"title": _pm("press.pm.so_far_title"), "blocks": file}]
+
+
+func _pm(key: String, ctx := {}) -> String:
+	return story.line(key, ctx) if story else ""
+
+
+## Lead ids for lead names (an old summary has only the names).
+func _lead_ids(names: Array) -> Array:
+	var out := []
+	for id in GameState.LEADS:
+		if names.has(GameState.LEADS[id].name):
+			out.append(id)
+	return out
+
+
+## A page's lines without gaps at its top or bottom.
+func _trim_blocks(blocks: Array) -> Array:
+	var b := blocks.duplicate()
+	while not b.is_empty() and str(b[0]) == "":
+		b.pop_front()
+	while not b.is_empty() and str(b[-1]) == "":
+		b.pop_back()
+	return b
+
+
+## A page's lines cut into screens that each show whole on this screen (or `scr`).
+func _fit_page(title: String, blocks: Array, options: Array, scr := Vector2.ZERO) -> Array:
+	var out := []
+	var cur := []
+	for b in blocks:
+		if cur.is_empty() and str(b) == "":
+			continue
+		var tried := _trim_blocks(cur + [b])
+		if cur.is_empty() or hud.page_fits(title, "\n".join(tried), options, scr):
+			cur.append(b)
+		else:
+			out.append("\n".join(_trim_blocks(cur)))
+			cur = [] if str(b) == "" else [b]
+	if not _trim_blocks(cur).is_empty():
+		out.append("\n".join(_trim_blocks(cur)))
+	return out
+
+
+## Shows pages on paper, one screen at a time. Every screen but the last has one option: on to the
+## next screen ("Read on", or press.pm.to_story into a new page). Returns the last screen's pick.
+func _show_pages(pages: Array, options: Array) -> int:
+	var shown := []
+	# Measured as a screen with one option, the longest any screen here could have
+	var widest := ""
+	for o in [_pm("press.pm.read_on"), _pm("press.pm.to_story")] + options:
+		if str(o).length() > widest.length():
+			widest = str(o)
+	for p in pages:
+		for text in _fit_page(str(p.title), p.blocks, [widest] if options.size() <= 1 else options):
+			shown.append({"title": str(p.title), "text": text})
+	var picked := -1
+	for i in shown.size():
+		var last := i == shown.size() - 1
+		var opts: Array = options
+		if not last:
+			opts = [_pm("press.pm.read_on") if shown[i + 1].title == shown[i].title else _pm("press.pm.to_story")]
+		hud.paper_next()
+		picked = await hud.choose(shown[i].title, opts, false, shown[i].text)
+	return picked
 
 
 func _join(items: Array) -> String:

@@ -25,7 +25,8 @@ extends Node
 ##   a satchel where they fell, for the next reporter only.
 ## - Drop-in (Basement Stairs, some nights from reporter 2): a Kept on the steps with its back to
 ##   you. Jump down onto it from the top landing and it goes down for a free hit.
-## - Past one hundred: the post-mortem's "Compound explored" can pass 100%.
+## - Past one hundred: the post-mortem's "Compound explored" can pass 100% once tonight's rooms are
+##   all walked.
 ## - Post-mortem template and Filed in record time: see main.gd's post-mortem pages.
 ##
 ## Readable documents are in DOCUMENTS (title and text). The paper ones (FILED) also go in the
@@ -563,15 +564,17 @@ func action_item(s: Dictionary) -> String:
 	return "send home what you find. The compound keeps the rest."
 
 
-## "Compound explored": every room any reporter has walked into, and past 100% for the eggs.
-func explored(rooms_total: int) -> float:
+## "Compound explored": how many of tonight's rooms any reporter has walked into, and past 100%
+## for the eggs. Only tonight's rooms count: the random rooms change every night, so counting
+## every room ever seen reached 100% long before the compound had been walked (v0.9.31).
+func explored(rooms: Array) -> float:
 	var seen := 0
-	for k in GameState.meta.world:
-		if (k as String).begins_with("seen_") and GameState.meta.world[k]:
+	for room in rooms:
+		if GameState.world("seen_" + str(room).to_snake_case()):
 			seen += 1
-	var rooms := minf(100.0, 100.0 * seen / maxf(1.0, rooms_total))
-	if rooms < 100.0:
-		return rooms
+	var pct := minf(100.0, 100.0 * seen / maxf(1.0, rooms.size()))
+	if pct < 100.0:
+		return pct
 	return minf(EXPLORED_MAX, 100.0 + (EXPLORED_MAX - 100.0) * found_count() / COUNTED.size())
 
 
@@ -1135,9 +1138,9 @@ func drop_in() -> void:
 	main._busy = false
 
 
-## Added to the post-mortem's "What went well" the night it first happens.
-func went_well_extra() -> String:
-	return " Reporter landed on a resident. Recommended." if GameState.flags.get("egg_drop_in_first", false) else ""
+## The post-mortem's "What went well" says so the night it first happens (press.pm.drop_in).
+func dropped_in_first() -> bool:
+	return bool(GameState.flags.get("egg_drop_in_first", false))
 
 
 # ---------------------------------------------------------------- What you left behind

@@ -242,13 +242,13 @@ func _initialize() -> void:
 
 	# 6. The post-mortem
 	var pm: String = main._post_mortem_text({"reporter": 4, "time": 300, "cause": "caught in Records Room", "sent": [], "lost": ["Sermon reel"], "hits": 2, "opened": [], "night_seed": 1})
-	check(pm.contains("What went well:") and pm.contains("What didn't:") and pm.contains("Action items for the next reporter:"), "the post-mortem uses the template")
+	check(pm.contains("What went well:") and pm.contains("What didn't:") and pm.contains("Action item for the next reporter:"), "the post-mortem uses the template")
 	check(pm.contains("find a typewriter"), "and its action item fits the night")
 	for room in main._bounds:
 		gs.remember("seen_" + (room as String).to_snake_case())
 	for id in main.eggs.COUNTED:
 		gs.remember("egg_" + id)
-	check(is_equal_approx(main.eggs.explored(main._bounds.size()), 111.52), "everything found: 111.52% explored")
+	check(is_equal_approx(main.eggs.explored(main._bounds.keys()), 111.52), "everything found: 111.52% explored")
 	pm = main._post_mortem_text({"reporter": 4, "time": 300, "cause": "caught in Ossuary", "sent": [], "lost": [], "hits": 1, "opened": [], "night_seed": 1})
 	check(pm.contains("Compound explored: 111.52%"), "the post-mortem says so")
 	var page: String = main.eggs.filed_page({"reporter": 4})
@@ -388,7 +388,7 @@ func _initialize() -> void:
 		check(eg.drop_kept.is_down() and gs.world("egg_drop_in"), "it folds onto the steps, a free hit")
 		check(not eg.can_drop(), "and you can't do it twice")
 		var pm2: String = main._post_mortem_text({"reporter": 3, "time": 200, "cause": "caught in Basement Stairs", "sent": [], "lost": [], "hits": 0, "opened": [], "night_seed": 1})
-		check(pm2.contains("Reporter landed on a resident. Recommended."), "the post-mortem recommends it, the first time")
+		check(pm2.contains("They jumped down onto a Kept on the Basement Stairs. Recommended."), "the post-mortem recommends it, the first time")
 		dropped = true
 	await gone(main)
 	if dropped:

@@ -617,6 +617,615 @@
       "text": "On them when they went missing: {list}."
     },
     {
+      "id": "press.pm.missing",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{name} went missing in the {room} at {clock}, {minutes} in."
+    },
+    {
+      "id": "press.pm.went_well",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "What went well: {list} reached the office."
+    },
+    {
+      "id": "press.pm.went_well_none",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "What went well: nothing reached the office tonight."
+    },
+    {
+      "id": "press.pm.drop_in",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "They jumped down onto a Kept on the Basement Stairs. Recommended."
+    },
+    {
+      "id": "press.pm.didnt_lost",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "What didn't: {list} never left their pocket."
+    },
+    {
+      "id": "press.pm.didnt_hits",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "What didn't: {list} taken."
+    },
+    {
+      "id": "press.pm.find_them",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "It all went with them. Whoever goes in next may find them, somewhere below."
+    },
+    {
+      "id": "press.pm.action",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Action item for the next reporter: {list}"
+    },
+    {
+      "id": "press.pm.left_open",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Left open for the next reporter: {list}."
+    },
+    {
+      "id": "press.pm.explored",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Compound explored: {list}"
+    },
+    {
+      "id": "press.pm.explored_past",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Compound explored: {list}. That's more than the plans show."
+    },
+    {
+      "id": "press.pm.read_on",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Read on"
+    },
+    {
+      "id": "press.pm.to_story",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Read the file"
+    },
+    {
+      "id": "press.pm.so_far_title",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "THE STORY SO FAR"
+    },
+    {
+      "id": "press.pm.so_far_head",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "What the office has pieced together from {count}:"
+    },
+    {
+      "id": "press.pm.so_far_nothing",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The office has nothing on the Fellowship yet. Everything found so far went missing with a reporter."
+    },
+    {
+      "id": "press.pm.unknown",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Still unknown:"
+    },
+    {
+      "id": "press.pm.lost_names",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Lost in the compound so far: {list}."
+    },
+    {
+      "id": "means.lead_code",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The records cabinet has a padlock code, and now the office has it."
+    },
+    {
+      "id": "means.lead_ledger",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The members give far more than a church this size could need, all of it \"for the Work.\""
+    },
+    {
+      "id": "means.lead_benefactors",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The biggest givers get a separate tonic and dine with the founder."
+    },
+    {
+      "id": "means.lead_batch",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The tonic is bottled here in two grades. The benefactors' batches are drawn by hand."
+    },
+    {
+      "id": "means.lead_reel",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "A sermon taped last month, in the voice of a man in sixty-year-old photographs."
+    },
+    {
+      "id": "means.lead_trial",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Perennial Biosciences is testing the tonic on members. Its own form lists the effect: obedience."
+    },
+    {
+      "id": "means.lead_tapes",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The trial was taped. Subject 12 no longer answers to his own name, only to Father."
+    },
+    {
+      "id": "means.lead_founding",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Father Silas Ashgrove founded the Fellowship in 1931. The stone says he will keep them."
+    },
+    {
+      "id": "means.lead_shipping",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Twelve crates of tonic are going out to addresses across the city this week."
+    },
+    {
+      "id": "means.lead_congregation",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "A 1931 photograph shows the founder with the face of the man downstairs. Not younger. The same."
+    },
+    {
+      "id": "means.lead_sleepless",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The man downstairs says he hasn't slept since 1931."
+    },
+    {
+      "id": "means.lead_roadmap",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Perennial's planners call the obedience a known issue."
+    },
+    {
+      "id": "means.lead_loop",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Someone called the Observer watches our reporters through the portraits."
+    },
+    {
+      "id": "file.tonic.batch",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_batch"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "The tonic is bottled at the compound in two grades."
+    },
+    {
+      "id": "file.tonic.shipping",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_shipping"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "Twelve crates of the tonic go out across the city this week."
+    },
+    {
+      "id": "file.tonic.ledger",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_ledger"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "The members pay huge sums \"for the Work.\""
+    },
+    {
+      "id": "file.tonic.benefactors",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_benefactors"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "The biggest givers get a separate tonic and dine with the founder."
+    },
+    {
+      "id": "file.tonic.batch_shipping",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_batch",
+          "lead_shipping"
+        ]
+      },
+      "priority": 2,
+      "once": false,
+      "text": "The tonic is bottled here in two grades, and twelve crates of it go out across the city this week."
+    },
+    {
+      "id": "file.tonic.batch_benefactors",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_batch",
+          "lead_benefactors"
+        ]
+      },
+      "priority": 2,
+      "once": false,
+      "text": "The tonic comes in two grades. The one drawn by hand goes to the members who give the most."
+    },
+    {
+      "id": "file.tonic.ledger_benefactors",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_ledger",
+          "lead_benefactors"
+        ]
+      },
+      "priority": 2,
+      "once": false,
+      "text": "The members pay huge sums \"for the Work\", and the biggest givers get a tonic of their own."
+    },
+    {
+      "id": "file.trial.forms",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_trial"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "Perennial Biosciences is testing the tonic on members, and its own consent form says it makes them obedient."
+    },
+    {
+      "id": "file.trial.tapes",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_tapes"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "The trial was taped. One subject no longer answers to his own name, only to Father."
+    },
+    {
+      "id": "file.trial.roadmap",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_roadmap"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "Perennial's own planners list the obedience as a known issue."
+    },
+    {
+      "id": "file.trial.forms_tapes",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_trial",
+          "lead_tapes"
+        ]
+      },
+      "priority": 2,
+      "once": false,
+      "text": "Perennial is testing the tonic on members. Its forms promise obedience, and its tapes show it working."
+    },
+    {
+      "id": "file.trial.forms_roadmap",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_trial",
+          "lead_roadmap"
+        ]
+      },
+      "priority": 2,
+      "once": false,
+      "text": "Perennial knows what its tonic does: the forms list obedience as an effect, and the planners call it a known issue."
+    },
+    {
+      "id": "file.garrow.tapes",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_tapes"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "Subject 12 on the tapes is T. Garrow: Tom Garrow, the volunteer his sister Nell wrote to us about."
+    },
+    {
+      "id": "file.who.founding",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_founding"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "Father Silas Ashgrove founded the Fellowship in 1931."
+    },
+    {
+      "id": "file.who.reel",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_reel"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "Someone preached a sermon last month in the founder's voice."
+    },
+    {
+      "id": "file.who.congregation",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_congregation"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "A 1931 photograph shows the founder with the face of the man downstairs."
+    },
+    {
+      "id": "file.who.sleepless",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_sleepless"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "The man downstairs says he hasn't slept since 1931."
+    },
+    {
+      "id": "file.who.founding_reel",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_founding",
+          "lead_reel"
+        ]
+      },
+      "priority": 2,
+      "once": false,
+      "text": "Father Silas Ashgrove founded the Fellowship in 1931, and he preached on tape last month."
+    },
+    {
+      "id": "file.who.founding_congregation",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_founding",
+          "lead_congregation"
+        ]
+      },
+      "priority": 2,
+      "once": false,
+      "text": "Father Silas Ashgrove founded the Fellowship in 1931, and the man downstairs has his face. Not a son. Him."
+    },
+    {
+      "id": "file.who.reel_congregation",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_reel",
+          "lead_congregation"
+        ]
+      },
+      "priority": 2,
+      "once": false,
+      "text": "The founder's face is in a 1931 photograph, and his voice is on a tape from last month."
+    },
+    {
+      "id": "file.who.all",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_founding",
+          "lead_reel",
+          "lead_congregation"
+        ]
+      },
+      "priority": 3,
+      "once": false,
+      "text": "Father Silas Ashgrove founded the Fellowship in 1931. His face hasn't changed since, and his voice is on a tape from last month."
+    },
+    {
+      "id": "file.watch.loop",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_loop"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "Someone called the Observer watches our reporters through the portraits."
+    },
+    {
+      "id": "tease.forms",
+      "speaker": "press",
+      "when": {
+        "office_lacks": [
+          "lead_trial"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "text": "What does the tonic do to the people who take it? The volunteers sleep somewhere below."
+    },
+    {
+      "id": "tease.tapes",
+      "speaker": "press",
+      "when": {
+        "office_lacks": [
+          "lead_tapes"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "text": "Someone below has been recording the trial. The office has none of it."
+    },
+    {
+      "id": "tease.who",
+      "speaker": "press",
+      "when": {
+        "office_lacks": [
+          "lead_reel",
+          "lead_founding",
+          "lead_congregation"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "text": "Who is the man they call Father? The office can't prove a thing about him."
+    },
+    {
+      "id": "tease.garrow",
+      "speaker": "press",
+      "when": {
+        "office_has": [
+          "lead_tapes"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "text": "The tapes stop at week nine. Where is Tom Garrow now?"
+    },
+    {
+      "id": "tease.batch",
+      "speaker": "press",
+      "when": {
+        "office_lacks": [
+          "lead_batch"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "text": "Where is the tonic made? Not everything in the Infirmary is medicine."
+    },
+    {
+      "id": "tease.shipping",
+      "speaker": "press",
+      "when": {
+        "office_lacks": [
+          "lead_shipping"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "text": "Where does the tonic go once it's bottled? The Fellowship keeps its paperwork locked up."
+    },
+    {
+      "id": "tease.money",
+      "speaker": "press",
+      "when": {
+        "office_lacks": [
+          "lead_ledger",
+          "lead_benefactors"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "text": "Where does the money come from? The Fellowship keeps careful books."
+    },
+    {
       "id": "intro.newsroom.caption",
       "speaker": "narration",
       "when": {},
