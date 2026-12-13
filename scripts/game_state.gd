@@ -159,19 +159,19 @@ const ITEMS := {
 	},
 	"seal_word": {
 		"name": "Seal of the Word",
-		"desc": "A heavy disc of brass with one word cut into it: WORD. It fits a hollow somewhere. The back is rough, as if something was scratched there.",
+		"desc": "A heavy disc of brass with one word cut into it: WORD. One of three seals for the Sanctum door, down in the Choir Nave. The back is rough, as if something was scratched there.",
 		"kind": "seal",
 		"secret": "Scratched into the back, very small: HE READ US OUR NAMES, AND WE GAVE.",
 	},
 	"seal_blood": {
 		"name": "Seal of the Blood",
-		"desc": "A disc of red metal, cold from the drawer, with one word cut into it: BLOOD. It fits a hollow somewhere. There's a stamp on the underside.",
+		"desc": "A disc of red metal, cold from the drawer, with one word cut into it: BLOOD. One of three seals for the Sanctum door, in the Choir Nave. There's a stamp on the underside.",
 		"kind": "seal",
 		"secret": "Stamped underneath: LOT 12. WEEK 9. Someone has filed the edge sharp enough to cut.",
 	},
 	"seal_bone": {
 		"name": "Seal of the Bone",
-		"desc": "A pale disc ringed in brass, with one word cut into it: BONE. It fits a hollow somewhere. Something about the back of it is wrong.",
+		"desc": "A pale disc ringed in brass, with one word cut into it: BONE. One of three seals for the Sanctum door, in the Choir Nave. Something about the back of it is wrong.",
 		"kind": "seal",
 		"secret": "Turned over, you can see what it is: the end of a bone, sawn flat and set in brass. The joint is still there. It's human.",
 	},
@@ -334,14 +334,14 @@ const ITEMS := {
 	},
 	"ring_silas": {
 		"name": "Gold Ring",
-		"desc": "A plain gold wedding band, worn thin. Something is engraved on the inside.",
+		"desc": "A plain gold wedding band, worn thin, too wide for any finger. The tall clock in the Welcome Hall has two small hollows about this size. Something is engraved on the inside.",
 		"secret": "Inside the band: S. TO C. 1919. It's the size of a hollow in a clock, not a finger.",
 		"kind": "curio",
 	},
 	# Clara's ring. The id is older than the name (the clock once read "Silas and Ada"); saves keep it.
 	"ring_ada": {
 		"name": "Small Gold Ring",
-		"desc": "A narrow gold band, cold as the drawer it came from. Something is engraved on the inside.",
+		"desc": "A narrow gold band, cold as the drawer it came from. The other hollow in the tall clock upstairs is waiting for it. Something is engraved on the inside.",
 		"secret": "Inside the band: C. TO S. 1919.",
 		"kind": "curio",
 	},

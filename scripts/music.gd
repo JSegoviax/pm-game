@@ -51,7 +51,7 @@ const DEFAULT_ATTACK := 2.5
 const DEFAULT_RELEASE := 4.0
 
 ## Which area a room belongs to, and how deep it is (deeper is worse).
-const SAFE := ["Records Room", "Staff Lounge"]
+const SAFE := ["Records Room", "Staff Lounge"]   # without a night; with one, main.is_safe_room() (every typewriter room)
 const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage"]
 const CRYPT := ["Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 
@@ -235,7 +235,7 @@ func _read_night() -> Dictionary:
 		any_hostile = true
 	elif hunt > 0.0:
 		s.threat = maxf(s.threat, minf(0.9, hunt * 2.0))
-	s.safe = room in SAFE and not any_hostile
+	s.safe = _safe(room) and not any_hostile
 	s.combat = maxf(s.combat, clampf(_combat / 6.0, 0.0, 1.0))
 	s.chase = 1.0 if _chase > 0.0 and area_of(room) == "crypt" else 0.0
 	var paused: bool = get_tree().paused
@@ -950,3 +950,9 @@ class Synth:
 			note(b, o, 0.0, 7.5, f, 0.12, 0.8, 3.0, false, 0.4, 0.008)
 			note(b, o, 0.0, 7.5, f * 1.012, 0.06, 0.8, 3.0, false, 0.3, 0.01)
 		return b
+
+
+func _safe(room: String) -> bool:
+	if main != null and is_instance_valid(main) and main.has_method("is_safe_room"):
+		return main.is_safe_room(room)
+	return room in SAFE

@@ -153,6 +153,9 @@ func _initialize() -> void:
 	check(K.where == K.Where.DORMANT, "calm compound: he waits")
 	gs.flags["alert"] = 2
 	await secs(0.3)
+	check(K.where == K.Where.DORMANT, "roused, but nobody has been below tonight: the house isn't his yet")
+	gs.flags["below_tonight"] = true   # as if the reporter had just come back up the lift
+	await secs(0.3)
 	check(K.where == K.Where.COMING and K.hunt == 0, "roused, above ground: his first stretch opens and he's on his way (%d)" % K.where)
 	check(gs.chase > 0.1 and gs.chase < 0.5, "the danger level says he's coming (%.2f)" % gs.chase)
 	K.eta = 0.2
@@ -192,7 +195,13 @@ func _initialize() -> void:
 	check(gs.has_item("lamp_oil") and not K.is_dead(), "and the oil isn't wasted on him")
 	K._timer = 0.1
 	await secs(RISE_WAIT)
-	check(K.is_hostile() and K.hp == K.max_hp(), "he gets back up, whole (%s, %d hp)" % [K.state_name(), K.hp])
+	check(K.hunt == -1 and K.where == K.Where.DORMANT and not K.visible and gs.flags.get("keeper_beaten_house", false),
+		"put down, he gets up and goes: done with you for this stretch, as in RE3 (%d, %d)" % [K.hunt, K.where])
+	await secs(0.5)
+	check(K.where == K.Where.DORMANT, "and the same stretch doesn't bring him back")
+	K.release_now(0.1)   # the debug menu's send, for the rest of this test
+	await secs(0.6)
+	check(K.where == K.Where.HERE and K.is_hostile() and K.hp == K.max_hp(), "sent again, he comes back whole (%s, %d hp)" % [K.state_name(), K.hp])
 
 	# Leave by a door: he follows through the same door, a while later
 	var room_before: String = main._room
@@ -264,6 +273,13 @@ func _initialize() -> void:
 		check(K.is_down() and _dropped("%s#keeper%d" % [want, int(gs.flags.keeper_drops)]), "the next knockdown drops %s" % want)
 	K._timer = 0.1
 	await secs(RISE_WAIT)
+	check(K.hunt == -1 and gs.flags.get("keeper_beaten_way_out", false), "put down on the way out, he's gone for the night")
+	await secs(0.5)
+	check(K.hunt == -1 and K.where == K.Where.DORMANT, "and doesn't come back")
+	K._appear(main._room, p.global_position + Vector3(0, 0, -2.0), 0.0)
+	K.where = K.Where.HERE
+	K.hp = K.max_hp()
+	K.state = K.State.STALKING
 	K.damage(999, p.global_position)
 	await frames(2)
 	check(int(gs.flags.get("keeper_drops", 0)) == 4, "and after four, his habit is empty")

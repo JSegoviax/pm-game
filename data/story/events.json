@@ -287,6 +287,53 @@
       "test": "tests/test_story_slice.gd"
     },
     {
+      "id": "R11_nothing_comes_back_up",
+      "purpose": "reveal",
+      "note": "The first time each night the reporter comes back up from below. Ashgrove, on the speakers, gives the doorkeeper's rule (nothing that has been below comes back up), says he can't call him off and that he won't come into a room where you can send your words home. Then the Keeper's keys start (keeper.gd waits for the keeper_loose flag).",
+      "anchor": {
+        "alert": "roused",
+        "moment": "back_up"
+      },
+      "trigger": "moment",
+      "repeat": "once_per_reporter",
+      "when": {},
+      "min_gap_seconds": 0,
+      "safe_room_ok": true,
+      "safe_room_why": "Coming up through the basement gate can put the reporter in the Records Room's doorway; the rule has to be heard before he comes.",
+      "if_spaced": "defer",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 1.0
+        },
+        {
+          "do": "sound",
+          "cue": "speaker"
+        },
+        {
+          "do": "say",
+          "line": "ashgrove.below.first"
+        },
+        {
+          "do": "say",
+          "line": "ashgrove.below.rule"
+        },
+        {
+          "do": "lights_dip"
+        },
+        {
+          "do": "remember",
+          "key": "keeper_rule_heard"
+        },
+        {
+          "do": "flag",
+          "key": "keeper_loose"
+        }
+      ],
+      "if_abandoned": "The keys start anyway once keeper.gd stops waiting (BEAT_WAIT).",
+      "test": "tests/test_return_from_below.gd"
+    },
+    {
       "id": "Y01_my_gate",
       "purpose": "pay_off",
       "note": "Not in the spec's catalogue: it carries the seed line \"Ashgrove, speakers: the chain has been lifted\". A few seconds after the chain comes off the basement gate (from the Cold Storage side), he says so over the speakers, without stopping the reporter. Once ever, since the gate stays open.",

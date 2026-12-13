@@ -95,6 +95,7 @@ var _talked := false      # said his piece; won't start talking on his own again
 var talks := 0            # how many times the reporter has started a conversation with him
 ## The room this resident belongs to (the talk lines can depend on it).
 var home_room := ""
+var ripple: Callable   # set by the level: (room) -> whether the Roused ripple has reached it
 var _rise_from := RISE_TIME
 var _timer := 0.0
 var _hit_this_lunge := false
@@ -166,8 +167,16 @@ func story_held() -> bool:
 
 
 ## Whether this resident is willing to attack you right now.
+## A resident who waits for Roused turns only once the news has spread to their room
+## (main.gd's ripple).
 func wants_you() -> bool:
-	return provoked or GameState.alert() >= threshold
+	if provoked:
+		return true
+	if GameState.alert() < threshold:
+		return false
+	if threshold == 2 and home_room != "" and ripple.is_valid():
+		return ripple.call(home_room)
+	return true
 
 
 func _turn() -> void:

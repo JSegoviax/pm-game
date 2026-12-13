@@ -30,7 +30,7 @@ const STORY_ROOMS := ["Foyer", "East Hallway", "Records Room", "Basement Stairs"
 const SAFE_ROOMS := ["Records Room", "Staff Lounge"]
 ## The moments main.gd announces with trigger("moment", {"name": ...}).
 const MOMENTS := ["hymn_wrong", "skull_wrong", "seal_set", "drawer_opened", "lift_ride", "gate_examined",
-	"gate_reached", "sleeper_stirred", "gate_lifted", "wellhead_reached"]
+	"gate_reached", "sleeper_stirred", "gate_lifted", "wellhead_reached", "back_up"]
 ## What a step can do, and the fields it needs. Limits from the spec: the stick is never taken
 ## for more than 3 s, a camera cut never lasts more than 6 s.
 const STEPS := {
@@ -582,7 +582,7 @@ func _blocked(e: Dictionary) -> bool:
 	var gap := float(e.get("min_gap_seconds", DEFAULT_GAP))
 	if GameState.night_time - _last_fired_at < gap:
 		return true
-	if not bool(e.get("safe_room_ok", false)) and main and str(main.get("_room")) in SAFE_ROOMS:
+	if not bool(e.get("safe_room_ok", false)) and main and (main.is_safe_room(str(main.get("_room"))) if main.has_method("is_safe_room") else str(main.get("_room")) in SAFE_ROOMS):
 		return true
 	if main and (bool(main.get("_busy")) or main.hud.get("_choice_active") == true):
 		return true   # a puzzle screen, a menu, a conversation or a door on its way

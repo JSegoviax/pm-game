@@ -32,6 +32,7 @@ var FILES_SLOT := GameState.MAX_SLOTS
 var RING_SLOT := GameState.MAX_SLOTS + 1
 var COLS := GameState.MAX_SLOTS / 2   # two rows of slots
 const HourKeys := preload("res://scripts/hour_keys.gd")
+const NextLead := preload("res://scripts/next_lead.gd")
 const Combine := preload("res://scripts/combine.gd")
 const FileArt := preload("res://scripts/file_art.gd")
 const RING_W := 22.0
@@ -198,7 +199,8 @@ func _ready() -> void:
 	_desc = UI.label(_desc_frame, "", Vector2(7, 5), Vector2(10, 10), UI.INK)
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_evidence = UI.label(_desc_frame, "", Vector2(7, 5), Vector2(10, 11), UI.BRASS)
-	_evidence.clip_text = true
+	_evidence.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_evidence.max_lines_visible = 4
 
 	# The Files list and the paper a file is read on
 	_list_frame = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
@@ -1272,14 +1274,28 @@ func _refresh(note: String) -> void:
 		_:
 			var act := "Open the folder" if _sel == FILES_SLOT else ("Examine" if _sel >= RING_SLOT else "Use or examine")
 			_footer.text = hud.keys("[{interact}] " + act + "    [{inventory}] Close")
-	if GameState.leads.is_empty():
-		_evidence.text = ""
-	else:
+	# The notebook, under the description: what isn't sent yet, and the next lead
+	var notes := []
+	if not GameState.leads.is_empty():
 		var names := GameState.leads.map(func(l) -> String: return GameState.item_name(l))
-		_evidence.text = "Notebook, not yet sent: " + ", ".join(names)
+		notes.append("Notebook, not yet sent: " + ", ".join(names))
+	var lead := NextLead.text(main) if main != null else ""
+	if lead != "":
+		notes.append("Next: " + lead)
+	var keeper := NextLead.keeper_text(main) if main != null else ""
+	if keeper != "":
+		notes.append(keeper)
+	_evidence.text = "\n".join(notes)
 	_evidence.visible = _mode in ["grid", "menu", "combine"] and _evidence.text != ""
-	# Leave room for the notebook line under the description
-	_desc.size.y = (_lay.get("dh", 60.0) - 10.0) - (13.0 if _evidence.visible else 0.0)
+	# Leave room for the notebook lines under the description
+	var note_lines := 0
+	if _evidence.visible:
+		_evidence.size.x = _lay.get("cw", 200.0) - 14.0
+		note_lines = clampi(_evidence.get_line_count(), 1, 4)
+	var dh: float = _lay.get("dh", 60.0)
+	_evidence.size.y = note_lines * 11.0
+	_evidence.position.y = dh - 4.0 - note_lines * 11.0
+	_desc.size.y = (dh - 10.0) - (note_lines * 11.0 + 2.0 if note_lines > 0 else 0.0)
 	_desc.max_lines_visible = maxi(1, int(_desc.size.y / 11.0))
 
 

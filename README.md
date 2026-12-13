@@ -188,6 +188,7 @@ Every night starts **Calm**: residents talk to you, watch you and let you pass. 
 - **Uneasy** when you first unlock or enter the Records Room: a bell rings below. The hallway member and the dormitory sleepers now turn when they see you.
 - **Roused** when you first unlock or enter the Infirmary, or go down the Basement Stairs: the founder speaks over the speakers. The worshipper and the nurse now turn too.
 - **Roused** also as soon as you step into the lab or the crypt (the Staff Lounge excepted).
+- **Roused spreads** (v0.9.32): the room where it woke turns at once, and the news reaches one more room (counted in doors) for every 20 seconds you spend on that floor. Upstairs and below keep their own time, so coming back up from the lab finds the house still waking, not all turned at once.
 - The benefactor and the Observer never turn unless attacked. The choir only turns when Father Ashgrove tells it to.
 
 ## Fighting
@@ -205,7 +206,7 @@ Two Kept who don't behave like the rest.
 
 - **The Tireless** (Trial Seven, endurance): pale, long-armed, runs on its knuckles and doesn't stop. It lives in **Cold Storage**. On nights after someone has lifted the gate's chain, another waits in the **East Hallway**, and once the story has run a third prowls the **Lab Corridor**. Its tell: a few metres out it **drops flat and shrieks**, then springs in a straight line for 2 pieces of health. Step out of that line and it skids past, open to a hit. Up close it slashes for 1. It can be put down and finished like any Kept.
 - **The Keeper**: the cult's oldest warden, huge, in a rust-brown habit, with a ring of every key in the compound. You **hear him first**: keys, then footsteps that shake the floor. He **follows you through doors** a few seconds after you, walks at a little under your walking pace, and lifts the keys for a slow swing that takes 2 pieces of health. He **can't be killed**: enough damage puts him on one knee for about a minute, and each time in a night **something falls from his habit**, better each time: rounds, then bandages, then a **Heavy Hammer Spring** (fitted to the revolver at once: +2 damage for the night), then a **Box of Rounds** (6). After that, nothing.
-- **He hunts in stretches**, not all night. None of it starts until someone has been below at least once. Then: **the house**, once the compound is Roused and you're above ground, until you go down to the lab; **the lab**, once you have the Trial Keycard, reach the Monitor Room or have been down there a while, until you go down into the crypt; **the crypt**, once you reach the Choir Nave or have been there a while, until the Sanctum; and **the way out**, once you come back out of the Sanctum or the story runs, for the rest of the night. Between stretches he's gone.
+- **He hunts in stretches**, not all night. None of it starts until someone has been below at least once. Then: **the house**, once you've been below tonight and come back up to a Roused compound (Father Ashgrove says so on the speakers first: "Nothing that has been below comes back up"), until you go down to the lab; **the lab**, once you have the Trial Keycard, reach the Monitor Room or have been down there a while, until you go down into the crypt; **the crypt**, once you reach the Choir Nave or have been there a while, until the Sanctum; and **the way out**, once you come back out of the Sanctum or the story runs, for the rest of the night. Between stretches he's gone.
 - **Losing him** inside a stretch: he won't enter the Records Room or the Staff Lounge (he waits outside about 25 seconds, then leaves), the lift won't take his weight, he won't follow you into the Sanctum, and if you keep ahead of him for over a minute he gives up for a while. Each time he catches up, he follows sooner and walks a little faster.
 - Both get tougher and quicker after the story runs (hard mode). `GameState.chase` (0 to 1) says how hard you're being hunted, for the music.
 
@@ -358,6 +359,14 @@ Four of Jaime's answers to the story spec's open decisions (12 Dec 2026). The fi
 - **Debug unlimited ammo covers both guns.** It used to cover only the revolver: the shotgun still counted down its two barrels and stopped to load after every second shot. Now neither gun ever empties or loads while it's on.
 
 `test_packs`, `test_rounds`, `test_shotgun`, `test_item_box` and `test_debug` check all of it.
+
+## Coming back up (v0.9.32)
+
+Jaime's Deck play (13 Dec 2026): after the lift back up, the Keeper came out of nowhere, everyone turned at once, and it wasn't clear what to do next.
+
+- **The Keeper's rule.** The first time you come back up from below on a Roused night, the speakers crackle and Father Ashgrove tells you the doorkeeper's rule, older than his: nothing that has been below comes back up. The lights dip, and only then does the Keeper start his house stretch. A later reporter hears a shorter line. Event `R11_nothing_comes_back_up`.
+- **Roused spreads** room by room instead of all at once (see Build-up).
+- **Your next lead.** The map shows one line, "Next: ...", with the room it points to outlined in orange, and the item screen shows it under the notebook. It follows the road through the compound (hymns, the Infirmary, the lift, the consent forms, the tapes, the iron key, who he is, the three seals, sending it home, then him) and says "below" or "upstairs" when the next step is on the other floor. None on awake nights or a Long Night. `scripts/next_lead.gd`, lines `lead.next.*`.
 
 ## Debug menu (playtesting only)
 

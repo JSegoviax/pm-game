@@ -431,6 +431,34 @@
       "text": "The speakers crackle: \"Someone has opened my gate. That's all right. A house should have a way back up.\""
     },
     {
+      "id": "ashgrove.below.first",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "not_world": "keeper_rule_heard"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "The speakers crackle. The old man's voice, very calm: \"You've been downstairs. Good. But our doorkeeper was keeping these doors long before I had a lab, and his rule is older than mine.\""
+    },
+    {
+      "id": "ashgrove.below.first.again",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "world": "keeper_rule_heard"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "The speakers crackle: \"Reporter {n}. You've been downstairs, and our doorkeeper heard you come back up. You know his rule.\""
+    },
+    {
+      "id": "ashgrove.below.rule",
+      "speaker": "ashgrove_speakers",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Nothing that has been below comes back up. I can't call him off. The house is his now, but he won't step into a room where you can send your words home, and he won't follow you down the lift. Come back down to me.\""
+    },
+    {
       "id": "ashgrove.speakers.guest.june",
       "speaker": "ashgrove_speakers",
       "when": {
@@ -2856,6 +2884,186 @@
       "priority": 0,
       "once": false,
       "text": "{He} sings a little louder, as if you'd asked {him} to."
+    },
+    {
+      "id": "lead.next.hymns",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The Infirmary is locked. Set tonight's hymns on the Chapel's hymn board; the Order of Service in the Welcome Hall names them.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.reliquary",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The reliquary on the Chapel altar is open. The Infirmary Key is inside.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.infirmary_door",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "You have the Infirmary Key. The Infirmary door is in the Chapel.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.lift",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The service lift on the Infirmary's south wall goes down to the lab.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.forms",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Below, in the lab: the trial's consent forms, in the Trial Ward.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.keycard",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Below, in the lab: the Monitor Room needs a keycard. It's in one of the lab's open rooms.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.tapes",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Below, in the lab: the trial tapes, in the Monitor Room.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.iron_key",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Below, in the lab: the iron key to the crypt door, on the Observer's desk in the Monitor Room.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.who",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Below, past the crypt door in Cold Storage: proof of who he is. The Ossuary's cornerstone has his name and a date.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.seal_word",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Upstairs, in the Welcome Hall: the Seal of the Word, behind the donor wall. The guest book says who gave most.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.seal_blood",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Below, in Cold Storage: the Seal of the Blood, in drawer 12. The coolant panel opens it.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.seal_bone",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Below, in the Ossuary: the Seal of the Bone, in the founders' tomb. Its riddle names one founder.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.send_below",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Send what you carry home before you go to him: the telex in the Staff Lounge.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.send_above",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Send what you carry home before you go to him: the typewriter in the Records Room.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.sanctum_door",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Below, in the Choir Nave: set the three seals in the Sanctum door.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.ashgrove",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Father Ashgrove is waiting in his Sanctum, past the Choir Nave.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.keeper.house",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The Keeper has the house. Going back below loses him.",
+      "note": "While the Keeper hunts: where, and what ends his stretch (scripts/next_lead.gd keeper_text), on the map and the item screen. One line on the map."
+    },
+    {
+      "id": "lead.keeper.lab",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The Keeper is in the lab. Going down to the crypt loses him.",
+      "note": "While the Keeper hunts: where, and what ends his stretch (scripts/next_lead.gd keeper_text), on the map and the item screen. One line on the map."
+    },
+    {
+      "id": "lead.keeper.crypt",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The Keeper is in the crypt. He won't follow you into the Sanctum.",
+      "note": "While the Keeper hunts: where, and what ends his stretch (scripts/next_lead.gd keeper_text), on the map and the item screen. One line on the map."
+    },
+    {
+      "id": "lead.keeper.way_out",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The Keeper will hunt you to the gate. Safe rooms still hold him off.",
+      "note": "While the Keeper hunts: where, and what ends his stretch (scripts/next_lead.gd keeper_text), on the map and the item screen. One line on the map."
     }
   ]
 }

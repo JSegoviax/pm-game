@@ -13,7 +13,6 @@ extends Node
 
 var main: Node
 
-const SAFE := ["Records Room", "Staff Lounge"]
 
 
 func _physics_process(_delta: float) -> void:
@@ -25,7 +24,7 @@ func level() -> float:
 		return 0.0
 	var room: String = main._room
 	var k = main.keeper
-	if room in SAFE:
+	if main.is_safe_room(room):
 		return 0.25 if k and k.where == k.Where.WAITING else 0.0
 	var out := 0.0
 	if k and is_instance_valid(k):

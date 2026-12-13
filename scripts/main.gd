@@ -67,7 +67,7 @@ const COLD := Vector3(160, 0, 80)
 const OSSUARY := Vector3(0, 0, 120)
 const CHOIR := Vector3(40, 0, 120)
 const SANCTUM := Vector3(80, 0, 120)
-const SAFE_ROOMS := ["Records Room", "Staff Lounge"]
+const SAFE_ROOMS := ["Records Room", "Staff Lounge"]   # the story's two; is_safe_room() adds every typewriter room
 const LAB_ROOMS := ["Lab Corridor", "Trial Ward", "Monitor Room", "Cold Storage"]
 const CRYPT_ROOMS := ["Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 
@@ -3360,6 +3360,8 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	r.turn_line = c.turn
 	if "home_room" in r:
 		r.home_room = str(c.room)
+	if "ripple" in r:
+		r.ripple = ripple_reached
 	var talk: Dictionary = TALK.get(c.kind, {"notice": [], "talk": []})
 	r.lines = PackedStringArray(talk.notice)
 	r.talk_lines = PackedStringArray(talk.talk)
@@ -3448,6 +3450,7 @@ func _physics_process(delta: float) -> void:
 	if not _dead:
 		GameState.night_time += delta
 		endgame.tick(delta)
+		_ripple_tick(delta)
 	_update_camera()
 	_update_rim(delta)
 	_tutorial_tick(delta)
@@ -3639,8 +3642,100 @@ func _rouse(level: int, why: String) -> void:
 		return
 	GameState.flags["alert"] = level
 	GameState.log_event("alert", {"level": level, "why": why})
+	if level >= 2:
+		_start_ripple(_room)
 	if story:
 		story.trigger("alert_raised", {"level": level, "room": _room, "why": why})
+
+
+## The house doesn't turn all at once when it's Roused: the room where it woke turns at once, and
+## the news spreads one room further (counted in doors) for every RIPPLE_STEP seconds you spend on
+## that floor. Rooms above and below count their own time, so coming back up from the lab finds the
+## house as you left it, still waking. Residents who wait for Roused turn on you only once it has
+## reached their room (resident.wants_you, via ripple_reached).
+const RIPPLE_STEP := 20.0
+
+func _start_ripple(from: String) -> void:
+	GameState.flags["ripple_hops"] = room_hops(from)
+	GameState.flags["ripple_above"] = 0.0
+	GameState.flags["ripple_below"] = 0.0
+	GameState.log_event("ripple", {"from": from})
+
+
+func _ripple_tick(delta: float) -> void:
+	if not GameState.flags.has("ripple_hops") or _room == "":
+		return
+	var k := "ripple_below" if is_below(_room) else "ripple_above"
+	GameState.flags[k] = float(GameState.flags.get(k, 0.0)) + delta
+
+
+## Whether the Roused ripple has reached `room` yet. A night without one (raised by a test or an
+## older save) counts as reached everywhere, as before.
+func ripple_reached(room: String) -> bool:
+	var hops = GameState.flags.get("ripple_hops", null)
+	if typeof(hops) != TYPE_DICTIONARY or room == "":
+		return true
+	var n := int((hops as Dictionary).get(room, 3))
+	var t := float(GameState.flags.get("ripple_below" if is_below(room) else "ripple_above", 0.0))
+	return t >= n * RIPPLE_STEP
+
+
+## Below ground: the lab and the crypt, their random rooms, and the Staff Lounge.
+func is_below(room: String) -> bool:
+	if room in LAB_ROOMS or room in CRYPT_ROOMS or room == "Staff Lounge":
+		return true
+	return random_rooms.has(room) and str(random_rooms[room].region) in ["lab", "crypt"]
+
+
+## How many doors each room is from `from`, through every door the compound has (locked ones too:
+## the Fellowship has the keys).
+func room_hops(from: String) -> Dictionary:
+	var next := {}
+	for d in doors:
+		var a := _room_at(d.pos + d.inward * 0.7) if d.has("inward") else ""
+		if a == "":
+			a = _room_at(d.pos)
+		var b := str(d.get("to_room", ""))
+		if a == "" or b == "" or a == b:
+			continue
+		if not next.has(a):
+			next[a] = {}
+		if not next.has(b):
+			next[b] = {}
+		next[a][b] = true
+		next[b][a] = true
+	var out := {from: 0}
+	var todo := [from]
+	while not todo.is_empty():
+		var r: String = todo.pop_front()
+		for n in next.get(r, {}):
+			if not out.has(n):
+				out[n] = int(out[r]) + 1
+				todo.append(n)
+	return out
+
+
+## Safe rooms: the Records Room, the Staff Lounge and every other room with a typewriter in it (the
+## random safe rooms in the residence, the grounds, the lab and the crypt). The Keeper won't come
+## in, the music settles and scripted events wait. One list for everything that asks.
+var _safe_rooms: Array = []
+
+func safe_rooms() -> Array:
+	if not _safe_rooms.is_empty():
+		return _safe_rooms
+	var out: Array = SAFE_ROOMS.duplicate()
+	for e in interactables:
+		if str(e.get("map", "")) == "save" or (e.action is Callable and (e.action as Callable).get_method() == "_save_prompt"):
+			var r := _room_at((e.pos as Callable).call())
+			if r != "" and not r in out:
+				out.append(r)
+	if _started:
+		_safe_rooms = out   # the compound is built: the list holds for the night
+	return out
+
+
+func is_safe_room(room: String) -> bool:
+	return room != "" and room in safe_rooms()
 
 
 ## The lights dip as the compound wakes (a scripted event's lights_dip step).
@@ -3667,6 +3762,8 @@ const FIRST_LOOK := {
 
 func _on_room_entered(room: String) -> void:
 	GameState.log_event("room", {"room": room})
+	if is_below(room):
+		GameState.flags["below_tonight"] = true   # the reporter's next lead and the Keeper's rule
 	if eggs:
 		eggs.on_room(room)
 	if story:

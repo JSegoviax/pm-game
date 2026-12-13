@@ -9,15 +9,20 @@ extends "res://scripts/resident.gd"
 ##
 ## You can't kill him. Enough damage drops him to one knee for about a minute, and each time
 ## he goes down in a night something falls out of his habit: rounds, then bandages, then a
-## heavy hammer spring for the revolver, then a whole box of rounds (KEEPER_DROPS). What you
+## heavy hammer spring for the revolver, then a whole box of rounds (KEEPER_DROPS). Then, as
+## in RE3 (v0.9.31, Jaime's pick), he's done with you for that stretch: he gets up and goes,
+## or doesn't follow if you leave first, and only the next stretch brings him back. What you
 ## can do is lose him: he won't set foot in a safe room (he waits outside, then gives up),
 ## the lift won't take his weight, and he won't follow you into Ashgrove's Sanctum. Keep
 ## ahead of him long enough and he gives up for a while, too.
 ##
 ## He doesn't hunt you all night. He hunts in stretches (HUNTS), each opened by something you
 ## do and closed by reaching the next part of the compound, and between them he's gone:
-##   1. The house: once the compound is roused and you're above ground. Ends when you go
-##      down to the lab (the lift, or the gate in the basement).
+##   1. The house: once you've been below tonight and come back up. That's his rule, older than
+##      the lab: nothing that has been below comes back up. The first time each night, Ashgrove
+##      says so on the speakers (story event R11) and the keys start when he's done. Ends when you
+##      go back down to the lab (the lift, or the gate in the basement). On nights the Kept are
+##      awake, the house is his as soon as the compound is roused, as before.
 ##   2. The lab: once you have the Trial Keycard, reach the Monitor Room, or have been down
 ##      there a while. Ends when you go down into the crypt.
 ##   3. The crypt: once you reach the Choir Nave, or have been down there a while. Ends at
@@ -67,6 +72,10 @@ const HUNTS := [
 		"line": "Keys. Closer than before, and moving faster. He knows you're leaving.",
 		"gone": ""},
 ]
+## The story event that tells you why he's coming, the first time each night you come back up.
+const RULE_EVENT := "R11_nothing_comes_back_up"
+## If that event can't play by then (seconds of play), he comes anyway.
+const BEAT_WAIT := 45.0
 const LAB_TIME := 100.0              # this long in the lab and he comes down anyway
 const CRYPT_TIME := 70.0
 ## What falls from his habit each time he goes down in a night, in order. Then nothing.
@@ -90,12 +99,13 @@ var _released := false
 var hunt := -1                       # the stretch he's hunting in now (HUNTS), or -1
 var _last_hunt := -1                 # the latest stretch that has opened tonight
 var _printed_start := false
+var _beat_t := -1.0                  # seconds spent waiting for R11 to finish, or -1
 ## The endgame's modes (scripts/endgame.gd). In a Long Night he waits until Compline (`held`);
 ## in Unbroken he staggers when hurt but never goes down on one knee.
 var held := false
 var never_kneels := false
 
-const SAFE := ["Records Room", "Staff Lounge"]
+## Safe rooms are main.is_safe_room(): the Records Room, the Staff Lounge and every typewriter room.
 const SANCTUM := "Ashgrove's Sanctum"
 const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage"]
 const CRYPT := ["Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
@@ -341,6 +351,8 @@ func _track() -> void:
 func _player_moved(from: String, exit_pos: Vector3, to: String, arrive_pos: Vector3, yaw: float) -> void:
 	if not GameState.world("been_below") and to in BELOW:
 		GameState.remember("been_below")
+	if to in BELOW:
+		GameState.flags["below_tonight"] = true
 	var lift: bool = main.has_method("door_style_at") and main.door_style_at(exit_pos) == "lift"
 	# Reaching the next part of the compound: the milestones that end his stretches
 	if to in LAB and not from in LAB:
@@ -362,11 +374,14 @@ func _player_moved(from: String, exit_pos: Vector3, to: String, arrive_pos: Vect
 		var inward: Vector3 = d.inward
 		_arrive_at = Vector3(d.pos.x, arrive_pos.y, d.pos.z) + inward * 0.7
 		_arrive_yaw = atan2(-inward.x, -inward.z)
+	if where == Where.HERE and is_down():
+		_beaten(true)
+		return
 	match where:
 		Where.HERE, Where.WAITING:
 			if lift:
 				_rest("lift", "Above you, the keys stop. The lift won't take his weight.")
-			elif to in SAFE or to == SANCTUM:
+			elif _safe(to) or to == SANCTUM:
 				_wait_outside(from, exit_pos)
 			else:
 				var down_left := maxf(0.0, _timer) if is_down() else 0.0
@@ -378,7 +393,7 @@ func _player_moved(from: String, exit_pos: Vector3, to: String, arrive_pos: Vect
 		Where.COMING:
 			if lift:
 				_rest("lift", "The lift won't take his weight. Somewhere above, the keys stop.")
-			elif to in SAFE or to == SANCTUM:
+			elif _safe(to) or to == SANCTUM:
 				_wait_outside(from, exit_pos)
 			# Otherwise he just keeps coming: one more door between you
 			else:
@@ -386,6 +401,10 @@ func _player_moved(from: String, exit_pos: Vector3, to: String, arrive_pos: Vect
 
 
 ## He stands outside the door you went through and waits for you to come back out.
+func _safe(room: String) -> bool:
+	return main.is_safe_room(room) if main.has_method("is_safe_room") else room in ["Records Room", "Staff Lounge"]
+
+
 func _wait_outside(from: String, exit_pos: Vector3) -> void:
 	_park()
 	where = Where.WAITING
@@ -398,7 +417,7 @@ func _wait_outside(from: String, exit_pos: Vector3) -> void:
 	_appear(from, spot, atan2(inward.x, inward.z))
 	state = State.IDLE
 	await get_tree().create_timer(2.5, false).timeout
-	if where == Where.WAITING and main._room in SAFE:
+	if where == Where.WAITING and _safe(main._room):
 		Sfx.play("keys", -12.0)
 		spoke.emit("Outside the door, the keys stop.", 3.0)
 
@@ -458,7 +477,7 @@ func _physics_process(delta: float) -> void:
 		if where == Where.HERE:
 			velocity = Vector3.ZERO
 		return
-	var in_safe: bool = main._room in SAFE
+	var in_safe: bool = _safe(main._room)
 
 	_stretches(delta)
 	match where:
@@ -536,8 +555,31 @@ func _stretches(delta: float) -> void:
 	for i in range(_last_hunt + 1, HUNTS.size()):
 		var h: Dictionary = HUNTS[i]
 		if _reached(h.opens):
+			if i == 0 and _rule_first(delta):
+				return
 			_open_hunt(i)
 			return
+
+
+## The first time each night he's let loose in the house, Ashgrove explains his rule first (R11).
+## True while that's still to come or still playing: he waits for it, then comes.
+func _rule_first(delta: float) -> bool:
+	if GameState.flags.get("keeper_loose", false) or _awake():
+		return false
+	var story = main.get("story") if main else null
+	if story == null or story.muted or story.event(RULE_EVENT).is_empty():
+		return false
+	if _beat_t < 0.0:
+		_beat_t = 0.0
+		if not story.fired_tonight(RULE_EVENT):
+			story.trigger("moment", {"room": str(main._room), "name": "back_up"})
+		return true
+	_beat_t += delta
+	return _beat_t < BEAT_WAIT
+
+
+func _awake() -> bool:
+	return main != null and main.has_method("awake") and main.awake()
 
 
 ## Has the night reached milestone `m`?
@@ -545,7 +587,8 @@ func _reached(m: String) -> bool:
 	var room_now: String = main._room
 	match m:
 		"roused_above":
-			return GameState.alert() >= 2 and not room_now in BELOW and room_now != ""
+			return GameState.alert() >= 2 and not room_now in BELOW and room_now != "" \
+				and (GameState.flags.get("below_tonight", false) or _awake())
 		"deep_in_lab":
 			return room_now in LAB and (GameState.has_item("key_keycard") or room_now == "Monitor Room" \
 				or float(GameState.flags.get("keeper_lab_t", 0.0)) > LAB_TIME / fury)
@@ -575,16 +618,35 @@ func _open_hunt(i: int) -> void:
 
 
 ## You've reached the next part of the compound: this stretch is over, and he goes.
+## Put down, he's done with you for this stretch, as in the old games: he gets up and goes, and
+## only the next stretch brings him back (the way out has no next one, so that's him gone for the
+## night). Leaving the room while he's down counts too: he doesn't follow. What he dropped stays.
+func _beaten(left: bool) -> void:
+	if hunt < 0:
+		return
+	var id := str(HUNTS[hunt].id)
+	GameState.flags["keeper_beaten_" + id] = true
+	GameState.log_event("keeper_beaten", {"stretch": id, "left": left})
+	var line: String
+	if left:
+		line = "Behind you, the keys don't follow."
+	elif id == "way_out":
+		line = "The Keeper gets to his feet, turns his back on you and goes. He won't come for you again tonight."
+	else:
+		line = "The Keeper gets to his feet, turns his back on you and goes. He won't come for you again until something wakes him."
+	_end_hunt(line)
+
+
 func _end_hunt(line := "") -> void:
 	var h: Dictionary = HUNTS[hunt]
 	GameState.log_event("keeper_hunt_over", {"stretch": h.id})
 	hunt = -1
 	var was := where
-	if was == Where.HERE and main._room == room:
+	if line != "":
+		spoke.emit(line, 3.0)
+	elif was == Where.HERE and main._room == room:
 		# He's in the room with you: he stops, and goes back the way he came
 		spoke.emit("He stops. He listens to something you can't hear, then turns and goes.", 3.0)
-	elif line != "":
-		spoke.emit(line, 3.0)
 	elif was != Where.DORMANT and str(h.gone) != "":
 		spoke.emit(str(h.gone), 3.0)
 	_park()
@@ -665,5 +727,8 @@ func _here(delta: float) -> void:
 				_body.position = Vector3.ZERO
 				hp = max_hp()
 				rose.emit()
+				if hunt >= 0 and not never_kneels:
+					_beaten(false)
+					return
 				state = State.STALKING
 	move_and_slide()

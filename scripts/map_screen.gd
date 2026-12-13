@@ -16,6 +16,11 @@ const HERE := Color(0.90, 0.76, 0.45)
 const UNKNOWN := Color(0.20, 0.20, 0.22)
 const TEXT := Color(0.92, 0.90, 0.86)
 const DIM := Color(0.55, 0.55, 0.60)
+const LEAD := Color(0.98, 0.62, 0.30)    # the room your next lead points to
+const KEEPER := Color(0.85, 0.30, 0.25)  # the Keeper's line, while he hunts
+const NextLead := preload("res://scripts/next_lead.gd")
+## Room under the plan for the next lead's words (two lines of the small font) and the Keeper's line.
+const LEAD_H := 29.0
 
 var main: Node
 var _canvas: Control
@@ -267,7 +272,7 @@ func _fit(all: Dictionary) -> void:
 ## Where the plan is drawn: the whole screen but the title, the footer and the legend.
 func plan_area() -> Rect2:
 	var size := GameState.ui_size()
-	return Rect2(Vector2(4, 22), Vector2(size.x - LEGEND_W - 12, size.y - 36))
+	return Rect2(Vector2(4, 22), Vector2(size.x - LEGEND_W - 12, size.y - 36 - LEAD_H))
 
 
 func _rect_of(r: Dictionary) -> Rect2:
@@ -348,6 +353,8 @@ func _draw_map() -> void:
 	# Then the rooms
 	var room_marks := marks()
 	var shown_marks := {}
+	var lead: Dictionary = NextLead.next(main)
+	var lead_room: String = str(lead.get("room", ""))
 	var label_w := _cell.x - 6
 	for name in all:
 		var r: Dictionary = all[name]
@@ -382,6 +389,9 @@ func _draw_map() -> void:
 					_draw_mark(c, rect, kind, slot)
 					shown_marks[kind] = true
 					slot += 1
+		if str(name) == lead_room:
+			c.draw_rect(rect.grow(2.0), LEAD, false, 1.0)
+			shown_marks["lead"] = true
 		if here and main.player:
 			var b: AABB = r.box
 			var p: Vector3 = main.player.global_position
@@ -389,6 +399,19 @@ func _draw_map() -> void:
 			if int(Time.get_ticks_msec() / 400) % 2 == 0:
 				c.draw_circle(rect.position + rect.size * f, 2.0, HERE)
 	_draw_legend(c, font, shown_marks)
+	# The next lead, under the plan, in the notebook's words
+	var said := NextLead.text(main)
+	var ly := size.y - 6 - LEAD_H
+	if said != "":
+		for t in _wrap("Next: " + said, font, 6, area.size.x - 12).slice(0, 2):
+			c.draw_string(font, Vector2(area.position.x + 6, ly), t, HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 12, 6, LEAD)
+			ly += 9
+	# While the Keeper hunts: where, and what ends it
+	var keeper := NextLead.keeper_text(main)
+	if keeper != "":
+		ly = size.y - 6 - 9
+		for t in _wrap(keeper, font, 6, area.size.x - 12).slice(0, 1):
+			c.draw_string(font, Vector2(area.position.x + 6, ly), t, HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 12, 6, KEEPER)
 	c.draw_string(font, Vector2(area.position.x + 6, size.y - 6), "You are in: " + str(main._room), HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 12, 6, HERE)
 	var close := "[%s] Close" % main.hud.keys("{map}")
 	c.draw_string(font, Vector2(4, size.y - 6), close, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, 6, DIM)
@@ -400,6 +423,8 @@ func legend_rows(shown_marks: Dictionary) -> Array:
 	for kind in MARKS:
 		if kind in ["save", "item"] or shown_marks.has(kind) or (kind == "quiet" and main.has_method("awake") and main.awake()):
 			out.append([kind, MARKS[kind].label])
+	if shown_marks.has("lead"):
+		out.append(["lead", "Your next lead"])
 	out.append_array([["open", "Door"], ["locked", "Locked"], ["have_key", "Locked, you have the key"], ["barred", "Barred or sealed"]])
 	return out
 
@@ -429,6 +454,9 @@ func _draw_legend(c: Control, font: Font, shown_marks: Dictionary) -> void:
 				c.draw_string(font, at + Vector2(-1.5, 2.5), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 6, DIM)
 			"open", "locked", "have_key", "barred":
 				_draw_door(c, PackedVector2Array([at - Vector2(5, 0), at + Vector2(5, 0)]), kind)
+			"lead":
+				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), ROOM)
+				c.draw_rect(Rect2(at - Vector2(5, 4), Vector2(10, 8)), LEAD, false, 1.0)
 			_:
 				_glyph(c, at, kind, MARKS[kind].color)
 		var lines := _wrap(row[1], font, 6, LEGEND_W - 22)
