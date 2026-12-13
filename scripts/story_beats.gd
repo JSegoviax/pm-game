@@ -786,7 +786,7 @@ func beat_well(_s: Dictionary, _ctx: Dictionary) -> void:
 		main._camera_kick(0.06)
 	var t := shape.create_tween()
 	t.tween_property(shape, "position:y", shape.position.y + 0.1, 0.22)
-	t.tween_interval(0.35)
+	t.tween_interval(0.5)
 	t.tween_property(shape, "position:y", shape.position.y - 0.5, 0.45)
 	t.tween_callback(shape.queue_free)
 	GameState.log_event("glimpsed", {"what": "wellhead"})
@@ -803,10 +803,10 @@ func beat_well(_s: Dictionary, _ctx: Dictionary) -> void:
 func _glimpse(w: Node3D) -> Node3D:
 	var n := Node3D.new()
 	w.add_child(n)
-	n.position = Vector3(0.05, -0.08, 0.02)
+	n.position = Vector3(-0.05, -0.09, -0.1)
 	n.rotation.y = 0.7
 	var pale := StandardMaterial3D.new()
-	pale.albedo_color = Color(0.78, 0.82, 0.80, 0.55)
+	pale.albedo_color = Color(0.84, 0.90, 0.88, 0.72)
 	pale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var hair := StandardMaterial3D.new()
@@ -815,8 +815,8 @@ func _glimpse(w: Node3D) -> Node3D:
 	hair.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var head := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.11
-	sm.height = 0.16
+	sm.radius = 0.15
+	sm.height = 0.2
 	sm.radial_segments = 6
 	sm.rings = 3
 	head.mesh = sm
@@ -825,20 +825,20 @@ func _glimpse(w: Node3D) -> Node3D:
 	for k in 2:
 		var hand := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.05, 0.02, 0.12)
+		bm.size = Vector3(0.07, 0.025, 0.17)
 		hand.mesh = bm
 		hand.material_override = pale
-		hand.position = Vector3(-0.17 + k * 0.34, -0.02, 0.1)
+		hand.position = Vector3(-0.22 + k * 0.44, -0.01, 0.12)
 		hand.rotation.y = 0.5 - k
 		n.add_child(hand)
 	for k in 5:
 		var strand := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.03, 0.01, 0.2)
+		bm.size = Vector3(0.04, 0.012, 0.26)
 		strand.mesh = bm
 		strand.material_override = hair
 		var a := -1.2 + k * 0.6
-		strand.position = Vector3(sin(a) * 0.14, 0.04, -cos(a) * 0.14)
+		strand.position = Vector3(sin(a) * 0.19, 0.05, -cos(a) * 0.19)
 		strand.rotation.y = -a
 		n.add_child(strand)
 	return n

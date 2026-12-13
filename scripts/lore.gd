@@ -1041,11 +1041,20 @@ func _surface_spots(room: String, low: float, high: float) -> Array:
 				continue
 			if not b.has_point(at + Vector3(0, 0.1, 0)) or not _clear_of_things(at):
 				continue
-			if not _standable(room, at):
+			if not _standable(room, at) or _on_wellhead(at):
 				continue
 			out.append({"pos": at, "seen": _seen(room, at + Vector3(0, 0.05, 0))})
 		x += GRID
 	return out
+
+
+## The wellhead's rim is kept clear: the cups are hers, and the water is where she shows.
+func _on_wellhead(at: Vector3) -> bool:
+	for w in main.get_tree().get_nodes_in_group("wellhead"):
+		var d := (w as Node3D).global_position - at
+		if Vector2(d.x, d.z).length() < 0.9:
+			return true
+	return false
 
 
 ## Bare wall at `height` above the floor, `half_w` either side and `half_h` above and below,

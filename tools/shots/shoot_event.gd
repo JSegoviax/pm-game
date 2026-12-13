@@ -22,6 +22,8 @@ const SETUP := {
 	"R09_the_founder_speaks": {"at": "CHAPEL", "ctx": {"level": 2, "why": "entered the Infirmary"}, "seconds": 24.0},
 	"R10_the_gate": {"at": "STAIRS", "offset": Vector3(0, -2.35, -4.0), "face": PI},
 	# The chain has just come off, from the Cold Storage side
+	# The Well Shaft is a random room: "WELLHEAD" is its water, wherever it is tonight
+	"L08_her_water": {"at": "WELLHEAD", "offset": Vector3(0.2, -0.85, 1.25), "face": 0.0, "ctx": {"room": "Well Shaft", "name": "wellhead_reached"}, "still": ["choir", "listener", "tireless", "keeper", "member"], "seconds": 14.0},
 	"Y01_my_gate": {"at": "COLD", "offset": Vector3(-2.6, 0.05, -1.5), "face": -PI / 2, "ctx": {"room": "Cold Storage", "name": "gate_lifted"}, "still": ["tireless"]},
 }
 
@@ -75,7 +77,13 @@ func _initialize() -> void:
 	for r in main.residents:
 		if is_instance_valid(r) and str(r.get("kind")) in setup.get("still", []):
 			r.process_mode = Node.PROCESS_MODE_DISABLED
-	var at: Vector3 = main.get(str(setup.at)) + setup.get("offset", Vector3(0, 0.05, 0))
+	var base: Vector3 = Vector3.ZERO
+	if str(setup.at) == "WELLHEAD":
+		var wells: Array = main.get_tree().get_nodes_in_group("wellhead")
+		base = (wells[0] as Node3D).global_position if not wells.is_empty() else main.START_POS
+	else:
+		base = main.get(str(setup.at))
+	var at: Vector3 = base + setup.get("offset", Vector3(0, 0.05, 0))
 	main.player.global_position = at
 	main.player.rotation.y = float(setup.get("face", main.player.rotation.y))
 	main._update_camera(true)

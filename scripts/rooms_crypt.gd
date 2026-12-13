@@ -513,7 +513,7 @@ static func build_well_shaft(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 			D.box(room, Vector3(0.05, 0.05, 1.3), well + Vector3(-0.5 + i * 0.25, 0.47, 0), D.mat("iron"))
 		D.box(room, Vector3(1.3, 0.05, 0.05), well + Vector3(0, 0.5, 0), D.mat("iron"))
 		m._light(room, Vector3(0, 0.6, -0.6), BLUE, 0.9, 5.0, true)
-		m.tpl_mark(c, "rim", well + Vector3(0.55, 0.48, 0.3))
+		m.tpl_mark(c, "floor", Vector3(1.5, 0.06, 0.9))   # off the rim: the water is for her
 	else:
 		D.box(room, Vector3(1.6, 0.1, 0.1), Vector3(0, 1.6, -0.6), D.mat("wood_old"))
 		for sx: int in [-1, 1]:
@@ -523,7 +523,7 @@ static func build_well_shaft(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 		P.candle(room, Vector3(-1.5, 0.0, 1.2), 0.25)
 		m._light(room, Vector3(-1.3, 0.8, 1.0), CANDLE, 0.8, 4.5, true)
 		m._light(room, Vector3(0, 3.0, -0.6), BLUE, 0.4, 5.0)
-		m.tpl_mark(c, "rim", well + Vector3(-0.55, 0.48, 0.3))
+		m.tpl_mark(c, "floor", Vector3(1.5, 0.06, 0.9))   # off the rim: the water is for her
 	m.tpl_mark(c, "floor", Vector3(1.4, 0.06, -1.5))
 	# The wellhead: the spring the founder drank from the night she died. A child's chair faces
 	# the water, her shoes beside it, and cups set out on the rim for 63 years.
@@ -538,8 +538,8 @@ static func build_well_shaft(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 	var shoe := D.flat(Color(0.16, 0.08, 0.05))
 	for k in 2:
 		D.box(room, Vector3(0.07, 0.05, 0.15), at + Vector3(0.32 + k * 0.09, 0.025, 0.1 + k * 0.02), shoe, Vector3(0, 0.2 - k * 0.15, 0))
-	for k in 9:
-		var a := -2.4 + k * 0.6
+	for k in 7:   # round the back of the rim, clear of the item spot at the front
+		var a := -2.8 + k * 0.4
 		P.mug(room, well + Vector3(cos(a) * 0.63, 0.45, sin(a) * 0.63))
 	for k in 5:
 		P.mug(room, Vector3(-1.5 + k * 0.17, 0.0, -1.45 - (k % 2) * 0.12))
