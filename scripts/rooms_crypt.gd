@@ -498,6 +498,7 @@ static func build_crypt_keepers_room(m: Node3D, room: Node3D, v: String, c: Dict
 		1.3,
 		func() -> String: return "Use typewriter",
 		m._save_prompt)
+	m.add_item_box(room, Vector3(1.6, 0, -2.2), Vector3(0, 0, 1))   # the item box, under the clock
 
 
 static func build_well_shaft(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:

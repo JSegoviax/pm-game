@@ -1017,6 +1017,7 @@ static func build_gatehouse(m: Node3D, room: Node3D, v: String, c: Dictionary) -
 	var desk := Vector3(-1.9, 0, 0.2) if west else Vector3(1.9, 0, -0.2)
 	var front := Vector3(1, 0, 0) if west else Vector3(-1, 0, 0)
 	_typewriter_desk(m, room, c, desk, Vector3(0.8, 0.8, 1.4), front, "wood_dark")
+	m.add_item_box(room, Vector3(-2.2, 0, 2.2) if west else Vector3(2.2, 0, -2.2), front)   # the item box
 	P.book_open(room, desk + Vector3(0, 0.8, 0.45), D.yaw_to(front))
 	# The gate's gun rack, on the desk's wall, nearer the drive door
 	_gun_rack(m, room, c, -2.47 if west else 2.47, -1.9 if west else 1.9)
@@ -1041,6 +1042,7 @@ static func build_groundskeepers_cottage(m: Node3D, room: Node3D, v: String, c: 
 	var front := Vector3(1, 0, 0) if kept else Vector3(0, 0, 1)
 	var size := Vector3(0.8, 0.8, 1.4) if kept else Vector3(1.4, 0.8, 0.8)
 	_typewriter_desk(m, room, c, desk, size, front, "wood")
+	m.add_item_box(room, Vector3(1.7, 0, -2.2), Vector3(0, 0, 1))   # the item box, under the window
 	m._bed(room, Vector3(0.6, 0, -1.4), "cot")
 	var stove := Vector3(-1.4, 0.45, -1.95) if kept else Vector3(-2.55, 0.45, 0.6)
 	m._solid(room, Vector3(0.7, 0.9, 0.7), stove)

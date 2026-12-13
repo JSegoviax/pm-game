@@ -188,7 +188,10 @@ func _initialize() -> void:
 	check(gs.world("hymns_set") and pz.board_right(), "hymn board solved with the stick and A (%s)" % [pz.hymns.answer])
 	var key = pickup_at(main, pz._reliquary_spot())
 	check(key != null, "the reliquary opens on the Infirmary Key")
-	if key: key.action.call()
+	if key:
+		key.action.call()
+		main.hud._picked.emit(0)   # the pick-up screen: Pick up
+		await frames(2)
 	check(gs.has_item("key_infirmary"), "the Infirmary Key can be picked up")
 
 	# A wrong board does nothing
@@ -208,7 +211,10 @@ func _initialize() -> void:
 	check(gs.world("donor_open"), "donor wall solved by pressing %s" % [pz.donor.rank.slice(0, 3)])
 	var seal = pickup_at(main, pz._donor_drawer_spot())
 	check(seal != null, "the drawer under the plaques holds the Seal of the Word")
-	if seal: seal.action.call()
+	if seal:
+		seal.action.call()
+		main.hud._picked.emit(0)   # the pick-up screen: Pick up
+		await frames(2)
 
 	# The coolant panel: turn each valve, then step away
 	var turns := []
@@ -227,7 +233,10 @@ func _initialize() -> void:
 	check(gs.world("drawer12_open") and pz.temperature() == pz.cold.target, "coolant panel set to %d°C with valves %s" % [pz.cold.target, turns])
 	seal = pickup_at(main, pz._drawer_spot())
 	check(seal != null, "drawer 12 holds the Seal of the Blood")
-	if seal: seal.action.call()
+	if seal:
+		seal.action.call()
+		main.hud._picked.emit(0)   # the pick-up screen: Pick up
+		await frames(2)
 
 	# The niches: a wrong skull falls and makes a noise; the right one opens the tomb
 	var wrong := (int(pz.ossuary.answer) + 1) % 8
@@ -244,7 +253,10 @@ func _initialize() -> void:
 	check(gs.world("tomb_open"), "the right skull opens the founders' tomb")
 	seal = pickup_at(main, pz._tomb_spot())
 	check(seal != null, "the Seal of the Bone lies by the tomb")
-	if seal: seal.action.call()
+	if seal:
+		seal.action.call()
+		main.hud._picked.emit(0)   # the pick-up screen: Pick up
+		await frames(2)
 	check(gs.has_item("seal_word") and gs.has_item("seal_blood") and gs.has_item("seal_bone"), "all three seals carried")
 
 	# The Sanctum door takes them one by one, then opens

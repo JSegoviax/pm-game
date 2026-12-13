@@ -341,6 +341,19 @@ func _describe_event(type: String, e: Dictionary) -> String:
 			return "Entered %s" % e.get("room", "?")
 		"pickup":
 			return "Picked up %s" % GameState.item_name(str(e.get("id", "")))
+		"item_box":
+			return "Opened an item box in %s (%s in it)" % [e.get("room", "?"), e.get("in_box", "?")]
+		"box_put":
+			return "Put %s in the item box" % GameState.item_name(str(e.get("id", "")))
+		"box_take":
+			return "Took %s out of the item box" % GameState.item_name(str(e.get("id", "")))
+		"left_item":
+			return "Left %s on the floor (swap)" % GameState.item_name(str(e.get("id", "")))
+		"pickup_screen":
+			var chose := str(e.get("chose", ""))
+			if chose == "leave":
+				return "Left %s where it was" % GameState.item_name(str(e.get("id", "")))
+			return ""
 		"use":
 			return "Used %s (health %s)" % [GameState.item_name(str(e.get("id", ""))), e.get("health", "?")]
 		"combine":

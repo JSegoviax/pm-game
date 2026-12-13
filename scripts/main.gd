@@ -128,6 +128,7 @@ var endgame: Node   # the endgame's Kept and modes
 
 var zones: Array = []          # { box, camera, room }
 var interactables: Array = []  # { pos: Callable, range, prompt: Callable, action: Callable }
+var item_boxes: Array = []     # every item box built tonight (add_item_box), one per safe room
 var _flicker_lights: Array = []
 var _bounds := {}               # room name -> AABB, so residents stay in their room
 var residents: Array = []
@@ -395,6 +396,7 @@ func _start(mode: String) -> void:
 	PlayLog.night_began(self, loaded)
 	if not last:
 		_spawn_pickups()
+		_spawn_dropped()
 		puzzles.spawn_rewards()
 	_spawn_residents()
 	if not last and story and story.beats:
@@ -994,10 +996,11 @@ func _door_look(door: Node3D, style: String, local_in: Vector3) -> void:
 
 
 ## `turn`: how the item's model is turned where it lies (the shotgun stands on its rack).
-func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO) -> void:
-	if GameState.flags.get("picked_" + id, false):
+## `drop`: an item a swap left lying here (a stack from GameState.dropped); `id` is then unused.
+func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void:
+	if drop.is_empty() and GameState.flags.get("picked_" + id, false):
 		return
-	var item := id.get_slice("#", 0)   # "rounds#1" is a second copy of "rounds"
+	var item := id.get_slice("#", 0) if drop.is_empty() else str(drop.id)   # "rounds#1" is a second copy of "rounds"
 	var is_lead := GameState.LEADS.has(item)
 	var kind: String = "lead" if is_lead else GameState.ITEMS[item].kind
 	var node := Node3D.new()
@@ -1006,7 +1009,7 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO) -> void:
 	# What it is, built small, and lit a little from inside so it stands out from the room
 	var look := Node3D.new()
 	node.add_child(look)
-	_item_look(look, item, kind)
+	_item_look(look, item, kind, int(drop.get("n", 0)))
 	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book" or kind == "curio" or kind == "mend":
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "lead" or kind == "melee":
@@ -1036,7 +1039,41 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO) -> void:
 	entry.map = "item"
 	if is_lead:
 		entry.lead = {"at": at, "node": node, "blob": blob}
+	if not drop.is_empty():
+		entry.action = func() -> void: _take_dropped(drop, node, entry)
+		return
 	entry.action = func() -> void: _take(id, node, entry)
+
+
+## Puts back on the floor everything swaps left lying around tonight (a paused night keeps them).
+func _spawn_dropped() -> void:
+	for st in GameState.dropped:
+		_pickup("", Vector3(st.pos[0], st.pos[1], st.pos[2]), Vector3.ZERO, st)
+
+
+## Something a swap left on the floor: the same pick-up screen, and it comes back as it was.
+func _take_dropped(st: Dictionary, node: Node3D, entry: Dictionary) -> void:
+	var id := str(st.id)
+	var choice: String = await _pickup_screen(id, int(st.get("n", 0)), GameState.stack_label(st))
+	if choice == "leave":
+		return
+	var at: Vector3 = entry.pos.call()
+	var swapped := ""
+	if choice.begins_with("swap:"):
+		swapped = choice.substr(5)
+		var left := GameState.drop_item(swapped, at)
+		_pickup("", at, Vector3.ZERO, left)
+	if not GameState.take_dropped(str(st.key)):
+		hud.show_message("You can't carry any more.", 2.5)
+		return
+	GameState.log_event("pickup", {"id": id})
+	interactables.erase(entry)
+	node.queue_free()
+	var what := GameState.stack_label(st)
+	if swapped != "":
+		hud.show_message("You leave the %s here and take the %s." % [GameState.item_name(swapped), what], 3.0)
+	else:
+		hud.show_message("Picked up the %s." % what, 2.5)
 
 
 ## The shotgun, lying on its side as the revolver does: x runs along it (muzzle at +x), y is its
@@ -1417,6 +1454,8 @@ func _build_records_room() -> void:
 		1.3,
 		func() -> String: return "Use typewriter",
 		_save_prompt).map = "save"
+	# The item box against the north wall, between the desk and the shelves
+	add_item_box(room, Vector3(-0.3 * side, 0, -2.68), Vector3(0, 0, 1))
 	# A chain across the filing shelves and a three-digit brass padlock
 	var face := -2.43 * side
 	for i in 12:
@@ -2124,6 +2163,7 @@ func _build_staff_lounge() -> void:
 			await eggs.telex()
 			_save_prompt("The telex")).map = "save"
 	set_meta("telex_at", LOUNGE + telex_at)
+	add_item_box(room, Vector3(2.68, 0, -2.1), Vector3(-1, 0, 0))   # in the corner past the door
 	P.sign(room, Vector3(2.97, 2.5, -1.4), "sign_staff", 0.3, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0.6, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
 	P.clock(room, Vector3(-0.8, 3.0, 2.97), Vector3(0, 0, -1))
@@ -3511,6 +3551,19 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 		_read_lead(id)
 		return
 	var spare_gun: bool = GameState.ITEMS[id].kind == "gun" and GameState.has_item(id)
+	# What it is, up close, and what to do with it: pick it up, leave it, or (hands full) swap
+	var shown := GameState.item_name(id)
+	if GameState.ITEMS[id].kind == "ammo" and GameState.ITEMS[id].has("amount"):
+		shown += " (%d)" % int(GameState.ITEMS[id].amount)
+	var choice: String = await _pickup_screen(id, 0, shown)
+	if choice == "leave":
+		return
+	var swapped := ""
+	if choice.begins_with("swap:"):
+		swapped = choice.substr(5)
+		var at: Vector3 = entry.pos.call()
+		var left := GameState.drop_item(swapped, at)
+		_pickup("", at, Vector3.ZERO, left)
 	if GameState.ITEMS[id].kind == "part":
 		# Fitted straight away: it takes no slot
 		GameState.add_item(id)
@@ -3527,19 +3580,23 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 	GameState.log_event("pickup", {"id": id})
 	interactables.erase(entry)
 	node.queue_free()
+	var said := ""
 	if spare_gun and id == "shotgun":
-		hud.show_message("You already have a shotgun. You break this one open and take its two shells.", 3.0)
+		said = "You already have a shotgun. You break this one open and take its two shells."
 	elif spare_gun:
-		hud.show_message("You already have a revolver. You take the rounds from this one.", 3.0)
+		said = "You already have a revolver. You take the rounds from this one."
 	elif GameState.ITEMS[id].kind == "ammo":
 		var what := GameState.item_name(id).to_lower()
 		if id in [GameState.ROUNDS, GameState.SHELLS]:
 			what = "rounds" if id == GameState.ROUNDS else "shells"
-		hud.show_message("Picked up the %s. You have %s now." % [what, GameState.ammo_words(GameState.ammo_slot(id), GameState.ammo_of(id))], 2.5)
+		said = "Picked up the %s. You have %s now." % [what, GameState.ammo_words(GameState.ammo_slot(id), GameState.ammo_of(id))]
 	elif id == "shotgun":
-		hud.show_message("Picked up the shotgun. It's loaded: two shells.", 3.0)
+		said = "Picked up the shotgun. It's loaded: two shells."
 	else:
-		hud.show_message("Picked up the %s." % GameState.item_name(id), 2.5)
+		said = "Picked up the %s." % GameState.item_name(id)
+	if swapped != "":
+		said = "You leave the %s here. %s" % [GameState.item_name(swapped), said]
+	hud.show_message(said, 3.0)
 	var kind: String = GameState.ITEMS[id].kind
 	if kind in ["melee", "gun"] and not GameState.meta.get("hint_aim", false):
 		GameState.meta["hint_aim"] = true
@@ -4645,6 +4702,153 @@ func _cabinet_action() -> void:
 		hud.show_message("Behind the files, a first-aid tin. You take the Bandages.", 3.0)
 	else:
 		hud.show_message("Only files. Nothing you can use.", 2.5)
+
+
+## The pick-up screen: the item up close, turning, with what it is, and what to do with it.
+## Returns "take", "leave", or "swap:<id>" (the item of yours to leave in its place) when your
+## hands are full. `title` is the item's name as shown (with a count for rounds and shells).
+func _pickup_screen(id: String, count: int, title: String) -> String:
+	_busy = true
+	get_tree().paused = true
+	hud.set_prompt("")
+	Sfx.play("ui_open", -6.0)
+	var pic: Control = inventory_ui.model_picture(id, count, Vector2(96, 96))
+	var desc := str(GameState.ITEMS[id].get("desc", ""))
+	var result := "leave"
+	var sel := 0
+	while true:
+		var fits := GameState.fits(id)
+		var opts := ["Pick up", "Leave it"] if fits else ["Swap", "Leave it"]
+		var sub := desc
+		if not fits:
+			sub += "\n\nYour hands are full. Swap leaves something of yours here in its place."
+		hud.picture_next(pic)
+		var c: int = await hud.choose_at(title, opts, true, sub, sel)
+		if c != 0:
+			break   # Leave it, or backed out
+		if fits:
+			result = "take"
+			break
+		var names := []
+		for x in GameState.inventory:
+			names.append(GameState.stack_label(GameState.stack_of(x)))
+		names.append("Back")
+		hud.picture_next(pic)
+		var k: int = await hud.choose("Leave what in its place?", names, true,
+			"It stays here on the floor, and you can come back for it. The %s takes its place." % GameState.item_name(id))
+		if k >= 0 and k < GameState.inventory.size():
+			result = "swap:" + GameState.inventory[k]
+			break
+		sel = 0
+	pic.queue_free()
+	GameState.log_event("pickup_screen", {"id": id, "chose": result})
+	get_tree().paused = false
+	_busy = false
+	_ui_cd = 0.3
+	return result
+
+
+## An item box, as in the first Resident Evil: one in every safe room, by the typewriter, and every
+## one of them opens on the same space (GameState.box). `local` is where it stands in the room,
+## `front` the way its lid opens to.
+func add_item_box(room: Node3D, local: Vector3, front: Vector3) -> Node3D:
+	var b := Node3D.new()
+	b.name = "ItemBox"
+	b.position = local
+	b.rotation.y = D.yaw_to(front)
+	room.add_child(b)
+	# A faint glow on the wood and brass, so the box reads in a dark room through a far camera,
+	# the way the item box stands out in the old games.
+	var wood := D.mat("leather", Vector2(1, 1), Color.WHITE, 0.12)
+	var lid := D.mat("wood", Vector2(1, 1), Color.WHITE, 0.1)
+	var iron := D.mat("iron")
+	var brass := D.mat("brass", Vector2(1, 1), Color.WHITE, 0.25)
+	# A leather-covered trunk: the body, a wooden lid that overhangs it a little, two iron bands over both
+	D.box(b, Vector3(0.8, 0.38, 0.46), Vector3(0, 0.19, 0), wood)
+	D.box(b, Vector3(0.84, 0.1, 0.5), Vector3(0, 0.43, 0), lid)
+	for x in [-0.27, 0.27]:
+		D.box(b, Vector3(0.06, 0.5, 0.5), Vector3(x, 0.245, 0), iron)
+	D.box(b, Vector3(0.86, 0.04, 0.52), Vector3(0, 0.02, 0), iron)
+	# A brass hasp and lock plate on the front, and handles at the ends
+	D.box(b, Vector3(0.12, 0.14, 0.02), Vector3(0, 0.33, 0.255), brass)
+	D.box(b, Vector3(0.04, 0.06, 0.03), Vector3(0, 0.25, 0.262), D.flat(Color(0.1, 0.08, 0.05)))
+	for x in [-0.42, 0.42]:
+		D.box(b, Vector3(0.02, 0.04, 0.16), Vector3(x, 0.3, 0), iron)
+	_solid(room, Vector3(0.86, 0.5, 0.52), local + Vector3(0, 0.25, 0), b.rotation.y)
+	var at := room.global_position + local + front.normalized() * 0.7
+	var entry := _add_interactable(
+		func() -> Vector3: return at,
+		1.1,
+		func() -> String: return "Open the item box",
+		_item_box)
+	entry.item_box = true
+	item_boxes.append(b)
+	return b
+
+
+## Opening an item box: put things in, take things out. What's in it is the same in every box.
+func _item_box() -> void:
+	_busy = true
+	get_tree().paused = true
+	hud.set_prompt("")
+	Sfx.play("ui_open", -6.0)
+	GameState.log_event("item_box", {"room": _room, "in_box": GameState.box.size()})
+	var sel := 0
+	while true:
+		var opts := ["Put something in", "Take something out", "Close the box"]
+		var c: int = await hud.choose_at("Item box", opts, true, _box_summary(), sel)
+		if c == 0:
+			await _box_list(true)
+		elif c == 1:
+			await _box_list(false)
+		else:
+			break
+		sel = c
+	Sfx.play("ui_close", -6.0)
+	get_tree().paused = false
+	_busy = false
+	_ui_cd = 0.3
+
+
+func _box_summary() -> String:
+	var held := "You're carrying %d of %d." % [GameState.inventory.size(), GameState.MAX_SLOTS]
+	if GameState.box.is_empty():
+		return "Empty. Every item box in the compound opens on the same space: leave something in one and take it out of any other.\n" + held
+	var names := []
+	for st in GameState.box:
+		names.append(GameState.stack_label(st))
+	return "In the box: %s.\n%s" % [", ".join(names), held]
+
+
+## The list of what you carry (`put`) or of what's in the box, until you choose Back.
+func _box_list(put: bool) -> void:
+	var sel := 0
+	var note := ""
+	while true:
+		var src: Array = GameState.inventory.duplicate() if put else GameState.box.duplicate()
+		var names := []
+		for x in src:
+			names.append(GameState.stack_label(GameState.stack_of(x) if put else x))
+		names.append("Back")
+		var held := "You're carrying %d of %d." % [GameState.inventory.size(), GameState.MAX_SLOTS]
+		var sub := note
+		if sub == "":
+			if put:
+				sub = "You aren't carrying anything." if src.is_empty() else held
+			else:
+				sub = "The box is empty." if src.is_empty() else held
+		var k: int = await hud.choose_at("Put what in the box?" if put else "Take what out?", names, true, sub, mini(sel, names.size() - 1))
+		if k < 0 or k >= src.size():
+			return
+		if put:
+			GameState.box_put(src[k])
+			note = "You put the %s in the box. %s" % [names[k], "You're carrying %d of %d." % [GameState.inventory.size(), GameState.MAX_SLOTS]]
+		elif GameState.box_take(k):
+			note = "You take out the %s. You're carrying %d of %d." % [names[k], GameState.inventory.size(), GameState.MAX_SLOTS]
+		else:
+			Sfx.play("ui_deny", -6.0)
+			note = "Your hands are full. Put something in first."
+		sel = k
 
 
 func _save_prompt(title := "The typewriter") -> void:

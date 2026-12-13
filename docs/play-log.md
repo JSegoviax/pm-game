@@ -20,7 +20,7 @@ One file per time you open the game, named for when you opened it, like
   fights and hits taken, typewriter sends and pauses, marked moments, the frame rate, whether the
   game made any sound, and how many errors and warnings there were.
 - **The timeline**, one line per thing that happened, with the time since you opened the game and
-  the time into the night: rooms entered and left, pickups, menus and what you chose, messages on
+  the time into the night: rooms entered and left, pickups (and things left or swapped), the item box, menus and what you chose, messages on
   screen, wrong puzzle tries, hits, deaths, typewriter use, setting changes, frame rate every 30
   seconds, every slow moment, and every Godot error or warning. The engine's own startup lines are
   copied in too, which is where a sound device that won't open shows up.

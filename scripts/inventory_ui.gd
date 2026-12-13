@@ -1309,3 +1309,43 @@ class _Spot extends Control:
 		# A few dark threads of cloth, so it reads as a surface
 		for y in range(2, int(size.y), 4):
 			draw_rect(Rect2(0, y, size.x, 1), Color(0, 0, 0, 0.18))
+
+
+## A picture of one item, slowly turning on a lamp-lit cloth: for the pick-up screen beside its
+## menu (hud.picture_next). `count` is how many to show for rounds and shells (0: one pickup's worth).
+## The caller frees it when the menu is done.
+func model_picture(id: String, count: int, box: Vector2) -> Control:
+	var root := Control.new()
+	root.size = box
+	root.custom_minimum_size = box
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var spot := _Spot.new()
+	spot.size = box
+	root.add_child(spot)
+	var w := _small_world()
+	var view: SubViewportContainer = w.view
+	view.size = box
+	(w.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	root.add_child(view)
+	var spin := _Spin.new()
+	(w.pivot as Node3D).add_child(spin)
+	if main != null and main.has_method("_item_look") and GameState.ITEMS.has(id):
+		var look := Node3D.new()
+		spin.add_child(look)
+		main._item_look(look, id, str(GameState.ITEMS[id].kind), count)
+		var b := _bounds(look, Transform3D.IDENTITY)
+		var s := maxf(b.size.x, maxf(b.size.y, b.size.z))
+		if s > 0.0:
+			look.scale = Vector3.ONE * (1.0 / s)
+			look.position = -b.get_center() * look.scale
+	(w.pivot as Node3D).basis = Basis(Vector3.RIGHT, 0.75)
+	return root
+
+
+## Turns what it holds slowly, even with the game paused behind a menu.
+class _Spin extends Node3D:
+	func _init() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _process(delta: float) -> void:
+		rotate_y(delta * 0.8)

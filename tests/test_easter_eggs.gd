@@ -185,6 +185,8 @@ func _initialize() -> void:
 	check(eg.ashgroves() == 12 and opener != null, "the twelfth leaves the letter opener on the Foyer desk")
 	if opener:
 		opener.action.call()
+		main.hud._picked.emit(0)   # the pick-up screen: Pick up
+		await ticks(2)
 	gs.equipped = "letter_opener"
 	for k in 20:
 		main._wear("letter_opener")

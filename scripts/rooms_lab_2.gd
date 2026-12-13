@@ -478,6 +478,7 @@ static func build_security_office(m: Node3D, room: Node3D, v: String, c: Diction
 		1.3,
 		func() -> String: return "Use typewriter",
 		m._save_prompt)
+	m.add_item_box(room, Vector3(-2.2, 0, 1.6), Vector3(1, 0, 0))   # the item box, by the door
 
 
 ## A padded room with one bulb and a speaker that recites the hours. Someone kept count on the wall.

@@ -840,3 +840,5 @@ static func build_benefactors_parlor(m: Node3D, room: Node3D, v: String, c: Dict
 		1.3,
 		func() -> String: return "Use typewriter",
 		m._save_prompt)
+	# The item box against the east wall: in the corner past the desk, or beside it
+	m.add_item_box(room, Vector3(2.7, 0, -2.2) if east else Vector3(2.7, 0, -0.9), Vector3(-1, 0, 0))

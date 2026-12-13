@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.25"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
+const VERSION := "0.9.26"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -424,6 +424,15 @@ var shells := 0:
 		shells = maxi(0, v)
 		_sort_rounds()
 var ribbons := 0        # ink ribbons carried (Hardcore: one per use of a typewriter)
+## The item box. Every safe room has one, and they all open on the same storage, as in the first
+## Resident Evil: what you put in one comes out of any other. Tonight's only: the next reporter
+## finds them empty. Each entry is a stack (see stack_of): {"id"}, with "n" for rounds and shells
+## and "wear" for a melee weapon.
+var box: Array = []
+## Items left on the floor by a swap on the pick-up screen: stacks with "pos" ([x, y, z], where
+## they lie) and "key" (which one, so it can be picked up again). Saved with a paused night.
+var dropped: Array = []
+var _drop_n := 0
 
 ## Debug switches (F4, debug builds only). Kept for the session, not saved; every run report
 ## records which were on, so a debug night is never mistaken for a real one.
@@ -768,6 +777,8 @@ func new_night() -> void:
 	ammo = 0
 	shells = 0
 	ribbons = 0
+	box = []
+	dropped = []
 	flags = {}
 	health = MAX_HEALTH
 	spawn = {}
@@ -1069,6 +1080,140 @@ func add_shells(n: int) -> bool:
 	return true
 
 
+# ---------------------------------------------------------------- the item box, and swapping
+
+## Everything about an item you carry that has to go with it when it's put down: the item, how
+## many for rounds and shells, the uses left for a melee weapon.
+func stack_of(id: String) -> Dictionary:
+	var st := {"id": id}
+	if id == ROUNDS or id == SHELLS:
+		st.n = ammo_of(id)
+	elif ITEMS.get(id, {}).get("kind", "") == "melee":
+		st.wear = int(wear.get(id, ITEMS[id].get("uses", 0)))
+	return st
+
+
+## A stack read back from a save: JSON turns its numbers into floats.
+static func _clean_stack(st: Dictionary) -> Dictionary:
+	var d := {"id": str(st.get("id", ""))}
+	if st.has("n"):
+		d.n = int(st.n)
+	if st.has("wear"):
+		d.wear = int(st.wear)
+	return d
+
+
+## "Lead Pipe", "Revolver Rounds (12)": a stack's name with its count or uses.
+func stack_label(st: Dictionary) -> String:
+	var id := str(st.id)
+	if st.has("n"):
+		return "%s (%d)" % [item_name(id), int(st.n)]
+	if st.has("wear") and not ITEMS.get(id, {}).get("unbreakable", false):
+		return "%s (%d)" % [item_name(id), int(st.wear)]
+	return item_name(id)
+
+
+## Whether picking up `id` (as found lying in the world) needs a free slot you don't have.
+## Things that take no slot, or join a slot you already have, always fit.
+func fits(id: String) -> bool:
+	var kind: String = ITEMS.get(id, {}).get("kind", "")
+	if kind in ["part", "ribbon"] or HourKeys.KEYS.has(id):
+		return true
+	if kind == "ammo":
+		return inventory.has(ammo_slot(id)) or inventory.size() < MAX_SLOTS
+	if kind == "gun" and inventory.has(id):
+		return inventory.has(ammo_slot(id)) or inventory.size() < MAX_SLOTS
+	return inventory.size() < MAX_SLOTS
+
+
+## Whether a stack (from the box or the floor) can be taken right now.
+func can_take(st: Dictionary) -> bool:
+	var id := str(st.id)
+	if id == ROUNDS or id == SHELLS:
+		return inventory.has(id) or inventory.size() < MAX_SLOTS
+	return fits(id)
+
+
+## Takes a stack back into your hands, as it was when it was put down: a weapon keeps its uses,
+## a shotgun comes back with no free shells (they stayed in your slot of shells). False if there's
+## no room.
+func take_stack(st: Dictionary) -> bool:
+	var id := str(st.id)
+	if not can_take(st):
+		return false
+	if id == ROUNDS:
+		return add_rounds(int(st.get("n", 0)))
+	if id == SHELLS:
+		return add_shells(int(st.get("n", 0)))
+	var kind: String = ITEMS.get(id, {}).get("kind", "")
+	if kind in ["melee", "gun"] and not inventory.has(id):
+		inventory.append(id)
+		if kind == "melee":
+			wear[id] = int(st.get("wear", ITEMS[id].get("uses", 0)))
+		if equipped == "":
+			equipped = id
+		return true
+	return add_item(id)
+
+
+## Puts down an item you carry and hands back its stack. If it was the weapon in your hand, the
+## next weapon you carry is taken up instead, so you're never left empty-handed by mistake.
+func give_up(id: String) -> Dictionary:
+	var st := stack_of(id)
+	var was_equipped := equipped == id
+	remove_item(id)
+	if was_equipped:
+		for other in inventory:
+			if ITEMS.get(other, {}).get("kind", "") in ["melee", "gun"]:
+				equipped = other
+				break
+	return st
+
+
+## Puts an item you carry in the item box. Rounds and shells join any already in there.
+func box_put(id: String) -> void:
+	var st := give_up(id)
+	if st.has("n"):
+		for b in box:
+			if b.id == st.id:
+				b.n = int(b.n) + int(st.n)
+				log_event("box_put", {"id": id, "n": st.n})
+				return
+	box.append(st)
+	log_event("box_put", {"id": id})
+
+
+## Takes the `i`th thing out of the item box. False when your hands are full.
+func box_take(i: int) -> bool:
+	if i < 0 or i >= box.size() or not take_stack(box[i]):
+		return false
+	log_event("box_take", {"id": box[i].id})
+	box.remove_at(i)
+	return true
+
+
+## Leaves an item you carry on the floor at `pos` (a swap). Returns the stack, with its "key".
+func drop_item(id: String, pos: Vector3) -> Dictionary:
+	var st := give_up(id)
+	_drop_n += 1
+	st.key = "%d_%d" % [int(night_time * 10.0), _drop_n]
+	st.pos = [pos.x, pos.y, pos.z]
+	dropped.append(st)
+	log_event("left_item", {"id": id})
+	return st
+
+
+## Picks up an item a swap left on the floor. False when there's no room.
+func take_dropped(key: String) -> bool:
+	for i in dropped.size():
+		if dropped[i].key == key:
+			if not take_stack(dropped[i]):
+				return false
+			dropped.remove_at(i)
+			return true
+	return false
+
+
 ## Keeps the slot of rounds in step with how many are carried. A night paused before v0.9.11
 ## with a full case and rounds has no slot for them: they still fire, and take the first slot
 ## that empties.
@@ -1265,6 +1410,8 @@ func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 		"ammo": ammo,
 		"shells": shells,
 		"ribbons": ribbons,
+		"box": box.duplicate(true),
+		"dropped": dropped.duplicate(true),
 		"mode": mode,
 		"profile": profile,
 		"flags": flags.duplicate(),
@@ -1304,6 +1451,18 @@ func load_game() -> bool:
 	ammo = int(data.get("ammo", 0))
 	shells = int(data.get("shells", 0))
 	flags = data.get("flags", {})
+	box = []
+	for st in data.get("box", []):
+		if typeof(st) == TYPE_DICTIONARY:
+			box.append(_clean_stack(st))
+	dropped = []
+	for st in data.get("dropped", []):
+		if typeof(st) == TYPE_DICTIONARY and st.has("pos"):
+			var d := _clean_stack(st)
+			var p: Array = st.pos
+			d.pos = [float(p[0]), float(p[1]), float(p[2])]
+			d.key = str(st.get("key", ""))
+			dropped.append(d)
 	health = int(data.get("health", MAX_HEALTH))
 	spawn = {"pos": data.get("pos", [0, 0, 0]), "yaw": float(data.get("yaw", 0.0))}
 	night_seed = int(data.night_seed)

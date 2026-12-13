@@ -230,3 +230,8 @@ static func build_guest_writing_room(m: Node3D, room: Node3D, v: String, c: Dict
 		1.3,
 		func() -> String: return "Use typewriter",
 		m._save_prompt)
+	# The item box against the north wall, clear of the desk
+	if v == "west_desk":
+		m.add_item_box(room, Vector3(-0.6, 0, -2.2), Vector3(0, 0, 1))
+	else:
+		m.add_item_box(room, Vector3(-2.2, 0, -1.6), Vector3(1, 0, 0))

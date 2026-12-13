@@ -96,7 +96,7 @@ func _initialize() -> void:
 
 	# The legend and the marks on the plan
 	var legend: Array = m.legend_rows({}).map(func(r) -> String: return r[1])
-	for want in ["You are here", "Been here", "Not yet explored", "Typewriter (save)", "Items left", "Door", "Locked", "Locked, you have the key", "Barred or sealed"]:
+	for want in ["You are here", "Been here", "Not yet explored", "Typewriter and item box", "Items left", "Door", "Locked", "Locked, you have the key", "Barred or sealed"]:
 		check(legend.has(want), "the legend explains: " + want)
 	check(not legend.has("All put to rest"), "the put-to-rest mark only shows after the story has run")
 	m.mark("Records Room")

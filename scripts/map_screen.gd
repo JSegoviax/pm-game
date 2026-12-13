@@ -197,7 +197,7 @@ func door_state(l: Dictionary) -> String:
 ## can carry a map mark: set "map" on the dictionary _add_interactable returns to one of the
 ## keys of MARKS ("save", "item", "puzzle"), and the room shows it while its prompt isn't empty.
 const MARKS := {
-	"save": {"label": "Typewriter (save)", "color": Color(0.45, 0.80, 0.70)},
+	"save": {"label": "Typewriter and item box", "color": Color(0.45, 0.80, 0.70)},
 	"item": {"label": "Items left", "color": Color(0.95, 0.85, 0.40)},
 	"puzzle": {"label": "Something to work out", "color": Color(0.70, 0.55, 0.95)},
 	"quiet": {"label": "All put to rest", "color": Color(0.55, 0.85, 0.45)},
