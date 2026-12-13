@@ -1157,6 +1157,20 @@ func _kind_line(id: String) -> String:
 
 
 ## Sets the description and types it out from the start, unless it's the same text.
+## How many lines a label's words wrap to at this width (counted from the font, so a description
+## still typing itself out counts whole).
+func _lines_of(l: Label, t: String, width: float) -> int:
+	if t == "":
+		return 0
+	var font := l.get_theme_font("font")
+	var fs := l.get_theme_font_size("font_size")
+	var n := 0
+	for para in t.split("\n"):
+		var h := font.get_multiline_string_size(para, HORIZONTAL_ALIGNMENT_LEFT, width, fs, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE).y
+		n += maxi(1, int(round(h / font.get_height(fs))))
+	return n
+
+
 func _set_desc(t: String) -> void:
 	if t == _desc.text:
 		return
@@ -1274,25 +1288,36 @@ func _refresh(note: String) -> void:
 		_:
 			var act := "Open the folder" if _sel == FILES_SLOT else ("Examine" if _sel >= RING_SLOT else "Use or examine")
 			_footer.text = hud.keys("[{interact}] " + act + "    [{inventory}] Close")
-	# The notebook, under the description: what isn't sent yet, and the next lead
+	# The notebook, under the description: what isn't sent yet, the next lead and, while the Keeper
+	# hunts, what ends it. The item's own words come first: the lead and the Keeper's line only
+	# show where the description leaves room (the folder and empty slots always do; the map
+	# always shows both).
+	var dh: float = _lay.get("dh", 60.0)
+	var total := maxi(1, int((dh - 10.0) / 11.0))
 	var notes := []
+	var extra := []
 	if not GameState.leads.is_empty():
 		var names := GameState.leads.map(func(l) -> String: return GameState.item_name(l))
 		notes.append("Notebook, not yet sent: " + ", ".join(names))
 	var lead := NextLead.text(main) if main != null else ""
 	if lead != "":
-		notes.append("Next: " + lead)
+		extra.append("Next: " + lead)
 	var keeper := NextLead.keeper_text(main) if main != null else ""
 	if keeper != "":
-		notes.append(keeper)
-	_evidence.text = "\n".join(notes)
-	_evidence.visible = _mode in ["grid", "menu", "combine"] and _evidence.text != ""
-	# Leave room for the notebook lines under the description
+		extra.append(keeper)
+	_evidence.size.x = _lay.get("cw", 200.0) - 14.0
+	_desc.size.y = dh - 10.0
+	var room := total - _lines_of(_desc, _desc.text, _desc.size.x)
 	var note_lines := 0
-	if _evidence.visible:
-		_evidence.size.x = _lay.get("cw", 200.0) - 14.0
-		note_lines = clampi(_evidence.get_line_count(), 1, 4)
-	var dh: float = _lay.get("dh", 60.0)
+	while true:
+		_evidence.text = "\n".join(notes + extra)
+		note_lines = _lines_of(_evidence, _evidence.text, _evidence.size.x)
+		if extra.is_empty() or note_lines <= room:
+			break
+		# The lead goes first (the map has it), then the Keeper's line
+		extra.pop_front()
+	_evidence.visible = _mode in ["grid", "menu", "combine"] and _evidence.text != ""
+	note_lines = clampi(note_lines, 1, 4) if _evidence.visible else 0
 	_evidence.size.y = note_lines * 11.0
 	_evidence.position.y = dh - 4.0 - note_lines * 11.0
 	_desc.size.y = (dh - 10.0) - (note_lines * 11.0 + 2.0 if note_lines > 0 else 0.0)

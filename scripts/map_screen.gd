@@ -19,8 +19,8 @@ const DIM := Color(0.55, 0.55, 0.60)
 const LEAD := Color(0.98, 0.62, 0.30)    # the room your next lead points to
 const KEEPER := Color(0.85, 0.30, 0.25)  # the Keeper's line, while he hunts
 const NextLead := preload("res://scripts/next_lead.gd")
-## Room under the plan for the next lead's words (two lines of the small font) and the Keeper's line.
-const LEAD_H := 29.0
+## A line of the small font, for the next lead and the Keeper's line under the plan.
+const LINE_H := 9.0
 
 var main: Node
 var _canvas: Control
@@ -272,7 +272,25 @@ func _fit(all: Dictionary) -> void:
 ## Where the plan is drawn: the whole screen but the title, the footer and the legend.
 func plan_area() -> Rect2:
 	var size := GameState.ui_size()
-	return Rect2(Vector2(4, 22), Vector2(size.x - LEGEND_W - 12, size.y - 36 - LEAD_H))
+	return Rect2(Vector2(4, 22), Vector2(size.x - LEGEND_W - 12, size.y - 36 - LINE_H * under_lines().size()))
+
+
+## The lines under the plan, above "You are in": the next lead, then the Keeper's line while he
+## hunts, each [text, color], wrapped to the plan's width.
+func under_lines() -> Array:
+	var size := GameState.ui_size()
+	var width := size.x - LEGEND_W - 12 - 12
+	var font := ThemeDB.fallback_font
+	var out := []
+	var said := NextLead.text(main) if main != null else ""
+	if said != "":
+		for t in _wrap("Next: " + said, font, 6, width):
+			out.append([t, LEAD])
+	var keeper := NextLead.keeper_text(main) if main != null else ""
+	if keeper != "":
+		for t in _wrap(keeper, font, 6, width):
+			out.append([t, KEEPER])
+	return out
 
 
 func _rect_of(r: Dictionary) -> Rect2:
@@ -399,19 +417,13 @@ func _draw_map() -> void:
 			if int(Time.get_ticks_msec() / 400) % 2 == 0:
 				c.draw_circle(rect.position + rect.size * f, 2.0, HERE)
 	_draw_legend(c, font, shown_marks)
-	# The next lead, under the plan, in the notebook's words
-	var said := NextLead.text(main)
-	var ly := size.y - 6 - LEAD_H
-	if said != "":
-		for t in _wrap("Next: " + said, font, 6, area.size.x - 12).slice(0, 2):
-			c.draw_string(font, Vector2(area.position.x + 6, ly), t, HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 12, 6, LEAD)
-			ly += 9
-	# While the Keeper hunts: where, and what ends it
-	var keeper := NextLead.keeper_text(main)
-	if keeper != "":
-		ly = size.y - 6 - 9
-		for t in _wrap(keeper, font, 6, area.size.x - 12).slice(0, 1):
-			c.draw_string(font, Vector2(area.position.x + 6, ly), t, HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 12, 6, KEEPER)
+	# The next lead, under the plan, in the notebook's words; then, while the Keeper hunts, where
+	# and what ends it
+	var under := under_lines()
+	var ly := size.y - 6 - LINE_H * under.size()
+	for l in under:
+		c.draw_string(font, Vector2(area.position.x + 6, ly), l[0], HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 12, 6, l[1])
+		ly += LINE_H
 	c.draw_string(font, Vector2(area.position.x + 6, size.y - 6), "You are in: " + str(main._room), HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 12, 6, HERE)
 	var close := "[%s] Close" % main.hud.keys("{map}")
 	c.draw_string(font, Vector2(4, size.y - 6), close, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, 6, DIM)

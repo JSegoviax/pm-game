@@ -3637,13 +3637,13 @@ func _update_camera(force := false) -> void:
 ## Raises the compound's alert (once per level per night). What the compound does about it, the
 ## bell below at Uneasy (R04) and the founder on the speakers at Roused (R09), are scripted
 ## events in data/story/events.json.
-func _rouse(level: int, why: String) -> void:
+func _rouse(level: int, why: String, where := "") -> void:
 	if level <= GameState.alert():
 		return
 	GameState.flags["alert"] = level
 	GameState.log_event("alert", {"level": level, "why": why})
 	if level >= 2:
-		_start_ripple(_room)
+		_start_ripple(where if where != "" else _room)
 	if story:
 		story.trigger("alert_raised", {"level": level, "room": _room, "why": why})
 
@@ -3770,13 +3770,13 @@ func _on_room_entered(room: String) -> void:
 		story.trigger("room_entered", {"room": room})
 	match room:
 		"Records Room":
-			_rouse(1, "entered the Records Room")
+			_rouse(1, "entered the Records Room", room)
 		"Infirmary":
-			_rouse(2, "entered the Infirmary")
+			_rouse(2, "entered the Infirmary", room)
 		"Basement Stairs":
-			_rouse(2, "entered the Basement Stairs")
+			_rouse(2, "entered the Basement Stairs", room)
 	if room in LAB_ROOMS or room in CRYPT_ROOMS:
-		_rouse(2, "went below")
+		_rouse(2, "went below", room)
 	if FIRST_LOOK.has(room):
 		var flag := "seen_" + room.to_snake_case()
 		if not GameState.flags.get(flag, false):

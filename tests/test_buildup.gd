@@ -83,7 +83,13 @@ func _initialize() -> void:
 	main._on_room_entered("Infirmary")
 	check(gs.alert() == 2, "entering the Infirmary rouses the compound")
 	if others.has("worshipper"):
-		check(others.worshipper.wants_you(), "Roused: the worshipper turns when she sees you")
+		# Roused spreads from the Infirmary a door every 20 s (v0.9.31)
+		var w_room: String = others.worshipper.home_room
+		check(int(gs.flags.ripple_hops.get(w_room, 0)) >= 1 and not others.worshipper.wants_you(),
+			"Roused: the news takes a while to reach the worshipper's room (%s)" % w_room)
+		var hops := int(gs.flags.ripple_hops.get(w_room, 3))
+		gs.flags["ripple_below" if main.is_below(w_room) else "ripple_above"] = hops * main.RIPPLE_STEP
+		check(others.worshipper.wants_you(), "Roused: once it gets there (%d doors), the worshipper turns when she sees you" % hops)
 	if others.has("benefactor"):
 		check(not others.benefactor.wants_you(), "Roused: the benefactor still only turns if attacked")
 
