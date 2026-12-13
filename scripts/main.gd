@@ -372,6 +372,7 @@ func _start(mode: String) -> void:
 	if last:
 		eggs.build_last_edition()
 	lore.survey()   # where the dressing stands, for the files' places, before it's merged
+	_lens_index()   # and for the cameras, so none ends up with a pipe or a beam over its lens
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
 		if c is Node3D and c.has_meta("half"):
@@ -617,7 +618,7 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	add_child(room)
 	var floor_mat := D.mat(floor_key, Vector2(2, 2))
 	var wall_mat := D.mat(wall_key, Vector2(2, WALL_H))
-	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, -0.1, 0), floor_mat)
+	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, -0.1, 0), floor_mat).set_meta("lens_shell", true)
 	# A dark baseboard marks where every wall meets the floor.
 	var base := D.flat((wall_mat.get_meta("base_color") as Color) * 0.35)
 	var bx := size_x / 2.0 - 0.02
@@ -626,13 +627,13 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	_box(room, Vector3(size_x, 0.22, 0.05), Vector3(0, 0.11, bz), base, false)
 	_box(room, Vector3(0.05, 0.22, size_z), Vector3(-bx, 0.11, 0), base, false)
 	_box(room, Vector3(0.05, 0.22, size_z), Vector3(bx, 0.11, 0), base, false)
-	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false)
+	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false).set_meta("lens_shell", true)
 	var hx := size_x / 2.0
 	var hz := size_z / 2.0
-	_box(room, Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, -hz - WALL_T / 2), wall_mat)
-	_box(room, Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, hz + WALL_T / 2), wall_mat)
-	_box(room, Vector3(WALL_T, WALL_H, size_z), Vector3(-hx - WALL_T / 2, WALL_H / 2, 0), wall_mat)
-	_box(room, Vector3(WALL_T, WALL_H, size_z), Vector3(hx + WALL_T / 2, WALL_H / 2, 0), wall_mat)
+	_box(room, Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, -hz - WALL_T / 2), wall_mat).set_meta("lens_shell", true)
+	_box(room, Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, hz + WALL_T / 2), wall_mat).set_meta("lens_shell", true)
+	_box(room, Vector3(WALL_T, WALL_H, size_z), Vector3(-hx - WALL_T / 2, WALL_H / 2, 0), wall_mat).set_meta("lens_shell", true)
+	_box(room, Vector3(WALL_T, WALL_H, size_z), Vector3(hx + WALL_T / 2, WALL_H / 2, 0), wall_mat).set_meta("lens_shell", true)
 	return room
 
 
@@ -869,6 +870,8 @@ func _build_random_rooms(region: String) -> void:
 		var b := Vector3(-hx + 0.4, 3.3, -hz + 0.4)
 		var cam_a := _camera(room, a, Vector3(-hx * 0.5, 0.5, -hz * 0.5) if not along_x else Vector3(-hx * 0.5, 0.5, 0.0), 62.0)
 		var cam_b := _camera(room, b, Vector3(hx * 0.5, 0.5, hz * 0.5) if not along_x else Vector3(hx * 0.5, 0.5, 0.0), 62.0)
+		cam_a.set_meta("lens_mid", true)
+		cam_b.set_meta("lens_mid", true)
 		if along_x:
 			_zone(room, name_, Vector3(-hx, -1, -hz), Vector3(0, 4, hz), cam_a)
 			_zone(room, name_, Vector3(0, -1, -hz), Vector3(hx, 4, hz), cam_b)
@@ -2514,6 +2517,8 @@ func _plan_cameras() -> void:
 		for z in _plan_cache[_room_key(room)]:
 			var cam := Camera3D.new()
 			cam.fov = z.fov
+			if z.get("lens_mid", false):
+				cam.set_meta("lens_mid", true)
 			add_child(cam)
 			cam.global_transform = z.xform
 			zones.append({"box": z.box, "camera": cam, "room": z.room, "directed": z.get("directed", false)})
@@ -2525,7 +2530,7 @@ func _plan_cameras() -> void:
 		for room in todo:
 			_plan_cache[_room_key(room)] = zones.filter(func(z) -> bool: return z.room == room).map(func(z) -> Dictionary:
 				return {"box": z.box, "xform": (z.camera as Camera3D).global_transform, "fov": (z.camera as Camera3D).fov, "room": z.room,
-					"directed": z.get("directed", false)})
+					"directed": z.get("directed", false), "lens_mid": (z.camera as Camera3D).has_meta("lens_mid")})
 	_current_zone = -1
 	_update_camera(true)
 
@@ -2578,11 +2583,12 @@ func _ensure_room_coverage(only := {}) -> void:
 			i += 1
 			continue
 		var pts := _floor_points(room, z.box)
-		if _coverage(z.camera, pts) >= COVER_NEEDED:
+		var clear := lens_clear(z.camera)
+		if clear and _coverage(z.camera, pts) >= COVER_NEEDED:
 			i += 1
 			continue
 		var area: AABB = (z.box as AABB).intersection(_bounds[room])
-		var replacement: Array = _keep_directed(room, area, z.camera, 0) if z.get("directed", false) else _plan_box(room, area, 0)
+		var replacement: Array = _keep_directed(room, area, z.camera, 0) if clear and z.get("directed", false) else _plan_box(room, area, 0)
 		zones.remove_at(i)
 		for r in replacement:
 			zones.insert(i, r)
@@ -2629,12 +2635,17 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 				continue
 			var cam := Camera3D.new()
 			cam.fov = 62.0
+			if _lens_mid_room(room):
+				cam.set_meta("lens_mid", true)
 			add_child(cam)
 			cam.global_position = spot
 			cam.look_at(a, Vector3.UP)
 			var cov := _coverage(cam, pts)
 			# Mostly: keep the reporter on screen here. Then: show as much of the room as possible.
 			var score: float = cov * 10.0 + _coverage(cam, room_pts) * 3.0 + (spot as Vector3).distance_to(box.get_center()) * 0.05
+			# Never through a pipe or a beam, unless every spot is (then the least covered one)
+			if not lens_clear(cam):
+				score -= 100.0 + (lens_blocked(cam) + lens_blocked(cam, LENS_MID)) * 10.0
 			if score > best_score:
 				if best != null:
 					best.queue_free()
@@ -2694,11 +2705,13 @@ func _ensure_door_views(only := {}) -> void:
 				continue
 			var probe := Camera3D.new()
 			probe.fov = 62.0
+			if _lens_mid_room(room):
+				probe.set_meta("lens_mid", true)
 			add_child(probe)
 			probe.global_position = c
 			probe.look_at(aim, Vector3.UP)
 			var cov := _coverage(probe, pts)
-			if _door_visible(probe, d, stand) and cov >= COVER_NEEDED:
+			if _door_visible(probe, d, stand) and cov >= COVER_NEEDED and lens_clear(probe):
 				# Prefer a wide shot from in front of the door rather than beside it
 				var facing: float = ((c as Vector3) - d.pos).normalized().dot(d.inward)
 				var score: float = (c as Vector3).distance_to(d.pos) + facing * 3.0
@@ -2795,6 +2808,115 @@ func _cam_sees(cam: Camera3D, p: Vector3) -> bool:
 	q.exclude = skip
 	var hit := space.intersect_ray(q)
 	return hit.is_empty() or (hit.position as Vector3).distance_to(p) < 0.35
+
+
+# ---------------------------------------------------------------- clear lenses
+
+## A camera mounted beside a cable tray, a pipe or a beam sees it as a huge flat shape across
+## the frame and hides the room behind it (v0.9.28: the Service Tunnel's camera sat 13 cm from
+## its cable tray, which covered half the screen). Anything drawn closer than LENS_NEAR in front
+## of a camera may cover at most LENS_BLOCKED of its frame, anything closer than LENS_MID at most
+## LENS_MID_BLOCKED, and no camera may sit inside anything. The room's own floor, walls and ceiling
+## don't count: a camera in a corner always has two walls beside it.
+const LENS_NEAR := 1.0
+const LENS_BLOCKED := 0.03
+const LENS_MID := 2.0
+const LENS_MID_BLOCKED := 0.2
+const LENS_CELL := 4.0
+var _lens_cells := {}   # Vector2i cell -> [AABB] of what is drawn there (room shells left out)
+var _lens_solids := {}  # the same for every drawn box, shells too: a camera never sits inside one
+
+
+## Notes where everything in the building is drawn, before the rooms' meshes are merged.
+## People and monsters move, so they are left out.
+func _lens_index() -> void:
+	_lens_cells.clear()
+	_lens_solids.clear()
+	for node in find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree() or _lens_skip(mi):
+			continue
+		var box: AABB = mi.global_transform * mi.mesh.get_aabb()
+		if box.size.length() > 200.0:
+			continue   # the sky and the ground outside
+		# The room's own floor, ceiling and walls (see _room_shell)
+		var shell := mi.get_parent() != null and mi.get_parent().has_meta("lens_shell")
+		for cx in range(floori(box.position.x / LENS_CELL), floori(box.end.x / LENS_CELL) + 1):
+			for cz in range(floori(box.position.z / LENS_CELL), floori(box.end.z / LENS_CELL) + 1):
+				var k := Vector2i(cx, cz)
+				if not shell:
+					if not _lens_cells.has(k):
+						_lens_cells[k] = []
+					(_lens_cells[k] as Array).append(box)
+				if not _lens_solids.has(k):
+					_lens_solids[k] = []
+				(_lens_solids[k] as Array).append(box)
+
+
+func _lens_skip(n: Node) -> bool:
+	var p := n.get_parent()
+	while p != null and p != self:
+		if p is CharacterBody3D:
+			return true
+		p = p.get_parent()
+	return false
+
+
+func _lens_near(index: Dictionary, at: Vector3, reach: float) -> Array:
+	var out := []
+	var seen := {}
+	for cx in range(floori((at.x - reach) / LENS_CELL), floori((at.x + reach) / LENS_CELL) + 1):
+		for cz in range(floori((at.z - reach) / LENS_CELL), floori((at.z + reach) / LENS_CELL) + 1):
+			for box in index.get(Vector2i(cx, cz), []):
+				if seen.has(box):
+					continue
+				seen[box] = true
+				if (box as AABB).grow(reach).has_point(at):
+					out.append(box)
+	return out
+
+
+## The share of `cam`'s frame covered by something drawn closer than `reach`; 1.0 when the
+## camera sits inside something.
+func lens_blocked(cam: Camera3D, reach := LENS_NEAR) -> float:
+	var at := cam.global_position
+	for box in _lens_near(_lens_solids, at, 0.0):
+		if (box as AABB).grow(-0.02).has_point(at):
+			return 1.0
+	var near := _lens_near(_lens_cells, at, reach)
+	if near.is_empty():
+		return 0.0
+	var b := cam.global_transform.basis.orthonormalized()
+	var t := tan(deg_to_rad(cam.fov) / 2.0)
+	var aspect := 320.0 / 240.0
+	var hit := 0
+	var total := 0
+	for j in 12:
+		var ny := 1.0 - (j + 0.5) / 6.0
+		for i in 16:
+			var nx := (i + 0.5) / 8.0 - 1.0
+			var dir := (-b.z + b.x * nx * t * aspect + b.y * ny * t).normalized()
+			total += 1
+			for box in near:
+				var d = (box as AABB).intersects_ray(at, dir)
+				if d != null and at.distance_to(d) < reach:
+					hit += 1
+					break
+	return float(hit) / total
+
+
+## The middle distance only counts for cameras the game places by formula (marked "lens_mid"):
+## a shot set up by hand, like the one looking up the basement stairs, may frame things up close.
+## On the basement stairs the steps you walk on fill the near frame of every angle, so there the
+## middle distance doesn't count.
+func _lens_mid_room(room: String) -> bool:
+	return room != "Basement Stairs"
+
+
+func lens_clear(cam: Camera3D) -> bool:
+	if lens_blocked(cam) > LENS_BLOCKED:
+		return false
+	return not cam.has_meta("lens_mid") or lens_blocked(cam, LENS_MID) <= LENS_MID_BLOCKED
 
 
 ## Marked spots: each hand-built layout puts its spots on its own furniture (see `_mark`), and
