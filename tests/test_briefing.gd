@@ -139,7 +139,8 @@ func _initialize() -> void:
 	var hall = resident(main, "hall")
 	check(hall != null, "Brother Ames keeps the East Hallway")
 	check(s.speaker_of(hall) == "ames", "the hallway member is Ames to the line table")
-	check(s.react(hall, "talk") == "", "reporter one, nothing sent: Ames says his own lines")
+	var own: String = s.react(hall, "talk")
+	check(own == "", "reporter one, nothing sent: Ames says his own lines (reporter %d, sent %s, got %s)" % [int(gs.meta.get("reporter", 1)), str(gs.meta.sent), own])
 	# A member: hurt, by a clock
 	var fake = load("res://scripts/resident.gd").new()
 	fake.resident_id = "wander_x"
@@ -190,7 +191,8 @@ func _initialize() -> void:
 	hall.held_until = 0.0
 	hall.engage(true)
 	await frames(3)
-	check(heard.size() >= 2 and str(heard[1]).contains("They balance"),
+	# First talk: the reporter's question, Ames's answer, then the ledger line in the parting's place
+	check(heard.size() >= 3 and str(heard[2]).contains("They balance"),
 		"the office has the ledger: Ames answers with it, after the reporter speaks %s" % str(heard))
 	gs.meta.sent = []
 	# The founder and Clara's letter; June's lines wait for package 6

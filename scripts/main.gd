@@ -3133,6 +3133,8 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 		r.hp = HARDCORE_HP
 		r.down_time = HARDCORE_DOWN_TIME
 	r.turn_line = c.turn
+	if "home_room" in r:
+		r.home_room = str(c.room)
 	var talk: Dictionary = TALK.get(c.kind, {"notice": [], "talk": []})
 	r.lines = PackedStringArray(talk.notice)
 	r.talk_lines = PackedStringArray(talk.talk)
@@ -3162,6 +3164,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	r.spoke.connect(hud.show_message)
 	r.say_line = _say
 	r.react = func(who: Node, how: String) -> String: return story.react(who, how) if story else ""
+	r.chat = func(who: Node, how: String) -> PackedStringArray: return story.chat(who, how) if story else PackedStringArray()
 	r.hit_player.connect(func() -> void: player.take_hit(r.global_position, r.blow))
 	r.turned_hostile.connect(func() -> void: _on_resident_hostile(r))
 	r.stirred.connect(func() -> void:

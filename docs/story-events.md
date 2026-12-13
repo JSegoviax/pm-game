@@ -121,8 +121,33 @@ event already names its text by key, so a Godot translation file can be made fro
 A resident who is spoken to, or who turns at Uneasy, asks the runner for a line: `talk.<speaker>`
 or `turn.<speaker>`, where the speaker is `ames` (the hallway member), `kell`, or the resident's
 kind (`member`, `benefactor`). The line is picked like any other. When the reporter speaks to them
-it comes after their opener, and when they speak first it is the one line they say. With no line
-that holds, they say what they always did.
+it comes after their answer, in place of a parting line, and when they speak first it is the one
+line they say. A resident never says the same reactive line twice in a night.
+
+## Talk lines (v0.9.27)
+
+What residents say when the reporter talks to them, or when they speak first, comes from the
+`chat.<speaker>.<part>.<name>` lines, so nobody repeats one fixed conversation. The speakers are
+`member`, `ames`, `nurse`, `kell`, `worshipper`, `benefactor` and `choir`; the parts are:
+
+- `first`: the first time the reporter talks to them. The line's `ask` is the reporter's question
+  and `text` is the answer (the choir has no `ask`: they never answer). Only `first` lines take `ask`.
+- `again`: one short line each time after that.
+- `notice`: what they say when they speak first, often followed by a `tell`.
+- `tell`: what the reporter sees them do (narration, no quotes).
+- `parting`: added after the answer about 7 times in 10.
+
+A first talk is the question, the answer, then a reactive line if one holds or else maybe a parting.
+Picks come from the night's `chat` stream. A line nobody has heard tonight comes first; when a whole
+pool has been heard it starts over, without the line that resident said last. Lines with a `when`
+weigh more (1 + 2 per condition + priority), so a room's own line usually wins there. `kell` also
+draws from the `nurse` lines. Besides the usual conditions, `region` matches the resident's home
+room's region (`residence`, `grounds`, `lab`, `crypt`), and `room` matches their home room.
+`{He}`, `{His}`, `{he}`, `{his}` and `{him}` become the resident's pronoun.
+
+The validator checks the ids, the parts, `ask` only on `first` lines, the regions, and at least 4
+plain `first` and `again` lines for each speaker. `tests/test_talk_lines.gd` checks the rotation,
+the areas and that a seed always says the same.
 
 ## The evidence board
 

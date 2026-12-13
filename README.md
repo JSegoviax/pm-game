@@ -328,6 +328,10 @@ Every safe room (each room with a typewriter or the telex) has an item box: a le
 
 Picking something up shows it turning on a small stage, with Pick up and Leave it. With full hands the choice is Swap: pick one of your things, and it stays on the floor where the new one lay, for you to come back for (a paused night keeps it). Files and leads go straight into your notes as before.
 
+## Talk lines (v0.9.27)
+
+Residents no longer say one fixed conversation. The first time you talk to someone, the reporter asks one of 40-odd questions and they answer, sometimes with a parting line; after that they give one short line each time. Nobody repeats a line until the others have been heard that night. What they say depends on where they are (house, grounds, the Infirmary and the lab, the Chapel and the crypt, and a few rooms of their own), on the alert, on the reporter's number and on what you carry. 210 lines in `data/story/lines.json`, see `docs/story-events.md`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
@@ -390,6 +394,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Sound check (v0.9.24):** Debug > Sound check shows the sound driver, output, volumes and where the game runs from, plays a test sound and says what became of it, and can move the game to the next sound output (kept in settings); the play log notes the first sound played and any time the output stops taking sound; the version in the corner matches the build again (v0.9.23 showed 0.9.22)
 - [x] **Sound, the system mixer (v0.9.25):** the Deck's sound server remembers a volume and mute for each program by name, and a saved mute for "P.M." silenced every start while the game played at full volume. The game now goes by "P.M. Postmortem" there, so it starts fresh at 100%; Debug > Sound check shows P.M.'s volume and mute in the system mixer and can turn it back up; the play log notes them a few seconds after start
 - [x] **Item boxes and the pick-up screen (v0.9.26):** a trunk in every safe room, all sharing one store, like the old item boxes; every pick-up shows the item with Pick up and Leave it, and with full hands Swap leaves one of yours on the floor in its place
+- [x] **Talk lines (v0.9.27):** 210 lines for members, Brother Ames, nurses and Sister Kell, worshippers, benefactors and the choir: a question and answer on the first talk, a short line after, picked so none repeats, and different by area, alert and reporter
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

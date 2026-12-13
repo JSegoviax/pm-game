@@ -92,6 +92,9 @@ var blow := 1
 var _warned := false
 var provoked := false     # attacked or shot at: hostile whatever the alert
 var _talked := false      # said his piece; won't start talking on his own again
+var talks := 0            # how many times the reporter has started a conversation with him
+## The room this resident belongs to (the talk lines can depend on it).
+var home_room := ""
 var _rise_from := RISE_TIME
 var _timer := 0.0
 var _hit_this_lunge := false
@@ -312,14 +315,20 @@ func engage(by_player: bool) -> void:
 	if state != State.IDLE:
 		return
 	state = State.TALKING
-	var say := talk_lines if by_player else lines
-	# A line from the story's table for what the reporter has done (story spec, the reactive lines)
-	var extra := str(react.call(self, "talk" if by_player else "notice")) if react.is_valid() else ""
-	if extra != "":
-		if by_player and not say.is_empty():
-			say = PackedStringArray([say[0], extra]) + say.slice(1)   # after the opener
-		else:
-			say = PackedStringArray([extra])   # said in passing: the one line
+	# The talk lines in data/story/lines.json: a question and an answer the first time, something
+	# shorter after, and never the same words twice running (story_events.gd, chat())
+	var say: PackedStringArray = chat.call(self, "talk" if by_player else "notice") if chat.is_valid() else PackedStringArray()
+	if say.is_empty():
+		say = talk_lines if by_player else lines
+		# A line from the story's table for what the reporter has done (story spec, the reactive lines)
+		var extra := str(react.call(self, "talk" if by_player else "notice")) if react.is_valid() else ""
+		if extra != "":
+			if by_player and not say.is_empty():
+				say = PackedStringArray([say[0], extra]) + say.slice(1)   # after the opener
+			else:
+				say = PackedStringArray([extra])   # said in passing: the one line
+	if by_player:
+		talks += 1
 	_talk(say)
 
 
@@ -544,6 +553,7 @@ func _face(dir: Vector3, weight: float) -> void:
 ## Set by the level: shows a line and waits for the player to press the action button.
 var say_line: Callable
 var react: Callable   # (resident, "talk" | "notice" | "turn") -> a reactive line, or ""
+var chat: Callable    # (resident, "talk" | "notice") -> the lines to say, or none for their own
 
 
 ## What he says as he turns: a reactive line if one fits, or his own. An event that blanked his
@@ -555,7 +565,8 @@ func _turn_words() -> String:
 	return extra if extra != "" else turn_line
 
 func _talk(say: PackedStringArray) -> void:
-	for line in say:
+	for line_ in say:
+		var line := words(line_)
 		if say_line.is_valid():
 			await say_line.call(line)
 		else:

@@ -910,6 +910,1933 @@
       "priority": 0,
       "once": false,
       "text": "\"The doors are open.\""
+    },
+    {
+      "id": "chat.member.first.in_charge",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Excuse me. I'm with the Courier. I'm looking for whoever's in charge.\"",
+      "text": "{He} turns around slowly. \"Everyone is in charge. Everyone is downstairs.\""
+    },
+    {
+      "id": "chat.member.first.questions",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Can I ask you a few questions? For the paper.\"",
+      "text": "\"Of course. We have nothing to hide. Ask me about the water.\""
+    },
+    {
+      "id": "chat.member.first.how_long",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"How long have you lived here?\"",
+      "text": "\"Since the morning.\" {He} says it as if that answers it."
+    },
+    {
+      "id": "chat.member.first.phone",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is there a telephone I could use?\"",
+      "text": "\"Brother Ames has the telephone. He tells it who's on retreat.\""
+    },
+    {
+      "id": "chat.member.first.time",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Do you know what time it is?\"",
+      "text": "{He} doesn't look at the clock. \"Eight minutes to. It's always eight minutes to.\""
+    },
+    {
+      "id": "chat.member.first.tom",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"I'm looking for a man called Tom Garrow.\"",
+      "text": "\"We don't use the old names here. Try the dormitory. Try below.\""
+    },
+    {
+      "id": "chat.member.first.downstairs",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"What's downstairs?\"",
+      "text": "\"The meeting. The water. Father.\" {He} counts them off on fingers that don't bend right."
+    },
+    {
+      "id": "chat.member.first.pale",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Are you all right? You look pale.\"",
+      "text": "\"I've never been better. I've never been anything else.\""
+    },
+    {
+      "id": "chat.member.first.tonic",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"What's actually in the tonic?\"",
+      "text": "\"Water. Father's blessing. The bloom.\" {He} licks something green off {his} lip."
+    },
+    {
+      "id": "chat.member.first.leave",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Do you ever leave?\"",
+      "text": "\"Where would I go? Everyone I know is here. Most of them are under the chapel.\""
+    },
+    {
+      "id": "chat.member.first.church",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"So this is a church?\"",
+      "text": "\"It isn't a church. It's a minute. We keep a minute.\""
+    },
+    {
+      "id": "chat.member.first.ashgrove",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"I'd like to speak to Father Ashgrove.\"",
+      "text": "\"He'll talk to you. He talks to everyone, in the end.\""
+    },
+    {
+      "id": "chat.member.first.days",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"What do you all do here, day to day?\"",
+      "text": "\"We sleep. We wake. We stay.\" {He} smiles as if you should know the rest."
+    },
+    {
+      "id": "chat.member.first.where",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Where is everyone?\"",
+      "text": "\"Asleep, or downstairs, or listening.\" {He} glances up at the speaker on the wall."
+    },
+    {
+      "id": "chat.member.first.joined",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Why did you join?\"",
+      "text": "\"I was ill. Then I had my cup. Now I'm not anything.\""
+    },
+    {
+      "id": "chat.member.first.family",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Does your family know you're here?\"",
+      "text": "{He} thinks about it for too long. \"I had a sister. Or I was one.\""
+    },
+    {
+      "id": "chat.member.first.sleepers",
+      "speaker": "member",
+      "when": {
+        "region": "residence"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Where are the others? It's so quiet.\"",
+      "text": "\"Asleep. Don't wake them. They take such a long time to settle.\""
+    },
+    {
+      "id": "chat.member.first.red_lamps",
+      "speaker": "member",
+      "when": {
+        "region": "residence"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Why are some of the doors lit red?\"",
+      "text": "\"The warden locked them. He'll open them if you're meant to go through.\""
+    },
+    {
+      "id": "chat.member.first.clocks",
+      "speaker": "member",
+      "when": {
+        "region": "residence"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Every clock in this house says 11:52.\"",
+      "text": "\"Father stopped them. We don't wind them. Nobody here is in a hurry.\""
+    },
+    {
+      "id": "chat.member.first.kitchen",
+      "speaker": "member",
+      "when": {
+        "room": [
+          "Kitchen",
+          "Dining Room"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is anyone still cooking at this hour?\"",
+      "text": "\"There's soup, for those who come. Nobody comes.\""
+    },
+    {
+      "id": "chat.member.first.library",
+      "speaker": "member",
+      "when": {
+        "room": "Library"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is this the library?\"",
+      "text": "\"Mind the book on the springs. Somebody cut out its middle.\""
+    },
+    {
+      "id": "chat.member.first.nursery",
+      "speaker": "member",
+      "when": {
+        "room": "Nursery"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Whose room was this?\"",
+      "text": "\"Don't touch anything. Her shoes stay by the door.\""
+    },
+    {
+      "id": "chat.member.first.gallery",
+      "speaker": "member",
+      "when": {
+        "room": "Portrait Gallery"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Who are the people in the portraits?\"",
+      "text": "\"Look at their eyes in the later ones. They're all looking at the cellar door.\""
+    },
+    {
+      "id": "chat.member.first.writing",
+      "speaker": "member",
+      "when": {
+        "room": "Guest Writing Room"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Who uses this writing desk?\"",
+      "text": "\"For guests. The last one sat just there. They wrote a great deal.\""
+    },
+    {
+      "id": "chat.member.first.raking",
+      "speaker": "member",
+      "when": {
+        "region": "grounds"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Bit late for gardening, isn't it?\"",
+      "text": "\"The beds don't know what time it is. Nor do I.\" {He} keeps raking the same patch."
+    },
+    {
+      "id": "chat.member.first.planting",
+      "speaker": "member",
+      "when": {
+        "region": "grounds"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What are you growing?\"",
+      "text": "\"Nothing grows out here. These beds are for the Sunday visitors.\""
+    },
+    {
+      "id": "chat.member.first.river",
+      "speaker": "member",
+      "when": {
+        "region": "grounds"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Where does that path go?\"",
+      "text": "\"Down to the river. Nobody goes down to the river.\""
+    },
+    {
+      "id": "chat.member.first.car",
+      "speaker": "member",
+      "when": {
+        "region": "grounds"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Did you hear a car go off the road?\"",
+      "text": "\"We hear things on the river all the time.\""
+    },
+    {
+      "id": "chat.member.first.inside",
+      "speaker": "member",
+      "when": {
+        "region": "grounds"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Can I get back into the house this way?\"",
+      "text": "\"Every way goes back inside. Eventually.\""
+    },
+    {
+      "id": "chat.member.first.grave",
+      "speaker": "member",
+      "when": {
+        "room": "Graveyard"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Whose graves are these?\"",
+      "text": "\"Only the small one is kept clean. Father does it himself.\""
+    },
+    {
+      "id": "chat.member.first.greenhouse",
+      "speaker": "member",
+      "when": {
+        "room": "Greenhouse"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What grows in here?\"",
+      "text": "\"The bloom won't take in soil. It wants water, and the dark, and bone.\""
+    },
+    {
+      "id": "chat.member.first.boats",
+      "speaker": "member",
+      "when": {
+        "room": [
+          "Boathouse",
+          "Pier"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Who uses the boats?\"",
+      "text": "\"The warden takes the small boat out at night. Don't ask what for.\""
+    },
+    {
+      "id": "chat.member.first.bell",
+      "speaker": "member",
+      "when": {
+        "room": "Bell Tower Foot"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Does anyone ring that bell?\"",
+      "text": "\"Lauds hasn't been rung since 1930. Father keeps the key.\""
+    },
+    {
+      "id": "chat.member.first.gatehouse",
+      "speaker": "member",
+      "when": {
+        "room": "Gatehouse"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is this where I signed in?\"",
+      "text": "\"You signed. We have your number. That's all we need.\""
+    },
+    {
+      "id": "chat.member.first.walk_back",
+      "speaker": "member",
+      "when": {
+        "alert_at_least": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is something wrong?\"",
+      "text": "\"You went somewhere you shouldn't. That's all right. We'll walk you back.\""
+    },
+    {
+      "id": "chat.member.first.heard_you",
+      "speaker": "member",
+      "when": {
+        "alert_at_least": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What's happening? Why is everyone up?\"",
+      "text": "\"We all heard you. The house carries everything to him.\""
+    },
+    {
+      "id": "chat.member.first.revolver",
+      "speaker": "member",
+      "when": {
+        "carrying": "revolver",
+        "alert_below": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Has anyone here been hurt?\"",
+      "text": "\"Put that away. Nobody here can be hurt the way you mean.\""
+    },
+    {
+      "id": "chat.member.first.shotgun",
+      "speaker": "member",
+      "when": {
+        "carrying": "shotgun",
+        "alert_below": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"I found this on a rack. Whose is it?\"",
+      "text": "\"That's the warden's. He'll want it back. He wants everything back.\""
+    },
+    {
+      "id": "chat.member.first.before",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 2
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Has anyone from the Courier been here before?\"",
+      "text": "\"Another one with a notebook. They asked the same things. Then they stayed.\""
+    },
+    {
+      "id": "chat.member.first.table",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"How many of us has the Courier sent?\"",
+      "text": "\"Every year now. We lay a place at the table for you.\""
+    },
+    {
+      "id": "chat.member.first.gate",
+      "speaker": "member",
+      "when": {
+        "world": "gate_open"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What's that noise in the walls?\"",
+      "text": "\"Someone lifted the chain on the stairs. Things come up now. Walk quietly.\""
+    },
+    {
+      "id": "chat.member.first.late",
+      "speaker": "member",
+      "when": {
+        "night_time_at_least": 600
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"How much longer does this open evening go on?\"",
+      "text": "\"You've been here a while. Have you noticed you're not tired?\""
+    },
+    {
+      "id": "chat.member.first.records",
+      "speaker": "member",
+      "when": {
+        "visited_tonight": "Records Room",
+        "alert_below": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is there anything you want to tell me, off the record?\"",
+      "text": "\"You smell of old paper. You've been where the Word is written.\""
+    },
+    {
+      "id": "chat.member.notice.visiting",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Visiting hours ended at eleven. Everyone's downstairs for the meeting.\""
+    },
+    {
+      "id": "chat.member.notice.guest",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Oh. A guest. Father said there'd be a guest.\""
+    },
+    {
+      "id": "chat.member.notice.fast",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You're walking very fast for this house.\""
+    },
+    {
+      "id": "chat.member.notice.book",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You signed the book at the gate? Good. Then you're expected.\""
+    },
+    {
+      "id": "chat.member.notice.kind",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You're the one from the paper. Write that we were kind to you.\""
+    },
+    {
+      "id": "chat.member.notice.still",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"It's nearly the Quiet Hour. You'll want to be standing still for it.\""
+    },
+    {
+      "id": "chat.member.notice.welcome",
+      "speaker": "member",
+      "when": {
+        "region": "residence"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You'll want the Welcome Hall. Everyone wants the Welcome Hall first.\""
+    },
+    {
+      "id": "chat.member.notice.shh",
+      "speaker": "member",
+      "when": {
+        "region": "residence"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Shh. The sleepers.\" {He} points at the ceiling, then the floor, as if unsure which."
+    },
+    {
+      "id": "chat.member.notice.beds",
+      "speaker": "member",
+      "when": {
+        "region": "grounds"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Mind the beds. Mind the well. Mind the river.\""
+    },
+    {
+      "id": "chat.member.notice.front",
+      "speaker": "member",
+      "when": {
+        "region": "grounds"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You came out the front. Guests don't usually come out the front again.\""
+    },
+    {
+      "id": "chat.member.notice.coat",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 2
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Back again? No. A different one. It's hard to tell, with the coats.\""
+    },
+    {
+      "id": "chat.member.notice.loud",
+      "speaker": "member",
+      "when": {
+        "alert_at_least": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Softly, now. Everyone heard you the first time.\""
+    },
+    {
+      "id": "chat.member.tell.blinked",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} keeps smiling. {He} hasn't blinked once."
+    },
+    {
+      "id": "chat.member.tell.aside",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} doesn't step aside. {He} doesn't step closer either."
+    },
+    {
+      "id": "chat.member.tell.smile",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{His} smile stays exactly where it is."
+    },
+    {
+      "id": "chat.member.tell.green",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "There's something green at the corner of {his} mouth."
+    },
+    {
+      "id": "chat.member.tell.listening",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} tilts {his} head, listening to something you can't hear."
+    },
+    {
+      "id": "chat.member.tell.knuckles",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{His} hands stay folded. The knuckles are grey."
+    },
+    {
+      "id": "chat.member.tell.notebook",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} watches your notebook, not your face."
+    },
+    {
+      "id": "chat.member.tell.stone",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Up close, {he} smells of wet stone."
+    },
+    {
+      "id": "chat.member.tell.breath",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} breathes very slowly. You count to six between breaths."
+    },
+    {
+      "id": "chat.member.tell.rake",
+      "speaker": "member",
+      "when": {
+        "region": "grounds"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "{He} hasn't let go of the rake. {He} hasn't used it either."
+    },
+    {
+      "id": "chat.member.parting.records",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You should be downstairs too. Don't go into the Records Room.\" {He} hasn't blinked once."
+    },
+    {
+      "id": "chat.member.parting.stay",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Stay as long as you like. Everyone does.\""
+    },
+    {
+      "id": "chat.member.parting.walk",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Walk, don't run. The warden hears running.\""
+    },
+    {
+      "id": "chat.member.parting.kell",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Ask Sister Kell for a cup. You'll sleep beautifully.\""
+    },
+    {
+      "id": "chat.member.parting.meet",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Father will want to meet you. He meets everyone.\""
+    },
+    {
+      "id": "chat.member.parting.read",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Write whatever you like. We've read the others.\""
+    },
+    {
+      "id": "chat.member.parting.minutes",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Mind the eight minutes. They're longer than they look.\""
+    },
+    {
+      "id": "chat.member.parting.nothing",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} goes back to looking at nothing."
+    },
+    {
+      "id": "chat.member.parting.red",
+      "speaker": "member",
+      "when": {
+        "region": "residence"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"If a door's lit red, leave it be. The warden will open it if you're meant to go through.\""
+    },
+    {
+      "id": "chat.member.again.told",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I've told you all I know. Ask Father the rest.\""
+    },
+    {
+      "id": "chat.member.again.smiles",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} just smiles at you."
+    },
+    {
+      "id": "chat.member.again.still_here",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Still here? Good.\""
+    },
+    {
+      "id": "chat.member.again.bell",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I'm listening for the bell. Please don't talk over it.\""
+    },
+    {
+      "id": "chat.member.again.stairs",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} looks through you, toward the stairs."
+    },
+    {
+      "id": "chat.member.again.quieter",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Downstairs. Everyone's downstairs.\" {He} says it more quietly this time."
+    },
+    {
+      "id": "chat.member.again.shh",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Shh.\""
+    },
+    {
+      "id": "chat.member.again.cup",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Have you had your cup yet?\" {He} asked you that already."
+    },
+    {
+      "id": "chat.member.again.starts",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You keep coming back to me. That's how it starts.\""
+    },
+    {
+      "id": "chat.member.again.name",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I'd tell you my name, but I'm not using it tonight.\""
+    },
+    {
+      "id": "chat.member.again.last_one",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 2
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You're asking what the last one asked.\""
+    },
+    {
+      "id": "chat.member.again.gravel",
+      "speaker": "member",
+      "when": {
+        "region": "grounds"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "{He} goes back to raking the same patch of gravel."
+    },
+    {
+      "id": "chat.member.again.not_now",
+      "speaker": "member",
+      "when": {
+        "alert_at_least": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Don't. Not now.\""
+    },
+    {
+      "id": "chat.ames.first.charge",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Are you the one in charge?\"",
+      "text": "\"I keep the desk and the books. Nobody is in charge of anything here but Father.\""
+    },
+    {
+      "id": "chat.ames.first.records",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"I'd like to see your records.\"",
+      "text": "\"The records key is somewhere in the house. I put it there myself. Look for it.\""
+    },
+    {
+      "id": "chat.ames.first.retreat",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"A woman from Lisle keeps calling about her brother.\"",
+      "text": "\"Then she was told he's on retreat. He is on retreat.\""
+    },
+    {
+      "id": "chat.ames.first.members",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"How many members are there?\"",
+      "text": "\"Forty-two, and one guest. Father counts us every night.\""
+    },
+    {
+      "id": "chat.ames.first.diary",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Do you keep a diary?\"",
+      "text": "\"A diary is a door left open. I keep accounts. Accounts are a door kept shut.\""
+    },
+    {
+      "id": "chat.ames.first.quiet",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is it always this quiet?\"",
+      "text": "\"Only since 1930.\" {He} straightens a pen that was already straight."
+    },
+    {
+      "id": "chat.ames.first.warden",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Where's the warden?\"",
+      "text": "\"Awake. He's always awake when Father speaks.\""
+    },
+    {
+      "id": "chat.ames.first.book",
+      "speaker": "ames",
+      "when": {
+        "reporter_at_least": 2
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Who signed the book before me?\"",
+      "text": "\"Number {n_prev}. Same pen. Nearly the same hand.\""
+    },
+    {
+      "id": "chat.ames.first.uneasy",
+      "speaker": "ames",
+      "when": {
+        "alert_at_least": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is everything all right?\"",
+      "text": "\"You've been where you shouldn't. I'll have to write that down.\""
+    },
+    {
+      "id": "chat.ames.notice.sign",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Sign in, if you haven't. Everyone signs in.\""
+    },
+    {
+      "id": "chat.ames.notice.visiting",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Visiting hours ended at eleven. Everyone's downstairs for the meeting.\""
+    },
+    {
+      "id": "chat.ames.notice.press",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"The Courier. Of course. Father said let the press in.\""
+    },
+    {
+      "id": "chat.ames.notice.walk",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Walk where you like. Father wants you to see how we live.\""
+    },
+    {
+      "id": "chat.ames.tell.ledger",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} writes something in the ledger without looking at the page."
+    },
+    {
+      "id": "chat.ames.tell.pen",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} straightens the pen on the desk."
+    },
+    {
+      "id": "chat.ames.tell.blinked",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} keeps smiling. {He} hasn't blinked once."
+    },
+    {
+      "id": "chat.ames.parting.records",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You should be downstairs too. Don't go into the Records Room.\" {He} hasn't blinked once."
+    },
+    {
+      "id": "chat.ames.parting.balance",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"The books balance. Remember that, when you write.\""
+    },
+    {
+      "id": "chat.ames.parting.keys",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"If you hear keys in the night, walk the other way.\""
+    },
+    {
+      "id": "chat.ames.again.nothing",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I've nothing else for you. It's all written down already.\""
+    },
+    {
+      "id": "chat.ames.again.page",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} turns a page in the ledger."
+    },
+    {
+      "id": "chat.ames.again.downstairs",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Everyone is downstairs.\""
+    },
+    {
+      "id": "chat.ames.again.portrait",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Father's portrait is in the Welcome Hall. Look at it twice.\""
+    },
+    {
+      "id": "chat.ames.again.no_diary",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I don't keep a diary.\" You didn't ask."
+    },
+    {
+      "id": "chat.ames.again.late",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} checks the clock on the wall. It hasn't moved. {He} nods as if it has."
+    },
+    {
+      "id": "chat.nurse.first.patient",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"I'm not a patient. I'm a reporter.\"",
+      "text": "\"Everyone's a patient.\" {He} taps the syringe. \"Sleeve up.\""
+    },
+    {
+      "id": "chat.nurse.first.syringe",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"What's in the syringe?\"",
+      "text": "\"Batch forty-one. Same as everyone's. Nearly.\""
+    },
+    {
+      "id": "chat.nurse.first.patients",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Who are your patients?\"",
+      "text": "\"Volunteers. They volunteered.\" {He} doesn't say for what."
+    },
+    {
+      "id": "chat.nurse.first.sick",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is anyone here sick?\"",
+      "text": "\"Nobody's sick. Some of them are very, very tired.\""
+    },
+    {
+      "id": "chat.nurse.first.sleep",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Why do they all sleep so long?\"",
+      "text": "\"Sleep is the cure. Waking is the hard part.\""
+    },
+    {
+      "id": "chat.nurse.first.doctor",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Is there a doctor here?\"",
+      "text": "\"Dr. Moss came too late, once. We don't send for doctors now.\""
+    },
+    {
+      "id": "chat.nurse.first.infirmary",
+      "speaker": "nurse",
+      "when": {
+        "room": "Infirmary"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Whose ward is this?\"",
+      "text": "\"Sister Kell's ward. Don't touch her board. Don't touch her key.\""
+    },
+    {
+      "id": "chat.nurse.first.lift",
+      "speaker": "nurse",
+      "when": {
+        "room": "Infirmary"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Where does that lift go?\"",
+      "text": "\"Down to the company's floor. Staff only. The warden won't ride it.\""
+    },
+    {
+      "id": "chat.nurse.first.perennial",
+      "speaker": "nurse",
+      "when": {
+        "region": "lab"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What is this place?\"",
+      "text": "\"Perennial's. The company. We don't say its name upstairs.\""
+    },
+    {
+      "id": "chat.nurse.first.pryce",
+      "speaker": "nurse",
+      "when": {
+        "region": "lab"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Where's Dr. Pryce?\"",
+      "text": "\"Gone home at six, like the rest. The Observer watches the wards now.\""
+    },
+    {
+      "id": "chat.nurse.first.testing",
+      "speaker": "nurse",
+      "when": {
+        "region": "lab"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What are they testing for?\"",
+      "text": "\"Staying.\" {He} checks a chart without reading it."
+    },
+    {
+      "id": "chat.nurse.first.nine",
+      "speaker": "nurse",
+      "when": {
+        "region": "lab"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Who's in Trial Nine?\"",
+      "text": "\"Volunteers from upstairs. One was a gardener. Now he's a number.\""
+    },
+    {
+      "id": "chat.nurse.first.shift",
+      "speaker": "nurse",
+      "when": {
+        "region": "lab"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Should you even be down here?\"",
+      "text": "\"The night shift was cancelled. I'm not on it.\""
+    },
+    {
+      "id": "chat.nurse.first.seven",
+      "speaker": "nurse",
+      "when": {
+        "region": "lab"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What happened to Trial Seven?\"",
+      "text": "\"Closed. They didn't stop, so we did.\" {He} looks at the cold room door."
+    },
+    {
+      "id": "chat.nurse.first.bottles",
+      "speaker": "nurse",
+      "when": {
+        "room": [
+          "Bottling Floor",
+          "Label Room",
+          "Tonic Lab",
+          "Mixing Vats",
+          "Pharmacy"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Why are some bottles clear and some brown?\"",
+      "text": "\"Two grades. Brown for the members. Clear for the Circle. Don't mix them.\""
+    },
+    {
+      "id": "chat.nurse.first.sleep_lab",
+      "speaker": "nurse",
+      "when": {
+        "room": [
+          "Sleep Lab",
+          "Recovery Ward",
+          "Observation Cells"
+        ]
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What do you study in here?\"",
+      "text": "\"They sleep beautifully in here. The trouble is the other thing.\""
+    },
+    {
+      "id": "chat.nurse.first.dose",
+      "speaker": "nurse",
+      "when": {
+        "alert_at_least": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Please put the needle down.\"",
+      "text": "\"You're not on the rota. Your dose is due all the same.\""
+    },
+    {
+      "id": "chat.nurse.notice.dose",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Visiting hours are over. Are you here for your dose?\""
+    },
+    {
+      "id": "chat.nurse.notice.list",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You're not on my list. Everyone's on my list.\""
+    },
+    {
+      "id": "chat.nurse.notice.grey",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Sit down. You look grey. Everyone here looks grey.\""
+    },
+    {
+      "id": "chat.nurse.notice.quiet",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Quietly. I've only just got them settled.\""
+    },
+    {
+      "id": "chat.nurse.notice.keycard",
+      "speaker": "nurse",
+      "when": {
+        "region": "lab"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Keycard?\" {He} holds out a hand, then forgets why."
+    },
+    {
+      "id": "chat.nurse.notice.drips",
+      "speaker": "nurse",
+      "when": {
+        "region": "lab"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Don't touch the drips. They pull them out on their own.\""
+    },
+    {
+      "id": "chat.nurse.tell.syringe",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He}'s already filling a syringe. It's green."
+    },
+    {
+      "id": "chat.nurse.tell.counts",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} counts something under {his} breath. Doses, maybe."
+    },
+    {
+      "id": "chat.nurse.tell.cross",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The green cross on {his} cap is stained a darker green."
+    },
+    {
+      "id": "chat.nurse.tell.glove",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} pulls on one glove. {He} doesn't bother with the other."
+    },
+    {
+      "id": "chat.nurse.parting.compline",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Come back at Compline for your cup.\""
+    },
+    {
+      "id": "chat.nurse.parting.sleeper",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"If a sleeper sits up, stay out of reach and call the warden.\""
+    },
+    {
+      "id": "chat.nurse.parting.taps",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Don't drink from the taps. Drink from me.\""
+    },
+    {
+      "id": "chat.nurse.parting.rest",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Get some rest. You'll have plenty of time.\""
+    },
+    {
+      "id": "chat.nurse.again.sleeve",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Sleeve up, or go away.\""
+    },
+    {
+      "id": "chat.nurse.again.bead",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} taps the syringe again. A bead of green on the needle."
+    },
+    {
+      "id": "chat.nurse.again.next",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Next.\""
+    },
+    {
+      "id": "chat.nurse.again.rota",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You're not on the rota. I checked twice.\""
+    },
+    {
+      "id": "chat.nurse.again.busy",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I've thirty cups to give before the bell.\" {He} doesn't move."
+    },
+    {
+      "id": "chat.nurse.again.gurney",
+      "speaker": "nurse",
+      "when": {
+        "region": "lab"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Quiet. They're sleeping.\" Behind {him}, something on a gurney isn't."
+    },
+    {
+      "id": "chat.kell.first.kell",
+      "speaker": "kell",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Are you Sister Kell?\"",
+      "text": "\"Bernadette Kell. Twenty-two years giving the cup. I've never once drunk it.\""
+    },
+    {
+      "id": "chat.kell.first.board",
+      "speaker": "kell",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"I didn't mean to touch anything.\"",
+      "text": "\"Somebody's been at my hymn board. Was it you? It doesn't matter. It's always someone.\""
+    },
+    {
+      "id": "chat.kell.again.hands",
+      "speaker": "kell",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Hands off the numbers, please. I've people to see to.\""
+    },
+    {
+      "id": "chat.kell.again.key",
+      "speaker": "kell",
+      "when": {
+        "carrying": "key_infirmary"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"I'll want my key back before the morning.\""
+    },
+    {
+      "id": "chat.worshipper.first.he_is",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Excuse me. Who's in charge here?\"",
+      "text": "\"He is.\" {He} points at the speakers without looking up. \"He'll speak soon.\""
+    },
+    {
+      "id": "chat.worshipper.first.counting",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"What are you counting?\"",
+      "text": "\"Us. Forty-two, and one. I'm making sure he gets it right.\""
+    },
+    {
+      "id": "chat.worshipper.first.praying",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"What are you praying for?\"",
+      "text": "\"For the minute to hold. It's held since 1930.\""
+    },
+    {
+      "id": "chat.worshipper.first.sit",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Mind if I sit?\"",
+      "text": "\"Kneel. Sitting is for people who are leaving.\""
+    },
+    {
+      "id": "chat.worshipper.first.bell",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"What happens at the Quiet Hour?\"",
+      "text": "\"The bell below. When it rings, you'll know you've been noticed.\""
+    },
+    {
+      "id": "chat.worshipper.first.believe",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Do you really believe all this?\"",
+      "text": "\"Believe? He's been forty-one since 1931. I don't need to believe.\""
+    },
+    {
+      "id": "chat.worshipper.first.hymns",
+      "speaker": "worshipper",
+      "when": {
+        "room": "Chapel"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What's the hymn board for?\"",
+      "text": "\"Three hymns, in order. Get them wrong and Sister Kell comes.\""
+    },
+    {
+      "id": "chat.worshipper.first.card",
+      "speaker": "worshipper",
+      "when": {
+        "room": "Chapel"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Whose prayer card is that?\"",
+      "text": "\"Lenore's. Don't read the back. Father wrote on the back.\""
+    },
+    {
+      "id": "chat.worshipper.first.first_eight",
+      "speaker": "worshipper",
+      "when": {
+        "region": "crypt"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What is this place?\"",
+      "text": "\"Where the first eight lie. We keep them company.\""
+    },
+    {
+      "id": "chat.worshipper.first.dark",
+      "speaker": "worshipper",
+      "when": {
+        "region": "crypt"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Why pray down here, in the dark?\"",
+      "text": "\"The bloom likes the dark. So do we, now.\""
+    },
+    {
+      "id": "chat.worshipper.first.choir",
+      "speaker": "worshipper",
+      "when": {
+        "region": "crypt"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Can you hear singing?\"",
+      "text": "\"The choir. While they sing, he sleeps. Don't make them stop.\""
+    },
+    {
+      "id": "chat.worshipper.first.way_out",
+      "speaker": "worshipper",
+      "when": {
+        "region": "crypt"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Do you know the way out?\"",
+      "text": "\"Up. Everyone forgets up.\""
+    },
+    {
+      "id": "chat.worshipper.first.cloth",
+      "speaker": "worshipper",
+      "when": {
+        "region": "crypt"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Why do those ones have cloth over their eyes?\"",
+      "text": "\"They can't see you. They hear you. Pray quietly and they'll pass.\""
+    },
+    {
+      "id": "chat.worshipper.first.names",
+      "speaker": "worshipper",
+      "when": {
+        "room": "Hall of Names"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Whose names are on the walls?\"",
+      "text": "\"Every one of the Kept. Yours is further down. It's in pencil.\""
+    },
+    {
+      "id": "chat.worshipper.first.roused",
+      "speaker": "worshipper",
+      "when": {
+        "alert_at_least": "uneasy"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What's going on up there?\"",
+      "text": "\"Kneel. It's too late for anything else, but kneel.\""
+    },
+    {
+      "id": "chat.worshipper.notice.kneeling",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He}'s kneeling toward the altar, whispering a count. {He} doesn't stop."
+    },
+    {
+      "id": "chat.worshipper.notice.kneel",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"It's nearly the Quiet Hour. You should kneel.\""
+    },
+    {
+      "id": "chat.worshipper.notice.count",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Thirty-nine. Forty. Hush. Forty-one.\""
+    },
+    {
+      "id": "chat.worshipper.notice.shoes",
+      "speaker": "worshipper",
+      "when": {
+        "region": "crypt"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You brought the outside down with you. It's on your shoes.\""
+    },
+    {
+      "id": "chat.worshipper.notice.listening",
+      "speaker": "worshipper",
+      "when": {
+        "region": "crypt"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Quietly. The ones with cloth on their eyes are listening.\""
+    },
+    {
+      "id": "chat.worshipper.tell.lips",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} doesn't look up. {His} lips keep moving."
+    },
+    {
+      "id": "chat.worshipper.tell.hollows",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{His} knees have worn two hollows in the stone."
+    },
+    {
+      "id": "chat.worshipper.tell.candle",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} holds a candle that isn't lit."
+    },
+    {
+      "id": "chat.worshipper.parting.kneel",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You should kneel.\" {He}'s standing now."
+    },
+    {
+      "id": "chat.worshipper.parting.bell",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Don't let the bell catch you standing.\""
+    },
+    {
+      "id": "chat.worshipper.parting.number",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Say your number when he counts. You'll have one by then.\""
+    },
+    {
+      "id": "chat.worshipper.again.forty_two",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Forty-two. Forty-two. And one.\""
+    },
+    {
+      "id": "chat.worshipper.again.twice",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He}'s gone back to counting. {He} counts you twice."
+    },
+    {
+      "id": "chat.worshipper.again.hush",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Hush.\""
+    },
+    {
+      "id": "chat.worshipper.again.go",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Kneel, or go.\""
+    },
+    {
+      "id": "chat.worshipper.again.amen",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} says something that ends in Amen. It doesn't begin with anything you know."
+    },
+    {
+      "id": "chat.benefactor.first.member",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Are you a member here?\"",
+      "text": "\"You're not a member. You're certainly not one of us.\" {He} straightens a gold pin."
+    },
+    {
+      "id": "chat.benefactor.first.general",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Do you take the tonic too?\"",
+      "text": "\"We don't take the general tonic, you understand. Ours is drawn by hand.\""
+    },
+    {
+      "id": "chat.benefactor.first.founder",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Have you met Father Ashgrove?\"",
+      "text": "\"The Founder dines with us on Sundays. He's looking wonderfully well.\""
+    },
+    {
+      "id": "chat.benefactor.first.circle",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"What's the Diamond Circle?\"",
+      "text": "\"A dinner, mostly. We're seated by what we give, and we all know our places.\""
+    },
+    {
+      "id": "chat.benefactor.first.judge",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Who's the Judge everyone mentions?\"",
+      "text": "\"Penrose? He counts the bottles. He counts everything. It's very reassuring.\""
+    },
+    {
+      "id": "chat.benefactor.first.age",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"How old are you, if you don't mind me asking?\"",
+      "text": "\"Older than I look. That's rather the point.\""
+    },
+    {
+      "id": "chat.benefactor.first.others",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "ask": "\"Do you ever sit with the others?\"",
+      "text": "\"Drink with the members? Good heavens, no. You've seen them.\""
+    },
+    {
+      "id": "chat.benefactor.first.ledger",
+      "speaker": "benefactor",
+      "when": {
+        "office_has": "lead_ledger"
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Where does all the money go?\"",
+      "text": "\"Every penny is accounted for. Brother Ames is terribly thorough.\""
+    },
+    {
+      "id": "chat.benefactor.parting.place",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"There's a place laid for your paper on Sundays. Nobody's told you that, have they.\""
+    },
+    {
+      "id": "chat.benefactor.parting.spell",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"If you write about us, do spell the Judge's name right.\""
+    },
+    {
+      "id": "chat.benefactor.parting.run_along",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} turns back to the portrait, done with you."
+    },
+    {
+      "id": "chat.benefactor.again.said",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I've said all I mean to say to the press.\""
+    },
+    {
+      "id": "chat.benefactor.again.likeness",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} looks up at the portrait. \"Remarkable likeness. Both of them.\""
+    },
+    {
+      "id": "chat.benefactor.again.help",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Run along. The help will show you out.\""
+    },
+    {
+      "id": "chat.benefactor.again.pin",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} polishes the gold pin with {his} thumb and doesn't answer."
+    },
+    {
+      "id": "chat.choir.first.eyes",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The singer doesn't stop. The eyes follow you all the way across the room."
+    },
+    {
+      "id": "chat.choir.first.behind",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The hymn goes on. One voice is a beat behind, as if it's still learning the words."
+    },
+    {
+      "id": "chat.choir.first.green",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} sings with {his} eyes shut. Something green runs from them into {his} collar."
+    },
+    {
+      "id": "chat.choir.first.verse",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} doesn't stop singing, but {he} turns the hymnal so you can see the page. It's blank."
+    },
+    {
+      "id": "chat.choir.parting.name",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Up close you can hear the words. It's your number. They're singing your number."
+    },
+    {
+      "id": "chat.choir.parting.hymn",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Up close you can hear the words: \"Sleep, and wake kept, the water is near.\""
+    },
+    {
+      "id": "chat.choir.parting.breathing",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Somewhere under the singing, slowly, something is breathing in time with it."
+    },
+    {
+      "id": "chat.choir.again.stop",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The singing doesn't stop. It isn't going to."
+    },
+    {
+      "id": "chat.choir.again.page",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} turns a page of the hymnal. The page is blank."
+    },
+    {
+      "id": "chat.choir.again.same",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "They're singing the same verse. They've sung it since you came in."
+    },
+    {
+      "id": "chat.choir.again.closer",
+      "speaker": "choir",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} sings a little louder, as if you'd asked {him} to."
     }
   ]
 }

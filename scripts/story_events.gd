@@ -13,7 +13,8 @@ extends Node
 ##
 ## Event fields (see docs/story-events.md for the full list):
 ##   id, purpose, anchor, trigger, when, repeat, min_gap_seconds, if_spaced, steps, if_abandoned, test
-## Line fields: id, speaker, when, priority, once, text
+## Line fields: id, speaker, when, priority, once, text (and ask, for a talk line's question:
+## see "Talk lines" in docs/story-events.md)
 
 const EVENTS_PATH := "res://data/story/events.json"
 const LINES_PATH := "res://data/story/lines.json"
@@ -52,6 +53,23 @@ const DEFAULT_GAP := 90.0
 ## Placeholders a line may use, and where each comes from (see _fill).
 const PLACEHOLDERS := ["n", "n_prev", "last_room", "time", "name", "next_name", "list",
 	"prev_surname_caps", "prev_name"]
+## {he}, {him}, {his} (and {He}, {His}): the resident's own pronouns, filled by resident.words().
+const PRONOUNS := ["he", "him", "his"]
+## Talk lines: chat.<speaker>.<part>.<name>. The parts of a conversation (see chat()).
+const CHAT_PARTS := ["first", "again", "notice", "tell", "parting"]
+## Who has a set of talk lines of their own. Each needs at least a few lines in "first" and
+## "again", so talking twice never gives the same words (the validator checks).
+const CHAT_SPEAKERS := ["member", "ames", "nurse", "kell", "worshipper", "benefactor", "choir"]
+const CHAT_MIN := 4
+## A speaker who also draws on another's lines: Sister Kell is a nurse too.
+const CHAT_SHARES := {"kell": "nurse"}
+## Which part of the compound a story room is in (random rooms say their own region).
+const STORY_REGIONS := {"Foyer": "residence", "East Hallway": "residence", "Records Room": "residence",
+	"Basement Stairs": "residence", "Welcome Hall": "residence", "Chapel": "residence",
+	"Infirmary": "residence", "Dormitory": "residence", "Lab Corridor": "lab", "Trial Ward": "lab",
+	"Monitor Room": "lab", "Staff Lounge": "lab", "Cold Storage": "lab", "Ossuary": "crypt",
+	"Choir Nave": "crypt", "Ashgrove's Sanctum": "crypt"}
+const REGIONS := ["residence", "grounds", "lab", "crypt"]
 ## Who may say a reporter's name. The Courier knows its people by name; the Fellowship, and
 ## everyone else in the compound, only ever says the number (spec: "Numbers and names").
 const COURIER_SPEAKERS := ["courier", "editor", "telex", "press"]
@@ -188,6 +206,7 @@ func holds(when: Dictionary, ctx := {}) -> bool:
 			"flag": ok = _as_list(v).all(func(x) -> bool: return bool(GameState.flags.get(str(x), false)))
 			"not_flag": ok = not _as_list(v).any(func(x) -> bool: return bool(GameState.flags.get(str(x), false)))
 			"room": ok = str(ctx.get("room", "")) in _as_list(v)
+			"region": ok = region_of(str(ctx.get("room", ""))) in _as_list(v)
 			"moment": ok = str(ctx.get("name", "")) == str(v)
 			"event": ok = str(ctx.get("event", "")) == str(v)
 			"modes": ok = GameState.mode in _as_list(v)
@@ -214,7 +233,19 @@ const CONDITIONS := ["reporter_at_least", "reporter_at_most", "reporter_is", "al
 	"fired_this_night", "not_fired_this_night", "fired_ever", "not_fired_ever", "june_at_least",
 	"june_at_most", "world", "not_world", "flag", "not_flag", "room", "moment", "event", "modes",
 	"night_time_at_least", "calm_member_here", "dispatches_at_most", "dispatches_at_least",
-	"dispatch_has", "why_mentions", "hurt", "running", "near_clock", "visited_tonight", "office_has_file"]
+	"dispatch_has", "why_mentions", "hurt", "running", "near_clock", "visited_tonight", "office_has_file",
+	"region"]
+
+
+## The part of the compound a room is in: residence, grounds, lab or crypt ("" if unknown).
+func region_of(room: String) -> String:
+	if STORY_REGIONS.has(room):
+		return STORY_REGIONS[room]
+	if main != null:
+		var rr = main.get("random_rooms")
+		if rr is Dictionary and rr.has(room):
+			return str(rr[room].get("region", ""))
+	return ""
 
 
 func _player_hurt() -> bool:
@@ -327,6 +358,134 @@ static func speaker_of(r: Node) -> String:
 		"hall": return "ames"
 		"kell": return "kell"
 	return str(r.get("kind"))
+
+
+# ---------------------------------------------------------------- talk lines
+
+## What a resident says, as a list of lines, picked from the talk lines (chat.<speaker>.<part>.*).
+## `how` is "talk" (the reporter spoke to them) or "notice" (they spoke first). Empty when there
+## are no talk lines for this resident, and they say their own (the observer, a past reporter).
+##
+##   The first time the reporter talks to them: the reporter's question (the line's `ask`), the
+##   answer, and often a parting line. A reactive line, if one fits, takes the parting's place.
+##   Every time after: one short line from "again" (or a reactive line they haven't said yet).
+##   When they speak first: a "notice" line, often with a "tell" (what you see them do).
+##
+## Lines rotate: nobody says a line that anyone has said tonight until the whole pool has been
+## heard, and the same resident never says the same line twice in a row. Lines with conditions
+## (a room, a region, the alert, the reporter's number) come up more often than plain ones.
+func chat(r: Node, how: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if muted or r == null:
+		return out
+	var sp := speaker_of(r)
+	if not sp in CHAT_SPEAKERS:
+		return out
+	var ctx := {"room": str(r.get("home_room")), "how": how}
+	var rid := str(r.get("resident_id"))
+	var said: Dictionary = _chat_said.get(rid, {})
+	_chat_said[rid] = said
+	var extra := react(r, "talk" if how == "talk" else "notice")
+	if extra != "" and said.has("react:" + extra):
+		extra = ""   # a reactive line once per resident: after that, their own lines
+	if extra != "":
+		said["react:" + extra] = true
+	var rng := GameState.rng("chat")
+	if how == "notice":
+		if extra != "":
+			return PackedStringArray([extra])   # said in passing: the one line
+		var n := _chat_pick(r, "notice", ctx)
+		if n.is_empty():
+			return out
+		out.append(_fill(str(n.text), ctx))
+		var t: Dictionary = _chat_pick(r, "tell", ctx) if rng.randf() < CHAT_TELL else {}
+		if not t.is_empty():
+			out.append(_fill(str(t.text), ctx))
+		return out
+	var talks := int(r.get("talks"))
+	if talks > 0:
+		if extra != "":
+			return PackedStringArray([extra])
+		var a := _chat_pick(r, "again", ctx)
+		if not a.is_empty():
+			out.append(_fill(str(a.text), ctx))
+		return out
+	var f := _chat_pick(r, "first", ctx)
+	if f.is_empty():
+		return out
+	if str(f.get("ask", "")) != "":
+		out.append(_fill(str(f.ask), ctx))
+	out.append(_fill(str(f.text), ctx))
+	if extra != "":
+		out.append(extra)
+	elif rng.randf() < CHAT_PARTING:
+		var p := _chat_pick(r, "parting", ctx)
+		if not p.is_empty():
+			out.append(_fill(str(p.text), ctx))
+	return out
+
+
+const CHAT_TELL := 0.65      # how often a resident who speaks first gets a line of what they do
+const CHAT_PARTING := 0.7    # how often a first conversation ends with a parting line
+var _chat_heard := {}        # line id -> true: said by anyone tonight (this night's runner)
+var _chat_said := {}         # resident id -> {line id or "react:<text>": true}, and "_last" per part
+
+
+## The lines a speaker could say now for `part`, with the lines of anyone they share with.
+func chat_pool(sp: String, part: String, ctx := {}) -> Array:
+	var out := []
+	var mem := _memory()
+	var keys := ["chat.%s.%s." % [sp, part]]
+	if CHAT_SHARES.has(sp):
+		keys.append("chat.%s.%s." % [CHAT_SHARES[sp], part])
+	for l in lines:
+		var id := str(l.get("id", ""))
+		if not keys.any(func(k) -> bool: return id.begins_with(k)):
+			continue
+		if bool(l.get("once", false)) and mem.lines.has(id):
+			continue
+		if not holds(l.get("when", {}), ctx):
+			continue
+		out.append(l)
+	return out
+
+
+## One line for this resident from the pool, in turn: not one heard tonight until all have
+## been, and never the one they said last time. Drawn from the night's "chat" stream.
+func _chat_pick(r: Node, part: String, ctx: Dictionary) -> Dictionary:
+	var pool := chat_pool(speaker_of(r), part, ctx)
+	if pool.is_empty():
+		return {}
+	var said: Dictionary = _chat_said.get(str(r.get("resident_id")), {})
+	var last := str(said.get("_last_" + part, ""))
+	var fresh := pool.filter(func(l) -> bool: return not _chat_heard.has(str(l.id)))
+	if fresh.is_empty():
+		# Everyone has heard the lot: start the pool again, but not with what this one just said
+		for l in pool:
+			_chat_heard.erase(str(l.id))
+		fresh = pool.filter(func(l) -> bool: return str(l.id) != last)
+		if fresh.is_empty():
+			fresh = pool
+	var total := 0
+	for l in fresh:
+		total += _chat_weight(l)
+	var roll := GameState.rng("chat").randi_range(0, maxi(total - 1, 0))
+	var pick: Dictionary = fresh[-1]
+	for l in fresh:
+		roll -= _chat_weight(l)
+		if roll < 0:
+			pick = l
+			break
+	_chat_heard[str(pick.id)] = true
+	said["_last_" + part] = str(pick.id)
+	if bool(pick.get("once", false)):
+		_memory().lines[str(pick.id)] = true
+	return pick
+
+
+## A line that fits this room, this night or this reporter comes up more often than a plain one.
+static func _chat_weight(l: Dictionary) -> int:
+	return 1 + 2 * (l.get("when", {}) as Dictionary).size() + maxi(0, int(l.get("priority", 0)))
 
 
 # ---------------------------------------------------------------- the evidence board (X01)
@@ -579,15 +738,18 @@ func check_data(evs: Array, lns: Array) -> Array:
 			if not c in CONDITIONS:
 				errs.append("line %s has an unknown condition %s" % [id, c])
 		var rx := RegEx.create_from_string("\\{([a-z_]+)\\}")
-		for m in rx.search_all(str(l.get("text", ""))):
+		for m in rx.search_all(str(l.get("text", "")) + " " + str(l.get("ask", ""))):
+			if m.get_string(1) in PRONOUNS:
+				continue
 			if not m.get_string(1) in PLACEHOLDERS:
 				errs.append("line %s uses {%s}, which nothing fills" % [id, m.get_string(1)])
 			elif m.get_string(1) == "name" and not str(l.get("speaker", "")) in COURIER_SPEAKERS:
 				errs.append("line %s gives the reporter's name to %s; only the Courier says names" % [id, l.get("speaker", "")])
 		if not str(l.get("speaker", "")) in COURIER_SPEAKERS:
 			for nm in _all_table_names():
-				if str(l.get("text", "")).contains(nm):
+				if (str(l.get("text", "")) + " " + str(l.get("ask", ""))).contains(nm):
 					errs.append("line %s has %s say a reporter's name (%s)" % [id, l.get("speaker", ""), nm])
+	errs.append_array(_check_chat(lns))
 	for e in evs:
 		var id := str(e.get("id", ""))
 		if id == "":
@@ -642,6 +804,42 @@ func check_data(evs: Array, lns: Array) -> Array:
 				errs.append("event %s chains to %s, which doesn't exist" % [id, s.get("event", "")])
 		if held > MAX_HOLD:
 			errs.append("event %s holds the player for %.1f s (at most %.0f)" % [id, held, MAX_HOLD])
+	return errs
+
+
+## The validator's checks on the talk lines: known parts and speakers, a question on every first
+## line but the choir's (who only sing), and enough lines that talking twice says something new.
+static func _check_chat(lns: Array) -> Array:
+	var errs: Array = []
+	var counts := {}
+	for l in lns:
+		var id := str(l.get("id", ""))
+		if not id.begins_with("chat."):
+			continue
+		var bits := id.split(".")
+		if bits.size() < 4:
+			errs.append("talk line %s should be chat.<speaker>.<part>.<name>" % id)
+			continue
+		if not bits[1] in CHAT_SPEAKERS:
+			errs.append("talk line %s is for %s, who has no talk lines (CHAT_SPEAKERS)" % [id, bits[1]])
+		if not bits[2] in CHAT_PARTS:
+			errs.append("talk line %s has an unknown part %s" % [id, bits[2]])
+		if bits[2] == "first" and bits[1] != "choir" and str(l.get("ask", "")) == "":
+			errs.append("talk line %s has no ask: what the reporter says first" % id)
+		if bits[2] != "first" and l.has("ask"):
+			errs.append("talk line %s has an ask, but only first lines are asked" % id)
+		for c in (l.get("when", {}) as Dictionary):
+			if c == "region" and not (_as_list(l.when[c]).all(func(x) -> bool: return str(x) in REGIONS)):
+				errs.append("talk line %s names an unknown region %s" % [id, l.when[c]])
+		var k := "%s.%s" % [bits[1], bits[2]]
+		if (l.get("when", {}) as Dictionary).is_empty():
+			counts[k] = int(counts.get(k, 0)) + 1
+	for sp in CHAT_SPEAKERS:
+		if CHAT_SHARES.has(sp):
+			continue
+		for part in ["first", "again"]:
+			if int(counts.get("%s.%s" % [sp, part], 0)) < CHAT_MIN:
+				errs.append("%s has fewer than %d %s talk lines that always hold" % [sp, CHAT_MIN, part])
 	return errs
 
 
