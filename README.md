@@ -336,6 +336,10 @@ Residents no longer say one fixed conversation. The first time you talk to someo
 
 No fixed camera looks through something right in front of its lens any more. In the Service Tunnel one camera hung beside the ceiling cable tray, which filled half the screen as a flat dark band, and a Kept could reach you from behind it unseen. Cameras now check what is drawn in front of them: nothing closer than 1 m may cover more than 3% of the frame, a camera placed by formula may not have more than 20% covered closer than 2 m, and no camera may sit inside anything (cameras in the Mausoleum and at the Bell Tower Foot stood inside solid stone). A camera that fails is replaced by one that keeps you on screen and sees clearly. `tests/test_camera_lens.gd` checks every camera on six nights.
 
+## The gold rings, redrawn (v0.9.29)
+
+The Gold Ring and the Small Gold Ring were eight small glowing boxes in a circle, textured with gold. The glow and the item screen's lights pushed that texture to near white, and seen from the item screen's angle the boxes bunched into a lump. Each ring is now one low-poly band, twelve flat sides, in plain golds: a bright top, a deeper outside and a shadowed inside with the engraving scratched in it. It lies flat on the item screen and the pick-up screen, so you see a round band with its hole, and stands on its edge where you find it, as before. `tests/test_ring_look.gd` checks the shape and colours; `tests/render_keepsakes.gd` renders both rings and the spectacles.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
@@ -400,6 +404,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Item boxes and the pick-up screen (v0.9.26):** a trunk in every safe room, all sharing one store, like the old item boxes; every pick-up shows the item with Pick up and Leave it, and with full hands Swap leaves one of yours on the floor in its place
 - [x] **Talk lines (v0.9.27):** 210 lines for members, Brother Ames, nurses and Sister Kell, worshippers, benefactors and the choir: a question and answer on the first talk, a short line after, picked so none repeats, and different by area, alert and reporter
 - [x] **Clear camera views (v0.9.28):** no camera looks through a cable tray, a pipe or a tomb right in front of it; the Service Tunnel's camera beside its cable tray, which hid half the screen, is replaced, and a test checks every camera on six nights
+- [x] **The gold rings, redrawn (v0.9.29):** each ring is one round gold band with a hole and a shadowed inside, in place of eight glowing boxes that showed as a white lump on the item screen
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

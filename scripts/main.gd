@@ -1017,6 +1017,11 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "lead" or kind == "melee":
 		look.rotation.y = GameState.rng("dressing").randf() * TAU
+	if kind == "curio" and item.begins_with("ring_"):
+		# The ring lies flat in the item screen; where you find it, it stands on its edge so it
+		# catches the light and shows its hole to the room's camera
+		look.rotation.x = PI / 2
+		look.position.y = 0.024 * look.scale.y
 	if turn != Vector3.ZERO:
 		look.rotation = turn
 	var glint := OmniLight3D.new()
@@ -1120,6 +1125,38 @@ func _shells_look(n: Node3D, item: String, have: int, g: float, brass: Material)
 		head.call((i - (shown - 1) / 2.0) * 0.042, 0.008 * (1 if i % 2 == 0 else -1))
 	if have > 6:
 		D.box(n, Vector3(0.11, 0.06, 0.08), Vector3(0, 0.03, -0.1), D.mat("cardboard", Vector2(1, 1), Color(0.75, 0.78, 0.55), g))
+
+
+## A low-poly ring band lying flat (axis up), centred on the origin: twelve flat sides like the
+## PlayStation would draw it. Three surfaces, for three materials: 0 top and bottom, 1 the outside,
+## 2 the inside.
+func _ring_band(outer: float, inner: float, height: float, sides := 12) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var y := height / 2
+	var faces := [[], [], []]   # quads, four corners each, wound to face out
+	for i in sides:
+		var a0 := TAU * i / sides
+		var a1 := TAU * (i + 1) / sides
+		var d0 := Vector3(cos(a0), 0, sin(a0))
+		var d1 := Vector3(cos(a1), 0, sin(a1))
+		faces[0].append([d0 * inner + Vector3.UP * y, d0 * outer + Vector3.UP * y, d1 * outer + Vector3.UP * y, d1 * inner + Vector3.UP * y])
+		faces[0].append([d1 * inner - Vector3.UP * y, d1 * outer - Vector3.UP * y, d0 * outer - Vector3.UP * y, d0 * inner - Vector3.UP * y])
+		faces[1].append([d0 * outer + Vector3.UP * y, d0 * outer - Vector3.UP * y, d1 * outer - Vector3.UP * y, d1 * outer + Vector3.UP * y])
+		faces[2].append([d1 * inner + Vector3.UP * y, d1 * inner - Vector3.UP * y, d0 * inner - Vector3.UP * y, d0 * inner + Vector3.UP * y])
+	for quads in faces:
+		var v := PackedVector3Array()
+		var nrm := PackedVector3Array()
+		for q in quads:
+			var fn: Vector3 = (q[2] - q[0]).cross(q[1] - q[0]).normalized()
+			for k in [0, 1, 2, 0, 2, 3]:
+				v.append(q[k])
+				nrm.append(fn)
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = nrm
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
 
 
 ## The shape of an item lying where you find it. It glows a little, as the boxes did.
@@ -1256,12 +1293,24 @@ func _item_look(n: Node3D, item: String, kind: String, count := 0) -> void:
 				for x in [-0.065, 0.065]:
 					D.box(n, Vector3(0.006, 0.006, 0.09), Vector3(x, 0.01, -0.045), wire)
 			else:
-				# A gold band, standing on its edge so it catches the light
-				var gold := D.mat("gold", Vector2(1, 1), Color.WHITE, g + 0.15)
-				var r := 0.022 if item == "ring_silas" else 0.018
-				for i in 8:
-					var a := TAU * i / 8.0
-					D.box(n, Vector3(0.012, 0.01, 0.008), Vector3(cos(a) * r, 0.025 + sin(a) * r, 0), gold, Vector3(0, 0, a))
+				# A gold wedding band lying flat, so the item screen sees it as a round band with its
+				# hole. Flat golds, not the gold texture: with the glow, the texture washed out to white.
+				var small := item == "ring_ada"
+				var r := 0.018 if small else 0.022
+				var t := 0.0035 if small else 0.0045   # the band's thickness
+				var h := 0.006 if small else 0.008     # and its width
+				var band := MeshInstance3D.new()
+				band.mesh = _ring_band(r, r - t, h)
+				band.position = Vector3(0, h / 2, 0)
+				n.add_child(band)
+				band.set_surface_override_material(0, D.flat(Color(0.92, 0.72, 0.28), g))   # top and bottom, catching the light
+				band.set_surface_override_material(1, D.flat(Color(0.80, 0.58, 0.18), g))   # the outside
+				band.set_surface_override_material(2, D.flat(Color(0.50, 0.34, 0.10), g * 0.5))   # the inside, in shadow
+				# The engraving, scratched on the inside (the secret is read from underneath)
+				for i in 3:
+					var a := PI * 0.4 + i * 0.32
+					D.box(n, Vector3(0.0015, h * 0.5, 0.0045), Vector3(cos(a), 0, sin(a)) * (r - t - 0.0002) + Vector3(0, h / 2, 0),
+						D.flat(Color(0.16, 0.09, 0.02)), Vector3(0, -a, 0))
 		"book":
 			if item == "bellringer_note":
 				D.box(n, Vector3(0.1, 0.012, 0.1), Vector3(0, 0.006, 0), D.mat("note", Vector2(0.1, 0.1), Color(0.9, 0.85, 0.7), g), Vector3(0, 0.4, 0))
