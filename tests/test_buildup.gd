@@ -83,7 +83,7 @@ func _initialize() -> void:
 	main._on_room_entered("Infirmary")
 	check(gs.alert() == 2, "entering the Infirmary rouses the compound")
 	if others.has("worshipper"):
-		# Roused spreads from the Infirmary a door every 20 s (v0.9.31)
+		# Roused spreads from the Infirmary a door every 20 s (v0.9.32)
 		var w_room: String = others.worshipper.home_room
 		check(int(gs.flags.ripple_hops.get(w_room, 0)) >= 1 and not others.worshipper.wants_you(),
 			"Roused: the news takes a while to reach the worshipper's room (%s)" % w_room)
