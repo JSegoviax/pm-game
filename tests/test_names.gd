@@ -17,7 +17,8 @@ func frames(n: int) -> void:
 ## Functions allowed to say a reporter's name: the Courier's papers, the press pass, the
 ## post-mortem and credits, the roll and the gate book (the reporters sign it), and the plumbing.
 const NAME_OK := {
-	"game_state.gd": ["new_night", "reporter_name", "lost_names", "end_night"],
+	"game_state.gd": ["new_night", "reporter_name", "lost_names", "end_night",
+		"drink_tonic", "recover_last_carried"],   # the press pass after the tonic; the turned reporter's things
 	"main.gd": ["_night_intro_text", "_who", "front_page_byline", "_post_mortem_text", "_on_player_died",
 		"_long_night_dawn", "_ending_expose", "_ending_his_story"],
 	"endings.gd": ["reporter_lines"],

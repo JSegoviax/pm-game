@@ -78,10 +78,15 @@ func winner(main: Node, at: Vector3):
 	return best
 
 func pickup_near(main: Node, pos: Vector3, within := 0.6):
+	# The closest one: a file or another find can lie on the same desk
+	var best = null
+	var best_d := within
 	for it in main.interactables:
-		if str(it.prompt.call()) in ["Pick up", "Read"] and (it.pos.call() as Vector3).distance_to(pos) < within:
-			return it
-	return null
+		var d: float = (it.pos.call() as Vector3).distance_to(pos)
+		if str(it.prompt.call()) in ["Pick up", "Read"] and d < best_d:
+			best = it
+			best_d = d
+	return best
 
 func pickup_in(main: Node, room: String):
 	for it in main.interactables:

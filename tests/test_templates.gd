@@ -5,7 +5,7 @@ extends SceneTree
 ## Run: godot --headless --path . -s tests/test_templates.gd
 const D := preload("res://scripts/dressing.gd")
 const REGIONS := ["residence", "grounds", "lab", "crypt"]
-const TAGS := ["corridor", "combat", "storage", "dead_end", "garden", "safe"]
+const TAGS := ["corridor", "combat", "storage", "dead_end", "garden", "safe", "wellhead"]
 const CLEAR := 1.6
 var fails := 0
 var checks := 0
