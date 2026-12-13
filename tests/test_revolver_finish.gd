@@ -57,7 +57,7 @@ func _carry(items: Array, rounds := 0, hold := "") -> void:
 	for id in items:
 		gs.add_item(id)
 	if rounds > 0:
-		gs.ammo = rounds
+		gs.set_loaded("revolver", rounds)   # in the cylinder, ready to fire
 	gs.equipped = hold
 
 
@@ -110,6 +110,7 @@ func _initialize() -> void:
 	gs.equipped = ""
 	check(main._resident_prompt(r) == "Finish with the shotgun", "with neither in hand, the shotgun before the revolver (%s)" % main._resident_prompt(r))
 	gs.shells = 0
+	gs.set_loaded("shotgun", 0)
 	check(main._resident_prompt(r) == "Finish with the revolver", "and with no shells, the revolver (%s)" % main._resident_prompt(r))
 	_carry(["revolver"], 3, "")
 	check(main._resident_prompt(r) == "Finish with the revolver", "the revolver alone, carried, can do it (%s)" % main._resident_prompt(r))
@@ -118,7 +119,7 @@ func _initialize() -> void:
 	main._resident_action(r)
 	check(r.is_dead() and r.finished_by == "shot", "one round finishes him (%s)" % r.state_name())
 	check(gs.flags.get("dead_hall") == "shot", "the night remembers how")
-	check(gs.ammo == 2, "it costs a round (%d left)" % gs.ammo)
+	check(gs.loaded("revolver") == 2, "it costs a round (%d left)" % gs.loaded("revolver"))
 	check(gs.count_events("shot") == shots0 + 1, "it's logged as a shot")
 	var fin: Array = gs.events.filter(func(e) -> bool: return e.type == "finished" and e.get("who") == "hall")
 	check(not fin.is_empty() and fin[-1].how == "shot", "and as a body finished by a shot")
@@ -141,7 +142,7 @@ func _initialize() -> void:
 	_carry(["revolver"], 1, "revolver")
 	gs.debug.infinite_ammo = true
 	main._resident_action(n)
-	check(n.is_dead() and gs.ammo == 1, "with unlimited ammo, no round is spent (%d)" % gs.ammo)
+	check(n.is_dead() and int(gs.flags.get("revolver_loaded", 0)) == 1, "with unlimited ammo, no round is spent (%d)" % int(gs.flags.get("revolver_loaded", 0)))
 	gs.debug.infinite_ammo = false
 
 	# ------------------------------------------------ an aimed shot, from close
@@ -159,7 +160,7 @@ func _initialize() -> void:
 	check(main.marked == r and main._aim_mark.visible, "and the mark shows over it")
 	main._attack()
 	await frames(3)
-	check(r.is_dead() and r.finished_by == "shot" and gs.ammo == 2, "a shot into it finishes it (%s, %d left)" % [r.state_name(), gs.ammo])
+	check(r.is_dead() and r.finished_by == "shot" and gs.loaded("revolver") == 2, "a shot into it finishes it (%s, %d left)" % [r.state_name(), gs.loaded("revolver")])
 	p.aiming = false
 
 	# Too far away, it isn't a finishing shot
@@ -175,7 +176,7 @@ func _initialize() -> void:
 	check(main._weapon_target() == null, "a body four metres off isn't marked")
 	main._attack()
 	await frames(3)
-	check(r.is_down() and not r.is_dead() and gs.ammo == 2, "the round misses, and he'll still get up (%s)" % r.state_name())
+	check(r.is_down() and not r.is_dead() and gs.loaded("revolver") == 2, "the round misses, and he'll still get up (%s)" % r.state_name())
 	p.aiming = false
 
 	# A shot over a body is as loud as any: a sleeper in the same room wakes
@@ -234,7 +235,7 @@ func _initialize() -> void:
 		p.global_position = body.global_position + Vector3(0.6, 0, 0.6)
 		check(main._resident_prompt(body) == "Shoot the body", "over a body, with the revolver: Shoot the body (%s)" % main._resident_prompt(body))
 		main._resident_action(body)
-		check(body.is_dead() and gs.ammo == 2 and main.hud._message.text.contains("only ever a body"),
+		check(body.is_dead() and gs.loaded("revolver") == 2 and main.hud._message.text.contains("only ever a body"),
 			"a real body takes the round for nothing (%s)" % main.hud._message.text)
 		var into: Vector3 = mim.bounds.get_center() - mim.global_position   # into the room, not into a wall
 		into.y = 0.0
@@ -247,7 +248,7 @@ func _initialize() -> void:
 		main._attack()
 		await frames(3)
 		p.aiming = false
-		check(mim.is_dead() and mim.finished_by == "shot" and gs.ammo == 1, "a Mimic shot where it lies stays down (%s)" % mim.state_name())
+		check(mim.is_dead() and mim.finished_by == "shot" and gs.loaded("revolver") == 1, "a Mimic shot where it lies stays down (%s)" % mim.state_name())
 
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)

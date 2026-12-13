@@ -203,6 +203,7 @@ func _initialize() -> void:
 	gs.add_item("revolver"); gs.add_item("rounds")
 	gs.equipped = "revolver"
 	check(gs.ammo == 3 and gs.inventory.count("rounds") == 1, "rounds take one slot of their own")
+	check(gs.loaded("revolver") == 0 and gs.load_from_bag("revolver") == 3 and gs.loaded("revolver") == 3 and gs.ammo == 0, "loading puts all three in the cylinder")
 	main.player.global_position = main.DORM + Vector3(4.5, 0.05, -3.0)
 	main.player.face(PI / 2)
 	main._update_camera(true)
@@ -211,7 +212,7 @@ func _initialize() -> void:
 	await tap("interact")
 	Input.action_release("aim")
 	await frames(5)
-	check(gs.ammo == 2, "firing uses a round")
+	check(gs.loaded("revolver") == 2, "firing uses a round")
 	check(sl.state_name() != "asleep", "the shot woke the sleeper (%s)" % sl.state_name())
 
 	# 8b. Sleepers stir first; backing off lets them settle
@@ -260,6 +261,7 @@ func _initialize() -> void:
 	victim.set_physics_process(true)
 
 	# 8d. A second revolver adds rounds instead of a slot; women get the right pronouns
+	gs.add_item("rounds")   # a slot of rounds for them to go in
 	var slots_before: int = gs.inventory.size()
 	var ammo_before: int = gs.ammo
 	gs.add_item("revolver")

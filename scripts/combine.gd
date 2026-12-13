@@ -4,7 +4,9 @@ extends RefCounted
 ## rounds, parts go on the revolver, ribbons go with the others); these are the things that are
 ## only half of something until you put them together yourself.
 ##
-## Rounds put with the revolver load it: nothing is used up, the revolver is readied.
+## Rounds put with the revolver load it, as many as it has room for (six), and the rest stay in
+## the bag: an empty revolver and ten rounds make a revolver of six and four rounds. Shells and the
+## shotgun the same way (two). Bandages put with bandages make packs of up to three.
 ##
 ## A recipe joins two items. `makes` is what you get, in the first item's slot; without
 ## `makes`, the second item is changed and the first is used up (tape wound round a weapon).
@@ -56,14 +58,28 @@ static func combine(i: int, j: int) -> Dictionary:
 		var ammo_id := b if gun_id == a else a
 		if GameState.ammo_slot(gun_id) != GameState.ammo_slot(ammo_id):
 			return {"ok": false, "text": "Those don't fit the %s." % GameState.item_name(gun_id).to_lower(), "slot": i}
-		GameState.log_event("combine", {"a": a, "b": b, "loaded": GameState.ammo_of(gun_id)})
-		return {"ok": true, "text": load_gun(ammo_id), "slot": i if kinds[0] == "gun" else j}
+		GameState.log_event("combine", {"a": a, "b": b, "loaded": GameState.loaded(gun_id)})
+		var said := load_gun(ammo_id)
+		# The rounds' slot empties when the last of them goes in: the gun may have moved up one
+		return {"ok": true, "text": said, "slot": GameState.inventory.find(gun_id)}
+	if a == GameState.BANDAGES and b == GameState.BANDAGES:
+		return _pack_bandages(i, j)
 	var r := recipe(a, b)
 	if r.is_empty():
 		return {"ok": false, "text": "The %s and the %s don't go together." % [GameState.item_name(a), GameState.item_name(b)], "slot": i}
 	if r.has("makes"):
-		# What's made takes the first item's slot; the other slot empties
 		var made: String = r.makes
+		var bslot := i if a == GameState.BANDAGES else (j if b == GameState.BANDAGES else -1)
+		if bslot >= 0 and GameState.pack_at(bslot) > 1:
+			# One roll out of a pack: the pack keeps its slot, and what's made takes the other's
+			var other := j if bslot == i else i
+			GameState.set_pack(bslot, GameState.pack_at(bslot) - 1)
+			inv[other] = made
+			GameState.log_event("combine", {"a": a, "b": b, "makes": made})
+			return {"ok": true, "text": str(r.say), "slot": other}
+		# What's made takes the first item's slot; the other slot empties
+		if bslot >= 0:
+			GameState.packs.remove_at(GameState._pack_index(bslot))
 		inv[i] = made
 		inv.remove_at(j)
 		var at := i if j > i else i - 1
@@ -89,9 +105,31 @@ static func combine(i: int, j: int) -> Dictionary:
 	return {"ok": true, "text": text, "slot": keep if gone > keep else keep - 1}
 
 
-## Loads the gun that takes `ammo` (rounds, unless shells are named) from what's carried, and
-## readies it. Returns what to say. A gun fires as long as there's something in its slot, so this
-## never uses anything up.
+## Two slots of bandages put together: into the first one, up to three, and what doesn't fit
+## stays in the other. Two that fit in one pack free a slot.
+static func _pack_bandages(i: int, j: int) -> Dictionary:
+	var most: int = GameState.BANDAGE_PACK
+	var pa: int = GameState.pack_at(i)
+	var pb: int = GameState.pack_at(j)
+	if pa >= most:
+		return {"ok": false, "text": "That pack already holds three rolls. It won't take any more.", "slot": i}
+	var total := pa + pb
+	GameState.log_event("combine", {"a": "bandages", "b": "bandages", "packs": [pa, pb]})
+	if total <= most:
+		GameState.set_pack(i, total)
+		GameState.remove_item(GameState.BANDAGES, j)
+		return {"ok": true, "text": "You roll the bandages together into one pack: %s." % _rolls(total), "slot": i if j > i else i - 1}
+	GameState.set_pack(i, most)
+	GameState.set_pack(j, total - most)
+	return {"ok": true, "text": "You fill one pack with three rolls, and %s in the other." % ("one roll stays" if total - most == 1 else "two rolls stay"), "slot": i}
+
+
+static func _rolls(n: int) -> String:
+	return ["no rolls", "one roll", "two rolls", "three rolls"][clampi(n, 0, 3)]
+
+
+## Loads the gun that takes `ammo` (rounds, unless shells are named) from the bag, only as many as
+## it has room for, and readies it. Returns what to say.
 static func load_gun(ammo := "rounds") -> String:
 	var slot := GameState.ammo_slot(ammo)
 	var n: int = GameState.ammo_of(ammo)
@@ -104,9 +142,14 @@ static func load_gun(ammo := "rounds") -> String:
 	if gun == "":
 		return "%s for a revolver, and you don't have one. Keep them: they're no use until you do." % ("One round" if n == 1 else "%d rounds" % n)
 	GameState.equipped = gun
-	if gun == "shotgun":
-		GameState.flags["shotgun_loaded"] = 2 if GameState.debug.infinite_ammo else mini(2, GameState.shells)
-		Sfx.play("item", -6.0)
-		return "You break the shotgun open, push two shells in and snap it shut. Ready: %s. Hold [{aim}] to raise it." % GameState.weapon_label()
+	var full: bool = GameState.loaded(gun) >= GameState.gun_holds(gun)
+	var put: int = GameState.load_from_bag(gun)
+	GameState.log_event("reload", {"weapon": gun, "loaded": GameState.loaded(gun), "put": put})
 	Sfx.play("item", -6.0)
-	return "You thumb the rounds into the %s and snap it shut. Ready: %s. Hold [{aim}] to raise it." % [GameState.item_name(gun).to_lower(), GameState.weapon_label()]
+	if full:
+		if gun == "shotgun":
+			return "Both barrels are already loaded. Ready: %s. Hold [{aim}] to raise it." % GameState.weapon_label()
+		return "The revolver is already loaded, all six chambers. Ready: %s. Hold [{aim}] to raise it." % GameState.weapon_label()
+	if gun == "shotgun":
+		return "You break the shotgun open, push %s in and snap it shut. Ready: %s. Hold [{aim}] to raise it." % ["one shell" if put == 1 else "two shells", GameState.weapon_label()]
+	return "You thumb %s into the revolver and snap it shut. Ready: %s. Hold [{aim}] to raise it." % [GameState.ammo_words(GameState.ROUNDS, put), GameState.weapon_label()]

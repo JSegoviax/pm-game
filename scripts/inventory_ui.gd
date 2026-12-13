@@ -1,12 +1,13 @@
 extends Control
 ## The item screen. Pauses the game while open.
-## Six slots, like the originals: what you carry is a decision.
+## Eight slots, as Jill had in the first game, and two more once the satchel is found: what you
+## carry is a decision.
 ##
 ## The screen is the reporter's kit laid out: on the left a viewfinder with the selected item
 ## turning in it, its name and what it is underneath; on the right a press pass (who's carrying
-## this, in what condition, with how many ribbons) over the six slots, each showing the item
-## itself; under everything, the description, typed out. Revolver rounds lie together in one
-## slot, with how many there are (GameState.ROUNDS).
+## this, in what condition, with how many ribbons) over the slots, two rows of them, each showing
+## the item itself; under everything, the description, typed out. Revolver rounds lie together in
+## one slot, with how many there are (GameState.ROUNDS); bandages in packs of up to three.
 ##
 ## Pick an item to use it or examine it. Examining fills the page with the item, as a model you
 ## can turn over in your hands. Some items keep a secret on their other side: turn it to face
@@ -23,14 +24,16 @@ signal closed
 
 const UI := preload("res://scripts/ui_skin.gd")
 
-const COLS := 3
 const FACE := Vector3(0, -1, 0)       # a secret is on an item's underside, the side you can't see
 const TO_CAMERA := Vector3(0, 0.35, 1.0)
-const FILES_SLOT := 6        # the folder, after the six item slots
+## The folder comes after the item slots, and the hour keys on the key ring after it (they take
+## no slot). Where they are depends on how many slots there are tonight (see _sync_slots).
+var FILES_SLOT := GameState.MAX_SLOTS
+var RING_SLOT := GameState.MAX_SLOTS + 1
+var COLS := GameState.MAX_SLOTS / 2   # two rows of slots
 const HourKeys := preload("res://scripts/hour_keys.gd")
 const Combine := preload("res://scripts/combine.gd")
 const FileArt := preload("res://scripts/file_art.gd")
-const RING_SLOT := 7         # the hour keys on the key ring, beside the folder (they take no slot)
 const RING_W := 22.0
 const LIST_X := 25.0         # where the titles start in the Files list, after each file's mark
 const TYPE_RATE := 260.0     # characters a second the description types out at
@@ -166,8 +169,9 @@ func _ready() -> void:
 	_cond = UI.label(_pass, "", Vector2(6, 17), Vector2(10, 11), UI.CONDITION.Fine)
 	_cond.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-	# The six slots, each with the item itself in it
-	for i in GameState.MAX_SLOTS:
+	# The slots, each with the item itself in it: as many as there can ever be, the ones not in
+	# use tonight hidden
+	for i in GameState.MOST_SLOTS:
 		var f := UI.frame(p, Vector2.ZERO, Vector2(10, 10))
 		f.fill = Color(0.035, 0.032, 0.032, 0.96)
 		var w := _small_world()
@@ -238,7 +242,16 @@ func _ready() -> void:
 
 ## Where everything goes. The page is laid out for the screen it's on: 426x266 on the Steam
 ## Deck, 320x240 at the smallest.
+## Where the folder and the key ring sit, and how many columns of slots: from tonight's slots.
+func _sync_slots() -> void:
+	var n := GameState.max_slots()
+	FILES_SLOT = n
+	RING_SLOT = n + 1
+	COLS = ceili(n / 2.0)
+
+
 func _layout() -> void:
+	_sync_slots()
 	var scr: Vector2 = GameState.ui_size()
 	var cw := floorf(minf(scr.x - 12.0, 414.0))
 	var ch := floorf(scr.y - 12.0)
@@ -254,7 +267,7 @@ func _layout() -> void:
 	var rw := cw - lw - 6.0
 	var rx := ox + lw + 6.0
 	var gy := bt + 34.0
-	var cell_w := floorf((rw - 8.0) / 3.0)
+	var cell_w := floorf((rw - 4.0 * (COLS - 1)) / COLS)
 	var cell_h := floorf((uh - 34.0 - 16.0 - 8.0) / 2.0)
 	var ph := footer_y - 6.0 - bt      # how tall the Files list and the paper stand
 	_lay = {
@@ -286,6 +299,7 @@ func _layout() -> void:
 		var f: UI.Frame = s.panel
 		f.position = Vector2(rx + (i % COLS) * (cell_w + 4.0), gy + (i / COLS) * (cell_h + 4.0))
 		f.size = Vector2(cell_w, cell_h)
+		f.visible = i < FILES_SLOT
 		var v: SubViewportContainer = s.view
 		v.position = Vector2(3, 3)
 		v.size = Vector2(cell_w - 6, cell_h - 6)
@@ -423,7 +437,7 @@ func _small_world() -> Dictionary:
 
 
 ## Puts a model of the item in a little world, sized to fill it.
-func _put_model(pivot: Node3D, id: String) -> void:
+func _put_model(pivot: Node3D, id: String, count := 0) -> void:
 	for c in pivot.get_children():
 		pivot.remove_child(c)
 		c.queue_free()
@@ -434,7 +448,7 @@ func _put_model(pivot: Node3D, id: String) -> void:
 	if id == GameState.ROUNDS or id == GameState.SHELLS:
 		main._item_look(look, id, "ammo", GameState.ammo_of(id))   # as many rounds (or shells) as there are
 	else:
-		main._item_look(look, id, str(GameState.ITEMS[id].kind))
+		main._item_look(look, id, str(GameState.ITEMS[id].kind), count)   # count: rolls in a pack of bandages
 	var box := _bounds(look, Transform3D.IDENTITY)
 	var size := maxf(box.size.x, maxf(box.size.y, box.size.z))
 	if size <= 0.0:
@@ -445,11 +459,11 @@ func _put_model(pivot: Node3D, id: String) -> void:
 
 ## The big model, for the viewfinder.
 func _show_model(id: String) -> void:
-	var key := _model_key(id)
+	var key := _model_key(id, _sel)
 	if key == _shown:
 		return
 	_shown = key
-	_put_model(_pivot, id)
+	_put_model(_pivot, id, GameState.pack_at(_sel))
 	_yaw = 0.4
 	_pitch = 0.9   # most items lie flat: tip them up so you see their face
 	_turn(0.0, 0.0)
@@ -460,16 +474,21 @@ func _refresh_slot_models() -> void:
 	for i in _slots.size():
 		var s: Dictionary = _slots[i]
 		var id: String = GameState.inventory[i] if i < GameState.inventory.size() else ""
-		if s.shown != _model_key(id):
-			s.shown = _model_key(id)
-			_put_model(s.pivot, id)
+		if s.shown != _model_key(id, i):
+			s.shown = _model_key(id, i)
+			_put_model(s.pivot, id, GameState.pack_at(i))
 			(s.pivot as Node3D).basis = Basis(Vector3.RIGHT, 0.85) * Basis(Vector3.UP, 0.55)
 		(s.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## What a slot's model was built from: the item, and for rounds how many (they're drawn one by one).
-func _model_key(id: String) -> String:
-	return "%s:%d" % [id, mini(GameState.ammo_of(id), 7)] if id == GameState.ROUNDS or id == GameState.SHELLS else id
+## What a slot's model was built from: the item, and for rounds how many (they're drawn one by one),
+## for bandages how many rolls in the pack in `slot`.
+func _model_key(id: String, slot := -1) -> String:
+	if id == GameState.ROUNDS or id == GameState.SHELLS:
+		return "%s:%d" % [id, mini(GameState.ammo_of(id), 7)]
+	if id == GameState.BANDAGES:
+		return "%s:%d" % [id, GameState.pack_at(slot)]
+	return id
 
 
 func _bounds(n: Node, xf: Transform3D) -> AABB:
@@ -586,7 +605,7 @@ func _grid_input(delta: float) -> void:
 	elif Input.is_action_just_pressed("move_forward"):
 		# Up from the top row is the folder; up from the folder, the bottom row
 		if _sel >= FILES_SLOT:
-			_sel = GameState.MAX_SLOTS - COLS + _col
+			_sel = FILES_SLOT - COLS + _col
 		elif _sel < COLS:
 			_sel = FILES_SLOT
 		else:
@@ -594,7 +613,7 @@ func _grid_input(delta: float) -> void:
 	elif Input.is_action_just_pressed("move_back"):
 		if _sel >= FILES_SLOT:
 			_sel = _col
-		elif _sel >= GameState.MAX_SLOTS - COLS:
+		elif _sel >= FILES_SLOT - COLS:
 			_sel = FILES_SLOT
 		else:
 			_sel += COLS
@@ -634,9 +653,9 @@ func _menu_input() -> void:
 		_refresh("")
 
 
-## Picking what to put the item with: move among the six slots, pick one, or go back.
+## Picking what to put the item with: move among the slots, pick one, or go back.
 func _combine_input() -> void:
-	var n := GameState.MAX_SLOTS
+	var n := FILES_SLOT
 	var moved := true
 	if Input.is_action_just_pressed("turn_left"):
 		_sel = (_sel - 1 + n) % n
@@ -663,7 +682,7 @@ func _combine_input() -> void:
 
 ## Starts combining the selected item: the next pick is what to put it with.
 func start_combine() -> void:
-	if _sel >= GameState.MAX_SLOTS or _selected_id() == "":
+	if _sel >= FILES_SLOT or _selected_id() == "":
 		return
 	_combine_from = _sel
 	# Start on the next thing in the case, so one press is usually enough
@@ -721,8 +740,8 @@ func _set_mode(m: String) -> void:
 	var kit := not big and not paper
 	if m != "combine":
 		_combine_from = -1
-	for s in _slots:
-		s.panel.visible = kit
+	for i in _slots.size():
+		_slots[i].panel.visible = kit and i < FILES_SLOT   # the satchel's two only once it's found
 	_folder.visible = kit
 	for i in _ring.size():
 		_ring[i].panel.visible = kit and i < GameState.key_ring.size()
@@ -950,7 +969,7 @@ func open_menu() -> void:
 	if _sel >= RING_SLOT:
 		_menu_opts = ["Examine", "Back"]   # an hour key opens its doors by itself
 	_menu_sel = 0
-	var slot: UI.Frame = _slots[_sel].panel if _sel < GameState.MAX_SLOTS else _ring[_sel - RING_SLOT].panel
+	var slot: UI.Frame = _slots[_sel].panel if _sel < FILES_SLOT else _ring[_sel - RING_SLOT].panel
 	var w := 72.0
 	_menu.size = Vector2(w, 6 + _menu_opts.size() * 12 + 2)
 	var x := slot.position.x + slot.size.x - 16.0
@@ -1045,7 +1064,7 @@ func find_secret(id: String) -> void:
 func _selected_id() -> String:
 	if _sel >= RING_SLOT:
 		return GameState.key_ring[_sel - RING_SLOT] if _sel - RING_SLOT < GameState.key_ring.size() else ""
-	return GameState.inventory[_sel] if _sel < GameState.MAX_SLOTS and _sel < GameState.inventory.size() else ""
+	return GameState.inventory[_sel] if _sel < FILES_SLOT and _sel < GameState.inventory.size() else ""
 
 
 var _tonic_asked := false   # Use on the tonic once to read the label, twice to drink it
@@ -1081,7 +1100,7 @@ func _use() -> void:
 				_refresh("You don't need this yet.")
 				return
 			player.heal(item.amount)
-			GameState.remove_item(id)
+			GameState.use_one(id, _sel)   # a pack of bandages gives up one roll
 			Sfx.play("bandage", -4.0)
 			match id:
 				"iodine": _refresh("It stings badly. A little better, and the rest of the bottle is gone.")
@@ -1126,7 +1145,10 @@ func _kind_line(id: String) -> String:
 	if k == "gun":
 		if GameState.debug.infinite_ammo:
 			return "Ready" if ready else "Firearm"
-		return "%s, %s" % ["Ready" if ready else "Firearm", GameState.ammo_words(GameState.ammo_slot(id), GameState.ammo_of(id))]
+		return "%s, %d loaded" % ["Ready" if ready else "Firearm", GameState.loaded(id)]
+	if id == GameState.BANDAGES:
+		var rolls := GameState.pack_at(_sel)
+		return "Medicine, %d %s" % [rolls, "roll" if rolls == 1 else "rolls"]
 	if k == "ammo":
 		return GameState.ammo_words(GameState.ammo_slot(id), GameState.ammo_of(id))
 	return str(KIND_NAMES.get(k, ""))
@@ -1179,8 +1201,10 @@ func _refresh(note: String) -> void:
 				badge.text = str(int(GameState.wear.get(id, 0)))
 			elif it.kind == "ammo":
 				badge.text = str(GameState.ammo_of(id))
-			elif it.kind == "gun" and not GameState.debug.infinite_ammo and not GameState.inventory.has(GameState.ammo_slot(id)):
-				badge.text = str(GameState.ammo_of(id))   # empty (0), or rounds that have no slot yet
+			elif it.kind == "gun" and not GameState.debug.infinite_ammo:
+				badge.text = str(GameState.loaded(id))   # what's in the gun; the spare are on their own slot
+			elif id == GameState.BANDAGES:
+				badge.text = str(GameState.pack_at(i))
 			tag.text = "READY" if id == GameState.equipped else ""
 			if _mode == "combine" and i == _combine_from:
 				tag.text = "WITH"

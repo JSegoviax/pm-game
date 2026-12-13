@@ -93,7 +93,7 @@ func _initialize() -> void:
 	check(not main.hud.keys(gs.ITEMS.revolver.desc).contains("{"), "the revolver's description names its buttons")
 
 	# Fire with the fire action while aiming
-	gs.add_item("revolver"); gs.equipped = "revolver"; gs.ammo = 3
+	gs.add_item("revolver"); gs.equipped = "revolver"; gs.set_loaded("revolver", 3)
 	main.player.global_position = main.FOYER + Vector3(0, 0.05, 2)
 	await frames(30)
 	Input.action_press("aim"); await frames(3)
@@ -103,7 +103,7 @@ func _initialize() -> void:
 	await frames(10)
 	Input.action_release("aim")
 	var shots: int = gs.events.filter(func(e) -> bool: return e.type == "shot").size()
-	check(shots == 2 and gs.ammo == 1, "R2 fires the raised revolver (%d shots, %d left)" % [shots, gs.ammo])
+	check(shots == 2 and gs.loaded("revolver") == 1, "R2 fires the raised revolver (%d shots, %d left)" % [shots, gs.loaded("revolver")])
 	main.hud.pad = true
 	Input.action_press("aim"); await frames(3)
 	check(main.hud._prompt.text.begins_with("[R2 / A] Fire"), "the prompt while aiming names R2 (%s)" % main.hud._prompt.text)

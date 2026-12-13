@@ -135,6 +135,7 @@ func _initialize() -> void:
 	b.global_position = mid + along * 1.0 - side * 0.9
 	gs.add_item("revolver")
 	gs.add_item("rounds")
+	gs.load_from_bag("revolver")   # loaded, as from the rounds' Load
 	gs.equipped = "revolver"
 	_face(p, a.global_position)
 	Input.action_press("aim")

@@ -30,7 +30,8 @@ func night(seed: int) -> Node:
 
 func full_hands() -> void:
 	gs.inventory.clear(); gs.ammo = 0; gs.shells = 0; gs.equipped = ""; gs.wear = {}
-	for id in ["pipe", "bandages", "bandages", "bandages", "bandages", "bandages"]:
+	gs.packs = []
+	for id in ["pipe", "field_dressing", "field_dressing", "field_dressing", "field_dressing", "field_dressing", "field_dressing", "field_dressing"]:
 		gs.inventory.append(id)
 	gs.wear["pipe"] = 3
 
@@ -64,11 +65,27 @@ func _initialize() -> void:
 	check(gs.box_take(0) and int(gs.wear["pipe"]) == 2, "the pipe comes back with the uses it had")
 	gs.shells = 0
 	gs.add_item("shotgun")
-	check(gs.shells == 2, "the shotgun off the rack brings its two shells")
+	check(gs.shells == 0 and gs.loaded("shotgun") == 2, "the shotgun off the rack is loaded: two shells in it, none loose")
 	gs.box_put("shotgun")
-	check(gs.shells == 2, "putting it away leaves the shells with you")
+	check(gs.shells == 0 and gs.stack_label(gs.box[gs.box.size() - 1]) == "Shotgun (2)", "it goes in the box with its two shells still in it (%s)" % gs.stack_label(gs.box[gs.box.size() - 1]))
 	gs.box_take(gs.box.size() - 1)
-	check(gs.has_item("shotgun") and gs.shells == 2, "and taking it out again brings no free shells")
+	check(gs.has_item("shotgun") and gs.loaded("shotgun") == 2 and gs.shells == 0, "and comes out still loaded, with no free shells")
+	if not gs.has_item("revolver"):
+		gs.add_item("revolver")
+	gs.set_loaded("revolver", 5)
+	var rev: int = gs.box.size()
+	gs.box_put("revolver")
+	check(gs.loaded("revolver") == 0 and gs.stack_label(gs.box[rev]) == "Revolver (5)", "a revolver goes in with the rounds in its cylinder")
+	gs.box_take(rev)
+	check(gs.loaded("revolver") == 5, "and comes back out with them")
+	# Packs of bandages go in and come out as packs
+	gs.add_item("bandages"); gs.add_item("bandages")
+	var at: int = gs.inventory.find("bandages")
+	check(gs.pack_at(at) == 2 and gs.inventory.count("bandages") == 1, "two rolls make one pack")
+	gs.box_put("bandages", at)
+	check(not gs.has_item("bandages") and gs.stack_label(gs.box[gs.box.size() - 1]) == "Bandages (2)", "the pack goes in whole (%s)" % gs.stack_label(gs.box[gs.box.size() - 1]))
+	gs.box_take(gs.box.size() - 1)
+	check(gs.pack_at(gs.inventory.find("bandages")) == 2, "and comes out a pack of two")
 	full_hands()
 	gs.box.append({"id": "lamp_oil"} if gs.ITEMS.has("lamp_oil") else {"id": "key_east"})
 	check(not gs.box_take(0) and gs.box.size() == 1, "with your hands full nothing comes out")
@@ -79,7 +96,7 @@ func _initialize() -> void:
 	# 2. Swapping leaves your item on the floor, where it can be picked up again
 	full_hands()
 	var st: Dictionary = gs.drop_item("pipe", Vector3(1, 0.5, 2))
-	check(gs.inventory.size() == 5 and gs.dropped.size() == 1 and int(st.wear) == 3, "a swap leaves the pipe on the floor with its uses")
+	check(gs.inventory.size() == 7 and gs.dropped.size() == 1 and int(st.wear) == 3, "a swap leaves the pipe on the floor with its uses")
 	check(gs.take_dropped(str(st.key)) and gs.dropped.is_empty() and int(gs.wear["pipe"]) == 3, "and it can be picked up again as it was")
 
 	# 3. A paused night keeps the box and what's on the floor; the next reporter finds the box empty
@@ -187,7 +204,7 @@ func _initialize() -> void:
 		pick.action.call()
 		check(hud._options == ["Swap", "Leave it"] and hud._picture != null and hud._menu_sub.text.contains("hands are full"), "hands full: the item is shown, with Swap and Leave it (%s)" % [hud._options])
 		hud._picked.emit(1)
-		check(gs.inventory.size() == 6 and main.interactables.has(pick), "Leave it leaves it where it was")
+		check(gs.inventory.size() == 8 and main.interactables.has(pick), "Leave it leaves it where it was")
 		pick.action.call()
 		hud._picked.emit(0)
 		check(hud._menu_title.text == "Leave what in its place?" and str(hud._options[0]).begins_with("Lead Pipe"), "Swap asks what of yours to leave (%s)" % [hud._options])

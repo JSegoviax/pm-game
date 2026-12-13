@@ -1002,6 +1002,7 @@ func build_last_edition() -> void:
 			GameState.meta.world[flag] = true   # the run's copy of the game only
 	for id in run.kit:
 		GameState.add_item(id)
+	GameState.load_from_bag("revolver")   # the photographer comes in with it loaded
 	GameState.equipped = "revolver" if GameState.has_item("revolver") else str(run.kit[0])
 	_dress_runner()
 	# The front doors: two tall leaves of dark wood in the Foyer's south wall

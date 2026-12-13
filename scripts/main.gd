@@ -408,6 +408,7 @@ func _start(mode: String) -> void:
 		eggs.spawn()
 		_spawn_combine_parts()
 		_spawn_shotgun()
+		_spawn_satchel()
 	_spawn_wanderers()
 	if not last:
 		await lore.spawn()   # after the residents, so no file lies where someone stands
@@ -1013,7 +1014,7 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 	var look := Node3D.new()
 	node.add_child(look)
 	_item_look(look, item, kind, int(drop.get("n", 0)))
-	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book" or kind == "curio" or kind == "mend":
+	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book" or kind == "curio" or kind == "mend" or kind == "pack":
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "lead" or kind == "melee":
 		look.rotation.y = GameState.rng("dressing").randf() * TAU
@@ -1068,8 +1069,9 @@ func _take_dropped(st: Dictionary, node: Node3D, entry: Dictionary) -> void:
 	var at: Vector3 = entry.pos.call()
 	var swapped := ""
 	if choice.begins_with("swap:"):
-		swapped = choice.substr(5)
-		var left := GameState.drop_item(swapped, at)
+		var k := int(choice.substr(5))
+		swapped = GameState.inventory[k]
+		var left := GameState.drop_item(swapped, at, k)
 		_pickup("", at, Vector3.ZERO, left)
 	if not GameState.take_dropped(str(st.key)):
 		hud.show_message("You can't carry any more.", 2.5)
@@ -1264,9 +1266,13 @@ func _item_look(n: Node3D, item: String, kind: String, count := 0) -> void:
 				D.box(n, Vector3(0.07, 0.004, 0.05), Vector3(0.008, 0.031, -0.004), D.flat(Color(0.45, 0.22, 0.08), g))
 				D.box(n, Vector3(0.014, 0.034, 0.084), Vector3(-0.03, 0.016, 0), D.mat("linen", Vector2(1, 1), Color.WHITE, g))
 				return
-			D.cyl(n, 0.04, 0.07, Vector3(0, 0.035, 0), D.mat("linen", Vector2(1, 1), Color.WHITE, g), 6)
-			D.box(n, Vector3(0.12, 0.004, 0.035), Vector3(0.07, 0.002, 0.02), D.mat("linen", Vector2(1, 1), Color.WHITE, g))
-			D.box(n, Vector3(0.03, 0.002, 0.01), Vector3(0, 0.071, 0), D.flat(Color(0.7, 0.1, 0.1), g))
+			# A roll of gauze, its loose end trailing. A pack of two or three stands them side by side.
+			var rolls := clampi(count, 1, GameState.BANDAGE_PACK) if item == GameState.BANDAGES else 1
+			for k in rolls:
+				var x := (k - (rolls - 1) / 2.0) * 0.085
+				D.cyl(n, 0.04, 0.07, Vector3(x, 0.035, 0), D.mat("linen", Vector2(1, 1), Color.WHITE, g), 6)
+				D.box(n, Vector3(0.03, 0.002, 0.01), Vector3(x, 0.071, 0), D.flat(Color(0.7, 0.1, 0.1), g))
+			D.box(n, Vector3(0.12, 0.004, 0.035), Vector3(0.07 + (rolls - 1) * 0.0425, 0.002, 0.02), D.mat("linen", Vector2(1, 1), Color.WHITE, g))
 		"finisher":
 			# A lamp oil tin with a spout
 			D.box(n, Vector3(0.12, 0.16, 0.07), Vector3(0, 0.08, 0), D.flat(Color(0.30, 0.42, 0.24), g))
@@ -1279,6 +1285,18 @@ func _item_look(n: Node3D, item: String, kind: String, count := 0) -> void:
 			D.cyl(n, 0.022, 0.027, Vector3(0, 0.0135, 0), D.flat(Color(0.62, 0.50, 0.34), g), 8)
 			D.cyl(n, 0.016, 0.029, Vector3(0, 0.0145, 0), D.flat(Color(0.02, 0.02, 0.02), g), 8)
 			D.box(n, Vector3(0.05, 0.002, 0.022), Vector3(0.055, 0.001, 0.01), D.flat(Color(0.07, 0.07, 0.08), g), Vector3(0, 0.3, 0))
+		"pack":
+			# The satchel, lying flat: a canvas body, the flap over it with the Perennial ring
+			# stencilled on, two buckled straps and the shoulder strap looped beside it
+			var canvas := D.flat(Color(0.40, 0.37, 0.25), g)
+			var leather := D.flat(Color(0.30, 0.17, 0.08), g)
+			D.box(n, Vector3(0.24, 0.07, 0.16), Vector3(0, 0.035, 0), canvas)
+			D.box(n, Vector3(0.245, 0.012, 0.11), Vector3(0, 0.074, 0.028), D.flat(Color(0.35, 0.32, 0.21), g))
+			D.cyl(n, 0.026, 0.004, Vector3(0, 0.081, 0.03), D.flat(Color(0.20, 0.42, 0.26), g + 0.1), 10)
+			for x in [-0.07, 0.07]:
+				D.box(n, Vector3(0.022, 0.014, 0.12), Vector3(x, 0.076, 0.03), leather)
+				D.box(n, Vector3(0.028, 0.016, 0.014), Vector3(x, 0.078, 0.084), brass)
+			D.box(n, Vector3(0.03, 0.01, 0.30), Vector3(0.15, 0.005, -0.02), leather, Vector3(0, 0.5, 0))
 		"part":
 			# A stiff coil spring, oiled, on a scrap of cloth
 			D.box(n, Vector3(0.12, 0.006, 0.09), Vector3(0, 0.003, 0), D.flat(Color(0.55, 0.50, 0.42), g))
@@ -3111,6 +3129,27 @@ func _spawn_combine_parts() -> void:
 	place.call("friction_tape#2", above_crypt, r.randf() < 0.4)
 
 
+## The satchel (two more slots, tonight): somewhere in the open part of the lab, where the staff
+## left their things, so it comes about halfway through the night. On a spot nothing took tonight,
+## from a stream of its own, so nothing placed before it moves. Anywhere in the Randomizer.
+func _spawn_satchel() -> void:
+	var r := GameState.rng("satchel")
+	var taken: Array = eggs._used if eggs else []
+	var pool := _free_markers.filter(func(m) -> bool:
+		if taken.has(m) or (m.id as String).ends_with("_key"):
+			return false
+		if GameState.mode == "randomizer":
+			return true
+		var needs: Array = m.needs
+		return needs.has("lab") and not needs.has(LOCK_MONITOR) and not needs.has(LOCK_CRYPT))
+	if pool.is_empty():
+		return   # no lab tonight (the demo): no satchel
+	var m = pool[r.randi_range(0, pool.size() - 1)]
+	_free_markers.erase(m)
+	_pickup("satchel", m.pos)
+	Recorder.placed["satchel"] = m.id
+
+
 ## A gun rack on a wall of a random room (the Grounds' safe rooms put one up). `local_pos` is
 ## where the gun hangs, `turn` how its model is turned to stand in the pegs.
 func add_gun_rack(c: Dictionary, local_pos: Vector3, turn: Vector3) -> void:
@@ -3515,6 +3554,8 @@ func _layer_rooms() -> void:
 		var v := node as VisualInstance3D
 		if v.layers != 1 or v.is_ancestor_of(player) or player.is_ancestor_of(v) or v is GPUParticles3D or v is CPUParticles3D:
 			continue
+		if v.get_viewport() != get_viewport():
+			continue   # the item screen's little worlds (one per slot): not in any room
 		var box := AABB(v.global_position, Vector3.ZERO)
 		if v is GeometryInstance3D:
 			box = v.global_transform * v.get_aabb()
@@ -3744,10 +3785,20 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 		return
 	var swapped := ""
 	if choice.begins_with("swap:"):
-		swapped = choice.substr(5)
+		var k := int(choice.substr(5))
+		swapped = GameState.inventory[k]
 		var at: Vector3 = entry.pos.call()
-		var left := GameState.drop_item(swapped, at)
+		var left := GameState.drop_item(swapped, at, k)
 		_pickup("", at, Vector3.ZERO, left)
+	if GameState.ITEMS[id].kind == "pack":
+		# Worn straight away: it takes no slot, and gives two
+		GameState.add_item(id)
+		GameState.flags["picked_" + slot] = true
+		GameState.log_event("pickup", {"id": id, "slots": GameState.max_slots()})
+		interactables.erase(entry)
+		node.queue_free()
+		hud.show_message("You sling the satchel over your shoulder. Room for two more things: you can carry %d now." % GameState.max_slots(), 4.0)
+		return
 	if GameState.ITEMS[id].kind == "part":
 		# Fitted straight away: it takes no slot
 		GameState.add_item(id)
@@ -3923,7 +3974,6 @@ func _floor_target() -> Node3D:
 ## A shell, point blank, into a body on the floor. It's loud: anyone asleep in the room wakes.
 func shotgun_point_blank(_r: Node3D) -> void:
 	GameState.spend_ammo("shotgun")
-	GameState.flags["shotgun_loaded"] = maxi(0, GameState.shotgun_loaded() - 1)
 	_gunshot(true)
 	_camera_kick(0.07)
 	for x in residents:
@@ -3940,11 +3990,11 @@ func shot_effects(r: Node3D) -> void:
 	for x in residents:
 		if is_instance_valid(x):
 			x.hear(player.global_position)
-	GameState.log_event("shot", {"hit": r.resident_id, "rounds_left": GameState.ammo, "finish": true})
+	GameState.log_event("shot", {"hit": r.resident_id, "rounds_left": GameState.ammo, "loaded": GameState.loaded("revolver"), "finish": true})
 	_camera_kick(0.05)
 	_hit_flash(r)
 	_hit_stop([r], 0.05)
-	if GameState.ammo == 0 and not GameState.debug.infinite_ammo:
+	if not GameState.can_fire("revolver"):
 		hud.flash_hint("That was the last round.", 3.0)
 
 
@@ -4097,7 +4147,7 @@ func quick_heal() -> String:
 		return ""
 	GameState.log_event("use", {"id": pick, "health": player.health, "quick": true})
 	player.heal(int(GameState.ITEMS[pick].amount))
-	GameState.remove_item(pick)
+	GameState.use_one(pick)
 	_ui_cd = 0.3
 	hud.show_message("You use the %s." % GameState.item_name(pick), 2.0)
 	return pick
@@ -4200,6 +4250,7 @@ const SHOTGUN_MOST := 3
 const SHOTGUN_STUN := 1.4     # seconds a hit that doesn't drop them leaves them reeling
 const SHOTGUN_THROW := 1.7    # how much further than a revolver shot it throws them back
 const SHOTGUN_RELOAD := 1.5   # breaking it open and loading two more
+const REVOLVER_RELOAD := 1.4  # swinging the cylinder out and thumbing in up to six
 
 func _spread_targets(reach: float, min_dot: float) -> Array:
 	var fwd := -player.global_transform.basis.z
@@ -4314,8 +4365,8 @@ func _attack_prompt() -> String:
 	if w == "":
 		return ""
 	if GameState.ITEMS[w].kind == "gun":
-		if w == "shotgun" and GameState.can_fire() and GameState.shotgun_loaded() <= 0:
-			return "[{fire}] Load"
+		if GameState.can_fire() and GameState.loaded(w) <= 0:
+			return "[{fire}] Load"   # empty, with spare in the bag: the next press loads it
 		return "[{fire}] Fire" if GameState.can_fire() else ("No shells" if w == "shotgun" else "No rounds")
 	return "[{fire}] Swing"
 
@@ -4332,8 +4383,10 @@ func _attack() -> void:
 			GameState.log_event("dry_fire", {})
 			player.attack_cd = 0.5
 			return
-		if not GameState.debug.infinite_ammo:
-			GameState.ammo -= 1
+		if GameState.loaded(w) <= 0:
+			_load_revolver()   # rounds in the bag, none in the cylinder: load first, fire next time
+			return
+		GameState.spend_ammo(w)
 		player.attack_motion(true)
 		_gunshot()
 		for r in residents:
@@ -4344,7 +4397,7 @@ func _attack() -> void:
 		# and stays down
 		var f: Node3D = null if t else _floor_target()
 		var hit: Node3D = t if t else f
-		GameState.log_event("shot", {"hit": hit.resident_id if hit else "", "rounds_left": GameState.ammo, "finish": f != null})
+		GameState.log_event("shot", {"hit": hit.resident_id if hit else "", "rounds_left": GameState.ammo, "loaded": GameState.loaded(w), "finish": f != null})
 		_camera_kick(0.05)
 		if f:
 			_hit_flash(f)
@@ -4360,8 +4413,11 @@ func _attack() -> void:
 				_say_once("keeps_coming", t.words("{He} jerks back. {He} keeps coming."), 1.5)
 		else:
 			_miss_spark()
-		if GameState.ammo == 0 and not GameState.debug.infinite_ammo:
-			hud.flash_hint("That was the last round.", 3.0)
+		if GameState.loaded(w) <= 0:
+			if GameState.can_fire(w):
+				_load_revolver(0.3)   # the cylinder's empty: rounds from the bag go in
+			else:
+				hud.flash_hint("That was the last round.", 3.0)
 		return
 
 	# A swing winds up before it lands. Who it hits is decided when it lands, not when the
@@ -4405,7 +4461,6 @@ func _fire_shotgun(item: Dictionary) -> void:
 		_load_shotgun()   # shells picked up since it emptied: load first, fire next time
 		return
 	GameState.spend_ammo(w)
-	GameState.flags["shotgun_loaded"] = GameState.shotgun_loaded() - 1
 	player.attack_motion(true)
 	player.attack_cd = 0.9
 	_gunshot(true)
@@ -4450,8 +4505,8 @@ func _fire_shotgun(item: Dictionary) -> void:
 ## Breaks the shotgun open and pushes in up to two shells. `after`: seconds already spent (the
 ## shot that emptied it), so the whole pause is the shot plus SHOTGUN_RELOAD.
 func _load_shotgun(after := 0.0) -> void:
-	var n := 2 if GameState.debug.infinite_ammo else mini(2, GameState.shells)
-	GameState.flags["shotgun_loaded"] = n
+	GameState.load_from_bag("shotgun")   # only what the barrels have room for; the rest stay spare
+	var n := GameState.loaded("shotgun")
 	player.attack_cd = after + SHOTGUN_RELOAD
 	GameState.log_event("reload", {"weapon": "shotgun", "loaded": n})
 	# The break, then each shell going in, then it snaps shut
@@ -4461,6 +4516,21 @@ func _load_shotgun(after := 0.0) -> void:
 		get_tree().create_timer(clicks[i], false).timeout.connect(func() -> void:
 			Sfx.play("tick", -2.0 if last else -6.0, 0.6 if (i == 0 or last) else 0.9))
 	_say_once("shotgun_load", "You break it open and push the shells in.", 1.6)
+
+
+## Swings the revolver's cylinder out and thumbs in rounds from the bag, as many as it has room
+## for (six). `after`: seconds already spent (the shot that emptied it).
+func _load_revolver(after := 0.0) -> void:
+	var put := GameState.load_from_bag("revolver")
+	player.attack_cd = after + REVOLVER_RELOAD
+	GameState.log_event("reload", {"weapon": "revolver", "loaded": GameState.loaded("revolver"), "put": put})
+	# The cylinder swinging out, a few rounds going in, and it snapping shut
+	var clicks := [after + 0.15, after + 0.5, after + 0.75, after + 1.0, after + 1.3]
+	for i in clicks.size():
+		var last: bool = i == clicks.size() - 1
+		get_tree().create_timer(clicks[i], false).timeout.connect(func() -> void:
+			Sfx.play("tick", -2.0 if last else -7.0, 0.7 if (i == 0 or last) else 1.1))
+	_say_once("revolver_load", "You swing the cylinder out and thumb in what rounds you have.", 1.6)
 
 
 ## A blow that lands. Some of the Kept care what hit them (the Clock Hand cracks the Penitent's face).
@@ -4592,7 +4662,7 @@ func _debug_menu(from_pause := false) -> void:
 	var shot_note := ""
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Save a screenshot", "Revolver, unlimited ammo: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Close"]
+		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -4629,7 +4699,7 @@ func _debug_menu(from_pause := false) -> void:
 			await _speed_test()
 		elif i == 6:
 			_debug_give_shotgun()
-			hud.show_message("Debug: the shotgun, loaded, and %s." % GameState.ammo_words(GameState.SHELLS, GameState.shells), 3.0)
+			hud.show_message("Debug: the shotgun, loaded, and %s spare." % GameState.ammo_words(GameState.SHELLS, GameState.shells), 3.0)
 			break
 		elif i == 7:
 			await _sound_check()
@@ -4705,8 +4775,8 @@ func _debug_give_shotgun() -> void:
 	GameState.log_event("debug", {"shotgun": true})
 	if not GameState.has_item("shotgun"):
 		GameState.inventory.append("shotgun")
+	GameState.set_loaded("shotgun", 2)
 	GameState.shells += 10
-	GameState.flags["shotgun_loaded"] = 2
 	GameState.equipped = "shotgun"
 
 
@@ -4950,14 +5020,14 @@ func _pickup_screen(id: String, count: int, title: String) -> String:
 			result = "take"
 			break
 		var names := []
-		for x in GameState.inventory:
-			names.append(GameState.stack_label(GameState.stack_of(x)))
+		for x in GameState.inventory.size():
+			names.append(GameState.stack_label(GameState.stack_at(x)))
 		names.append("Back")
 		hud.picture_next(pic)
 		var k: int = await hud.choose("Leave what in its place?", names, true,
 			"It stays here on the floor, and you can come back for it. The %s takes its place." % GameState.item_name(id))
 		if k >= 0 and k < GameState.inventory.size():
-			result = "swap:" + GameState.inventory[k]
+			result = "swap:%d" % k   # by slot: two packs of bandages are two different things to leave
 			break
 		sel = 0
 	pic.queue_free()
@@ -5031,7 +5101,7 @@ func _item_box() -> void:
 
 
 func _box_summary() -> String:
-	var held := "You're carrying %d of %d." % [GameState.inventory.size(), GameState.MAX_SLOTS]
+	var held := "You're carrying %d of %d." % [GameState.inventory.size(), GameState.max_slots()]
 	if GameState.box.is_empty():
 		return "Empty. Every item box in the compound opens on the same space: leave something in one and take it out of any other.\n" + held
 	var names := []
@@ -5047,10 +5117,10 @@ func _box_list(put: bool) -> void:
 	while true:
 		var src: Array = GameState.inventory.duplicate() if put else GameState.box.duplicate()
 		var names := []
-		for x in src:
-			names.append(GameState.stack_label(GameState.stack_of(x) if put else x))
+		for x in src.size():
+			names.append(GameState.stack_label(GameState.stack_at(x) if put else src[x]))
 		names.append("Back")
-		var held := "You're carrying %d of %d." % [GameState.inventory.size(), GameState.MAX_SLOTS]
+		var held := "You're carrying %d of %d." % [GameState.inventory.size(), GameState.max_slots()]
 		var sub := note
 		if sub == "":
 			if put:
@@ -5061,10 +5131,10 @@ func _box_list(put: bool) -> void:
 		if k < 0 or k >= src.size():
 			return
 		if put:
-			GameState.box_put(src[k])
-			note = "You put the %s in the box. %s" % [names[k], "You're carrying %d of %d." % [GameState.inventory.size(), GameState.MAX_SLOTS]]
+			GameState.box_put(src[k], k)
+			note = "You put the %s in the box. %s" % [names[k], "You're carrying %d of %d." % [GameState.inventory.size(), GameState.max_slots()]]
 		elif GameState.box_take(k):
-			note = "You take out the %s. You're carrying %d of %d." % [names[k], GameState.inventory.size(), GameState.MAX_SLOTS]
+			note = "You take out the %s. You're carrying %d of %d." % [names[k], GameState.inventory.size(), GameState.max_slots()]
 		else:
 			Sfx.play("ui_deny", -6.0)
 			note = "Your hands are full. Put something in first."

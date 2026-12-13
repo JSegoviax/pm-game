@@ -49,17 +49,39 @@ func _initialize() -> void:
 	gs.add_item("revolver")
 	var out: Dictionary = C.combine(gs.inventory.find("shells"), gs.inventory.find("revolver"))
 	check(not out.ok and str(out.text).contains("don't fit"), "shells don't fit the revolver")
-	check(gs.add_item("shotgun") and gs.shells == 9 and gs.shotgun_loaded() == 2, "the shotgun comes off the rack loaded: two more shells")
+	check(gs.add_item("shotgun") and gs.shells == 7 and gs.shotgun_loaded() == 2, "the shotgun comes off the rack loaded: two shells in the barrels, none added to the slot")
 	out = C.combine(gs.inventory.find("shells"), gs.inventory.find("shotgun"))
-	check(out.ok and gs.equipped == "shotgun" and gs.shells == 9, "shells with the shotgun ready it and use nothing up")
-	check(gs.weapon_label() == "Shotgun: 9 shells, 2 loaded", "the weapon readout says shells and what's loaded (%s)" % gs.weapon_label())
+	check(out.ok and gs.equipped == "shotgun" and gs.shells == 7 and str(out.text).contains("already loaded"), "shells with a loaded shotgun ready it and use nothing up (%s)" % out.text)
+	check(gs.weapon_label() == "Shotgun: 2 loaded, 7 shells spare", "the weapon readout says what's loaded and what's spare (%s)" % gs.weapon_label())
+	gs.set_loaded("shotgun", 1)
+	out = C.combine(gs.inventory.find("shotgun"), gs.inventory.find("shells"))
+	check(out.ok and gs.shotgun_loaded() == 2 and gs.shells == 6 and str(out.text).contains("one shell"), "one barrel empty: one shell goes in, six stay (%s)" % out.text)
+	gs.set_loaded("shotgun", 0)
+	gs.shells = 1
+	out = C.combine(gs.inventory.find("shells"), gs.inventory.find("shotgun"))
+	check(out.ok and gs.shotgun_loaded() == 1 and gs.shells == 0 and not gs.inventory.has("shells"), "the last shell goes in and its slot is gone")
+	gs.add_item("shells_box")
+	gs.set_loaded("shotgun", 2)
 	var slots: int = gs.inventory.size()
-	check(gs.add_item("shotgun") and gs.shells == 11 and gs.inventory.size() == slots, "a second shotgun is worth its two shells, not a slot")
+	check(gs.add_item("shotgun") and gs.shells == 7 and gs.inventory.size() == slots, "a second shotgun is worth its two shells, not a slot")
 	gs.equipped = "revolver"
-	check(gs.can_fire() and gs.ammo_of("revolver") == 3 and gs.ammo_of("shotgun") == 11, "each gun fires what's its own")
+	check(gs.can_fire() and gs.ammo_of("revolver") == 3 and gs.ammo_of("shotgun") == 7, "each gun fires what's its own")
 	gs.remove_item("shells")
 	check(gs.shells == 0 and not gs.inventory.has("shells") and gs.ammo == 3, "dropping the shells leaves the rounds")
-	check(not gs.can_fire("shotgun") and gs.can_fire("revolver"), "no shells, no shotgun shot")
+	check(gs.can_fire("shotgun") and gs.can_fire("revolver"), "no shells carried, but the two in the barrels still fire")
+	gs.set_loaded("shotgun", 0)
+	check(not gs.can_fire("shotgun") and gs.can_fire("revolver"), "no shells anywhere, no shotgun shot")
+	# A night paused before guns held their own (v0.9.30): the shells it had loaded go back in
+	gs.add_item("shells_box")   # five
+	gs.flags["shotgun_loaded"] = 2
+	gs.save_game(Vector3.ZERO, 0.0, 5)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(gs.SAVE_PATH))
+	data.erase("inv_format")
+	data.flags.erase("revolver_loaded")
+	var fw := FileAccess.open(gs.SAVE_PATH, FileAccess.WRITE)
+	fw.store_string(JSON.stringify(data))
+	fw.close()
+	check(gs.load_game() and gs.shotgun_loaded() == 2 and gs.shells == 3, "an older paused night: its two loaded shells stay in the barrels, three in the slot (%d, %d)" % [gs.shotgun_loaded(), gs.shells])
 
 	# 2. The rack, every night, in the Grounds' safe room; shells out there too
 	var rooms := {}
@@ -125,7 +147,7 @@ func _initialize() -> void:
 	gs.add_item("shotgun")
 	gs.add_item("shells")
 	gs.equipped = "shotgun"
-	check(gs.shells == 4 and gs.shotgun_loaded() == 2, "four shells, two of them loaded")
+	check(gs.shells == 2 and gs.shotgun_loaded() == 2, "two shells loaded, two carried")
 	var t0: Node3D = main._weapon_target()
 	check(t0 == a or t0 == b, "the mark goes on the nearest one in the spread")
 	var hits: Array = main._spread_targets(main.SHOTGUN_REACH, main.SHOTGUN_CONE)
@@ -138,7 +160,7 @@ func _initialize() -> void:
 	check(a.hp == 20 - main.shotgun_damage(6, 2.3) and b.hp == 20 - main.shotgun_damage(6, 2.3), "one shot hurts them both, hard up close (%d, %d)" % [a.hp, b.hp])
 	check(a.state == a.State.STUNNED and b.state == b.State.STUNNED, "and stops them where they stand")
 	check(a._timer > 1.0, "for longer than a revolver round does (%.2f s)" % a._timer)
-	check(gs.shells == 3 and gs.shotgun_loaded() == 1, "one shell gone, one barrel left")
+	check(gs.shells == 2 and gs.shotgun_loaded() == 1, "one shell gone, one barrel left")
 	var before: float = a.global_position.distance_to(p.global_position)
 	await frames(30)
 	check(a.global_position.distance_to(p.global_position) > before + 0.5, "the blast throws them back (%.2f m further)" % (a.global_position.distance_to(p.global_position) - before))
@@ -150,12 +172,12 @@ func _initialize() -> void:
 	await frames(2)
 	p.attack_cd = 0.0
 	main._attack()
-	check(gs.shells == 2 and gs.shotgun_loaded() == 2 and gs.count_events("reload") == 1, "after the second barrel it's loaded again from what's carried")
+	check(gs.shells == 0 and gs.shotgun_loaded() == 2 and gs.count_events("reload") == 1, "after the second barrel it's loaded again from what's carried")
 	check(p.attack_cd >= main.SHOTGUN_RELOAD, "and that takes a moment you stand there for (%.2f s)" % p.attack_cd)
 	check(main._attack_prompt() == "[{fire}] Fire", "then it's ready to fire again")
 	# Empty
 	gs.shells = 0
-	gs.flags["shotgun_loaded"] = 0
+	gs.set_loaded("shotgun", 0)
 	p.attack_cd = 0.0
 	check(main._attack_prompt() == "No shells", "with nothing left, the prompt says so")
 	main._attack()
@@ -165,7 +187,7 @@ func _initialize() -> void:
 	check(main._attack_prompt() == "[{fire}] Load", "shells picked up after it emptied: the first pull loads")
 	p.attack_cd = 0.0
 	main._attack()
-	check(gs.shotgun_loaded() == 2 and gs.shells == 2 and gs.count_events("reload") == 2, "and fires nothing")
+	check(gs.shotgun_loaded() == 2 and gs.shells == 0 and gs.count_events("reload") == 2, "and fires nothing")
 	await frames(120)
 
 	# 4. It can finish a body on the floor
@@ -178,7 +200,7 @@ func _initialize() -> void:
 	check(a.is_down(), "down on the floor")
 	check(main._resident_prompt(a) == "Finish with the shotgun", "with no oil or axe, the shotgun finishes it")
 	main._finish_body(a)
-	check(a.finished_by == "shotgun" and gs.shells == 1 and gs.flags.get("dead_" + a.resident_id, "") == "shotgun", "for one shell, and it stays down")
+	check(a.finished_by == "shotgun" and gs.shotgun_loaded() == 1 and gs.flags.get("dead_" + a.resident_id, "") == "shotgun", "for one shell, and it stays down")
 	gs.add_item("lamp_oil")
 	b.hp = 1
 	b.global_position = p.global_position + Vector3(-0.9, -0.05, 0)
@@ -187,11 +209,12 @@ func _initialize() -> void:
 	check(main._resident_prompt(b) == "Burn the body", "oil still comes first")
 
 	# 5. A paused night keeps the shells and what's loaded
-	gs.flags["shotgun_loaded"] = 1
+	gs.add_item("shells")
+	gs.set_loaded("shotgun", 1)
 	gs.save_game(p.global_position, p.rotation.y, p.health)
 	gs.shells = 0
 	gs.flags = {}
-	check(gs.load_game() and gs.shells == 1 and gs.shotgun_loaded() == 1 and gs.inventory.has("shells") and gs.inventory.has("shotgun"), "a paused night keeps the shells, their slot and the loaded barrel")
+	check(gs.load_game() and gs.shells == 2 and gs.shotgun_loaded() == 1 and gs.inventory.has("shells") and gs.inventory.has("shotgun"), "a paused night keeps the shells, their slot and the loaded barrel")
 
 	# 6. The Debug menu hands it over, loaded
 	gs.inventory.clear(); gs.shells = 0; gs.flags = {}; gs.equipped = ""

@@ -65,7 +65,7 @@ func _initialize() -> void:
 	check(gs.add_item("revolver") and gs.ammo == 14 and gs.inventory.size() == slots, "and the rounds from a second revolver")
 	inv._refresh("")
 	var gun_slot: int = gs.inventory.find("revolver")
-	check(inv._slots[2].badge.text == "14" and inv._slots[gun_slot].badge.text == "", "the count is on the rounds, not repeated on the revolver")
+	check(inv._slots[2].badge.text == "14" and inv._slots[gun_slot].badge.text == "0", "the rounds show how many; the revolver how many are in it (none yet)")
 	for id in ["rounds", "rounds_box"]:
 		var look := Node3D.new()
 		main._item_look(look, id, "ammo")
@@ -84,49 +84,79 @@ func _initialize() -> void:
 	inv._sel = 2
 	inv._refresh("")
 	inv.pick("Load")
-	check(gs.equipped == "revolver" and inv._desc.text.contains("Ready") and gs.ammo == 14, "Load readies the revolver and uses nothing up")
+	check(gs.equipped == "revolver" and inv._desc.text.contains("Ready") and gs.loaded("revolver") == 6 and gs.ammo == 8,
+		"Load puts six rounds in the revolver and leaves the other eight (%d loaded, %d left)" % [gs.loaded("revolver"), gs.ammo])
+	check(inv._slots[gun_slot].badge.text == "6" and inv._slots[2].badge.text == "8", "the revolver now says 6, the rounds 8")
 	gs.equipped = ""
 	var out: Dictionary = C.combine(2, gun_slot)
-	check(out.ok and gs.equipped == "revolver" and gs.ammo == 14 and gs.inventory.has("rounds") and int(out.slot) == gun_slot, "combining the rounds with the revolver loads it too")
+	check(out.ok and gs.equipped == "revolver" and gs.ammo == 8 and str(out.text).contains("already loaded") and int(out.slot) == gun_slot,
+		"a full revolver takes no more: nothing is used (%s)" % out.text)
+	# What Jaime asked for: an empty revolver and ten rounds give a revolver with six and four left
+	gs.set_loaded("revolver", 0)
+	gs.ammo = 10
 	gs.equipped = ""
-	out = C.combine(gun_slot, 2)
-	check(out.ok and gs.equipped == "revolver", "either way round")
+	out = C.combine(gs.inventory.find("rounds"), gun_slot)
+	check(out.ok and gs.equipped == "revolver" and gs.loaded("revolver") == 6 and gs.ammo == 4 and gs.inventory.has("rounds"),
+		"empty revolver + 10 rounds: 6 in the revolver, 4 still in the rounds (%d, %d)" % [gs.loaded("revolver"), gs.ammo])
+	check(str(out.text).contains("6 rounds"), "and it says how many went in (%s)" % out.text)
+	# A partly loaded one only takes what it has room for, either way round
+	gs.set_loaded("revolver", 4)
+	gs.equipped = ""
+	out = C.combine(gun_slot, gs.inventory.find("rounds"))
+	check(out.ok and gs.equipped == "revolver" and gs.loaded("revolver") == 6 and gs.ammo == 2, "4 loaded + 4 spare: 2 go in, 2 stay (%d, %d)" % [gs.loaded("revolver"), gs.ammo])
+	# The last rounds going in empty the rounds' slot
+	gs.set_loaded("revolver", 3)
+	out = C.combine(gs.inventory.find("rounds"), gs.inventory.find("revolver"))
+	check(out.ok and gs.loaded("revolver") == 5 and gs.ammo == 0 and not gs.inventory.has("rounds") and int(out.slot) == gs.inventory.find("revolver"),
+		"when they all go in, the rounds' slot is gone and the revolver is picked")
 	out = C.combine(2, gs.inventory.find("pipe"))
 	check(not out.ok, "rounds and a pipe don't go together")
 	inv.close()
 
-	# 4. Firing uses them, and the slot empties with the last one
-	gs.ammo = 2
+	# 4. Firing takes from the cylinder; an empty cylinder is loaded from the rounds carried
+	gs.set_loaded("revolver", 1)
+	gs.ammo = 0
+	gs.add_item("rounds")   # three
 	gs.equipped = "revolver"
+	var reloads: int = gs.count_events("reload")
 	main._attack()
-	check(gs.ammo == 1 and gs.inventory.has("rounds"), "a shot takes a round from the slot")
-	main.player.attack_cd = 0.0
-	main._attack()
-	check(gs.ammo == 0 and not gs.inventory.has("rounds") and gs.has_item("revolver"), "the last shot empties the slot")
+	check(gs.loaded("revolver") == 3 and gs.ammo == 0 and not gs.inventory.has("rounds"),
+		"the cylinder empties and what's carried goes in by itself (%d loaded, %d carried)" % [gs.loaded("revolver"), gs.ammo])
+	check(main.player.attack_cd > 1.0 and gs.count_events("reload") == reloads + 1, "and loading it takes a moment")
+	for k in 3:
+		main.player.attack_cd = 0.0
+		main._attack()
+	check(gs.loaded("revolver") == 0 and gs.has_item("revolver"), "three more shots empty it")
 	inv.open()
 	await ticks(4)
 	check(inv._slots[gs.inventory.find("revolver")].badge.text == "0", "an empty revolver says 0")
 	inv.close()
 	main.player.attack_cd = 0.0
 	main._attack()
-	check(gs.ammo == 0 and gs.count_events("dry_fire") == 1, "and the next pull clicks on nothing")
+	check(gs.count_events("dry_fire") == 1, "and the next pull clicks on nothing")
+	# Rounds found while it's empty: the next pull loads, the one after fires
+	gs.add_item("rounds")
+	main.player.attack_cd = 0.0
+	main._attack()
+	check(gs.loaded("revolver") == 3 and gs.ammo == 0 and gs.count_events("dry_fire") == 1, "with rounds carried, pulling on an empty revolver loads it")
 
 	# 5. A full case has no slot for rounds, unless some are already in it
 	gs.inventory.clear()
 	gs.ammo = 0
-	for id in ["pipe", "fire_axe", "bandages", "iodine", "lamp_oil", "friction_tape"]:
+	for id in ["pipe", "fire_axe", "bandages", "iodine", "lamp_oil", "friction_tape", "clock_hand", "letter_opener"]:
 		gs.add_item(id)
-	check(not gs.add_item("rounds") and gs.ammo == 0, "six things carried: no room for rounds")
+	check(gs.inventory.size() == 8, "eight things fill the case %s" % [gs.inventory])
+	check(not gs.add_item("rounds") and gs.ammo == 0, "eight things carried: no room for rounds")
 	check(not gs.add_item("rounds_box") and gs.ammo == 0, "or a box of them")
 	gs.remove_item("iodine")
-	check(gs.add_item("rounds") and not gs.add_item("lamp_oil") and gs.add_item("rounds_box") and gs.ammo == 9 and gs.inventory.size() == 6, "with rounds in the case, more always fit, even when it's full")
+	check(gs.add_item("rounds") and not gs.add_item("lamp_oil") and gs.add_item("rounds_box") and gs.ammo == 9 and gs.inventory.size() == 8, "with rounds in the case, more always fit, even when it's full")
 
 	# 6. Pausing keeps them; a night paused before rounds had a slot gets one
 	gs.equipped = ""
 	gs.save_game(main.player.global_position, 0.0, main.player.health)
 	gs.inventory.clear()
 	gs.ammo = 0
-	check(gs.load_game() and gs.ammo == 9 and gs.inventory.count("rounds") == 1 and gs.inventory.size() == 6, "a paused night keeps the rounds and their slot")
+	check(gs.load_game() and gs.ammo == 9 and gs.inventory.count("rounds") == 1 and gs.inventory.size() == 8, "a paused night keeps the rounds and their slot")
 	gs.inventory.clear()
 	gs.ammo = 0
 	for id in ["revolver", "pipe"]:
@@ -134,14 +164,22 @@ func _initialize() -> void:
 	gs.save_game(main.player.global_position, 0.0, main.player.health)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(gs.SAVE_PATH))
 	data.ammo = 4   # as v0.9.9 saved it: rounds counted, no item
+	data.erase("inv_format")   # and before guns held their own
 	var f := FileAccess.open(gs.SAVE_PATH, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data))
 	f.close()
-	check(gs.load_game() and gs.ammo == 4 and Array(gs.inventory) == ["revolver", "pipe", "rounds"], "an older paused night's rounds get a slot %s" % [gs.inventory])
+	check(gs.load_game() and gs.loaded("revolver") == 4 and gs.ammo == 0 and Array(gs.inventory) == ["revolver", "pipe"],
+		"an older paused night's rounds go into its revolver (%d loaded, %d carried) %s" % [gs.loaded("revolver"), gs.ammo, gs.inventory])
+	data.ammo = 10
+	f = FileAccess.open(gs.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(data))
+	f.close()
+	check(gs.load_game() and gs.loaded("revolver") == 6 and gs.ammo == 4 and Array(gs.inventory) == ["revolver", "pipe", "rounds"],
+		"ten of them: six in the revolver, four in a slot of their own (%d, %d) %s" % [gs.loaded("revolver"), gs.ammo, gs.inventory])
 	# With no free slot they wait, still fire, and take the first slot that empties
 	gs.inventory.clear()
 	gs.ammo = 0
-	for id in ["revolver", "pipe", "fire_axe", "bandages", "iodine", "lamp_oil"]:
+	for id in ["revolver", "pipe", "fire_axe", "bandages", "iodine", "lamp_oil", "clock_hand", "letter_opener"]:
 		gs.add_item(id)
 	gs.ammo = 4
 	check(gs.ammo == 4 and not gs.inventory.has("rounds") and gs.can_fire(), "rounds a full case had no slot for still fire")
@@ -150,7 +188,7 @@ func _initialize() -> void:
 	check(inv._pass_who.text.contains("Rounds 4"), "and the press pass counts them until they have a slot")
 	inv.close()
 	gs.remove_item("iodine")
-	check(gs.inventory.has("rounds") and gs.inventory.size() == 6, "they take the first slot that empties")
+	check(gs.inventory.has("rounds") and gs.inventory.size() == 8, "they take the first slot that empties")
 
 	gs.reset_all()
 	main.queue_free()

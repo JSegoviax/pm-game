@@ -199,7 +199,7 @@ func _initialize() -> void:
 	await tap("move_forward")          # up from the top row: the folder
 	check(inv._sel == inv.FILES_SLOT, "up from the top row selects the folder")
 	await tap("move_forward")          # up again: the bottom row, same column
-	check(inv._sel == 3, "up from the folder is the bottom row (%d)" % inv._sel)
+	check(inv._sel == inv.FILES_SLOT - inv.COLS, "up from the folder is the bottom row, same column (%d)" % inv._sel)
 	await tap("move_back")
 	check(inv._sel == inv.FILES_SLOT, "down from the bottom row is the folder")
 	await tap("interact")

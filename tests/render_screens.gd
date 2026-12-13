@@ -202,6 +202,30 @@ func _initialize() -> void:
 	inv._set_mode("grid")
 	inv.close()
 	await ticks(10)
+	var C_load := func() -> void: load("res://scripts/combine.gd").load_gun("rounds")
+	# v0.9.31: eight slots, a pack of bandages, a revolver with six loaded and four rounds spare;
+	# then the satchel's ten
+	gs.inventory.clear(); gs.packs = []; gs.ammo = 0; gs.equipped = ""
+	for id in ["revolver", "rounds", "rounds", "rounds", "pipe", "bandages", "bandages", "lamp_oil", "iodine", "friction_tape", "letter_opener"]:
+		gs.add_item(id)
+	gs.ammo = 10
+	C_load.call()
+	inv._sel = 0
+	inv.open()
+	await shot("19f_eight_slots", 40)
+	inv._sel = 3
+	inv._refresh("")
+	await shot("19g_bandage_pack", 30)
+	inv.close()
+	await ticks(10)
+	gs.add_item("satchel")
+	gs.add_item("field_dressing"); gs.add_item("clock_hand")
+	inv._sel = 0
+	inv.open()
+	await shot("19h_satchel_ten_slots", 40)
+	inv.close()
+	gs.flags.erase("satchel")
+	await ticks(10)
 	gs.inventory.clear()
 	gs.ammo = 0
 	gs.equipped = ""

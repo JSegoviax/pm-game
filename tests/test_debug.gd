@@ -42,6 +42,26 @@ func _initialize() -> void:
 	var shots: int = gs.events.filter(func(e) -> bool: return e.type == "shot").size()
 	check(shots == 10 and gs.ammo == 0, "10 shots fired, no rounds needed (%d shots)" % shots)
 	check(gs.weapon_label().contains("unlimited"), "weapon readout says unlimited")
+	# The shotgun too (before v0.9.31 the switch only covered the revolver: the shotgun still
+	# counted down its two barrels and stopped to load after every second shot)
+	main._debug_give_shotgun()
+	gs.shells = 0
+	gs.set_loaded("shotgun", 0)
+	gs.set_loaded("revolver", 0)
+	var shot0: int = gs.count_events("shot")
+	var reload0: int = gs.count_events("reload")
+	for k in 6:
+		main.player.attack_cd = 0.0
+		main._attack()
+	check(gs.count_events("shot") == shot0 + 6 and gs.count_events("reload") == reload0 and gs.count_events("dry_fire") == 0,
+		"the shotgun fires six times running with no shells and never stops to load (%d shots, %d loads)" % [gs.count_events("shot") - shot0, gs.count_events("reload") - reload0])
+	check(gs.shells == 0 and gs.weapon_label() == "Shotgun: unlimited (debug)", "and uses none (%s)" % gs.weapon_label())
+	check(main._attack_prompt() == "[{fire}] Fire", "the prompt never asks to load it")
+	gs.equipped = "revolver"
+	for k in 8:
+		main.player.attack_cd = 0.0
+		main._attack()
+	check(gs.count_events("shot") == shot0 + 14 and gs.count_events("reload") == reload0, "an empty revolver fires eight times running and never loads either")
 	rec.flush()
 	var data = JSON.parse_string(FileAccess.get_file_as_string(rec.folder.path_join(rec.run_name + ".json")))
 	check(data.debug.infinite_ammo == true, "the run report records the switch")

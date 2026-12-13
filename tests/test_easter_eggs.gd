@@ -415,7 +415,8 @@ func _initialize() -> void:
 	eg = main.eggs
 	check(gs.last_edition == "photographer", "the photographer's run starts")
 	check(main._room_at(main.player.global_position) == "Ashgrove's Sanctum", "in Ashgrove's Sanctum")
-	check(gs.equipped == "revolver" and gs.ammo == 12 and gs.inventory.count("bandages") == 2, "with a revolver, twelve rounds and two bandages")
+	check(gs.equipped == "revolver" and gs.loaded("revolver") + gs.ammo == 12 and gs.loaded("revolver") == 6 and gs.bandages_carried() == 2,
+		"with a revolver, twelve rounds (six of them loaded) and two bandages")
 	check(main.player._body.has_node("PressCamera"), "and a camera on the strap")
 	var no_files := true
 	for it in main.interactables:

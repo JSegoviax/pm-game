@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.30"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
+const VERSION := "0.9.31"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -85,7 +85,20 @@ func ui_margin() -> float:
 	return ui_offset().x
 const SAVE_PATH := "user://save.json"   # a paused night
 const META_PATH := "user://meta.json"   # everything that carries over
-const MAX_SLOTS := 6
+## The slots a reporter starts the night with (8, as Jill had). The satchel adds more (see max_slots).
+const MAX_SLOTS := 8
+## The satchel, found later in the night, adds this many slots. Tonight only.
+const SATCHEL_SLOTS := 2
+## The most slots there can ever be (the item screen builds this many and shows the ones in use).
+const MOST_SLOTS := MAX_SLOTS + SATCHEL_SLOTS
+## Bandages share a slot up to this many, as a pack (see packs).
+const BANDAGE_PACK := 3
+const BANDAGES := "bandages"
+## How many each gun holds. What's loaded is in flags ("revolver_loaded", "shotgun_loaded"); the
+## rounds and shells items are what's spare, in the bag.
+const GUN_HOLDS := {"revolver": 6, "shotgun": 2}
+## The night save's inventory format. 2 (v0.9.31): guns hold their own rounds, bandages in packs.
+const INV_FORMAT := 2
 ## The item every round carried lies under: one slot of rounds, with a count (see add_rounds).
 const ROUNDS := "rounds"
 ## The shotgun's shells lie together the same way, in a slot of their own (see add_shells).
@@ -170,9 +183,17 @@ const ITEMS := {
 	},
 	"bandages": {
 		"name": "Bandages",
-		"desc": "A clean roll of gauze. Restores your condition a little. Soaked in iodine, it would do a lot more.",
+		"desc": "A clean roll of gauze. Restores your condition a little. Soaked in iodine, it would do a lot more. Up to three rolls share a slot.",
 		"kind": "heal",
 		"amount": 2,
+	},
+	# The satchel (v0.9.31): two more slots for the rest of the night. Found in the lab, where the
+	# staff left their things; worn as soon as it's picked up, so it takes no slot itself.
+	"satchel": {
+		"name": "Canvas Satchel",
+		"desc": "A staff member's field satchel, heavy canvas on a leather strap, the Perennial ring stencilled on the flap. Slung over a shoulder, it would carry two more things.",
+		"kind": "pack",
+		"slots": 2,
 	},
 	# Halves of something: put together by hand on the item screen (scripts/combine.gd)
 	# Jaime, 12 Dec: the tonic as an item, built now. A full heal that costs the reporter their name.
@@ -431,6 +452,9 @@ var shells := 0:
 	set(v):
 		shells = maxi(0, v)
 		_sort_rounds()
+## Bandages in each slot of them, in the order those slots come in the inventory: the first
+## "bandages" in the inventory holds packs[0], the next packs[1]. 1 to BANDAGE_PACK each.
+var packs: Array = []
 var ribbons := 0        # ink ribbons carried (Hardcore: one per use of a typewriter)
 ## The item box. Every safe room has one, and they all open on the same storage, as in the first
 ## Resident Evil: what you put in one comes out of any other. Tonight's only: the next reporter
@@ -784,6 +808,7 @@ func new_night() -> void:
 	wear = {}
 	ammo = 0
 	shells = 0
+	packs = []
 	ribbons = 0
 	box = []
 	dropped = []
@@ -956,9 +981,43 @@ func count_events(type: String) -> int:
 
 # ---------------------------------------------------------------- items and leads
 
-## Whether `gun` (the weapon in hand when it's "") has anything to fire.
+## Whether `gun` (the weapon in hand when it's "") has anything to fire: loaded, or spare in the
+## bag to load it with.
 func can_fire(gun := "") -> bool:
-	return debug.infinite_ammo or ammo_of(gun if gun != "" else equipped) > 0
+	var g := gun if gun != "" else equipped
+	return debug.infinite_ammo or loaded(g) > 0 or ammo_of(g) > 0
+
+
+## How many rounds (or shells) `gun` holds when it's full: 6 for the revolver, 2 for the shotgun.
+func gun_holds(gun: String) -> int:
+	return int(GUN_HOLDS.get(gun, 0))
+
+
+## How many are loaded in `gun` right now. With Debug's unlimited ammo a gun is always full.
+func loaded(gun: String) -> int:
+	if debug.infinite_ammo and GUN_HOLDS.has(gun):
+		return gun_holds(gun)
+	return int(flags.get(gun + "_loaded", 0))
+
+
+func set_loaded(gun: String, n: int) -> void:
+	flags[gun + "_loaded"] = clampi(n, 0, gun_holds(gun))
+
+
+## Loads `gun` from the bag, as many as it has room for and no more: an empty revolver and ten
+## rounds make a revolver of six and four rounds left over. Returns how many went in.
+func load_from_bag(gun: String) -> int:
+	if debug.infinite_ammo:
+		return 0   # always full, and the bag is left alone
+	var n := mini(gun_holds(gun) - loaded(gun), ammo_of(gun))
+	if n <= 0:
+		return 0
+	set_loaded(gun, loaded(gun) + n)
+	if ammo_slot(gun) == SHELLS:
+		shells -= n
+	else:
+		ammo -= n
+	return n
 
 
 ## Which slot a gun loads from, or an ammo item goes into: ROUNDS or SHELLS.
@@ -974,11 +1033,14 @@ func ammo_of(id: String) -> int:
 	return shells if ammo_slot(id) == SHELLS else ammo
 
 
-## Spends one of what `gun` fires.
+## Spends one of what `gun` fires: a loaded one, or (finishing a body with an empty gun) one
+## pushed in from the bag and fired at once.
 func spend_ammo(gun: String) -> void:
 	if debug.infinite_ammo:
 		return
-	if ammo_slot(gun) == SHELLS:
+	if loaded(gun) > 0:
+		set_loaded(gun, loaded(gun) - 1)
+	elif ammo_slot(gun) == SHELLS:
 		shells -= 1
 	else:
 		ammo -= 1
@@ -1033,6 +1095,13 @@ func add_item(id: String) -> bool:
 		if not key_ring.has(id):
 			key_ring.append(id)
 		return true
+	# The satchel is worn, not carried: two more slots for the rest of the night
+	if ITEMS.get(id, {}).get("kind", "") == "pack":
+		flags["satchel"] = true
+		_sort_rounds()   # rounds a full case had no slot for can have one now
+		return true
+	if id == BANDAGES:
+		return add_bandages(1)
 	# Rounds, loose or boxed, all go in the one slot of rounds; shells in the one slot of shells
 	if ITEMS.get(id, {}).get("kind", "") == "ammo":
 		if ammo_slot(id) == SHELLS:
@@ -1044,14 +1113,13 @@ func add_item(id: String) -> bool:
 	# A second revolver is only worth its rounds, a second shotgun its two shells.
 	if ITEMS.get(id, {}).get("kind", "") == "gun" and inventory.has(id):
 		return add_shells(2) if id == "shotgun" else add_rounds(2)
-	if inventory.size() >= MAX_SLOTS:
+	if inventory.size() >= max_slots():
 		return false
 	inventory.append(id)
 	if id == "shotgun":
-		# It comes off the rack loaded: two shells, which go with any others (no slot of their
-		# own until one is free, like rounds a full case has no room for)
-		shells += 2
-		flags["shotgun_loaded"] = 2
+		set_loaded("shotgun", 2)   # it comes off the rack loaded: two shells, in the barrels
+	elif id == "revolver":
+		set_loaded("revolver", 0)  # "Six chambers, mostly empty": load it from your rounds
 	if ITEMS.get(id, {}).get("kind", "") == "melee":
 		wear[id] = int(ITEMS[id].uses)
 	if equipped == "" and ITEMS.get(id, {}).get("kind", "") in ["melee", "gun"]:
@@ -1059,24 +1127,136 @@ func add_item(id: String) -> bool:
 	return true
 
 
-func remove_item(id: String) -> void:
+## Takes an item out of the inventory: the one in `slot` if given (two packs of bandages are two
+## slots), otherwise the first of them. A gun goes with what's loaded in it.
+func remove_item(id: String, slot := -1) -> void:
 	if id == ROUNDS:
 		ammo = 0
 		return
 	if id == SHELLS:
 		shells = 0
 		return
-	inventory.erase(id)
-	wear.erase(id)
-	if equipped == id:
-		equipped = ""
+	var at := slot if slot >= 0 and slot < inventory.size() and inventory[slot] == id else inventory.find(id)
+	if at < 0:
+		return
+	if id == BANDAGES:
+		_sync_packs()
+		packs.remove_at(_pack_index(at))
+	inventory.remove_at(at)
+	if not inventory.has(id):
+		wear.erase(id)
+		if GUN_HOLDS.has(id):
+			flags.erase(id + "_loaded")
+		if equipped == id:
+			equipped = ""
 	_sort_rounds()   # rounds that had no slot take the one that just emptied
+
+
+## How many slots there are tonight: MAX_SLOTS, and two more once the satchel is found.
+func max_slots() -> int:
+	return MAX_SLOTS + (SATCHEL_SLOTS if flags.get("satchel", false) else 0)
+
+
+# ---------------------------------------------------------------- bandages, in packs of three
+
+## Keeps one pack count for every slot of bandages (a night from before packs has none: one each).
+func _sync_packs() -> void:
+	var n := inventory.count(BANDAGES)
+	while packs.size() < n:
+		packs.append(1)
+	if packs.size() > n:
+		packs.resize(n)
+	for k in packs.size():
+		packs[k] = clampi(int(packs[k]), 1, BANDAGE_PACK)
+
+
+## Which pack the bandages in inventory slot `slot` are: how many slots of bandages come before it.
+func _pack_index(slot: int) -> int:
+	var k := 0
+	for i in mini(slot, inventory.size()):
+		if inventory[i] == BANDAGES:
+			k += 1
+	return k
+
+
+## How many bandages the slot holds (0 when it isn't bandages).
+func pack_at(slot: int) -> int:
+	if slot < 0 or slot >= inventory.size() or inventory[slot] != BANDAGES:
+		return 0
+	_sync_packs()
+	return int(packs[_pack_index(slot)])
+
+
+func set_pack(slot: int, n: int) -> void:
+	if pack_at(slot) > 0:
+		packs[_pack_index(slot)] = clampi(n, 1, BANDAGE_PACK)
+
+
+## Every bandage carried, across all their packs.
+func bandages_carried() -> int:
+	_sync_packs()
+	var n := 0
+	for p in packs:
+		n += int(p)
+	return n
+
+
+## Room for `n` more bandages: in packs that aren't full, or in free slots.
+func bandage_room() -> int:
+	_sync_packs()
+	var room := (max_slots() - inventory.size()) * BANDAGE_PACK
+	for p in packs:
+		room += BANDAGE_PACK - int(p)
+	return maxi(room, 0)
+
+
+## Adds `n` bandages: packs that aren't full are topped up first, then new packs of up to three
+## take free slots. All or nothing: false (and nothing taken) when there isn't room for them all.
+func add_bandages(n: int) -> bool:
+	if n <= 0:
+		return true
+	if bandage_room() < n:
+		return false
+	for k in packs.size():
+		var add := mini(BANDAGE_PACK - int(packs[k]), n)
+		packs[k] = int(packs[k]) + add
+		n -= add
+	while n > 0:
+		var take := mini(BANDAGE_PACK, n)
+		inventory.append(BANDAGES)
+		packs.append(take)
+		n -= take
+	return true
+
+
+## Uses one of `id`. For bandages, one roll out of the pack in `slot` (or, with no slot, out of the
+## smallest pack, so a slot frees up soonest); the slot empties with its last roll.
+func use_one(id: String, slot := -1) -> void:
+	if id != BANDAGES:
+		remove_item(id, slot)
+		return
+	_sync_packs()
+	if slot < 0 or slot >= inventory.size() or inventory[slot] != BANDAGES:
+		slot = -1
+		var least := BANDAGE_PACK + 1
+		for i in inventory.size():
+			if inventory[i] == BANDAGES and pack_at(i) <= least:
+				least = pack_at(i)
+				slot = i
+	if slot < 0:
+		return
+	var k := _pack_index(slot)
+	packs[k] = int(packs[k]) - 1
+	if int(packs[k]) <= 0:
+		packs.remove_at(k)
+		inventory.remove_at(slot)
+		_sort_rounds()
 
 
 ## Adds rounds to the slot of rounds, as the originals did: they all lie together and take one
 ## slot. False when there's no slot of rounds yet and no room to start one.
 func add_rounds(n: int) -> bool:
-	if not inventory.has(ROUNDS) and inventory.size() >= MAX_SLOTS:
+	if not inventory.has(ROUNDS) and inventory.size() >= max_slots():
 		return false
 	ammo += n
 	return true
@@ -1085,7 +1265,7 @@ func add_rounds(n: int) -> bool:
 ## Adds shells to the slot of shells, the same way. False when there's no slot of them yet and
 ## no room to start one.
 func add_shells(n: int) -> bool:
-	if not inventory.has(SHELLS) and inventory.size() >= MAX_SLOTS:
+	if not inventory.has(SHELLS) and inventory.size() >= max_slots():
 		return false
 	shells += n
 	return true
@@ -1094,14 +1274,25 @@ func add_shells(n: int) -> bool:
 # ---------------------------------------------------------------- the item box, and swapping
 
 ## Everything about an item you carry that has to go with it when it's put down: the item, how
-## many for rounds and shells, the uses left for a melee weapon.
-func stack_of(id: String) -> Dictionary:
+## many for rounds, shells and a pack of bandages, what's loaded in a gun, the uses left for a
+## melee weapon. `slot` says which pack of bandages (the first, without it).
+func stack_of(id: String, slot := -1) -> Dictionary:
 	var st := {"id": id}
 	if id == ROUNDS or id == SHELLS:
 		st.n = ammo_of(id)
+	elif id == BANDAGES:
+		var at := slot if slot >= 0 and slot < inventory.size() and inventory[slot] == id else inventory.find(id)
+		st.n = maxi(1, pack_at(at))
+	elif GUN_HOLDS.has(id):
+		st.loaded = int(flags.get(id + "_loaded", 0))
 	elif ITEMS.get(id, {}).get("kind", "") == "melee":
 		st.wear = int(wear.get(id, ITEMS[id].get("uses", 0)))
 	return st
+
+
+## The stack of whatever is in inventory slot `slot`.
+func stack_at(slot: int) -> Dictionary:
+	return stack_of(inventory[slot], slot)
 
 
 ## A stack read back from a save: JSON turns its numbers into floats.
@@ -1111,14 +1302,18 @@ static func _clean_stack(st: Dictionary) -> Dictionary:
 		d.n = int(st.n)
 	if st.has("wear"):
 		d.wear = int(st.wear)
+	if st.has("loaded"):
+		d.loaded = int(st.loaded)
 	return d
 
 
 ## "Lead Pipe", "Revolver Rounds (12)": a stack's name with its count or uses.
 func stack_label(st: Dictionary) -> String:
 	var id := str(st.id)
-	if st.has("n"):
+	if st.has("n") and (id != BANDAGES or int(st.n) > 1):   # one roll of bandages is just "Bandages"
 		return "%s (%d)" % [item_name(id), int(st.n)]
+	if st.has("loaded"):
+		return "%s (%d)" % [item_name(id), int(st.loaded)]
 	if st.has("wear") and not ITEMS.get(id, {}).get("unbreakable", false):
 		return "%s (%d)" % [item_name(id), int(st.wear)]
 	return item_name(id)
@@ -1128,26 +1323,32 @@ func stack_label(st: Dictionary) -> String:
 ## Things that take no slot, or join a slot you already have, always fit.
 func fits(id: String) -> bool:
 	var kind: String = ITEMS.get(id, {}).get("kind", "")
-	if kind in ["part", "ribbon"] or HourKeys.KEYS.has(id):
+	if kind in ["part", "ribbon", "pack"] or HourKeys.KEYS.has(id):
 		return true
+	if id == BANDAGES:
+		return bandage_room() >= 1
 	if kind == "ammo":
-		return inventory.has(ammo_slot(id)) or inventory.size() < MAX_SLOTS
+		return inventory.has(ammo_slot(id)) or inventory.size() < max_slots()
 	if kind == "gun" and inventory.has(id):
-		return inventory.has(ammo_slot(id)) or inventory.size() < MAX_SLOTS
-	return inventory.size() < MAX_SLOTS
+		return inventory.has(ammo_slot(id)) or inventory.size() < max_slots()
+	return inventory.size() < max_slots()
 
 
 ## Whether a stack (from the box or the floor) can be taken right now.
 func can_take(st: Dictionary) -> bool:
 	var id := str(st.id)
 	if id == ROUNDS or id == SHELLS:
-		return inventory.has(id) or inventory.size() < MAX_SLOTS
+		return inventory.has(id) or inventory.size() < max_slots()
+	if id == BANDAGES:
+		return bandage_room() >= int(st.get("n", 1))
+	if GUN_HOLDS.has(id) and inventory.has(id):
+		# A second gun: only what's loaded in it is taken, into the bag
+		return int(st.get("loaded", 0)) <= 0 or inventory.has(ammo_slot(id)) or inventory.size() < max_slots()
 	return fits(id)
 
 
 ## Takes a stack back into your hands, as it was when it was put down: a weapon keeps its uses,
-## a shotgun comes back with no free shells (they stayed in your slot of shells). False if there's
-## no room.
+## a gun what's loaded in it, a pack of bandages its rolls. False if there's no room.
 func take_stack(st: Dictionary) -> bool:
 	var id := str(st.id)
 	if not can_take(st):
@@ -1156,11 +1357,19 @@ func take_stack(st: Dictionary) -> bool:
 		return add_rounds(int(st.get("n", 0)))
 	if id == SHELLS:
 		return add_shells(int(st.get("n", 0)))
+	if id == BANDAGES:
+		return add_bandages(int(st.get("n", 1)))
 	var kind: String = ITEMS.get(id, {}).get("kind", "")
+	if kind == "gun" and inventory.has(id):
+		# A second gun of a kind you carry: you keep what was loaded in it
+		var n := int(st.get("loaded", 0))
+		return n <= 0 or (add_shells(n) if ammo_slot(id) == SHELLS else add_rounds(n))
 	if kind in ["melee", "gun"] and not inventory.has(id):
 		inventory.append(id)
 		if kind == "melee":
 			wear[id] = int(st.get("wear", ITEMS[id].get("uses", 0)))
+		else:
+			set_loaded(id, int(st.get("loaded", 0)))
 		if equipped == "":
 			equipped = id
 		return true
@@ -1169,10 +1378,11 @@ func take_stack(st: Dictionary) -> bool:
 
 ## Puts down an item you carry and hands back its stack. If it was the weapon in your hand, the
 ## next weapon you carry is taken up instead, so you're never left empty-handed by mistake.
-func give_up(id: String) -> Dictionary:
-	var st := stack_of(id)
+## `slot` says which, where there's more than one (packs of bandages).
+func give_up(id: String, slot := -1) -> Dictionary:
+	var st := stack_of(id, slot)
 	var was_equipped := equipped == id
-	remove_item(id)
+	remove_item(id, slot)
 	if was_equipped:
 		for other in inventory:
 			if ITEMS.get(other, {}).get("kind", "") in ["melee", "gun"]:
@@ -1181,10 +1391,11 @@ func give_up(id: String) -> Dictionary:
 	return st
 
 
-## Puts an item you carry in the item box. Rounds and shells join any already in there.
-func box_put(id: String) -> void:
-	var st := give_up(id)
-	if st.has("n"):
+## Puts an item you carry in the item box. Rounds and shells join any already in there; packs of
+## bandages stay packs.
+func box_put(id: String, slot := -1) -> void:
+	var st := give_up(id, slot)
+	if id == ROUNDS or id == SHELLS:
 		for b in box:
 			if b.id == st.id:
 				b.n = int(b.n) + int(st.n)
@@ -1204,8 +1415,8 @@ func box_take(i: int) -> bool:
 
 
 ## Leaves an item you carry on the floor at `pos` (a swap). Returns the stack, with its "key".
-func drop_item(id: String, pos: Vector3) -> Dictionary:
-	var st := give_up(id)
+func drop_item(id: String, pos: Vector3, slot := -1) -> Dictionary:
+	var st := give_up(id, slot)
 	_drop_n += 1
 	st.key = "%d_%d" % [int(night_time * 10.0), _drop_n]
 	st.pos = [pos.x, pos.y, pos.z]
@@ -1241,13 +1452,13 @@ func take_dropped(key: String) -> bool:
 func _sort_rounds() -> void:
 	if ammo <= 0:
 		inventory.erase(ROUNDS)
-	elif not inventory.has(ROUNDS) and inventory.size() < MAX_SLOTS:
+	elif not inventory.has(ROUNDS) and inventory.size() < max_slots():
 		inventory.append(ROUNDS)
 	# Shells the same way. The setters run in any order while a paused night loads, so either
 	# slot may be missing for a moment.
 	if shells <= 0:
 		inventory.erase(SHELLS)
-	elif not inventory.has(SHELLS) and inventory.size() < MAX_SLOTS:
+	elif not inventory.has(SHELLS) and inventory.size() < max_slots():
 		inventory.append(SHELLS)
 
 
@@ -1258,9 +1469,13 @@ func weapon_label() -> String:
 	if ITEMS[equipped].kind == "gun":
 		if debug.infinite_ammo:
 			return "%s: unlimited (debug)" % item_name(equipped)
-		var text := "%s: %s" % [item_name(equipped), ammo_words(ammo_slot(equipped), ammo_of(equipped))]
-		if equipped == "shotgun" and shells > 0:
-			text += ", %d loaded" % mini(shotgun_loaded(), shells)
+		var in_gun := loaded(equipped)
+		var spare := ammo_of(equipped)
+		if in_gun == 0 and spare == 0:
+			return "%s: empty" % item_name(equipped)
+		var text := "%s: %d loaded" % [item_name(equipped), in_gun]
+		if spare > 0:
+			text += ", %s spare" % ammo_words(ammo_slot(equipped), spare)
 		return text
 	if ITEMS[equipped].get("unbreakable", false):
 		return item_name(equipped)
@@ -1269,7 +1484,7 @@ func weapon_label() -> String:
 
 ## How many of the shotgun's two barrels are loaded (it's broken open and loaded after both fire).
 func shotgun_loaded() -> int:
-	return int(flags.get("shotgun_loaded", mini(2, shells)))
+	return loaded("shotgun")
 
 
 func item_name(id: String) -> String:
@@ -1378,7 +1593,7 @@ func end_night(cause: String) -> Dictionary:
 	# A reporter who doesn't make it out is the one in Cold Storage tomorrow, in their coat, with
 	# everything they had on them (Jaime, 12 Dec: "Everything they carried").
 	if cause.begins_with("caught in "):
-		meta["last_carried"] = {"reporter": int(meta.reporter), "stacks": inventory.map(func(id) -> Dictionary: return stack_of(id)),
+		meta["last_carried"] = {"reporter": int(meta.reporter), "stacks": range(inventory.size()).map(func(i: int) -> Dictionary: return stack_at(i)),
 			"leads": leads.duplicate()}
 	else:
 		meta.erase("last_carried")
@@ -1484,6 +1699,8 @@ func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 		"wear": wear.duplicate(),
 		"ammo": ammo,
 		"shells": shells,
+		"packs": packs.duplicate(),
+		"inv_format": INV_FORMAT,
 		"ribbons": ribbons,
 		"box": box.duplicate(true),
 		"dropped": dropped.duplicate(true),
@@ -1523,9 +1740,17 @@ func load_game() -> bool:
 	wear = data.get("wear", {})
 	for k in wear:
 		wear[k] = int(wear[k])
+	# The flags first: they say how many slots there are tonight (the satchel), which the rounds
+	# and shells need to know when they're set
+	flags = data.get("flags", {})
+	packs = []
+	for p in data.get("packs", []):
+		packs.append(int(p))
+	_sync_packs()
 	ammo = int(data.get("ammo", 0))
 	shells = int(data.get("shells", 0))
-	flags = data.get("flags", {})
+	if int(data.get("inv_format", 1)) < 2:
+		_migrate_guns()
 	box = []
 	for st in data.get("box", []):
 		if typeof(st) == TYPE_DICTIONARY:
@@ -1550,3 +1775,19 @@ func load_game() -> bool:
 	if mode in SUSPEND_MODES:
 		clear_save()   # a suspended night is picked up once
 	return true
+
+
+## A night paused before v0.9.31 counted the rounds and shells in a gun with the spare ones. The
+## guns hold their own now: the shotgun keeps its loaded barrels, the revolver is loaded from the
+## rounds as far as it holds. Nothing is lost or gained.
+func _migrate_guns() -> void:
+	if inventory.has("shotgun"):
+		var n := mini(int(flags.get("shotgun_loaded", mini(2, shells))), shells)
+		set_loaded("shotgun", n)
+		shells -= n
+	else:
+		flags.erase("shotgun_loaded")
+	if inventory.has("revolver"):
+		var n := mini(gun_holds("revolver"), ammo)
+		set_loaded("revolver", n)
+		ammo -= n
