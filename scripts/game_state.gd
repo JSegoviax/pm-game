@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.31"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
+const VERSION := "0.9.32"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -87,7 +87,8 @@ const SAVE_PATH := "user://save.json"   # a paused night
 const META_PATH := "user://meta.json"   # everything that carries over
 ## The slots a reporter starts the night with (8, as Jill had). The satchel adds more (see max_slots).
 const MAX_SLOTS := 8
-## The satchel, found later in the night, adds this many slots. Tonight only.
+## The satchel, found later in the night, adds this many slots. Once a reporter saves at a
+## typewriter wearing it, the compound keeps it: every later reporter has the two slots too.
 const SATCHEL_SLOTS := 2
 ## The most slots there can ever be (the item screen builds this many and shows the ones in use).
 const MOST_SLOTS := MAX_SLOTS + SATCHEL_SLOTS
@@ -187,8 +188,9 @@ const ITEMS := {
 		"kind": "heal",
 		"amount": 2,
 	},
-	# The satchel (v0.9.31): two more slots for the rest of the night. Found in the lab, where the
-	# staff left their things; worn as soon as it's picked up, so it takes no slot itself.
+	# The satchel (v0.9.31): two more slots. Found in the lab, where the staff left their things;
+	# worn as soon as it's picked up, so it takes no slot itself. Kept for good (v0.9.32) once a
+	# reporter saves at a typewriter wearing it, as the hour keys are.
 	"satchel": {
 		"name": "Canvas Satchel",
 		"desc": "A staff member's field satchel, heavy canvas on a leather strap, the Perennial ring stencilled on the flap. Slung over a shoulder, it would carry two more things.",
@@ -1095,7 +1097,7 @@ func add_item(id: String) -> bool:
 		if not key_ring.has(id):
 			key_ring.append(id)
 		return true
-	# The satchel is worn, not carried: two more slots for the rest of the night
+	# The satchel is worn, not carried: two more slots (kept for good at the next typewriter)
 	if ITEMS.get(id, {}).get("kind", "") == "pack":
 		flags["satchel"] = true
 		_sort_rounds()   # rounds a full case had no slot for can have one now
@@ -1152,9 +1154,19 @@ func remove_item(id: String, slot := -1) -> void:
 	_sort_rounds()   # rounds that had no slot take the one that just emptied
 
 
-## How many slots there are tonight: MAX_SLOTS, and two more once the satchel is found.
+## How many slots there are tonight: MAX_SLOTS, and two more once the satchel is found, tonight
+## or by a reporter before this one who saved at a typewriter wearing it.
 func max_slots() -> int:
-	return MAX_SLOTS + (SATCHEL_SLOTS if flags.get("satchel", false) else 0)
+	return MAX_SLOTS + (SATCHEL_SLOTS if has_satchel() else 0)
+
+
+func has_satchel() -> bool:
+	return bool(flags.get("satchel", false)) or satchel_kept()
+
+
+## A reporter before this one (or this one, at a typewriter) kept the satchel: the compound has it.
+func satchel_kept() -> bool:
+	return world("satchel_kept")
 
 
 # ---------------------------------------------------------------- bandages, in packs of three
@@ -1687,6 +1699,9 @@ func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 		for k in HourKeys.KEYS:
 			if has_item(k) and not world("kept_" + k):
 				remember("kept_" + k)
+	# The satchel too: saved at a typewriter wearing it, it stays with every later reporter
+	if flags.get("satchel", false) and not satchel_kept():
+		remember("satchel_kept")
 	var data := {
 		"version": VERSION,
 		"format": SAVE_FORMAT,

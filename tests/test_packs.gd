@@ -2,8 +2,10 @@ extends SceneTree
 ## Headless test (v0.9.31): eight item slots, packs of bandages and the satchel. Bandages picked up
 ## top up a pack until it holds three rolls, then start another; two packs combine up to three;
 ## using one takes one roll. The Canvas Satchel, out in the open part of the lab, gives two more
-## slots for the rest of the night; the next reporter starts with eight again. A paused night
-## keeps the packs and the satchel.
+## slots. Saved at a typewriter wearing it, the compound keeps it (v0.9.32): every later reporter
+## has ten slots and the satchel isn't put out again, with every other pick-up where it was.
+## Found but never saved, the next reporter starts with eight again. A paused night keeps the
+## packs and the satchel.
 ## Run: godot --headless --path . -s tests/test_packs.gd
 var fails := 0
 func check(ok: bool, what: String) -> void:
@@ -90,8 +92,18 @@ func _initialize() -> void:
 	gs.inventory.clear()
 	check(gs.load_game() and gs.max_slots() == 10 and gs.inventory.size() == 10, "a paused night keeps the satchel and all ten things")
 	gs.clear_save()
+	check(gs.satchel_kept() and gs.world("satchel_kept"), "saving at a typewriter wearing it keeps it in the compound's memory")
 	gs.new_night()
-	check(gs.max_slots() == 8, "the next reporter starts with eight slots")
+	check(gs.max_slots() == 10 and not gs.flags.get("satchel", false), "the next reporter starts with ten slots, without finding it again")
+	gs.load_meta()
+	check(gs.satchel_kept() and gs.max_slots() == 10, "it's written to the memory on disk, so it lasts past a restart")
+	gs.reset_all()
+	check(gs.max_slots() == 8 and not gs.satchel_kept(), "Start over takes it away again")
+	gs.add_item("satchel")
+	check(gs.max_slots() == 10 and not gs.satchel_kept(), "found but not yet saved: ten slots tonight, nothing kept")
+	gs.new_night()
+	check(gs.max_slots() == 8, "caught before a typewriter: the next reporter starts with eight slots")
+	gs.reset_all(); gs.tutorial_seen = true
 
 	# 4. Out in the compound
 	var main: Node = await night(5150)
@@ -135,6 +147,27 @@ func _initialize() -> void:
 		check(gs.max_slots() == 10 and gs.inventory.size() == 8 and not main.interactables.has(pick), "picked up: ten slots, nothing of yours left behind")
 		check(main.hud._message.text.contains("carry 10"), "and it says so (%s)" % main.hud._message.text)
 		gs.flags.erase("satchel")
+
+	# 4b. Kept: the same night, with no satchel out and everything else where it was
+	var placed_before: Dictionary = rec.placed.duplicate()
+	main.queue_free()
+	await frames(3)
+	gs.reset_all(); gs.tutorial_seen = true
+	gs.remember("satchel_kept")
+	main = await night(5150)
+	check(not rec.placed.has("satchel"), "once kept, the satchel isn't put out again")
+	var moved := []
+	for k in placed_before:
+		if k != "satchel" and str(rec.placed.get(k, "")) != str(placed_before[k]):
+			moved.append(k)
+	check(moved.is_empty() and rec.placed.size() == placed_before.size() - 1, "and nothing else on the night moves (%s)" % [moved])
+	var gone := true
+	for it in main.interactables:
+		if str(it.prompt.call()) == "Pick up" and (it.pos.call() as Vector3).distance_to(spot_pos) < 0.6:
+			gone = false
+	check(gone, "nothing to pick up where it lay")
+	check(gs.max_slots() == 10, "and the reporter has ten slots from the start")
+	gs.reset_all(); gs.tutorial_seen = true
 
 	# 5. The item screen: eight slots in two rows of four, ten in two rows of five
 	var inv = main.inventory_ui

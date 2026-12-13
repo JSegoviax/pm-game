@@ -3129,9 +3129,12 @@ func _spawn_combine_parts() -> void:
 	place.call("friction_tape#2", above_crypt, r.randf() < 0.4)
 
 
-## The satchel (two more slots, tonight): somewhere in the open part of the lab, where the staff
-## left their things, so it comes about halfway through the night. On a spot nothing took tonight,
-## from a stream of its own, so nothing placed before it moves. Anywhere in the Randomizer.
+## The satchel (two more slots): somewhere in the open part of the lab, where the staff left their
+## things, so it comes about halfway through the night. On a spot nothing took tonight, from a
+## stream of its own, so nothing placed before it moves. Anywhere in the Randomizer. Once the
+## compound has kept it (a reporter saved at a typewriter wearing it) it isn't put out again, but
+## its spot is still taken, so nothing placed after it moves either (a paused night comes back
+## the same even when the save that paused it is the one that kept the satchel).
 func _spawn_satchel() -> void:
 	var r := GameState.rng("satchel")
 	var taken: Array = eggs._used if eggs else []
@@ -3146,6 +3149,8 @@ func _spawn_satchel() -> void:
 		return   # no lab tonight (the demo): no satchel
 	var m = pool[r.randi_range(0, pool.size() - 1)]
 	_free_markers.erase(m)
+	if GameState.satchel_kept():
+		return   # already worn: every reporter since the one who kept it has the two slots
 	_pickup("satchel", m.pos)
 	Recorder.placed["satchel"] = m.id
 
