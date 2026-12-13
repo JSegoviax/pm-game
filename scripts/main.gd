@@ -28,6 +28,7 @@ const AWAKE_DOWN_TIME := 22.0
 const AWAKE_CALM := ["benefactor", "observer"]
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
+const BOX_SCRIPT := preload("res://scripts/box_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
 const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
@@ -118,6 +119,7 @@ const SEALED_LOCK := {
 var player: CharacterBody3D
 var hud: CanvasLayer
 var inventory_ui: Control
+var box_ui: Control          # the item box screen: the box on the left, what you carry on the right
 var puzzles: Node              # the hymn board, the donor wall, the coolant, the niches and the seals
 var eggs: Node                 # the Easter eggs (scripts/easter_eggs.gd)
 var story: Node                # the scripted events and the lines (scripts/story_events.gd)
@@ -178,6 +180,8 @@ func _ready() -> void:
 	inventory_ui = INVENTORY_SCRIPT.new()
 	hud.add_child(inventory_ui)
 	inventory_ui.closed.connect(func() -> void: _ui_cd = 0.25)
+	box_ui = BOX_SCRIPT.new()
+	hud.add_child(box_ui)
 	menus = MENUS_SCRIPT.new()
 	menus.main = self
 	add_child(menus)
@@ -211,6 +215,9 @@ func _ready() -> void:
 	inventory_ui.player = player
 	inventory_ui.hud = hud
 	inventory_ui.main = self
+	box_ui.hud = hud
+	box_ui.main = self
+	box_ui.inv_ui = inventory_ui
 	_update_camera(true)
 
 	hud.set_black(true)
@@ -5088,62 +5095,12 @@ func _item_box() -> void:
 	hud.set_prompt("")
 	Sfx.play("ui_open", -6.0)
 	GameState.log_event("item_box", {"room": _room, "in_box": GameState.box.size()})
-	var sel := 0
-	while true:
-		var opts := ["Put something in", "Take something out", "Close the box"]
-		var c: int = await hud.choose_at("Item box", opts, true, _box_summary(), sel)
-		if c == 0:
-			await _box_list(true)
-		elif c == 1:
-			await _box_list(false)
-		else:
-			break
-		sel = c
+	box_ui.open()
+	await box_ui.closed
 	Sfx.play("ui_close", -6.0)
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
-
-
-func _box_summary() -> String:
-	var held := "You're carrying %d of %d." % [GameState.inventory.size(), GameState.max_slots()]
-	if GameState.box.is_empty():
-		return "Empty. Every item box in the compound opens on the same space: leave something in one and take it out of any other.\n" + held
-	var names := []
-	for st in GameState.box:
-		names.append(GameState.stack_label(st))
-	return "In the box: %s.\n%s" % [", ".join(names), held]
-
-
-## The list of what you carry (`put`) or of what's in the box, until you choose Back.
-func _box_list(put: bool) -> void:
-	var sel := 0
-	var note := ""
-	while true:
-		var src: Array = GameState.inventory.duplicate() if put else GameState.box.duplicate()
-		var names := []
-		for x in src.size():
-			names.append(GameState.stack_label(GameState.stack_at(x) if put else src[x]))
-		names.append("Back")
-		var held := "You're carrying %d of %d." % [GameState.inventory.size(), GameState.max_slots()]
-		var sub := note
-		if sub == "":
-			if put:
-				sub = "You aren't carrying anything." if src.is_empty() else held
-			else:
-				sub = "The box is empty." if src.is_empty() else held
-		var k: int = await hud.choose_at("Put what in the box?" if put else "Take what out?", names, true, sub, mini(sel, names.size() - 1))
-		if k < 0 or k >= src.size():
-			return
-		if put:
-			GameState.box_put(src[k], k)
-			note = "You put the %s in the box. %s" % [names[k], "You're carrying %d of %d." % [GameState.inventory.size(), GameState.max_slots()]]
-		elif GameState.box_take(k):
-			note = "You take out the %s. You're carrying %d of %d." % [names[k], GameState.inventory.size(), GameState.max_slots()]
-		else:
-			Sfx.play("ui_deny", -6.0)
-			note = "Your hands are full. Put something in first."
-		sel = k
 
 
 func _save_prompt(title := "The typewriter") -> void:
