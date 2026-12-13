@@ -1318,10 +1318,12 @@ func _refresh(note: String) -> void:
 		extra.pop_front()
 	_evidence.visible = _mode in ["grid", "menu", "combine"] and _evidence.text != ""
 	note_lines = clampi(note_lines, 1, 4) if _evidence.visible else 0
+	# The notes take the bottom lines of the box, on the description's own line grid
+	var desc_lines := maxi(1, total - note_lines)
 	_evidence.size.y = note_lines * 11.0
-	_evidence.position.y = dh - 4.0 - note_lines * 11.0
-	_desc.size.y = (dh - 10.0) - (note_lines * 11.0 + 2.0 if note_lines > 0 else 0.0)
-	_desc.max_lines_visible = maxi(1, int(_desc.size.y / 11.0))
+	_evidence.position.y = 5.0 + (total - note_lines) * 11.0
+	_desc.size.y = desc_lines * 11.0
+	_desc.max_lines_visible = desc_lines
 
 
 ## A faint film grain over the dark, so the black isn't flat.
