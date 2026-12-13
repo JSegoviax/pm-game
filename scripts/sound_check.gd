@@ -99,6 +99,8 @@ static func summary() -> String:
 	var s := "none (silent)" if d == DUMMY else d
 	if OS.has_environment(RETRY_ENV):
 		s += ", second start"
+	if d != DUMMY and mixer_silent(mixer_state()):
+		s += ", but muted for P.M. in the system mixer (Debug > Sound check turns it up)"
 	return s
 
 
@@ -171,6 +173,7 @@ static func status_lines() -> PackedStringArray:
 		else:
 			buses.append("%s %.0f dB%s" % [name, AudioServer.get_bus_volume_db(i), " MUTED" if AudioServer.is_bus_mute(i) else ""])
 	out.append("Buses: " + ", ".join(buses))
+	out.append(mixer_line(mixer_state()))
 	out.append("Game v%s from %s" % [GameState.VERSION, OS.get_executable_path().get_base_dir()])
 	out.append("Started by Steam: %s, Steam runtime folders in LD_LIBRARY_PATH: %d, second start: %s" % [
 		"yes" if OS.has_environment("SteamAppId") or OS.has_environment("SteamGameId") else "no",
@@ -198,13 +201,15 @@ static func test_tone(seconds := 1.0, hz := 440.0) -> AudioStreamWAV:
 
 ## What a test tone showed, in words: `peak_db` is the loudest the main bus got while it played,
 ## `mixing` whether Godot kept mixing all the while.
-static func verdict(peak_db: float, mixing: bool) -> String:
+static func verdict(peak_db: float, mixing: bool, mixer := {}) -> String:
 	if driver() == DUMMY:
 		return "The test sound played into the silent Dummy output: the game found no way to the speakers."
 	if not mixing:
 		return "The test sound never left the game: the sound output (%s) stopped asking for sound, so nothing is mixed." % driver()
 	if peak_db <= -60.0:
 		return "The game mixed the test sound but it came out silent: a volume or mute in the game is at zero."
+	if mixer_silent(mixer):
+		return "The test sound left the game at %d dB, but the system mixer has P.M. muted, at 0%% or paused, so nothing reaches the speakers. Press Turn P.M. up in the system mixer." % int(round(peak_db))
 	return "The test sound left the game at %d dB on %s, device \"%s\". If you heard nothing, it is lost after the game: try Next sound output." % [int(round(peak_db)), driver(), AudioServer.output_device]
 
 
@@ -215,3 +220,97 @@ static func next_device() -> String:
 		return AudioServer.output_device
 	var i := list.find(AudioServer.output_device)
 	return list[(i + 1) % list.size()]
+
+
+# ---------------------------------------------------------------- the system's own mixer (Linux)
+#
+# On Linux the sound server (PipeWire on the Deck) keeps a volume and a mute switch for every
+# program, remembered by name from one start to the next. If "P.M." was ever turned down to 0 or
+# muted there, every later start is silent too, though the game plays at full volume. Godot can't
+# see that, so ask the server with pactl, and let the player turn it back up from the sound check.
+
+## Runs pactl with Steam's libraries out of the way and English output; {"code", "text"}.
+static func _pactl(args: Array) -> Dictionary:
+	if OS.get_name() != "Linux":
+		return {"code": -1, "text": ""}
+	var out := []
+	var code := OS.execute("env", ["-u", "LD_LIBRARY_PATH", "LC_ALL=C", "pactl"] + args, out, true)
+	return {"code": code, "text": "".join(out)}
+
+
+## Finds this game's stream in `pactl list sink-inputs` text: by process id, else by `app_name`.
+## Returns {} when it isn't there, else {id, muted, volume (percent), sink, corked}.
+static func parse_sink_inputs(text: String, pid: int, app_name: String) -> Dictionary:
+	var found := {}
+	for block in text.split("Sink Input #").slice(1):
+		var by_pid := ('application.process.id = "%d"' % pid) in block
+		var by_name := ('application.name = "%s"' % app_name) in block
+		if not (by_pid or (by_name and found.is_empty())):
+			continue
+		var d := {"id": int(block.get_slice("\n", 0).strip_edges()), "muted": false, "volume": -1, "sink": "", "corked": false}
+		for line in block.split("\n"):
+			var l := line.strip_edges()
+			if l.begins_with("Mute:"):
+				d.muted = l.ends_with("yes")
+			elif l.begins_with("Corked:"):
+				d.corked = l.ends_with("yes")
+			elif l.begins_with("Sink:"):
+				d.sink = l.trim_prefix("Sink:").strip_edges()
+			elif l.begins_with("Volume:") and d.volume < 0:
+				var m := RegEx.create_from_string("(\\d+)%").search(l)
+				if m:
+					d.volume = int(m.get_string(1))
+		found = d
+		if by_pid:
+			break
+	return found
+
+
+## What the system's mixer has for this game: {"found": bool, "why", and the fields above,
+## plus "sink_name" and "default_sink"}.
+static func mixer_state() -> Dictionary:
+	if OS.get_name() != "Linux":
+		return {"found": false, "why": "not on Linux"}
+	var r := _pactl(["list", "sink-inputs"])
+	if r.code != 0:
+		return {"found": false, "why": "couldn't ask the sound server (pactl %d)" % r.code}
+	var d := parse_sink_inputs(r.text, OS.get_process_id(), str(ProjectSettings.get_setting("application/config/name", "P.M.")))
+	if d.is_empty():
+		return {"found": false, "why": "P.M.'s stream isn't listed"}
+	d["found"] = true
+	d["default_sink"] = str(_pactl(["get-default-sink"]).text).strip_edges()
+	d["sink_name"] = d.sink
+	for line in str(_pactl(["list", "sinks", "short"]).text).split("\n"):
+		var cols := line.split("\t")
+		if cols.size() > 1 and cols[0] == d.sink:
+			d["sink_name"] = cols[1]
+	return d
+
+
+## True when the mixer is what keeps the game silent: muted, at 0%, or paused (corked).
+static func mixer_silent(m: Dictionary) -> bool:
+	return m.get("found", false) and (m.muted or m.volume == 0 or m.corked)
+
+
+static func mixer_line(m: Dictionary) -> String:
+	if not m.get("found", false):
+		return "System mixer: %s" % m.get("why", "unknown")
+	var s := "System mixer: P.M. %s at %d%%%s, to %s" % ["MUTED" if m.muted else "not muted", m.volume,
+		", PAUSED" if m.corked else "", m.sink_name]
+	if m.default_sink != "" and m.default_sink != m.sink_name:
+		s += " (the default is %s)" % m.default_sink
+	return s
+
+
+## Unmutes the game's stream, sets it to 100% and sends it to the default output. Returns what happened.
+static func mixer_turn_up() -> String:
+	var m := mixer_state()
+	if not m.get("found", false):
+		return "Couldn't change the system mixer: %s." % m.get("why", "unknown")
+	var id := str(m.id)
+	var ok: bool = _pactl(["set-sink-input-mute", id, "0"]).code == 0
+	ok = _pactl(["set-sink-input-volume", id, "100%"]).code == 0 and ok
+	if m.default_sink != "" and m.default_sink != m.sink_name:
+		ok = _pactl(["move-sink-input", id, m.default_sink]).code == 0 and ok
+	var after := mixer_state()
+	return ("Turned P.M. up in the system mixer. " if ok else "The system mixer refused part of that. ") + mixer_line(after) + "."

@@ -86,7 +86,7 @@ func _initialize() -> void:
 
 	# --- the Debug sound check: its status, its test tone and its verdicts
 	var lines: PackedStringArray = SC.status_lines()
-	check(lines.size() == 5 and "Output:" in lines[0] and "Buses: Master" in lines[2] and "Game v" in lines[3] and "Started by Steam" in lines[4],
+	check(lines.size() == 6 and "Output:" in lines[0] and "Buses: Master" in lines[2] and "System mixer:" in lines[3] and "Game v" in lines[4] and "Started by Steam" in lines[5],
 		"the sound check lists output, timing, buses and Steam (%s)" % " | ".join(lines))
 	var tone: AudioStreamWAV = SC.test_tone()
 	check(tone.data.size() == 22050 * 2 and tone.mix_rate == 22050, "the test tone is one second long")
@@ -106,6 +106,37 @@ func _initialize() -> void:
 	check(gs.settings.has("sound_device") and gs.settings.sound_device == "", "the sound output setting starts at the default")
 	check(gs.VERSION == str(ProjectSettings.get_setting("application/config/version")),
 		"the version the game shows (%s) matches project.godot (%s)" % [gs.VERSION, ProjectSettings.get_setting("application/config/version")])
+	# --- the system mixer: a stream muted or at 0% there is silent whatever the game plays
+	var listing := """Sink Input #12
+	Driver: protocol-native.c
+	Sink: 45
+	Corked: no
+	Mute: no
+	Volume: front-left: 65536 / 100% / 0.00 dB,   front-right: 65536 / 100% / 0.00 dB
+	Properties:
+		application.name = "Firefox"
+		application.process.id = "100"
+Sink Input #53
+	Driver: PipeWire
+	Sink: 47
+	Corked: no
+	Mute: yes
+	Volume: front-left: 0 /   0% / -inf dB,   front-right: 0 /   0% / -inf dB
+	Properties:
+		application.name = "P.M."
+		application.process.id = "556"
+"""
+	var mine: Dictionary = SC.parse_sink_inputs(listing, 556, "P.M.")
+	check(mine.get("id") == 53 and mine.muted and mine.volume == 0 and mine.sink == "47", "the game's stream is found in the mixer, muted at 0%% (%s)" % [mine])
+	check(SC.parse_sink_inputs(listing, 999, "P.M.").get("id") == 53, "found by name when the process id doesn't match")
+	check(SC.parse_sink_inputs(listing, 999, "Other").is_empty(), "nothing found when it isn't there")
+	mine["found"] = true
+	check(SC.mixer_silent(mine), "a muted stream counts as silent")
+	mine.muted = false; mine.volume = 80
+	check(not SC.mixer_silent(mine), "a stream at 80% doesn't")
+	mine.muted = true; mine.sink_name = "speaker"; mine.default_sink = "speaker"
+	check("MUTED" in SC.mixer_line(mine), "the mixer line says MUTED (%s)" % SC.mixer_line(mine))
+	check(SC.mixer_line({"found": false, "why": "x"}) == "System mixer: x", "an unreadable mixer says why")
 	var log = root.get_node("PlayLog")
 	check(log.has_method("sound_started"), "the play log can note the first sound played")
 

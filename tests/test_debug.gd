@@ -109,7 +109,7 @@ func _initialize() -> void:
 	await frames(5)
 	check(main.hud._choice_active and main.hud._options[0] == "Play test sound", "after the test sound the check is back on screen")
 	check("test sound" in main.hud._menu_sub.text and "Buses:" in main.hud._menu_sub.text, "the result and the sound path are shown (%s)" % main.hud._menu_sub.text.left(160))
-	main.hud._picked.emit(2)   # Back
+	main.hud._picked.emit(3)   # Back
 	await frames(5)
 	main.hud._picked.emit(8)   # Close
 	await frames(5)

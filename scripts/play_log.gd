@@ -96,6 +96,7 @@ var _slow_quiet_t := 0.0
 var _slow_held := 0
 var _peak_db := -200.0
 var _first_sound := {}         # "effect" / "music" -> true once the first one has been logged
+var _mixer_logged := false     # the system mixer's volume and mute for P.M. are in the log
 var _mix_stalled := false      # the sound output stopped asking for sound (logged once until it comes back)
 
 # Errors arrive from any thread; they wait here until the main thread writes them.
@@ -597,6 +598,10 @@ func sound_started(kind: String, name: String, bus: String) -> void:
 func _watch_mixer() -> void:
 	if _all_time < 3.0:
 		return
+	if not _mixer_logged:
+		# By now the game's stream is in the system mixer: note its volume and mute there
+		_mixer_logged = true
+		add("sound", GameState.SOUND_CHECK.mixer_line(GameState.SOUND_CHECK.mixer_state()))
 	var ms := GameState.SOUND_CHECK.ms_since_mix()
 	if ms > 1000 and not _mix_stalled:
 		_mix_stalled = true

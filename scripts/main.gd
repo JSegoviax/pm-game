@@ -4372,7 +4372,7 @@ func _sound_check() -> void:
 	var note := ""
 	PlayLog.add("sound", "sound check opened: " + " | ".join(SC.status_lines()))
 	while true:
-		var opts := ["Play test sound", "Next sound output", "Back"]
+		var opts := ["Play test sound", "Next sound output", "Turn P.M. up in the system mixer", "Back"]
 		var sub := "\n".join(SC.status_lines())
 		if note != "":
 			sub = note + "\n\n" + sub
@@ -4390,6 +4390,11 @@ func _sound_check() -> void:
 				await get_tree().process_frame
 			PlayLog.add("sound", "sound output moved from \"%s\" to \"%s\" (now \"%s\")" % [before, dev, AudioServer.output_device])
 			note = "Moved to \"%s\". " % AudioServer.output_device + await _play_test_sound()
+		elif i == 2:
+			var said: String = SC.mixer_turn_up()
+			PlayLog.add("sound", said)
+			GameState.log_event("debug", {"mixer_turn_up": said})
+			note = said + " " + await _play_test_sound()
 		else:
 			break
 
@@ -4412,7 +4417,7 @@ func _play_test_sound() -> String:
 		if Time.get_ticks_msec() - t0 > 300 and SC.ms_since_mix() > 500:
 			mixing = false
 	p.queue_free()
-	var said: String = SC.verdict(peak, mixing)
+	var said: String = SC.verdict(peak, mixing, SC.mixer_state())
 	PlayLog.add("sound", "test sound: peak %.0f dB, mixing %s. %s" % [peak, "yes" if mixing else "NO", said])
 	GameState.log_event("debug", {"test_sound_peak_db": int(peak), "mixing": mixing, "device": AudioServer.output_device})
 	return said
