@@ -184,6 +184,12 @@ func _turn() -> void:
 	turned_hostile.emit()
 
 
+## A grace moment (GameState.hold_attacks): just through a door, or just done reading a line.
+## Nobody starts a blow until it's over, and main.gd drops any blow that lands during it.
+func held_off() -> bool:
+	return GameState.attacks_held()
+
+
 func is_hostile() -> bool:
 	return state in [State.STALKING, State.WINDUP, State.LUNGE, State.RECOVER, State.STUNNED]
 
@@ -453,12 +459,18 @@ func _physics_process(delta: float) -> void:
 				var way := _way_round(to_target.normalized(), dist, delta)
 				_face(to_target if _steer_side == 0 else way, delta)
 				var step := way * STALK_SPEED * fury
+				if held_off() and dist < LUNGE_TRIGGER + 0.6:
+					step = Vector3.ZERO   # a grace moment: it waits, just out of reach
 				velocity.x = step.x
 				velocity.z = step.z
 				_bob += delta * 5.0
-				if dist < LUNGE_TRIGGER:
+				if dist < LUNGE_TRIGGER and not held_off():
 					state = State.WINDUP
 					_timer = WINDUP_TIME / fury
+		State.WINDUP when held_off():
+			# A line came up or you came through a door mid-crouch: it straightens and waits
+			_body.position.y = 0.0
+			state = State.STALKING
 		State.WINDUP:
 			_face(to_target, delta * 2.0)
 			_body.position.y = -0.08  # crouch before it springs

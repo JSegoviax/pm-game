@@ -127,7 +127,7 @@ func _physics_process(delta: float) -> void:
 			_body.rotation.y = 0.0
 			var to := _heard - global_position
 			to.y = 0.0
-			if here and dist < LUNGE_TRIGGER and (dist < TOUCH or dist < _loudness()):
+			if here and dist < LUNGE_TRIGGER and (dist < TOUCH or dist < _loudness()) and not held_off():
 				# It knows exactly where you are
 				_face(to_target, delta * 2.0)
 				state = State.WINDUP

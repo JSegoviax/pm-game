@@ -117,7 +117,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = step.x
 		velocity.z = step.z
 		# Backed into a wall with you on her: she shoves
-		if dist < LUNGE_TRIGGER and (get_slide_collision_count() > 0 or dist < HIT_RANGE + 0.3):
+		if dist < LUNGE_TRIGGER and (get_slide_collision_count() > 0 or dist < HIT_RANGE + 0.3) and not held_off():
 			state = State.WINDUP
 			_timer = WINDUP_TIME / fury
 	move_and_slide()

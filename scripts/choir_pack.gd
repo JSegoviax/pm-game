@@ -86,7 +86,7 @@ func _physics_process(delta: float) -> void:
 				m.hush()
 			spoke.emit("The humming stops.", 1.2)
 	_bob += delta * 5.0
-	if dist < LUNGE_TRIGGER and _hush <= 0.0:
+	if dist < LUNGE_TRIGGER and _hush <= 0.0 and not held_off():
 		_charge = 0.0
 		state = State.WINDUP
 		_timer = WINDUP_TIME / fury

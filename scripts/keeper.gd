@@ -699,7 +699,7 @@ func _here(delta: float) -> void:
 				Sfx.play_at("keeper_step", global_position, clampf(-dist * 1.4, -16.0, -4.0))
 				if dist < 6.0:
 					GameState.rumble(0.05, 0.18, 0.08)
-			if dist < SWING_RANGE:
+			if dist < SWING_RANGE and not held_off():
 				state = State.WINDUP
 				_timer = SWING_WINDUP / maxf(1.0, fury * 0.85)
 				Sfx.play_at("keys", global_position, -1.0)

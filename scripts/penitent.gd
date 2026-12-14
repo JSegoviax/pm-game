@@ -245,6 +245,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _wind(move: String) -> void:
+	if held_off():
+		return   # a grace moment (resident.gd held_off)
 	_move = move
 	_behind_t = 0.0
 	state = State.WINDUP

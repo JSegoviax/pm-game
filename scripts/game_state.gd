@@ -481,6 +481,7 @@ var leads: Array[String] = []   # found tonight, not yet sent
 var night_facts := {}           # facts rolled tonight that aren't locked yet
 var events: Array = []             # [{"t": seconds, "type": String, ...}]
 var night_time := 0.0           # seconds since the night began
+var attack_hold := 0.0          # seconds left of a grace moment: no blow lands (main.gd counts it down)
 var run_file := ""              # the Recorder's file for this night
 
 ## Set before reloading the scene: "continue", "night" (new reporter) or "reset" skips the title.
@@ -821,6 +822,7 @@ func new_night() -> void:
 	night_facts = {}
 	events = []
 	night_time = 0.0
+	attack_hold = 0.0
 	run_file = ""
 	_streams = {}
 	var r := RandomNumberGenerator.new()
@@ -1813,3 +1815,13 @@ func _migrate_guns() -> void:
 		var n := mini(gun_holds("revolver"), ammo)
 		set_loaded("revolver", n)
 		ammo -= n
+
+
+## A grace moment: for `seconds` nobody starts a blow, and a blow already on its way doesn't land.
+## main.gd gives one on coming through a door and after any line that stops the reporter.
+func hold_attacks(seconds: float) -> void:
+	attack_hold = maxf(attack_hold, seconds)
+
+
+func attacks_held() -> bool:
+	return attack_hold > 0.0

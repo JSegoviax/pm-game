@@ -3399,7 +3399,9 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	r.say_line = _say
 	r.react = func(who: Node, how: String) -> String: return story.react(who, how) if story else ""
 	r.chat = func(who: Node, how: String) -> PackedStringArray: return story.chat(who, how) if story else PackedStringArray()
-	r.hit_player.connect(func() -> void: player.take_hit(r.global_position, r.blow))
+	r.hit_player.connect(func() -> void:
+		if not GameState.attacks_held():   # a grace moment: through a door, or a line just read
+			player.take_hit(r.global_position, r.blow))
 	r.turned_hostile.connect(func() -> void: _on_resident_hostile(r))
 	r.stirred.connect(func() -> void:
 		if story and _started:
@@ -3454,6 +3456,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_feeds(delta)
 
+	# Grace moments: while the reporter can't move (a line on screen, a door, a scripted hold)
+	# nobody may hit them, and for a moment after
+	GameState.attack_hold = maxf(0.0, GameState.attack_hold - delta)
+	if _busy or (player != null and player.frozen and player.health > 0):
+		GameState.hold_attacks(text_grace())
 	if not _dead:
 		GameState.night_time += delta
 		endgame.tick(delta)
@@ -3850,11 +3857,83 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	player.global_position = to
 	player.face(yaw)
 	player.velocity = Vector3.ZERO
+	clear_doorway(room_name, to)
 	_update_camera(true)
 	await hud.fade(0.0, beat.fade).finished
 	hud.show_message(line if line != "" else room_name, 3.5 if line != "" else (2.0 if beat.long else 1.2))
 	player.frozen = false
 	_busy = false
+	GameState.hold_attacks(entry_grace())
+
+
+## Fair doors (Jaime, v0.9.33 on the Deck: "an enemy is already agro and really close to the door
+## and automatically starts attacking"). Coming through a door gives a grace moment in which
+## nobody starts a blow, and while the screen is still black, any of the Kept who are after you
+## and stand within reach of the door step back to the edge of a clear circle round it. Hardcore
+## keeps it shorter and tighter. The same grace follows any line that held the reporter still.
+const ENTRY_GRACE := 1.5
+const ENTRY_GRACE_HARDCORE := 0.6
+const TEXT_GRACE := 1.0
+const TEXT_GRACE_HARDCORE := 0.5
+const DOOR_CLEAR := 4.0          # metres round the door kept clear of the Kept who want you
+const DOOR_CLEAR_HARDCORE := 2.6 # just past a lunge's reach
+
+
+func entry_grace() -> float:
+	return ENTRY_GRACE_HARDCORE if GameState.mode == "hardcore" else ENTRY_GRACE
+
+
+func text_grace() -> float:
+	return TEXT_GRACE_HARDCORE if GameState.mode == "hardcore" else TEXT_GRACE
+
+
+func door_clear() -> float:
+	return DOOR_CLEAR_HARDCORE if GameState.mode == "hardcore" else DOOR_CLEAR
+
+
+## Moves every hostile in `room` that stands within door_clear() of `at` out to that circle's
+## edge, on a free floor spot, and stops any blow they were starting. Done in the dark.
+func clear_doorway(room: String, at: Vector3) -> void:
+	if not _bounds.has(room):
+		return
+	var reach := door_clear()
+	var spots: Array = []
+	for r in residents:
+		if not is_instance_valid(r) or str(r.home_room) != room and _room_at(r.global_position) != room:
+			continue
+		if r.is_down() or r.is_dead() or not (r.is_hostile() or (r.state == r.State.IDLE and r.wants_you())):
+			continue
+		var flat := Vector2(r.global_position.x - at.x, r.global_position.z - at.z)
+		if flat.length() >= reach:
+			continue
+		if spots.is_empty():
+			spots = _floor_points(room).filter(func(p: Vector3) -> bool:
+				return Vector2(p.x - at.x, p.z - at.z).length() >= reach and _free_spot(p))
+		if spots.is_empty():
+			break
+		# The free spot past the circle nearest where it stood, so it seems to have been there all along
+		var best: Vector3 = spots[0]
+		for p: Vector3 in spots:
+			if p.distance_to(r.global_position) < best.distance_to(r.global_position):
+				best = p
+		spots.erase(best)
+		r.global_position = Vector3(best.x, r.global_position.y, best.z)
+		r.velocity = Vector3.ZERO
+		if r.state in [r.State.WINDUP, r.State.LUNGE, r.State.RECOVER]:
+			r.state = r.State.STALKING
+		GameState.log_event("door_cleared", {"who": str(r.resident_id), "room": room})
+
+
+## No wall, furniture or person within a body's width of `p`.
+func _free_spot(p: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sh := CapsuleShape3D.new()
+	sh.radius = 0.35
+	sh.height = 1.6
+	q.shape = sh
+	q.transform = Transform3D(Basis(), p + Vector3(0, 0.95, 0))
+	q.exclude = [player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 ## How long going through a door takes: {fade, hold, long}. The first time through each doorway
@@ -4672,6 +4751,7 @@ func _say(line: String) -> void:
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
+	GameState.hold_attacks(text_grace())   # a moment to move before anyone can hit you
 
 
 ## Aim assist (a setting, on by default): raising a weapon turns you toward the nearest hostile

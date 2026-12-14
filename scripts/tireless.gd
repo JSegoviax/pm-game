@@ -171,7 +171,9 @@ func _physics_process(delta: float) -> void:
 				if _click_t <= 0.0:
 					_click_t = 0.35
 					Sfx.play_at("claws", global_position, clampf(-dist * 1.5, -14.0, -3.0))
-				if dist < SLASH_RANGE:
+				if held_off():
+					pass   # a grace moment (resident.gd held_off)
+				elif dist < SLASH_RANGE:
 					_slash = true
 					state = State.WINDUP
 					_timer = SLASH_WINDUP / fury
