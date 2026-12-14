@@ -4771,7 +4771,7 @@ func _debug_menu(from_pause := false) -> void:
 	var shot_note := ""
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Close"]
+		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -4812,6 +4812,9 @@ func _debug_menu(from_pause := false) -> void:
 			break
 		elif i == 7:
 			await _sound_check()
+		elif i == 8:
+			GameState.log_event("debug", {"answers": "shown"})
+			await hud.choose("Tonight's answers", ["Back"], true, puzzles.answers_page())
 		else:
 			break
 	if from_pause:

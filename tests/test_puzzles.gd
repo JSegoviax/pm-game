@@ -157,6 +157,12 @@ func _initialize() -> void:
 			pick = a if (pz.ossuary.niches[a].year < pz.ossuary.niches[b].year) == first else b
 		if years.size() != 8 or matches.size() != 2 or pick != pz.ossuary.answer:
 			bad_clues.append("seed %d niches %s" % [seed, matches])
+		# Debug > Tonight's answers: its valve turns reach the tag, and its niche is the riddle's founder
+		var dt: Array = pz.coolant_turns()
+		var ans: String = pz.answers_page()
+		if dt.size() != 3 or pz.cold.start + pz.cold.w[0] * dt[0] + pz.cold.w[1] * dt[1] + pz.cold.w[2] * dt[2] != pz.cold.target \
+				or not ans.contains(str(pz.ossuary.niches[int(pz.ossuary.answer)].name)) or not ans.contains("%d, %d, %d" % pz.hymns.answer):
+			bad_clues.append("seed %d debug answers" % seed)
 		# Every puzzle's interactables can be stood at and used
 		for key in pz.entries:
 			if not reachable(main, pz.entries[key]):
