@@ -65,7 +65,7 @@ func title_menu() -> String:
 		var notes := [
 			"The compound awake, every door open. Hold out until dawn.%s" % _record_line(story, "long_night"),
 			"One reporter, the whole story. Die and it's over.%s" % _record_line(story, "unbroken"),
-			"The story again. The typewriter needs an ink ribbon for each use.%s" % _record_line(story, "hardcore"),
+			"The story again. The typewriter needs an ink ribbon for each use, and the Keeper follows you through doors.%s" % _record_line(story, "hardcore"),
 			"The story again, with the keys, weapons and evidence anywhere. Every key can still be reached.%s" % _record_line(story, "randomizer"),
 		]
 		for o in opts.slice(4):

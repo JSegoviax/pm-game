@@ -2,7 +2,9 @@ extends "res://scripts/resident.gd"
 ## The Keeper. The compound's oldest Kept, from before there was a lab: Ashgrove's first
 ## congregation kept the doors, and he still does. He has a key to every one of them.
 ##
-## He follows you. Leave a room and, a little later, he comes through the same door. You hear
+## He finds you. In Hardcore he follows: leave a room and, a little later, he comes through the
+## same door. Outside Hardcore (v0.9.33, Jaime's call) he doesn't: he stays in the room you left
+## him in, gives up after a few seconds, and comes looking again later in the stretch. You hear
 ## him first: keys, a lot of keys, then footsteps that shake the floor. He walks; walk and he
 ## keeps pace, run and you gain on him. Up close he lifts the key ring and brings it down:
 ## a slow swing, easy to read, and it takes two pieces out of you.
@@ -50,6 +52,7 @@ const SWING_HIT := 1.55
 const SWING_RECOVER := 1.4
 const KNEEL_TIME := 55.0             # down on one knee: about a minute
 const SAFE_WAIT := 25.0              # outside a safe room's door, before he gives up
+const STAY_WAIT := 12.0              # outside Hardcore: in the room you left him in, before he gives up
 const GIVE_UP := 75.0                # following you this long without catching up: he rests
 const REST := 70.0                   # then he's gone this long before he comes again
 const REST_MIN := 35.0
@@ -383,6 +386,12 @@ func _player_moved(from: String, exit_pos: Vector3, to: String, arrive_pos: Vect
 				_rest("lift", "Above you, the keys stop. The lift won't take his weight.")
 			elif _safe(to) or to == SANCTUM:
 				_wait_outside(from, exit_pos)
+			elif not follows():
+				# Outside Hardcore he doesn't come through the door after you: he stays where you
+				# left him a little while, then gives up until he comes looking again
+				_stay_behind()
+				spoke.emit("Behind you, the keys stop at the door. He doesn't follow.", 2.5)
+				GameState.log_event("keeper_stayed", {"room": from})
 			else:
 				var down_left := maxf(0.0, _timer) if is_down() else 0.0
 				_park()
@@ -400,9 +409,25 @@ func _player_moved(from: String, exit_pos: Vector3, to: String, arrive_pos: Vect
 				eta += 1.5
 
 
+## Whether he comes through the door after you. Only in Hardcore (Jaime, 13 Dec 2026: "I think
+## this should be used in hard core mode"). In the story and the other modes he hunts his
+## stretches the same, but each time he finds you, leaving the room loses him for a while.
+func follows() -> bool:
+	return GameState.mode == "hardcore"
+
+
 ## He stands outside the door you went through and waits for you to come back out.
 func _safe(room: String) -> bool:
 	return main.is_safe_room(room) if main.has_method("is_safe_room") else room in ["Records Room", "Staff Lounge"]
+
+
+## Outside Hardcore: he stops where he stands, in the room you left, and waits a little.
+func _stay_behind() -> void:
+	where = Where.WAITING
+	eta = STAY_WAIT
+	velocity = Vector3.ZERO
+	if not is_down():
+		state = State.IDLE
 
 
 func _wait_outside(from: String, exit_pos: Vector3) -> void:

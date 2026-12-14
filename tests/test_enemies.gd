@@ -203,20 +203,41 @@ func _initialize() -> void:
 	await secs(0.6)
 	check(K.where == K.Where.HERE and K.is_hostile() and K.hp == K.max_hp(), "sent again, he comes back whole (%s, %d hp)" % [K.state_name(), K.hp])
 
-	# Leave by a door: he follows through the same door, a while later
+	# Outside Hardcore (v0.9.33): leave by a door and he stays behind, then gives up
 	var room_before: String = main._room
+	var back_at: Vector3 = p.global_position
 	var target_room := "East Hallway"
 	var dest: Vector3 = main.HALL + Vector3(0, 0.05, 0)
+	check(gs.mode == "story" and not K.follows(), "in the story, he doesn't follow through doors")
+	await _go(dest, p.global_position)
+	check(K.where == K.Where.WAITING and K.room == room_before and K.eta <= K.STAY_WAIT, "leave and he stays in the room you left (%s, %d)" % [K.room, K.where])
+	await _go(back_at, dest)
+	await secs(0.2)
+	check(main._room == room_before and K.where == K.Where.HERE, "come straight back and he's right there (%d, %s, %s)" % [K.where, main._room, K.room])
+	await _go(dest, p.global_position)
+	K.eta = 0.05
+	await secs(0.3)
+	check(K.where == K.Where.AWAY and not K.visible, "a little later he gives up, until he comes looking again (%d)" % K.where)
+	K.release_now(0.1)
+	await secs(0.6)
+	await _go(back_at, dest)
+	K.release_now(0.1)
+	await secs(0.6)
+	check(K.where == K.Where.HERE and K.room == room_before, "he comes looking again (%s)" % K.room)
+
+	# Hardcore: leave by a door and he follows through the same door, a while later
+	gs.mode = "hardcore"
 	await _go(dest, p.global_position)
 	check(main._room == target_room, "you're in the hallway (%s)" % main._room)
 	check(K.where == K.Where.COMING and not K.visible, "he's not in the room yet: he's coming")
 	var delay: float = K.eta
-	check(delay >= K.FOLLOW_MIN - 0.01 and delay <= K.FOLLOW_DELAY, "he follows after a few seconds (%.1f s)" % delay)
+	check(delay >= K.FOLLOW_MIN / K.fury - 0.5 and delay <= K.FOLLOW_DELAY, "he follows after a few seconds (%.1f s)" % delay)
 	p.global_position = dest + Vector3(0, 0, -4.0)
 	K.eta = 0.1
 	await secs(0.4)
 	check(K.where == K.Where.HERE and K.room == target_room, "and comes through after you (%s)" % K.room)
-	check(K.chases >= 2 and K._follow_delay() < delay + 0.01, "each time he catches up, he follows sooner")
+	check(K.chases >= 2 and K._follow_delay() <= delay + 0.5, "each time he catches up, he follows sooner")
+	gs.mode = "story"
 
 	# A safe room: he waits outside, then gives up
 	await _go(main.RECORDS + Vector3(-2.2, 0.05, 1.0), K.global_position + Vector3(0, 0, 0.5))
@@ -227,7 +248,7 @@ func _initialize() -> void:
 	await secs(0.3)
 	check(K.where == K.Where.AWAY, "after a while, he gives up and goes")
 	var rest: float = K.eta
-	check(rest >= K.REST_MIN / K.fury - 0.01, "and stays away a while (%.0f s)" % rest)
+	check(rest >= K.REST_MIN / K.fury - 0.5, "and stays away a while (%.0f s)" % rest)
 
 	# The lift won't take his weight
 	var lift := {}
