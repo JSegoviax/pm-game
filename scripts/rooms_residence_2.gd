@@ -528,9 +528,24 @@ static func build_trophy_room(m: Node3D, room: Node3D, v: String, c: Dictionary)
 static func build_laundry(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:
 	var tub := Vector3(0.6, 0, -1.6)
 	m._solid(room, Vector3(2.4, 0.9, 0.7), tub + Vector3(0, 0.45, 0))
-	D.box(room, Vector3(2.4, 0.9, 0.7), tub + Vector3(0, 0.45, 0), D.mat("stone"))
+	# A double stone sink: a base, rims round two basins, water in each, a brass tap over each.
+	var stone := D.mat("stone")
+	D.box(room, Vector3(2.4, 0.72, 0.7), tub + Vector3(0, 0.36, 0), stone)
+	for z in [-0.31, 0.31]:
+		D.box(room, Vector3(2.4, 0.18, 0.08), tub + Vector3(0, 0.81, z), stone)
+	for x in [-1.16, 0.0, 1.16]:
+		D.box(room, Vector3(0.08, 0.18, 0.7), tub + Vector3(x, 0.81, 0), stone)
+	var water := D.flat(Color(0.22, 0.27, 0.25), 0.05) if v == "hung" else D.flat(Color(0.20, 0.30, 0.20), 0.1)
 	for sx: int in [-1, 1]:
-		D.box(room, Vector3(1.0, 0.02, 0.5), tub + Vector3(sx * 0.6, 0.91, 0), D.flat(Color(0.25, 0.3, 0.25) if v == "hung" else Color(0.3, 0.55, 0.3), 0.0 if v == "hung" else 0.4))
+		D.box(room, Vector3(1.04, 0.02, 0.54), tub + Vector3(sx * 0.58, 0.84 if v == "hung" else 0.88, 0), water)
+		var tap := tub + Vector3(sx * 0.58, 0.9, -0.31)
+		D.cyl(room, 0.02, 0.3, tap + Vector3(0, 0.15, 0), D.mat("brass"), 6)
+		D.cyl(room, 0.018, 0.16, tap + Vector3(0, 0.28, 0.08), D.mat("brass"), 6, -1.0, Vector3(PI / 2, 0, 0))
+		D.box(room, Vector3(0.1, 0.02, 0.02), tap + Vector3(0, 0.33, 0), D.mat("brass"))
+	# A washboard left in the right-hand basin.
+	D.box(room, Vector3(0.36, 0.5, 0.03), tub + Vector3(0.95, 1.0, 0.1), D.mat("wood_light"), Vector3(-0.35, 0, 0))
+	for i in 6:
+		D.box(room, Vector3(0.3, 0.018, 0.02), tub + Vector3(0.95, 0.85 + i * 0.05, 0.08 + i * 0.018), D.mat("steel_dark"), Vector3(-0.35, 0, 0))
 	var mangle := Vector3(2.1, 0, 0.6)
 	m._solid(room, Vector3(0.6, 1.0, 0.8), mangle + Vector3(0, 0.5, 0))
 	D.box(room, Vector3(0.6, 0.7, 0.8), mangle + Vector3(0, 0.35, 0), D.mat("iron"))
@@ -539,15 +554,23 @@ static func build_laundry(m: Node3D, room: Node3D, v: String, c: Dictionary) -> 
 	m._solid(room, Vector3(0.5, 0.4, 0.5), Vector3(-1.0, 0.2, -1.55))
 	P.crate(room, Vector3(-1.0, 0.2, -1.55), Vector3(0.5, 0.4, 0.5), "crate")
 	for z in [-0.5, 0.5]:
-		D.box(room, Vector3(4.8, 0.02, 0.02), Vector3(0, 2.8, z), D.mat("linen"))
+		D.box(room, Vector3(4.8, 0.015, 0.015), Vector3(0, 2.8, z), D.flat(Color(0.55, 0.52, 0.46)))
+	var basket := PL.body_mat("straw", Color(0.62, 0.5, 0.36))
 	if v == "hung":
+		var cloths := [D.mat("linen"), D.mat("ticking"), D.mat("linen", Vector2.ONE, Color(0.9, 0.88, 0.8)), D.mat("blanket")]
 		for i in 4:
-			D.box(room, Vector3(0.9, 1.0, 0.02), Vector3(-1.6 + i * 1.05, 2.3, -0.5 if i % 2 else 0.5), D.mat("linen"))
+			PL.hung_cloth(room, Vector3(-1.6 + i * 1.05, 2.8, -0.5 if i % 2 else 0.5), 0.9 - (i % 2) * 0.25, 1.0 - (i % 3) * 0.2, cloths[i], i)
+		D.cyl(room, 0.3, 0.35, Vector3(1.4, 0.175, 1.55), basket, 8, 0.36)
+		D.box(room, Vector3(0.5, 0.06, 0.5), Vector3(1.4, 0.36, 1.55), D.mat("linen"), Vector3(0, 0.4, 0.15))
 		m._light(room, Vector3(0, 3.2, 0), DIM, 0.9, 6.0)
 	else:
 		# A tub has overflowed. Green water across the flags, the basket tipped.
-		D.decal(room, Vector2(3.0, 2.2), Vector3(0.3, 0.015, -0.4), D.flat(Color(0.12, 0.22, 0.14), 0.25), Vector3(-PI / 2, 0.2, 0))
-		D.box(room, Vector3(0.9, 0.04, 0.7), Vector3(-0.9, 0.03, 0.6), D.mat("linen"), Vector3(0, 0.6, 0))
+		PL.spill(room, Vector3(0.4, 0, -0.5), 1.1, 21, 0.0, Color(0.32, 0.4, 0.3))
+		PL.spill(room, Vector3(-0.5, 0, 0.4), 0.6, 22, 0.0, Color(0.32, 0.4, 0.3))
+		D.cyl(room, 0.3, 0.35, Vector3(-1.1, 0.3, 0.6), basket, 8, 0.36, Vector3(0, 0.6, PI / 2))
+		D.box(room, Vector3(0.9, 0.04, 0.7), Vector3(-0.6, 0.03, 0.7), D.mat("linen"), Vector3(0, 0.6, 0))
+		D.box(room, Vector3(0.5, 0.05, 0.4), Vector3(-0.15, 0.05, 0.5), D.mat("ticking"), Vector3(0.08, 1.1, 0))
+		PL.hung_cloth(room, Vector3(0.6, 2.8, 0.5), 0.7, 0.8, D.mat("linen"), 3)
 		m._light(room, Vector3(0, 3.2, 0), DIM, 0.7, 6.0, true)
 	m.tpl_mark(c, "tub", tub + Vector3(-0.6, 0.93, 0))
 	m.tpl_mark(c, "mangle", mangle + Vector3(0, 1.03, 0))
@@ -558,20 +581,44 @@ static func build_laundry(m: Node3D, room: Node3D, v: String, c: Dictionary) -> 
 static func build_bathroom(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:
 	var tub := Vector3(-0.6, 0, -1.5)
 	m._solid(room, Vector3(1.7, 0.6, 0.8), tub + Vector3(0, 0.3, 0))
-	D.box(room, Vector3(1.7, 0.5, 0.8), tub + Vector3(0, 0.35, 0), D.mat("painted_cream"))
+	# A claw-foot tub: a body with rounded ends, a rolled rim, feet and taps.
+	var enamel := D.mat("painted_cream", Vector2.ONE, Color(1.05, 1.05, 1.02))
+	D.box(room, Vector3(0.9, 0.45, 0.76), tub + Vector3(0, 0.37, 0), enamel)
 	for sx: int in [-1, 1]:
+		D.cyl(room, 0.38, 0.45, tub + Vector3(sx * 0.45, 0.37, 0), enamel, 10)
+		D.cyl(room, 0.4, 0.06, tub + Vector3(sx * 0.45, 0.6, 0), enamel, 10)
 		for sz: int in [-1, 1]:
-			D.box(room, Vector3(0.08, 0.1, 0.08), tub + Vector3(sx * 0.7, 0.05, sz * 0.3), D.mat("brass"))
+			D.cyl(room, 0.04, 0.16, tub + Vector3(sx * 0.62, 0.08, sz * 0.26), D.mat("brass"), 6, 0.06)
+	for sz: int in [-1, 1]:
+		D.box(room, Vector3(0.9, 0.06, 0.06), tub + Vector3(0, 0.6, sz * 0.37), enamel)
 	var drawn := v == "drawn"
-	D.box(room, Vector3(1.5, 0.02, 0.6), tub + Vector3(0, 0.58 if drawn else 0.42, 0), D.mat("tonic", Vector2(1.5, 0.6), Color.WHITE, 0.6) if drawn else D.flat(Color(0.35, 0.33, 0.3)))
+	# Seen from above, the inside: water when drawn, the dull enamel and the plughole when not.
+	var water := D.mat("tonic", Vector2.ONE, Color(0.8, 0.95, 0.8), 0.35) if drawn else D.flat(Color(0.46, 0.45, 0.42))
+	D.box(room, Vector3(0.9, 0.01, 0.62), tub + Vector3(0, 0.632, 0), water)
+	for sx: int in [-1, 1]:
+		D.cyl(room, 0.3, 0.01, tub + Vector3(sx * 0.45, 0.632, 0), water, 10)
+	if not drawn:
+		D.cyl(room, 0.04, 0.01, tub + Vector3(-0.6, 0.64, 0), D.flat(Color(0.12, 0.11, 0.1)), 6)
+	D.cyl(room, 0.02, 0.25, tub + Vector3(-0.85, 0.75, 0), D.mat("brass"), 6)
+	D.cyl(room, 0.018, 0.18, tub + Vector3(-0.78, 0.85, 0), D.mat("brass"), 6, -1.0, Vector3(0, 0, PI / 2))
+	for sz in [-0.1, 0.1]:
+		D.box(room, Vector3(0.04, 0.06, 0.04), tub + Vector3(-0.85, 0.9, sz), D.mat("brass"))
 	var sink := Vector3(1.65, 0, -0.4)
 	m._solid(room, Vector3(0.5, 0.9, 0.6), sink + Vector3(0, 0.45, 0))
-	D.box(room, Vector3(0.15, 0.8, 0.15), sink + Vector3(0.1, 0.4, 0), D.mat("painted_cream"))
-	D.box(room, Vector3(0.5, 0.12, 0.6), sink + Vector3(0, 0.84, 0), D.mat("painted_cream"))
+	D.cyl(room, 0.09, 0.78, sink + Vector3(0.05, 0.39, 0), enamel, 8, 0.06)
+	D.cyl(room, 0.2, 0.14, sink + Vector3(0, 0.84, 0), enamel, 10, 0.27)
+	D.cyl(room, 0.22, 0.01, sink + Vector3(0, 0.88, 0), D.flat(Color(0.55, 0.55, 0.52)), 10)
+	D.cyl(room, 0.015, 0.14, sink + Vector3(0.22, 0.95, 0), D.mat("brass"), 6, -1.0, Vector3(0, 0, PI / 2))
 	D.box(room, Vector3(0.03, 0.7, 0.5), Vector3(1.97, 1.6, -0.4), D.flat(Color(0.5, 0.55, 0.58), 0.15))
-	m._solid(room, Vector3(0.45, 0.45, 0.6), Vector3(1.65, 0.225, -1.5))
-	D.box(room, Vector3(0.45, 0.45, 0.6), Vector3(1.65, 0.225, -1.5), D.mat("painted_cream"))
-	D.box(room, Vector3(0.2, 0.3, 0.4), Vector3(1.85, 1.9, -1.5), D.mat("painted_cream"))
+	D.box(room, Vector3(0.04, 0.76, 0.56), Vector3(1.985, 1.6, -0.4), D.mat("wood_dark"))
+	# The water closet: a bowl on a foot, a seat, and the cistern up the wall with its chain.
+	var wc := Vector3(1.65, 0, -1.5)
+	m._solid(room, Vector3(0.45, 0.45, 0.6), wc + Vector3(0, 0.225, 0))
+	D.cyl(room, 0.13, 0.3, wc + Vector3(0, 0.15, 0), enamel, 8, 0.2)
+	D.cyl(room, 0.22, 0.08, wc + Vector3(-0.02, 0.36, 0), D.mat("wood"), 10)
+	D.cyl(room, 0.04, 1.2, wc + Vector3(0.18, 1.0, 0), enamel, 6)
+	D.box(room, Vector3(0.2, 0.3, 0.4), Vector3(1.85, 1.9, -1.5), D.mat("wood_dark"))
+	D.box(room, Vector3(0.01, 0.6, 0.01), Vector3(1.75, 1.45, -1.32), D.mat("iron"))
 	if drawn:
 		# A bath drawn and still warm, the water green. Nobody in it.
 		P.bottle(room, tub + Vector3(0.95, 0.6, 0.3), true)
@@ -751,31 +798,45 @@ static func build_boiler_room(m: Node3D, room: Node3D, v: String, c: Dictionary)
 
 ## Racks along both walls. Half the bottles are wine. The other half glow.
 static func build_wine_cellar(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:
+	var wine := D.mat("tonic", Vector2.ONE, Color(0.30, 0.26, 0.24))
+	var tonic := D.mat("tonic", Vector2.ONE, Color.WHITE, 0.35)
+	var foil := [D.mat("wax_red"), D.mat("brass"), D.flat(Color(0.12, 0.10, 0.09))]
 	for sx: int in [-1, 1]:
 		var r := Vector3(sx * 2.65, 1.1, 0.0)
 		m._solid(room, Vector3(0.6, 2.2, 4.0), r)
 		D.box(room, Vector3(0.05, 2.2, 4.0), r + Vector3(sx * 0.27, 0, 0), D.mat("wood_dark"))
+		# Uprights and a cornice, so it reads as a rack and not a wall.
+		for z in [-2.0, -1.0, 0.0, 1.0, 2.0]:
+			D.box(room, Vector3(0.6, 2.2, 0.06), r + Vector3(0, 0, z), D.mat("wood_dark"))
+		D.box(room, Vector3(0.68, 0.08, 4.1), r + Vector3(0, 1.12, 0), D.mat("wood_dark"))
 		for j in 5:
 			D.box(room, Vector3(0.6, 0.04, 4.0), r + Vector3(0, -1.0 + j * 0.48, 0), D.mat("wood_dark"))
 			for i in 8:
 				if v == "broken" and sx == 1 and j > 1 and i > 2 and i < 6:
 					continue
-				var glow := (i + j + sx) % 3 == 0
-				var m2 := D.mat("tonic", Vector2.ONE, Color.WHITE, 0.6) if glow else D.flat(Color(0.12, 0.05, 0.06))
-				D.cyl(room, 0.045, 0.02, r + Vector3(-sx * 0.3, -0.8 + j * 0.48, -1.75 + i * 0.5), m2, 6, -1.0, Vector3(0, 0, PI / 2))
+				var glow := (i * 3 + j + sx) % 7 == 0
+				var base := r + Vector3(sx * 0.06, -0.94 + j * 0.48, -1.75 + i * 0.5)
+				for k in 2:
+					PL.bottle_lying(room, base + Vector3(0, k * 0.085, (k - 0.5) * 0.1), Vector3(-sx, 0, 0), tonic if glow and k == 0 else wine, foil[(i + j * 2 + k) % 3])
 	var cradle := Vector3(0, 0, -0.6)
 	m._solid(room, Vector3(1.0, 0.9, 2.2), cradle + Vector3(0, 0.45, 0))
-	D.box(room, Vector3(1.0, 0.15, 2.2), cradle + Vector3(0, 0.075, 0), D.mat("wood_old"))
+	D.box(room, Vector3(1.0, 0.12, 2.2), cradle + Vector3(0, 0.06, 0), D.mat("wood_old"))
 	for z in [-0.55, 0.55]:
-		D.cyl(room, 0.42, 1.0, cradle + Vector3(0, 0.55, z), D.mat("wood"), 8, -1.0, Vector3(PI / 2, 0, 0))
+		for sx2 in [-1, 1]:
+			D.box(room, Vector3(0.18, 0.2, 0.9), cradle + Vector3(sx2 * 0.34, 0.2, z), D.mat("wood_old"), Vector3(0, 0, sx2 * 0.5))
+		PL.barrel(room, cradle + Vector3(0, 0.55, z), 0.42, 1.0, z > 0)
 	if v == "racked":
 		m._light(room, Vector3(0, 3.2, -1.5), DIM, 0.8, 7.0)
 		m._light(room, Vector3(0, 3.2, 2.2), DIM, 0.7, 7.0)
 	else:
-		# Smashed: glass and a spreading green stain under the east rack.
-		D.decal(room, Vector2(1.6, 2.4), Vector3(1.5, 0.014, 0.2), D.mat("tonic", Vector2(1.6, 2.4), Color.WHITE, 0.35), Vector3(-PI / 2, 0, 0))
-		for i in 6:
-			D.box(room, Vector3(0.08, 0.01, 0.06), Vector3(1.4 + cos(i) * 0.5, 0.02, 0.2 + sin(i * 1.7) * 0.8), D.flat(Color(0.2, 0.35, 0.2), 0.3), Vector3(0, i, 0))
+		# Smashed: bottles off the east rack, glass everywhere and a stain spreading under it.
+		PL.spill(room, Vector3(1.55, 0, 0.1), 0.75, 11, 0.4)
+		PL.spill(room, Vector3(1.2, 0, 1.1), 0.4, 12, 0.3)
+		var glass := D.mat("tonic", Vector2.ONE, Color(0.45, 0.5, 0.45), 0.2)
+		for i in 9:
+			D.box(room, Vector3(0.07, 0.012, 0.05), Vector3(1.3 + cos(i * 2.3) * 0.6, 0.02, 0.2 + sin(i * 1.7) * 0.9), glass, Vector3(0.2, i, 0.1))
+		for i in 3:
+			PL.bottle_lying(room, Vector3(1.6 - i * 0.35, 0.04, -0.5 + i * 0.6), Vector3(cos(i * 2.1), 0, sin(i * 2.1)), wine, foil[i])
 		m._light(room, Vector3(0, 3.2, 0.5), DIM, 0.6, 8.0, true)
 		m._light(room, Vector3(1.5, 0.3, 0.2), TONIC, 0.4, 3.0)
 	m.tpl_mark(c, "barrel", cradle + Vector3(0, 0.93, 0.3))
