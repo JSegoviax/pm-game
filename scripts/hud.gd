@@ -403,6 +403,29 @@ func menu_sel() -> int:
 	return _sel if _choice_active else -1
 
 
+## Whether `sub` shows whole on a menu titled `title` with these options, on a screen `scr` (this
+## screen when not given). A menu cuts the words that don't fit, so a long report is split into
+## pages that do (main._show_pages). The same sums as _layout_menu, for a menu with no picture.
+func page_fits(title: String, sub: String, options: Array, scr := Vector2.ZERO) -> bool:
+	if scr == Vector2.ZERO:
+		scr = GameState.ui_size()
+	var font: Font = ThemeDB.fallback_font
+	var widest := 0.0
+	for o in options:
+		widest = maxf(widest, font.get_string_size(str(o), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+	var long := sub.length() > 70 or sub.count("\n") > 2
+	var max_w := minf(scr.x - 20.0, 404.0)
+	var pw := clampf(maxf(widest + 64.0, font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 40.0), 176.0, max_w)
+	if long:
+		pw = max_w
+	var align := HORIZONTAL_ALIGNMENT_LEFT if long else HORIZONTAL_ALIGNMENT_CENTER
+	var sh := font.get_multiline_string_size(sub, align, pw - 28.0, 8).y
+	var title_h := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_CENTER, pw - 24.0, 16).y
+	var fixed := 8.0 + title_h + 2.0 + 7.0 + 6.0 + 14.0 + 6.0
+	var room := scr.y - 12.0 - fixed
+	return sh <= room - (mini(options.size(), 3) * 12.0 + 8.0) + 0.5
+
+
 func choose_at(title: String, options: Array, allow_cancel: bool, subtitle: String, sel: int) -> int:
 	_next_sel = clampi(sel, 0, options.size() - 1)
 	return await choose(title, options, allow_cancel, subtitle)

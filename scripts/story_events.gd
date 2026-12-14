@@ -52,7 +52,10 @@ const MAX_CUT := 6.0
 const DEFAULT_GAP := 90.0
 ## Placeholders a line may use, and where each comes from (see _fill).
 const PLACEHOLDERS := ["n", "n_prev", "last_room", "time", "name", "next_name", "list",
-	"prev_surname_caps", "prev_name"]
+	"prev_surname_caps", "prev_name", "room", "clock", "minutes", "count"]
+## Placeholders the caller fills through ctx (the post-mortem: who, where and when), and those
+## the caller may fill in place of the compound's own ({name} for the reporter who went missing).
+const CTX_PLACEHOLDERS := ["list", "room", "clock", "minutes", "count", "name"]
 ## {he}, {him}, {his} (and {He}, {His}): the resident's own pronouns, filled by resident.words().
 const PRONOUNS := ["he", "him", "his"]
 ## Talk lines: chat.<speaker>.<part>.<name>. The parts of a conversation (see chat()).
@@ -329,10 +332,13 @@ func _fill(text: String, _ctx := {}) -> String:
 		"name": GameState.reporter_name() if GameState.has_method("reporter_name") else "",
 		"next_name": GameState.reporter_name(rep + 1) if GameState.has_method("reporter_name") else "",
 		"prev_name": GameState.reporter_name(maxi(rep - 1, 1)) if GameState.has_method("reporter_name") else "",
-		"list": str(_ctx.get("list", "")),
+		"list": "",
 		"prev_surname_caps": (GameState.reporter_name(maxi(rep - 1, 1)).split(" ")[-1].to_upper()
 			if GameState.has_method("reporter_name") else ""),
 	}
+	for k in CTX_PLACEHOLDERS:
+		if _ctx.has(k):
+			map[k] = str(_ctx[k])
 	for k in map:
 		text = text.replace("{%s}" % k, map[k])
 	return text
@@ -516,9 +522,58 @@ func board_text(short := false) -> String:
 			parts.append("%s: %s" % [line("board.item." + str(b.key)), state])
 	if short:
 		return line("board.short.lead") + " " + " ".join(parts)
+	return line("board.head") + "\n\n" + "\n".join(parts) + "\n\n" + board_note()
+
+
+## The editor's note on the board: what the office still wants before he's confronted.
+func board_note() -> String:
 	var n := board_in()
-	var note := line("board.note.all" if n == BOARD.size() else ("board.note.some" if n > 0 else "board.note.none"))
-	return line("board.head") + "\n\n" + "\n".join(parts) + "\n\n" + note
+	return line("board.note.all" if n == BOARD.size() else ("board.note.some" if n > 0 else "board.note.none"))
+
+
+# ---------------------------------------------------------------- the office's file (X02)
+
+## The post-mortem's story so far: what everything sent home adds up to, one thread at a time.
+## A thread shows its best file.<thread>.* lines that hold: the line tying the most leads first
+## (its priority), at most two, never two that tell the same lead.
+const FILE_THREADS := ["tonic", "trial", "garrow", "who", "watch"]
+## The still-unknown questions, in the order they're asked (tease.<key>, each with its condition).
+const TEASES := ["forms", "tapes", "who", "garrow", "batch", "shipping", "money"]
+const FILE_PER_THREAD := 2
+
+
+func office_file() -> Array:
+	var out := []
+	for t in FILE_THREADS:
+		var cands := []
+		for i in lines.size():
+			var l: Dictionary = lines[i]
+			if str(l.get("id", "")).begins_with("file.%s." % t) and holds(l.get("when", {})):
+				cands.append([int(l.get("priority", 0)), -i, l])
+		cands.sort_custom(func(a, b) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[1] > b[1]))
+		var told := {}
+		var n := 0
+		for c in cands:
+			var leads := _as_list((c[2] as Dictionary).get("when", {}).get("office_has", []))
+			if n >= FILE_PER_THREAD or leads.any(func(x) -> bool: return told.has(x)):
+				continue
+			for x in leads:
+				told[x] = true
+			out.append(_fill(str(c[2].text)))
+			n += 1
+	return out
+
+
+## The first `most` still-unknown questions that hold for what the office has.
+func teases(most := 2) -> Array:
+	var out := []
+	for k in TEASES:
+		if out.size() >= most:
+			break
+		var t := line("tease." + k)
+		if t != "":
+			out.append(t)
+	return out
 
 
 # ---------------------------------------------------------------- firing

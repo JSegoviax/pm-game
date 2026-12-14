@@ -1553,7 +1553,12 @@ func send_leads() -> Array:
 
 ## The time inside the compound: each night starts at 11:52 P.M.
 func clock_time() -> String:
-	var m := 23 * 60 + 52 + int(night_time / 60.0)
+	return clock_at(night_time)
+
+
+## The compound's clock `seconds` into a night (the post-mortem's "went missing at").
+func clock_at(seconds: float) -> String:
+	var m := 23 * 60 + 52 + int(seconds / 60.0)
 	var h := (m / 60) % 24
 	var suffix := "P.M." if h >= 12 else "A.M."
 	var h12 := h % 12
@@ -1595,6 +1600,8 @@ func end_night(cause: String) -> Dictionary:
 		"found": count_events("lead_found"),
 		"sent": sent_ids.map(func(id) -> String: return item_name(id)),
 		"lost": leads.map(func(id) -> String: return item_name(id)),
+		"sent_ids": sent_ids.duplicate(),   # the post-mortem says what each one showed
+		"lost_ids": leads.duplicate(),
 		"carried": carried_names(),
 		"hits": count_events("hurt"),
 		"shoves": count_events("shove"),

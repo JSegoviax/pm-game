@@ -264,7 +264,8 @@ func _initialize() -> void:
 	var summary := {"reporter": 1, "time": 412, "cause": "caught in Chapel", "sent": [], "lost": ["Donation ledger"], "hits": 3, "opened": ["the Records Room"], "night_seed": 20261211, "rooms": [], "found": 2}
 	main.hud.set_black(true)
 	main.hud.paper_next()
-	main.hud.choose("POST-MORTEM", ["Send the next reporter"], false, main._post_mortem_text(summary))
+	var pm_first: Dictionary = main._post_mortem_pages(summary)[0]
+	main.hud.choose(pm_first.title, ["Send the next reporter"], false, "\n".join(main._trim_blocks(pm_first.blocks)))
 	await shot("16_post_mortem")
 	await tap("interact")
 	await ticks(10)
