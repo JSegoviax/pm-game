@@ -1,16 +1,17 @@
 extends SceneTree
 ## Screenshots of the item boxes (v0.9.26): each safe room's box through the room's own camera,
-## with the reporter in front of it, then the box's menu and the pick-up screen (hands full).
+## with the reporter in front of it, then the box screen (also at the Deck's 1280x800) and the
+## pick-up screen (hands full).
 ## Needs a screen (or a virtual one):
 ##   godot --path . --rendering-driver opengl3 -s tests/render_item_box.gd -- <output folder>
 ## Erases the save, like the other tests.
 
-func shot(out: String, name: String) -> void:
+func shot(out: String, name: String, scale := 3) -> void:
 	for i in 12:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var img: Image = root.get_texture().get_image()
-	img.resize(img.get_width() * 3, img.get_height() * 3, Image.INTERPOLATE_NEAREST)
+	img.resize(img.get_width() * scale, img.get_height() * scale, Image.INTERPOLATE_NEAREST)
 	img.save_png(out.path_join(name + ".png"))
 	print("shot ", name)
 
@@ -63,13 +64,19 @@ func _initialize() -> void:
 	for id in ["revolver", "bandages", "bandages", "bandages", "bandages"]:
 		gs.inventory.append(id)
 	gs.ammo = 6
+	gs.box.append({"id": "lamp_oil"})
+	gs.box.append({"id": "fire_axe", "wear": 12})
+	gs.box.append({"id": "shells", "n": 4})
 	main._busy = false
 	main._item_box()
+	main.box_ui.step(0, 0)
 	await shot(out, "ui_box_menu")
-	hud._picked.emit(1)
+	await shot(out, "ui_box_deck", 4)   # 1280x800, the Steam Deck's screen
+	main.box_ui.step(-1, 0)
+	main.box_ui.step(-1, 0)
 	await shot(out, "ui_box_take")
-	hud._picked.emit(-1)
-	hud._picked.emit(2)
+	main.box_ui.close()
+	await process_frame
 	var pick = null
 	for it in main.interactables:
 		if str(it.prompt.call()) == "Pick up" and not it.has("lead"):

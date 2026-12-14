@@ -174,21 +174,46 @@ func _initialize() -> void:
 	check(boxes.size() == main.item_boxes.size() and str(boxes[0].prompt.call()) == "Open the item box", "each box can be opened")
 	main._busy = false
 	boxes[0].action.call()
-	check(hud._menu_title.text == "Item box" and hud._options.has("Put something in") and hud._options.has("Take something out"), "it opens on put in, take out and close")
-	hud._picked.emit(0)
-	check(hud._menu_title.text == "Put what in the box?" and str(hud._options[0]) == "Bandages", "put in lists what you carry")
-	hud._picked.emit(0)
-	check(gs.box.size() == 1 and not gs.has_item("bandages"), "choosing it puts it in the box")
-	hud._picked.emit(-1)   # back
-	hud._picked.emit(2)    # close
-	check(not main._busy and not main.get_tree().paused, "closing the box gives you back control")
+	var bx = main.box_ui
+	check(bx.visible and main._busy and main.get_tree().paused, "it opens the box screen, the game paused")
+	check(bx.size_of(1) == gs.max_slots() and bx.stack_in(1, 0).id == "bandages" and bx.stack_in(0, 0).is_empty(),
+		"your things on the right, the empty box on the left")
+	bx.side = 1; bx.sel = 0
+	check(bx.move_selected() and gs.box.size() == 1 and not gs.has_item("bandages"), "A puts the thing under the cursor in the box")
+	check(bx._name.text == "" and bx._note_l.text.contains("put the Bandages"), "and says so")
+	bx.step(-1, 0)
+	check(bx.side == 0 and bx.sel == 3, "left from your first slot crosses to the box's last column")
+	bx.step(-3, 0)
+	check(bx.side == 0 and bx.sel == 0 and bx.stack_in(0, 0).id == "bandages", "and on to what's in it")
+	bx.step(1, 0); bx.step(1, 0); bx.step(1, 0); bx.step(1, 0)
+	check(bx.side == 1 and bx.sel == 0, "right from the box's last column crosses back")
+	bx.close()
+	await frames(2)
+	check(not bx.visible and not main._busy and not main.get_tree().paused, "closing the box gives you back control")
 	boxes[boxes.size() - 1].action.call()
-	hud._picked.emit(1)
-	check(hud._menu_title.text == "Take what out?" and str(hud._options[0]) == "Bandages", "another box opens on the same things")
-	hud._picked.emit(0)
-	check(gs.has_item("bandages") and gs.box.is_empty(), "and it comes out of that one")
-	hud._picked.emit(-1)
-	hud._picked.emit(-1)
+	check(bx.stack_in(0, 0).get("id", "") == "bandages", "another box opens on the same things")
+	bx.side = 0; bx.sel = 0
+	check(bx.move_selected() and gs.has_item("bandages") and gs.box.is_empty(), "and it comes out of that one")
+	# Counts: rounds show how many, and stay one stack in the box
+	gs.ammo = 12
+	var rs := -1
+	for i in gs.inventory.size():
+		if gs.inventory[i] == gs.ROUNDS:
+			rs = i
+	if rs >= 0:
+		bx.side = 1; bx.sel = rs
+		bx._refresh()
+		check(bx._cells[1][rs].badge.text == "12", "rounds show their count (%s)" % bx._cells[1][rs].badge.text)
+		bx.move_selected()
+		check(bx._cells[0][0].badge.text == "12" or bx._cells[0][1].badge.text == "12", "and keep it in the box")
+	full_hands()
+	gs.box = [{"id": "pipe", "wear": 5}]
+	bx._refresh()
+	bx.side = 0; bx.sel = 0
+	check(not bx.move_selected() and gs.box.size() == 1 and bx._note_l.text.contains("hands are full"), "hands full: nothing comes out")
+	bx.close()
+	await frames(2)
+	gs.inventory.clear(); gs.ammo = 0; gs.box = []
 
 	# 6. The pick-up screen
 	var pick = null
