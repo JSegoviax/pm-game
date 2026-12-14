@@ -166,6 +166,36 @@ func valve(i: int) -> int:
 	return int(GameState.flags.get("valve_%d" % i, 0))
 
 
+## Turns on valves A, B and C that bring the drawers to the tag, fewest turns first.
+func coolant_turns() -> Array:
+	var best := []
+	for a in 4:
+		for b in 4:
+			for c in 4:
+				if int(cold.start) + int(cold.w[0]) * a + int(cold.w[1]) * b + int(cold.w[2]) * c == int(cold.target):
+					if best.is_empty() or a + b + c < best[0] + best[1] + best[2]:
+						best = [a, b, c]
+	return best
+
+
+## Debug > Tonight's answers: every puzzle's solution for this night, for playtesting.
+func answers_page() -> String:
+	var done := func(flag: String) -> String: return "  (solved)" if GameState.world(flag) else ""
+	var lines := []
+	lines.append("Hymn board: %d, %d, %d" % hymns.answer + done.call(HYMNS_DONE))
+	var top: Array = donor.rank.slice(0, 3)
+	lines.append("Donor wall: %s, then %s, then %s" % top + done.call(DONOR_DONE))
+	var t := coolant_turns()
+	lines.append("Coolant: hold %d°C. Turn A %d, B %d, C %d" % [int(cold.target), t[0], t[1], t[2]] + done.call(DRAWER_DONE))
+	var i := int(ossuary.answer)
+	var n: Dictionary = ossuary.niches[i]
+	lines.append("Ossuary: %s (%s), %s wall, %s from the north" % [n.name, n.role.capitalize(), "west" if i < 4 else "east",
+		["1st", "2nd", "3rd", "4th"][i % 4]] + done.call(TOMB_DONE))
+	lines.append("Sanctum door: all three seals, any order. %d of 3 set" % seals_set())
+	lines.append("Records cabinet padlock: %s" % GameState.fact("cabinet_code"))
+	return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- building
 
 ## Props and interactables. Called while the rooms are still being built, before they're

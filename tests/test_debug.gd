@@ -29,7 +29,7 @@ func _initialize() -> void:
 	await frames(5)
 	check(gs.debug.infinite_ammo, "switch turns on")
 	check(gs.has_item("revolver") and gs.equipped == "revolver", "you're handed the revolver, ready")
-	main.hud._picked.emit(8)
+	main.hud._picked.emit(9)
 	await frames(5)
 	check(not main._busy, "Close returns to the game")
 	await frames(30)  # the game ignores input for a moment after a menu closes
@@ -107,7 +107,7 @@ func _initialize() -> void:
 	main.hud._picked.emit(1)
 	await frames(5)
 	check(gs.debug.infinite_ammo and gs.equipped == "revolver", "and the switch works from there")
-	main.hud._picked.emit(8)
+	main.hud._picked.emit(9)
 	await frames(5)
 	check(main.hud._choice_active and paused, "Close goes back to the pause menu, still paused")
 	main.hud._picked.emit(0)
@@ -131,11 +131,38 @@ func _initialize() -> void:
 	check("test sound" in main.hud._menu_sub.text and "Buses:" in main.hud._menu_sub.text, "the result and the sound path are shown (%s)" % main.hud._menu_sub.text.left(160))
 	main.hud._picked.emit(3)   # Back
 	await frames(5)
-	main.hud._picked.emit(8)   # Close
+	main.hud._picked.emit(9)   # Close
 	await frames(5)
 	main.hud._picked.emit(0)   # Resume
 	await frames(5)
 	check(not paused and not main._busy, "the sound check closes back to the game")
+	# Debug > Tonight's answers: every puzzle's solution for this night, and they're right
+	var pz = main.puzzles
+	main.menus.pause()
+	await frames(5)
+	main.hud._picked.emit(4)
+	await frames(5)
+	check(main.hud._options[8] == "Tonight's answers", "the debug menu has tonight's answers")
+	main.hud._picked.emit(8)
+	await frames(5)
+	var page: String = main.hud._menu_sub.text
+	check(main.hud._choice_active and main.hud._menu_title.text == "Tonight's answers", "tonight's answers opens")
+	check(("Hymn board: %d, %d, %d" % pz.hymns.answer) in page, "it gives the hymn numbers (%s)" % str(pz.hymns.answer))
+	check(("%s, then %s, then %s" % pz.donor.rank.slice(0, 3)) in page, "it gives the three biggest givers, biggest first")
+	var t: Array = pz.coolant_turns()
+	check(t.size() == 3 and pz.cold.start + pz.cold.w[0] * t[0] + pz.cold.w[1] * t[1] + pz.cold.w[2] * t[2] == pz.cold.target
+		and t.all(func(v) -> bool: return v >= 0 and v <= 3), "its valve turns bring the drawer to the tag (%s)" % str(t))
+	check(("hold %d°C. Turn A %d, B %d, C %d" % [pz.cold.target, t[0], t[1], t[2]]) in page, "it gives the temperature and the turns")
+	check(str(pz.ossuary.niches[int(pz.ossuary.answer)].name) in page, "it names the founder whose skull to turn")
+	check(gs.fact("cabinet_code") in page and "Sanctum door" in page, "it gives the cabinet code and the seals")
+	main.hud._picked.emit(0)   # Back
+	await frames(5)
+	check(main.hud._choice_active and main.hud._options[8] == "Tonight's answers", "Back returns to the debug menu")
+	main.hud._picked.emit(9)   # Close
+	await frames(5)
+	main.hud._picked.emit(0)   # Resume
+	await frames(5)
+	check(not paused and not main._busy, "and the game carries on")
 	gs.debug.infinite_ammo = false
 	gs.reset_all()
 	print("FAILS: %d" % fails)

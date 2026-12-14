@@ -369,6 +369,7 @@ Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. O
 - **Send the Keeper now:** opens one of his stretches and sends him after you, from wherever you are.
 - **Fire a scripted event:** plays any scripted event by its id where you are standing, whatever its trigger says (for checking a beat and taking clips).
 - **Play the demo's ending:** the interim report, the next press pass and the last card, as a demo build shows them at the gate.
+- **Tonight's answers:** one page with every puzzle's solution for this night: the hymn board's three numbers, the donor wall's three plaques in order, the coolant temperature with valve turns that reach it, which founder's skull to turn in the Ossuary (name, wall and niche), the Sanctum seals set so far, and the Records cabinet code. A solved puzzle says so. The play log notes that the page was opened.
 - **Run the speed test:** looks through every camera in tonight's compound and shows the average frame time, the slowest rooms and their draw calls. The full table goes in the play log.
 
 The stats overlay shows "DEBUG" while a switch is on, and every run report records it.
