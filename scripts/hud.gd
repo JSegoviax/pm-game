@@ -14,7 +14,7 @@ const KEYS := {
 const PAD := {
 	"move": "D-pad up/down", "turn": "D-pad left/right", "run": "B", "interact": "A",
 	"inventory": "Y", "cancel": "B", "debug": "F3", "aim": "L2 / R1",
-	"fire": "R2 / A", "pause": "Menu", "map": "View", "adjust": "Left/Right", "flag": "Pressing the right stick (R3)", "heal": "X",
+	"fire": "R2 / A", "pause": "Menu", "map": "L1 / View", "adjust": "Left/Right", "flag": "Pressing the right stick (R3)", "heal": "X",
 }
 const TEXT := Color(0.92, 0.90, 0.86)
 const GOLD := Color(0.90, 0.76, 0.45)

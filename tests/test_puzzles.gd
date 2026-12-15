@@ -163,6 +163,11 @@ func _initialize() -> void:
 		if dt.size() != 3 or pz.cold.start + pz.cold.w[0] * dt[0] + pz.cold.w[1] * dt[1] + pz.cold.w[2] * dt[2] != pz.cold.target \
 				or not ans.contains(str(pz.ossuary.niches[int(pz.ossuary.answer)].name)) or not ans.contains("%d, %d, %d" % pz.hymns.answer):
 			bad_clues.append("seed %d debug answers" % seed)
+		# ...and it says which room each hour key lies in tonight
+		var lying: Dictionary = main.keys_lying()
+		for k in ["key_vespers", "key_compline", "key_matins", "key_lauds"]:
+			if not lying.has(k) or not ans.contains("Key: in the " + str(lying[k])):
+				bad_clues.append("seed %d debug answers: %s" % [seed, k])
 		# Every puzzle's interactables can be stood at and used
 		for key in pz.entries:
 			if not reachable(main, pz.entries[key]):

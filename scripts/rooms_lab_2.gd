@@ -464,7 +464,8 @@ static func build_security_office(m: Node3D, room: Node3D, v: String, c: Diction
 		D.box(room, Vector3(0.6, 1.0, 2.4), con, D.mat("steel_dark"))
 		for z: float in [-1.2, -0.4, 0.4]:
 			P.crt(room, Vector3(-2.2, 1.2, z), Vector3(1, 0, 0), "crt_rec" if z > 0 else "crt")
-		m.tpl_mark(c, "key", Vector3(-2.2, 1.03, 0.65))
+		# On the desk, by the typewriter: the console is out of sight of the room's camera
+		m.tpl_mark(c, "key", desk + Vector3(-0.45, 0.83, 0.15))
 		P.mug(room, desk + Vector3(0.5, 0.8, 0.1))
 	# key tags on a board by the door
 	P.sign(room, Vector3(1.2, 1.7, 2.47), "key_tag", 0.4, Vector3(0, 0, -1))

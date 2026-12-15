@@ -337,6 +337,7 @@ const MARKS := {
 	"item": {"label": "Items left", "color": Color(0.95, 0.85, 0.40)},
 	"puzzle": {"label": "Something to work out", "color": Color(0.70, 0.55, 0.95)},
 	"quiet": {"label": "All put to rest", "color": Color(0.55, 0.85, 0.45)},
+	"key": {"label": "A key lies here", "color": Color(1.0, 0.80, 0.25)},
 }
 
 func marks() -> Dictionary:
@@ -355,6 +356,15 @@ func marks() -> Dictionary:
 		if not out.has(room):
 			out[room] = {}
 		out[room][kind] = true
+	# Keys, as Resident Evil's map keeps them: a room you've been in tonight shows the key still
+	# lying there. Debug > Keys on the map shows every key, wherever it is.
+	var lying: Dictionary = main.keys_lying() if main.has_method("keys_lying") else {}
+	for k in lying:
+		var room: String = lying[k]
+		if room != "" and (seen.has(room) or GameState.debug.get("keys_on_map", false)):
+			if not out.has(room):
+				out[room] = {}
+			out[room]["key"] = true
 	for e in GameState.events:
 		if e.get("type", "") == "room_cleared":
 			var room := str(e.get("room", ""))
@@ -481,9 +491,12 @@ func _draw_door(c: Control, pts: PackedVector2Array, state: String) -> void:
 	c.draw_polyline(pts, _door_color(state), 1.0)
 
 
-func _draw_mark(c: Control, rect: Rect2, kind: String, slot: int) -> void:
+## How wide each mark's sign is, so a room's marks sit side by side.
+const GLYPH_W := {"key": 7}
+
+func _draw_mark(c: Control, rect: Rect2, kind: String, x: float) -> void:
 	var col: Color = MARKS[kind].color
-	var at := rect.position + Vector2(3 + slot * 5, rect.size.y - 4)
+	var at := rect.position + Vector2(3 + x, rect.size.y - 4)
 	_glyph(c, at, kind, col)
 
 
@@ -497,6 +510,10 @@ func _glyph(c: Control, at: Vector2, kind: String, col: Color) -> void:
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(0.5, -2.5), at + Vector2(2.5, -0.5), at + Vector2(0.5, 1.5), at + Vector2(-1.5, -0.5)]), col)
 		"puzzle":   # a square on its edge, hollow
 			c.draw_rect(Rect2(at + Vector2(-1.5, -2), Vector2(4, 4)), col, false, 1.0)
+		"key":   # a key: a ring, a shaft and a tooth
+			c.draw_rect(Rect2(at + Vector2(-1.5, -2), Vector2(3, 3)), col, false, 1.0)
+			c.draw_line(at + Vector2(1.5, -0.5), at + Vector2(5, -0.5), col, 1.0)
+			c.draw_line(at + Vector2(4, -0.5), at + Vector2(4, 1.5), col, 1.0)
 		"quiet":   # a tick
 			c.draw_polyline(PackedVector2Array([at + Vector2(-1.5, -0.5), at + Vector2(0, 1), at + Vector2(2.5, -2)]), col, 1.0)
 
@@ -532,10 +549,13 @@ func _draw_map() -> void:
 		var rect := _rect_of(r)
 		var here: bool = str(name) == str(main._room)
 		var known := known(name) or here
-		if not known and not _next_to_mapped(name):
+		var keyed: bool = room_marks.get(name, {}).has("key")
+		if not known and not _next_to_mapped(name) and not keyed:
 			continue
 		c.draw_rect(rect, (HERE.darkened(0.55) if here else ROOM) if known else UNKNOWN)
-		c.draw_rect(rect, HERE if here else (LINE if known else UNKNOWN.lightened(0.2)), false, 1.0)
+		# A room with a key in it is outlined in the key's gold, so it stands out on the plan
+		var edge: Color = HERE if here else (MARKS.key.color if keyed else (LINE if known else UNKNOWN.lightened(0.2)))
+		c.draw_rect(rect, edge, false, 1.0)
 		var label: String = name if known else "?"
 		if r.get("random", false):
 			label = ""   # too small to label; the room you're in is named at the bottom
@@ -553,13 +573,13 @@ func _draw_map() -> void:
 				c.draw_string(font, at + Vector2(1, 1), t, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 6, Color.BLACK)
 				c.draw_string(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 6, (HERE.lightened(0.3) if here else TEXT) if known else DIM)
 				y += 9
-		if known and room_marks.has(name):
-			var slot := 0
+		if (known or keyed) and room_marks.has(name):
+			var x := 0.0
 			for kind in MARKS:
 				if room_marks[name].has(kind):
-					_draw_mark(c, rect, kind, slot)
+					_draw_mark(c, rect, kind, x)
 					shown_marks[kind] = true
-					slot += 1
+					x += GLYPH_W.get(kind, 4) + 1
 		if str(name) == lead_room:
 			c.draw_rect(rect.grow(2.0), LEAD, false, 1.0)
 			shown_marks["lead"] = true

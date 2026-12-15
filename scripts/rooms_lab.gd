@@ -262,7 +262,7 @@ static func build_tonic_lab(m: Node3D, room: Node3D, v: String, c: Dictionary) -
 		for i in 4:
 			P.papers(room, Vector3(-1.6 + i * 0.7, 0.0, 1.4 + (i % 2) * 0.4), i * 1.1, "note" if i % 2 else "paper")
 		m._light(room, Vector3(0, 3.3, -1.5), DIM, 0.8, 8.0, true)
-		m.tpl_mark(c, "key", wall + Vector3(1.4, 0.93, 0.0))
+		m.tpl_mark(c, "key", mid + Vector3(0.9, 0.93, 0.15))   # the back bench is too far from the camera
 	m.tpl_mark(c, "bench", wall + Vector3(-1.5, 0.93, 0.1))
 	m.tpl_stand(c, Vector3(2.4, 0, 2.2), PI)
 	m.tpl_stand(c, Vector3(-2.4, 0, -1.8), PI / 2)

@@ -1023,6 +1023,8 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 	_item_look(look, item, kind, int(drop.get("n", 0)))
 	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book" or kind == "curio" or kind == "mend" or kind == "pack":
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
+	if kind == "key":
+		look.scale = Vector3.ONE * 2.0   # a key is the thing you came for: bigger, and it shines more
 	if kind == "lead" or kind == "melee":
 		look.rotation.y = GameState.rng("dressing").randf() * TAU
 	if kind == "curio" and item.begins_with("ring_"):
@@ -1034,8 +1036,9 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 		look.rotation = turn
 	var glint := OmniLight3D.new()
 	glint.light_color = Color(1.0, 0.92, 0.7)
-	glint.light_energy = 0.4
-	glint.omni_range = 0.8
+	var shine := 0.8 if kind == "key" else 0.4
+	glint.light_energy = shine
+	glint.omni_range = 1.2 if kind == "key" else 0.8
 	glint.position.y = 0.15
 	node.add_child(glint)
 	var blob: Node3D = null
@@ -1044,7 +1047,7 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 	else:
 		blob = _blob(node, 0.3)
 		blob.position.y = -0.03
-	_flicker_lights.append({"light": glint, "base": 0.4, "t": randf() * 10.0})
+	_flicker_lights.append({"light": glint, "base": shine, "t": randf() * 10.0})
 
 	var at := [pos]   # where it is: evidence on a floor spot is moved onto furniture later (lore.gd)
 	var entry := _add_interactable(
@@ -1053,12 +1056,23 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 		func() -> String: return "Read" if is_lead else "Pick up",
 		Callable())
 	entry.map = "item"
+	if kind == "key":
+		entry.key = item   # the map marks a room with a key still lying in it
 	if is_lead:
 		entry.lead = {"at": at, "node": node, "blob": blob}
 	if not drop.is_empty():
 		entry.action = func() -> void: _take_dropped(drop, node, entry)
 		return
 	entry.action = func() -> void: _take(id, node, entry)
+
+
+## Every key still lying somewhere tonight: item id -> the room it's in.
+func keys_lying() -> Dictionary:
+	var out := {}
+	for it in interactables:
+		if it.has("key"):
+			out[str(it.key)] = _room_at(it.pos.call())
+	return out
 
 
 ## Puts back on the floor everything swaps left lying around tonight (a paused night keeps them).
@@ -3061,10 +3075,16 @@ func _spawn_pickups() -> void:
 			return ids.any(func(id) -> bool: return (m.id as String).begins_with(id + "_")) and not (m.needs as Array).any(func(f) -> bool: return later_flags.has(f))
 		var key_spot := func(m) -> bool: return (m.id as String).ends_with("_key") and in_region.call(m)
 		var show: bool = not GameState.has_item(k)
+		var anywhere_in_region := func(m) -> bool:
+			return ids.any(func(id) -> bool: return (m.id as String).begins_with(id + "_"))
 		if free.any(key_spot):
 			place.call(k, key_spot, show)
-		else:
+		elif free.any(in_region):
 			place.call(k, in_region, show)
+		else:
+			# Never drop an hour key: a night without one can't be finished
+			push_warning("No spot for %s in the %s tonight; putting it anywhere in the region" % [k, hk[k].found_in])
+			place.call(k, anywhere_in_region if free.any(anywhere_in_region) else no_locks, show)
 	# The most constrained things go next, while their spots are still free.
 	var unsent := func(id: String) -> bool: return not GameState.is_sent(id) or GameState.flags.get("picked_" + id, false)
 	place.call("lead_batch", only_ids.call("infirmary_"), unsent.call("lead_batch"))
@@ -3860,7 +3880,14 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	clear_doorway(room_name, to)
 	_update_camera(true)
 	await hud.fade(0.0, beat.fade).finished
-	hud.show_message(line if line != "" else room_name, 3.5 if line != "" else (2.0 if beat.long else 1.2))
+	var shown_name := room_name
+	if line == "" and not GameState.meta.get("map_tip", false) and GameState.meta.get("tutorial_done", false):
+		# Once: the map has a button of its own (Jaime on the Deck: "I have to pause the game
+		# to select the map")
+		shown_name = "%s      [{map}] Map" % room_name
+		GameState.meta["map_tip"] = true
+		GameState.save_meta()
+	hud.show_message(line if line != "" else shown_name, 3.5 if line != "" else (2.0 if beat.long else 1.2) + (1.5 if shown_name != room_name else 0.0))
 	player.frozen = false
 	_busy = false
 	GameState.hold_attacks(entry_grace())
@@ -4945,7 +4972,7 @@ func _debug_menu(from_pause := false) -> void:
 	var shot_note := ""
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Close"]
+		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Keys on the map: " + ("ON" if GameState.debug.keys_on_map else "OFF"), "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -4989,6 +5016,9 @@ func _debug_menu(from_pause := false) -> void:
 		elif i == 8:
 			GameState.log_event("debug", {"answers": "shown"})
 			await hud.choose("Tonight's answers", ["Back"], true, puzzles.answers_page())
+		elif i == 9:
+			GameState.debug.keys_on_map = not GameState.debug.keys_on_map
+			GameState.log_event("debug", {"keys_on_map": GameState.debug.keys_on_map})
 		else:
 			break
 	if from_pause:

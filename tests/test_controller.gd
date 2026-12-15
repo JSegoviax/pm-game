@@ -71,7 +71,8 @@ func _initialize() -> void:
 	load("res://scripts/story_events.gd").muted = true
 	# Bindings
 	check(has_axis("aim", JOY_AXIS_TRIGGER_LEFT, 1.0), "L2 raises a weapon")
-	check(has_button("aim", JOY_BUTTON_LEFT_SHOULDER) and has_button("aim", JOY_BUTTON_RIGHT_SHOULDER), "L1 and R1 raise a weapon too")
+	check(has_button("aim", JOY_BUTTON_RIGHT_SHOULDER), "R1 raises a weapon too")
+	check(has_button("map", JOY_BUTTON_LEFT_SHOULDER) and has_button("map", JOY_BUTTON_BACK) and not has_button("aim", JOY_BUTTON_LEFT_SHOULDER), "L1 opens the map, as View does, without pausing")
 	check(InputMap.has_action("fire") and has_axis("fire", JOY_AXIS_TRIGGER_RIGHT, 1.0), "R2 fires")
 	var click := false
 	for e in InputMap.action_get_events("fire"):
@@ -281,6 +282,13 @@ func _initialize() -> void:
 	await pad(JOY_BUTTON_BACK)
 	for i in 10: await process_frame
 	check(not main.map_screen._open and not main._busy, "Deck: View again closes the map")
+	for i in 30: await process_frame
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	check(main.map_screen._open and not main.hud._choice_active, "Deck: L1 opens the map straight away, no pause menu")
+	for i in 20: await process_frame
+	await pad(JOY_BUTTON_LEFT_SHOULDER)
+	for i in 10: await process_frame
+	check(not main.map_screen._open and not main._busy, "Deck: L1 again closes the map")
 	for i in 30: await process_frame
 	main.hud.pad = false
 	await key(KEY_TAB)

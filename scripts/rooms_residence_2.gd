@@ -267,7 +267,8 @@ static func build_master_bedroom(m: Node3D, room: Node3D, v: String, c: Dictiona
 			P.papers(room, Vector3(-0.6 + i * 0.5, 0.02, 0.6 - i * 0.3), i * 0.9, "note" if i == 2 else "paper")
 		D.box(room, Vector3(0.04, 2.0, 0.65), Vector3(3.0, 1.0, -0.6), D.mat("wood_dark"), Vector3(0, 0.7, 0))
 		m._light(room, Vector3(0, 3.3, 0.0), DIM, 0.8, 8.0, true)
-	m.tpl_mark(c, "key", vanity + Vector3(0.3, 0.83, -0.05))
+	# On the bed: the vanity is a speck in the far corner from the room's camera
+	m.tpl_mark(c, "key", bed + Vector3(-0.5, 0.63, 0.75))
 	m.tpl_mark(c, "bed", bed + Vector3(0, 0.63, 0.5))
 	m.tpl_mark(c, "floor", Vector3(0.0, 0.06, 2.6))
 	m.tpl_stand(c, Vector3(0.0, 0, 0.8), PI)

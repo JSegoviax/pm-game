@@ -193,6 +193,11 @@ func answers_page() -> String:
 		["1st", "2nd", "3rd", "4th"][i % 4]] + done.call(TOMB_DONE))
 	lines.append("Sanctum door: all three seals, any order. %d of 3 set" % seals_set())
 	lines.append("Records cabinet padlock: %s" % GameState.fact("cabinet_code"))
+	# Where tonight's hour keys lie (they're in random rooms, so a different room every night)
+	var lying: Dictionary = main.keys_lying()
+	for k in GameState.HourKeys.KEYS:
+		var at := "in your pocket" if GameState.has_item(k) else ("in the " + str(lying[k])) if lying.has(k) else "used or gone tonight"
+		lines.append("%s: %s" % [GameState.item_name(k), at])
 	return "\n".join(lines)
 
 

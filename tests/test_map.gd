@@ -139,6 +139,17 @@ func _initialize() -> void:
 	check(m.door_state(inf[0]) == "have_key", "with its key in your pocket it shows as one you can open")
 	var gate = m.links().filter(func(l) -> bool: return l.flag == "gate_open")
 	check(gate.size() > 0 and m.door_state(gate[0]) == "barred", "the chained gate shows as barred")
+	# Keys on the map: a room entered tonight shows a key still lying there; Debug shows them all
+	var lying: Dictionary = main.keys_lying()
+	check(lying.has("key_vespers"), "tonight's Vespers Key lies somewhere (%s)" % [lying])
+	var kroom: String = lying.get("key_vespers", "")
+	check(not m.marks().get(kroom, {}).has("key"), "a key's room isn't marked before anyone has been in it tonight")
+	gs.debug.keys_on_map = true
+	check(m.marks().get(kroom, {}).has("key"), "Debug > Keys on the map marks every key's room")
+	gs.debug.keys_on_map = false
+	gs.log_event("room", {"room": kroom})
+	check(m.marks().get(kroom, {}).has("key"), "once you've been in its room tonight, the key shows on the map")
+	check(m.legend_rows({"key": true}).any(func(r) -> bool: return r[1] == "A key lies here"), "the legend explains the key mark")
 	gs.log_event("room_cleared", {"room": "Chapel"})
 	check(m.marks().get("Chapel", {}).has("quiet"), "a cleared room gets the put-to-rest mark")
 	# The plan fits however many rooms there are

@@ -119,6 +119,7 @@ func _initialize() -> void:
 	var bad_walk := []
 	var bad_doors := []
 	var bad_map := []
+	var bad_keys := []
 	var first := {}
 	for i in BUILT:
 		var seed: int = 4242 + i * 104729
@@ -151,6 +152,13 @@ func _initialize() -> void:
 				for n in ns:
 					if n != l.a and n != l.b and seg.intersects(m._rect_of(plan_rooms[n]).grow(-1.0)):
 						bad_map.append("seed %d: %s-%s over %s" % [seed, l.a, l.b, n])
+		# Every hour key lies in a random room of its own region tonight (Jaime looked twice for
+		# the Matins Key): never dropped, never in a story room
+		var lying: Dictionary = main.keys_lying()
+		for k in gs.HourKeys.KEYS:
+			var room: String = lying.get(k, "")
+			if room == "" or not main.random_rooms.has(room) or main.random_rooms[room].region != gs.HourKeys.KEYS[k].found_in:
+				bad_keys.append("seed %d: %s in '%s'" % [seed, k, room])
 		var miss: Array = walk(main)
 		if not miss.is_empty():
 			bad_walk.append("seed %d: %s" % [seed, miss])
@@ -159,6 +167,7 @@ func _initialize() -> void:
 		await gone(main)
 	check(bad_doors.is_empty(), "%d built nights: every door leads to a room %s" % [BUILT, bad_doors.slice(0, 5)])
 	check(bad_frame.is_empty(), "every random room keeps the reporter on screen across 90%% of its floor %s" % [bad_frame])
+	check(bad_keys.is_empty(), "every hour key lies in a random room of its own region on every night %s" % [bad_keys.slice(0, 5)])
 	check(bad_walk.is_empty(), "walking the doors with the keys found reaches every room, the Sanctum included %s" % [bad_walk])
 	check(bad_map.is_empty(), "no two rooms overlap on the map, and no door line bends or crosses a room, on any night %s" % [bad_map.slice(0, 6)])
 	check(differ.size() >= BUILT - 2, "the random rooms differ night to night (%d different sets in %d nights)" % [differ.size(), BUILT])

@@ -622,7 +622,8 @@ static func build_well_yard(m: Node3D, room: Node3D, v: String, c: Dictionary) -
 	if v == "bucket_up":
 		D.box(room, Vector3(0.02, 1.05, 0.02), well + Vector3(0.35, 1.5, 0.45), D.mat("linen"))
 		D.cyl(room, 0.13, 0.22, well + Vector3(0.35, 1.01, 0.45), old, 8, 0.15)
-		m.tpl_mark(c, "key", Vector3(0.0, 0.93, -0.12))
+		# On the trough's edge, where the camera sees it (the well's rim hides it)
+		m.tpl_mark(c, "key", Vector3(-2.4, 0.53, -0.6))
 		m.tpl_mark(c, "trough", Vector3(-2.4, 0.53, -1.0))
 	else:
 		# The rope's been cut; the bucket's on its side by the trough, with a note under it
