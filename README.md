@@ -38,9 +38,10 @@ The Linux build also runs on Steam Deck. A build has no debug menu unless `debug
 | Open doors, talk, pick up, shove | E, Space or Enter | A |
 | Items | Tab or I | Y |
 | Use the best medicine you carry (not with a weapon raised) | H | X |
-| Raise a weapon | Hold Q or right-click | Hold L2, L1 or R1 |
+| Raise a weapon | Hold Q or right-click | Hold L2 or R1 |
+| Map (opens straight away, no pause menu) | M | L1 or View |
 | Back / close | Esc | B |
-| Performance stats on/off | F3 | Back / View |
+| Performance stats on/off | F3 | |
 
 The version number and performance stats (FPS, CPU and GPU frame time, draw calls, memory) show in the top right.
 
@@ -372,6 +373,17 @@ Jaime's Deck play (13 Dec 2026): after the lift back up, the Keeper came out of 
 - **He only follows through doors in Hardcore.** Jaime (13 Dec 2026): with him always following, the story was close to unplayable. Outside Hardcore, leaving the room he's in loses him for a while.
 - **Knock him down and he goes (like RE3).** Put him down and he drops his item; when he gets up he turns his back and leaves, and doesn't come for you again until the next stretch opens. On the way out, he's gone for the rest of the night. Walk away while he's down and he's gone the same way.
 - **What the seals and rings are for.** Each seal's description names the Sanctum door in the Choir Nave; each gold ring's names the tall clock in the Welcome Hall.
+
+## Fair doors, weapon hits and a tidy map (v0.9.34)
+
+Jaime's Deck run of v0.9.33 (14 Dec 2026): enemies by the door hit him the moment he came in, entry text froze him while they closed in, every weapon looked the same on a hit, the map was all over the place, and he never found the Matins Key.
+
+- **Coming through a door is fair.** For 1.5 s after you enter (0.6 s in Hardcore) nobody in the room may start an attack, and while entry text or any dialogue is up nobody attacks at all; the clock starts again for 1 s (0.5 s in Hardcore) once it closes. An enemy within 4 m of the door you came in by (2.6 m in Hardcore) is put back from it first. `GameState.hold_attacks`, `main.clear_doorway`, tests `test_fair_entry.gd`.
+- **Each weapon hits differently.** A blade doubles them over where they stand. A club or pipe swings them sideways and pushes them aside. A revolver shot spins them at the shoulder. A shotgun blast bends them right back and throws them furthest. `resident.hit_pose`.
+- **The shotgun can take a head off.** Within 1.5 m: 60%, within 3 m: 30%, within 5.5 m: 8%; point-blank shots also do 2 more damage. A headless body drops and never gets up. Tests `test_weapon_hits.gd`, `test_shotgun.gd`.
+- **The map is on a grid.** Every room has a cell of its own beside the room it opens off, like a metroidvania map, and doors are straight lines along the gaps between rooms that never cross a room.
+- **Keys on the map.** A room where you saw a key and left it is outlined in gold with a small key. Debug > Keys on the map marks every key's room. L1 now opens the map (View still does), and a one-time tip names the button.
+- **Hour keys you can see.** The Matins Key in the Security Office (night shift) lay on a console the room's camera never shows; it's on the desk now. The Well Yard, Tonic Lab and Master Bedroom keys moved to spots the camera shows too, and every key is drawn bigger with a stronger glint. Hour keys always land in their region, and Debug > Tonight's answers lists each one's room.
 
 ## Debug menu (playtesting only)
 
