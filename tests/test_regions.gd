@@ -141,6 +141,16 @@ func _initialize() -> void:
 			for y in range(x + 1, ns.size()):
 				if m._rect_of(plan_rooms[ns[x]]).grow(-0.5).intersects(m._rect_of(plan_rooms[ns[y]]).grow(-0.5)):
 					bad_map.append("seed %d: %s / %s" % [seed, ns[x], ns[y]])
+		# Door lines run straight and never across another room
+		for l in m.links():
+			var pts: PackedVector2Array = m.door_line(l.a, l.b, plan_rooms)
+			for k in range(1, pts.size()):
+				if pts[k].x != pts[k - 1].x and pts[k].y != pts[k - 1].y:
+					bad_map.append("seed %d: %s-%s bends" % [seed, l.a, l.b])
+				var seg := Rect2(pts[k - 1], Vector2.ZERO).expand(pts[k]).grow(0.4)
+				for n in ns:
+					if n != l.a and n != l.b and seg.intersects(m._rect_of(plan_rooms[n]).grow(-1.0)):
+						bad_map.append("seed %d: %s-%s over %s" % [seed, l.a, l.b, n])
 		var miss: Array = walk(main)
 		if not miss.is_empty():
 			bad_walk.append("seed %d: %s" % [seed, miss])
@@ -150,7 +160,7 @@ func _initialize() -> void:
 	check(bad_doors.is_empty(), "%d built nights: every door leads to a room %s" % [BUILT, bad_doors.slice(0, 5)])
 	check(bad_frame.is_empty(), "every random room keeps the reporter on screen across 90%% of its floor %s" % [bad_frame])
 	check(bad_walk.is_empty(), "walking the doors with the keys found reaches every room, the Sanctum included %s" % [bad_walk])
-	check(bad_map.is_empty(), "no two rooms overlap on the map on any night %s" % [bad_map.slice(0, 6)])
+	check(bad_map.is_empty(), "no two rooms overlap on the map, and no door line bends or crosses a room, on any night %s" % [bad_map.slice(0, 6)])
 	check(differ.size() >= BUILT - 2, "the random rooms differ night to night (%d different sets in %d nights)" % [differ.size(), BUILT])
 	var again = await night(first.seed)
 	var names_again: Array = again.random_rooms.keys()

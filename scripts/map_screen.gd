@@ -19,6 +19,7 @@ const DIM := Color(0.55, 0.55, 0.60)
 const LEAD := Color(0.98, 0.62, 0.30)    # the room your next lead points to
 const KEEPER := Color(0.85, 0.30, 0.25)  # the Keeper's line, while he hunts
 const NextLead := preload("res://scripts/next_lead.gd")
+const Regions := preload("res://scripts/regions.gd")
 ## A line of the small font, for the next lead and the Keeper's line under the plan.
 const LINE_H := 9.0
 
@@ -113,45 +114,175 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------- the plan
 
-## Every room: its box on the plan, which floor and column it sits in.
+## Every room: its cell on the plan. The plan is a grid, like a metroidvania's: every room
+## sits in a cell of its own, lined up in rows and columns, most rooms beside the room they open
+## off, and the doors between them run straight along the gaps, never through a room.
 func rooms() -> Dictionary:
+	_ensure_layout()
 	var out := {}
 	for name in main._bounds:
 		var b: AABB = main._bounds[name]
-		var c := b.get_center()
-		var cell: Vector2 = main.map_cell(name) if main.has_method("map_cell") else Vector2(roundf(c.x / 40.0), roundf(c.z / 40.0))
+		var cell: Vector2i = _layout.get(name, Vector2i.ZERO)
 		out[name] = {"col": cell.x, "row": cell.y, "size": Vector2(b.size.x, b.size.z), "box": b, "random": main.random_rooms.has(name)}
-	_spread(out)
 	return out
 
 
-## Moves random rooms off any room they'd sit on: around where the plan put them, nearest first.
-## Story rooms never move. Sizes are in map cells (story rooms about a third of one, random a tenth).
-func _spread(all: Dictionary) -> void:
-	var half := func(n: String) -> Vector2:
-		return Vector2(0.09, 0.09) if all[n].random else Vector2(0.27, 0.26)
-	var placed: Array = all.keys().filter(func(n) -> bool: return not all[n].random)
-	var rand: Array = all.keys().filter(func(n) -> bool: return all[n].random)
-	rand.sort()
-	for n in rand:
-		var base := Vector2(all[n].col, all[n].row)
-		var best := base
-		for ring in 9:
-			var found := false
-			for k in (1 if ring == 0 else 8):
-				var at: Vector2 = base + Vector2.from_angle(k * TAU / 8.0) * 0.12 * ring
-				var clear := placed.all(func(o) -> bool:
-					var gap: Vector2 = half.call(n) + half.call(o)
-					return absf(at.x - all[o].col) >= gap.x or absf(at.y - all[o].row) >= gap.y)
-				if clear:
-					best = at
-					found = true
-					break
-			if found:
-				break
-		all[n].col = best.x
-		all[n].row = best.y
-		placed.append(n)
+## Where a room that no door joins to the rest goes: where the compound has it (main.map_cell),
+## this many cells to each of its story grid's.
+const SPACING := 4
+var _layout_key := ""
+var _layout := {}   # room name -> Vector2i
+var _routes := {}   # "a|b" -> Array of Vector2i, the cells a door's line runs through
+
+
+func _ensure_layout() -> void:
+	var names: Array = main._bounds.keys()
+	names.sort()
+	var key := "%s#%d" % [",".join(names), main.doors.size()]
+	if key == _layout_key:
+		return
+	_layout_key = key
+	_layout = {}
+	_routes = {}
+	var used := {}   # Vector2i -> room name
+	var put := func(n: String, c: Vector2i) -> void:
+		_layout[n] = c
+		used[c] = n
+	# Grow the plan out from the first room, door by door: each room goes in the free cell next
+	# to the room it opens off, on the side the compound has it where that's free, so most doors
+	# join two rooms that touch on the plan
+	var pos := {}
+	for n in names:
+		pos[n] = main.map_cell(n)
+	var nbrs := {}
+	for l in links():
+		for pair in [[l.a, l.b], [l.b, l.a]]:
+			if not nbrs.has(pair[0]):
+				nbrs[pair[0]] = []
+			nbrs[pair[0]].append(pair[1])
+	for n in nbrs:
+		nbrs[n].sort()
+	var first: String = "Foyer" if pos.has("Foyer") else str(names[0]) if not names.is_empty() else ""
+	var todo := names.duplicate()
+	todo.erase(first)
+	todo.push_front(first)
+	for root_ in todo:
+		if _layout.has(root_):
+			continue
+		var c0: Vector2 = pos[root_]
+		put.call(root_, _nearest_free(Vector2i(roundi(c0.x * SPACING), roundi(c0.y * SPACING)), used))
+		var queue := [root_]
+		while not queue.is_empty():
+			var u: String = queue.pop_front()
+			for v in nbrs.get(u, []):
+				if _layout.has(v) or not pos.has(v):
+					continue
+				put.call(v, _next_to(_layout[u], (pos[v] as Vector2) - (pos[u] as Vector2), used))
+				queue.append(v)
+	# Then the doors. Their lines run on a finer grid, twice as fine: rooms on the even cells,
+	# and between every two rooms a gap no room ever takes, so a line always has a way through
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := -lo
+	var walls := {}
+	for n in _layout:
+		lo = Vector2i(mini(lo.x, _layout[n].x), mini(lo.y, _layout[n].y))
+		hi = Vector2i(maxi(hi.x, _layout[n].x), maxi(hi.y, _layout[n].y))
+		walls[_layout[n] * 2] = n
+	var bounds := Rect2i(lo * 2 - Vector2i.ONE, (hi - lo) * 2 + Vector2i(3, 3))
+	var busy := {}   # (fine cell, 0 across or 1 up and down) a line already runs through
+	var ls: Array = links().filter(func(l) -> bool: return _layout.has(l.a) and _layout.has(l.b))
+	# Short doors first: they're the ones a reader follows by eye
+	ls.sort_custom(func(x, y) -> bool:
+		var dx: int = (_layout[x.a] - _layout[x.b]).abs().x + (_layout[x.a] - _layout[x.b]).abs().y
+		var dy: int = (_layout[y.a] - _layout[y.b]).abs().x + (_layout[y.a] - _layout[y.b]).abs().y
+		return dx < dy or (dx == dy and _link_key(x.a, x.b) < _link_key(y.a, y.b)))
+	for l in ls:
+		var route := _route(_layout[l.a] * 2, _layout[l.b] * 2, walls, busy, bounds)
+		for i in range(1, route.size()):
+			var axis := 0 if route[i].y == route[i - 1].y else 1
+			for c in [route[i - 1], route[i]]:
+				var k := Vector3i(c.x, c.y, axis)
+				busy[k] = busy.get(k, 0) + 1
+		_routes[_link_key(l.a, l.b)] = route
+
+
+static func _link_key(a: String, b: String) -> String:
+	return "%s|%s" % ([a, b] if a < b else [b, a])
+
+
+const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+
+
+func _nearest_free(c: Vector2i, used: Dictionary) -> Vector2i:
+	if not used.has(c):
+		return c
+	for ring in range(1, 40):
+		for dx in range(-ring, ring + 1):
+			for dy in [-ring + absi(dx), ring - absi(dx)]:
+				var p := c + Vector2i(dx, dy)
+				if not used.has(p):
+					return p
+	return c
+
+
+## The free cell next to c that lies most nearly the way dir points; failing all four, the
+## nearest free cell that way.
+func _next_to(c: Vector2i, dir: Vector2, used: Dictionary) -> Vector2i:
+	var ways := DIRS.duplicate()
+	if dir.length() < 0.001:
+		dir = Vector2.RIGHT
+	ways.sort_custom(func(x, y) -> bool: return Vector2(x).dot(dir) > Vector2(y).dot(dir))
+	for d in ways:
+		if not used.has(c + d):
+			return c + d
+	return _nearest_free(c + ways[0] * 2, used)
+
+
+## The fine cells a door's line runs through from a to b, both ends included: no room in
+## between, as few turns as it can, and off lines already drawn where there's another way.
+func _route(a: Vector2i, b: Vector2i, used: Dictionary, busy: Dictionary, bounds: Rect2i) -> Array:
+	# Dijkstra over (cell, heading): z is the way the line last went, 4 at the start
+	var start := Vector3i(a.x, a.y, 4)
+	var cost := {start: 0.0}
+	var back := {}
+	var open: Array[Vector3i] = [start]
+	var goal := Vector3i(0, 0, -1)
+	var done := {}
+	while not open.is_empty():
+		var bi := 0
+		for i in open.size():
+			if cost[open[i]] < cost[open[bi]]:
+				bi = i
+		var cur: Vector3i = open[bi]
+		open.remove_at(bi)
+		if done.has(cur):
+			continue
+		done[cur] = true
+		if Vector2i(cur.x, cur.y) == b:
+			goal = cur
+			break
+		for k in 4:
+			var p: Vector2i = Vector2i(cur.x, cur.y) + DIRS[k]
+			if p != b and (used.has(p) or not bounds.has_point(p)):
+				continue
+			var nxt := Vector3i(p.x, p.y, k)
+			# Running along another line hides both; crossing one is fine
+			var axis := k % 2
+			# Through the gaps rather than an empty room's cell
+			var c: float = cost[cur] + (0.9 if p.x % 2 != 0 or p.y % 2 != 0 else 1.2) + (0.6 if cur.z != 4 and cur.z != k else 0.0) \
+				+ 1.5 * busy.get(Vector3i(p.x, p.y, axis), 0) + 0.2 * busy.get(Vector3i(p.x, p.y, 1 - axis), 0)
+			if c < cost.get(nxt, 1e9):
+				cost[nxt] = c
+				back[nxt] = cur
+				open.append(nxt)
+	if goal.z == -1:
+		return [a, b]
+	var out := [Vector2i(goal.x, goal.y)]
+	var s := goal
+	while back.has(s):
+		s = back[s]
+		out.push_front(Vector2i(s.x, s.y))
+	return out
 
 
 ## Every pair of rooms a door joins, with the lock that keeps it shut (if any).
@@ -245,28 +376,47 @@ func visited_tonight() -> Dictionary:
 
 
 const LEGEND_W := 96.0
+## The gap between two rooms on the plan, as a share of a room's cell; door lines run in it.
+const GAP := 0.3
+var _gap := 4.0
 var _cell := Vector2(60, 46)
 var _origin := Vector2(16, 34)
 var _first := Vector2i.ZERO
 
 
-## Fits the plan into the room left of the legend, however many rooms there are.
+## Fits the plan into the room left of the legend, however many rooms there are: the rooms,
+## the gaps between them and the lines of the doors.
 func _fit(all: Dictionary) -> void:
 	var lo := Vector2i(1 << 20, 1 << 20)
 	var hi := Vector2i(-(1 << 20), -(1 << 20))
+	var fine := []
 	for n in all:
-		# Random rooms sit between story rooms, at fractional cells
-		lo = Vector2i(mini(lo.x, floori(all[n].col)), mini(lo.y, floori(all[n].row)))
-		hi = Vector2i(maxi(hi.x, ceili(all[n].col)), maxi(hi.y, ceili(all[n].row)))
-	if all.is_empty():
+		fine.append(Vector2i(floori(all[n].col), floori(all[n].row)) * 2)
+	for k in _routes:
+		var ends: PackedStringArray = k.split("|")
+		if all.has(ends[0]) and all.has(ends[1]):
+			fine.append_array(_routes[k])
+	for c in fine:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	if fine.is_empty():
 		lo = Vector2i.ZERO
 		hi = Vector2i.ZERO
-	_first = lo
+	# Whole rooms, with a gap all round
+	_first = Vector2i(_room_of(lo.x), _room_of(lo.y))
+	var last := Vector2i(_room_of(hi.x), _room_of(hi.y))
+	var cols := last.x - _first.x + 1
+	var rows := last.y - _first.y + 1
 	var area := plan_area()
-	var cols := hi.x - lo.x + 1
-	var rows := hi.y - lo.y + 1
-	_cell = Vector2(minf(area.size.x / cols, 72.0), minf(area.size.y / rows, 58.0))
-	_origin = area.position + (area.size - _cell * Vector2(cols, rows)) / 2.0
+	var pitch := floorf(minf(minf(area.size.x / (cols + GAP), area.size.y / (rows + GAP)), 40.0))
+	_gap = maxf(2.0, roundf(pitch * GAP))
+	_cell = Vector2(pitch, pitch)
+	_origin = (area.position + (area.size - Vector2(cols * pitch + _gap, rows * pitch + _gap)) / 2.0).floor()
+
+
+## The room a fine cell belongs to (a gap goes with the room before it).
+static func _room_of(f: int) -> int:
+	return floori(f / 2.0)
 
 
 ## Where the plan is drawn: the whole screen but the title, the footer and the legend.
@@ -294,15 +444,22 @@ func under_lines() -> Array:
 
 
 func _rect_of(r: Dictionary) -> Rect2:
-	var s: Vector2 = (r.size as Vector2) * 2.0 * (_cell.x / 60.0)
-	# With random rooms between them, story rooms draw smaller to leave room on the plan
-	var few: bool = main == null or main.random_rooms.is_empty()
-	s.x = clampf(s.x, 18, _cell.x - 6) if few else clampf(s.x * 0.6, 14, maxf(14, _cell.x * 0.5))
-	s.y = clampf(s.y, 14, _cell.y - 6) if few else clampf(s.y * 0.6, 10, maxf(10, _cell.y * 0.5))
-	if r.get("random", false):
-		s = _cell * 0.18
-	var centre := _origin + Vector2((r.col - _first.x + 0.5) * _cell.x, (r.row - _first.y + 0.5) * _cell.y)
-	return Rect2(centre - s / 2, s)
+	# Story rooms fill their cell, random rooms less of it, so the plan shows which is which
+	var room := _cell.x - _gap
+	var side := room if not r.get("random", false) else roundf(room * 0.7)
+	var s := Vector2(side, side)
+	return Rect2((_centre(Vector2i(floori(r.col), floori(r.row)) * 2) - s / 2).floor(), s)
+
+
+## The middle of a fine cell on the plan: a room's cell, or the gap after it.
+func _centre(f: Vector2i) -> Vector2:
+	var room := _cell.x - _gap
+	var at := Vector2.ZERO
+	for i in 2:
+		var u := _room_of(f[i])
+		var base := _origin[i] + _gap + (u - _first[i]) * _cell.x
+		at[i] = base + room / 2.0 if f[i] % 2 == 0 else base + room + _gap / 2.0
+	return at
 
 
 func _door_color(state: String) -> Color:
@@ -356,10 +513,6 @@ func _draw_map() -> void:
 	_fit(all)
 	var area := plan_area()
 	c.draw_string(font, Vector2(area.position.x, 15), "THE COMPOUND", HORIZONTAL_ALIGNMENT_CENTER, area.size.x, 11, TEXT)
-	var rows := int(roundf((area.size.y - (_origin.y - area.position.y) * 2.0) / _cell.y))
-	for i in range(1, rows):   # a faint line between floors
-		var y := _origin.y + i * _cell.y
-		c.draw_line(Vector2(area.position.x + 4, y), Vector2(area.end.x - 4, y), Color(1, 1, 1, 0.05), 1.0)
 	# Doors first, under the rooms
 	var shown_doors := {}
 	for l in links():
@@ -367,7 +520,7 @@ func _draw_map() -> void:
 			continue
 		var state := door_state(l)
 		shown_doors[state] = true
-		_draw_door(c, _path(all[l.a], all[l.b]), state)
+		_draw_door(c, door_line(l.a, l.b, all), state)
 	# Then the rooms
 	var room_marks := marks()
 	var shown_marks := {}
@@ -478,30 +631,22 @@ func _draw_legend(c: Control, font: Font, shown_marks: Dictionary) -> void:
 		y += 3
 
 
-## The line for a door between two rooms. Rooms in the same row or column that aren't
-## neighbours get a curve, so it doesn't run through the rooms between them.
-func _path(ra: Dictionary, rb: Dictionary) -> PackedVector2Array:
-	var a := _rect_of(ra).get_center()
-	var b := _rect_of(rb).get_center()
-	var cols := absi(int(ra.col) - int(rb.col))
-	var rows := absi(int(ra.row) - int(rb.row))
-	if ra.get("random", false) or rb.get("random", false) or fmod(float(ra.col), 1.0) != 0.0 or fmod(float(ra.row), 1.0) != 0.0:
-		return PackedVector2Array([a, b])
-	var bend := Vector2.ZERO
-	if rows == 0 and cols > 1:
-		# Two-room jumps bow up, longer ones bow down, so a hallway's doors don't overlap
-		bend = Vector2(0, -_cell.y * 0.4) if cols == 2 else Vector2(0, _cell.y * 0.42 + 5.0 * (cols - 3))
-	elif cols == 0 and rows > 1:
-		bend = Vector2(_cell.x * 0.42 + 4.0 * (rows - 2), 0)
-	if bend == Vector2.ZERO:
-		return PackedVector2Array([a, b])
-	var mid := (a + b) / 2 + bend
+## The line for a door between two rooms: from the middle of one, along the gaps between the
+## cells, to the middle of the other. Only straight runs and right angles.
+func door_line(a: String, b: String, all: Dictionary) -> PackedVector2Array:
+	var cells: Array = _routes.get(_link_key(a, b), [])
+	if cells.is_empty():
+		cells = [Vector2i(all[a].col, all[a].row) * 2, Vector2i(all[b].col, all[b].row) * 2]
+	if cells[0] != Vector2i(all[a].col, all[a].row) * 2:
+		cells = cells.duplicate()
+		cells.reverse()
 	var out := PackedVector2Array()
-	for i in 17:
-		var t := i / 16.0
-		out.append(a.lerp(mid, t).lerp(mid.lerp(b, t), t))
+	for i in cells.size():
+		# Only the corners and the ends
+		if i > 0 and i < cells.size() - 1 and cells[i] - cells[i - 1] == cells[i + 1] - cells[i]:
+			continue
+		out.append(_centre(cells[i]).floor() + Vector2(0.5, 0.5))
 	return out
-
 
 
 func _next_to_mapped(name: String) -> bool:

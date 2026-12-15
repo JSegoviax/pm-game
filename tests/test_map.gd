@@ -41,6 +41,32 @@ func _initialize() -> void:
 			if m._rect_of(rooms[ns[i]]).grow(-0.5).intersects(m._rect_of(rooms[ns[j]]).grow(-0.5)):
 				overlap.append([ns[i], ns[j]])
 	check(overlap.is_empty(), "no two rooms overlap on the plan: %s" % [overlap])
+	# Lined up like a metroidvania's map: every room in a whole cell of its own, the doors drawn
+	# in straight runs and right angles that never cross a room, and most rooms that share a door
+	# side by side
+	var cells := {}
+	for n in rooms:
+		cells[Vector2i(rooms[n].col, rooms[n].row)] = true
+	check(cells.size() == rooms.size() and rooms.values().all(func(r) -> bool: return r.col == roundf(r.col) and r.row == roundf(r.row)), "every room sits in a whole cell of its own (%d cells, %d rooms)" % [cells.size(), rooms.size()])
+	var bent := []
+	var through := []
+	var touching := 0
+	var plan_links: Array = m.links()
+	for l in plan_links:
+		var pts: PackedVector2Array = m.door_line(l.a, l.b, rooms)
+		for i in range(1, pts.size()):
+			if pts[i].x != pts[i - 1].x and pts[i].y != pts[i - 1].y:
+				bent.append("%s-%s" % [l.a, l.b])
+			var seg := Rect2(pts[i - 1], Vector2.ZERO).expand(pts[i]).grow(0.4)
+			for n in rooms:
+				if n != l.a and n != l.b and seg.intersects(m._rect_of(rooms[n]).grow(-1.0)):
+					through.append("%s-%s over %s" % [l.a, l.b, n])
+		var d: Vector2 = (Vector2(rooms[l.a].col, rooms[l.a].row) - Vector2(rooms[l.b].col, rooms[l.b].row)).abs()
+		if d.x + d.y == 1:
+			touching += 1
+	check(bent.is_empty(), "door lines only run straight across or up and down: %s" % [bent])
+	check(through.is_empty(), "no door line crosses another room: %s" % [through])
+	check(touching * 10 >= plan_links.size() * 7, "most doors join rooms side by side (%d of %d)" % [touching, plan_links.size()])
 	var links: Array = m.links()
 	var names := {}
 	for l in links:
