@@ -4298,6 +4298,8 @@ func _on_resident_hostile(r: Node3D) -> void:
 
 func _on_resident_down(r: Node3D) -> void:
 	GameState.log_event("resident_down", {"who": r.resident_id})
+	if r.get("headless"):
+		return   # nothing to finish: _blow_head_off has said it
 	if not r.can_finish():
 		hud.show_message("The Keeper goes down on one knee. It won't hold him long. Go.", 3.0)
 		return
@@ -4438,6 +4440,79 @@ const SHOTGUN_MOST := 3
 const SHOTGUN_STUN := 1.4     # seconds a hit that doesn't drop them leaves them reeling
 const SHOTGUN_THROW := 1.7    # how much further than a revolver shot it throws them back
 const SHOTGUN_RELOAD := 1.5   # breaking it open and loading two more
+const SHOTGUN_POINT_BLANK := 1.5
+## The chance a shotgun hit takes the head off, by distance: likeliest point blank, never past 5.5 m.
+const HEAD_CHANCE := [[1.5, 0.6], [3.0, 0.3], [5.5, 0.08]]
+
+
+var head_odds := 1.0   # tests set 0 (never) or a big number (always); the game leaves it at 1
+
+
+static func head_chance(d: float) -> float:
+	for step in HEAD_CHANCE:
+		if d <= float(step[0]):
+			return float(step[1])
+	return 0.0
+
+
+## The head comes off: a spray of red and bone the way the blast was going, and the body goes
+## down for good. The compound remembers it (dead_<id> "headless"), so a paused night keeps it.
+func _blow_head_off(t: Node3D) -> void:
+	var at: Vector3 = t.get_node("Model").head_point() if t.has_node("Model") else t.global_position + Vector3(0, 1.6, 0)
+	t.lose_head(player.global_position)
+	_hit_flash(t)
+	_head_burst(at, (t.global_position - player.global_position).normalized(), t.global_position.y)
+	GameState.flags["dead_" + t.resident_id] = "headless"
+	GameState.log_event("finished", {"who": t.resident_id, "how": "headless"})
+	GameState.rumble(1.0, 1.0, 0.45)
+	_on_finished(t)
+	if awake():
+		_check_room_cleared(t)
+
+
+## Chunky PS1 gore: a handful of dark red, skin and bone cubes thrown from `at` along `away`,
+## landing on the floor and staying there.
+func _head_burst(at: Vector3, away: Vector3, floor_y: float) -> void:
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
+	var r := GameState.rng("gore")
+	var cols := [Color(0.42, 0.04, 0.04), Color(0.30, 0.02, 0.02), Color(0.55, 0.08, 0.06), Color(0.85, 0.80, 0.70)]
+	var b: AABB = _bounds.get(_room_at(Vector3(at.x, floor_y, at.z)), AABB())
+	for i in 9:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		var sz := r.randf_range(0.04, 0.09)
+		bm.size = Vector3(sz, sz * r.randf_range(0.6, 1.2), sz)
+		mi.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = cols[i % cols.size()]
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		mi.material_override = m
+		add_child(mi)
+		mi.global_position = at
+		var side := away.cross(Vector3.UP).normalized()
+		var land := at + away * r.randf_range(0.6, 2.2) + side * r.randf_range(-0.7, 0.7)
+		land.y = floor_y + sz * 0.4
+		if b.size != Vector3.ZERO:
+			land.x = clampf(land.x, b.position.x + 0.2, b.end.x - 0.2)
+			land.z = clampf(land.z, b.position.z + 0.2, b.end.z - 0.2)
+		var peak := (at + land) * 0.5 + Vector3(0, r.randf_range(0.3, 0.7), 0)
+		var dur := r.randf_range(0.35, 0.6)
+		var tw := create_tween()
+		tw.tween_method(func(k: float) -> void:
+			if is_instance_valid(mi):
+				mi.global_position = at.lerp(peak, k).lerp(peak.lerp(land, k), k)
+				mi.rotation = Vector3(k * 9.0, k * 5.0, k * 7.0), 0.0, 1.0, dur)
+	var pool := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.7, 0.01, 0.55)
+	pool.mesh = pm
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.25, 0.02, 0.02)
+	pool.material_override = pmat
+	add_child(pool)
+	pool.global_position = Vector3(at.x, floor_y + 0.005, at.z) + away * 0.9
+	pool.rotation.y = atan2(away.x, away.z)
 const REVOLVER_RELOAD := 1.4  # swinging the cylinder out and thumbing in up to six
 
 func _spread_targets(reach: float, min_dot: float) -> Array:
@@ -4461,6 +4536,8 @@ func _spread_targets(reach: float, min_dot: float) -> Array:
 
 ## How hard the shotgun hits at a distance: everything close in, less as it spreads.
 static func shotgun_damage(base: int, d: float) -> int:
+	if d <= SHOTGUN_POINT_BLANK:
+		return base + 2   # point blank: the whole load
 	if d <= 3.0:
 		return base
 	if d <= 5.5:
@@ -4595,6 +4672,8 @@ func _attack() -> void:
 			var down: bool = _strike(t, int(item.damage) + GameState.gun_bonus(), w)
 			_hit_flash(t)
 			_hit_stop([t], 0.05)
+			if not down and is_instance_valid(t) and t.has_method("hit_pose"):
+				t.hit_pose(w, player.global_position)
 			if not down and t.has_method("hit_line"):
 				hud.show_message(t.hit_line(), 1.5)
 			elif not down:
@@ -4627,6 +4706,8 @@ func _attack() -> void:
 	var stunned: bool = t.state == t.State.STUNNED
 	var down := _strike(t, int(item.damage), w)
 	_hit_flash(t)
+	if not down and is_instance_valid(t) and t.has_method("hit_pose"):
+		t.hit_pose(w, player.global_position)
 	_hit_stop([player, t], 0.07)
 	_camera_kick(0.04)
 	if stunned and w == "fire_axe" and t.is_down():
@@ -4663,9 +4744,18 @@ func _fire_shotgun(item: Dictionary) -> void:
 	if hits.is_empty():
 		_miss_spark()
 	var thrown := 0
+	var heads := 0
+	var roll := GameState.rng("shotgun_heads")
 	for t in hits:
 		var to: Vector3 = t.global_position - player.global_position
 		to.y = 0.0
+		# Up close the load can take the head clean off (Jaime, after v0.9.33): the closer, the
+		# likelier. A headless body goes down for good. One roll for every body hit, always drawn.
+		var chance := head_chance(to.length())
+		if roll.randf() < chance * head_odds and t.has_method("can_lose_head") and t.can_lose_head():
+			_blow_head_off(t)
+			heads += 1
+			continue
 		var down := _strike(t, shotgun_damage(int(item.damage), to.length()), w)
 		_hit_flash(t)
 		if not is_instance_valid(t):
@@ -4675,11 +4765,15 @@ func _fire_shotgun(item: Dictionary) -> void:
 			t.stagger(player.global_position, SHOTGUN_STUN)
 			if "_knock" in t:
 				t._knock = (t._knock as Vector3) * SHOTGUN_THROW
+			if t.has_method("hit_pose"):
+				t.hit_pose(w, player.global_position)
 			thrown += 1
 		if not down and t.has_method("hit_line"):
 			hud.show_message(t.hit_line(), 1.5)
 	_hit_stop(hits, 0.09)
-	if hits.size() > 1:
+	if heads > 0:
+		hud.show_message(hits[0].words("The blast takes {his} head off. {He} won't be getting up.") if heads == 1 else "The blast takes their heads off.", 2.5)
+	elif hits.size() > 1:
 		_say_once("shotgun_two", "The spread catches %s at once." % ("both of them" if hits.size() == 2 else "all three"), 1.6)
 	elif thrown > 0:
 		_say_once("shotgun_thrown", hits[0].words("The blast throws {him} back."), 1.5)

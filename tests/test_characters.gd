@@ -26,7 +26,7 @@ func _initialize() -> void:
 		await process_frame
 		var meshes := m.find_children("*", "MeshInstance3D", true, false)
 		var limbs: bool = m.arm_l != null and m.arm_r != null and m.leg_l != null and m.leg_r != null
-		check(meshes.size() == 5 and limbs, "%s: body, arms and legs in %d meshes" % [k, meshes.size()])
+		check(meshes.size() == 6 and limbs and m.has_node("Head"), "%s: body, head, arms and legs in %d meshes" % [k, meshes.size()])
 		var tris: int = m.triangle_count()
 		check(tris > 150 and tris <= MAX_TRIS, "%s: %d triangles" % [k, tris])
 		var aabb := AABB()
@@ -39,6 +39,10 @@ func _initialize() -> void:
 			m.animate(1.2, true, true, 0.05)
 		var hand: Vector3 = m.arm_r.global_transform * Vector3(0, -0.6, 0)
 		check(hand.z < -0.25 or k in ["reporter", "nurse", "choir", "observer"], "%s: arms reach forward (%.2f)" % [k, hand.z])
+		# The shotgun can take the head: it goes, and a stump is left at the neck
+		var head_y: float = (m.get_node("Head") as MeshInstance3D).get_aabb().get_center().y
+		check(head_y > 1.45, "%s: the head's own mesh is the head (%.2f m up)" % [k, head_y])
+		check(m.lose_head() and not m.has_head() and m.has_node("Stump"), "%s: losing the head leaves a stump" % k)
 		m.queue_free()
 
 	# The run is its own cycle, not a faster walk
@@ -48,7 +52,7 @@ func _initialize() -> void:
 	root.add_child(rr)
 	await process_frame
 	var rm := rr.find_children("*", "MeshInstance3D", true, false).size()
-	check(rm == 8 and rr.shin_l != null and rr.shin_r != null, "the reporter you play bends at the knees, in %d meshes" % rm)
+	check(rm == 9 and rr.shin_l != null and rr.shin_r != null, "the reporter you play bends at the knees, in %d meshes" % rm)
 	check(rr.fore_l != null and rr.fore_r == null, "the reporter's free arm bends at the elbow; the notebook arm stays bent")
 	check(rr.triangle_count() <= MAX_TRIS, "the jointed reporter is %d triangles" % rr.triangle_count())
 	for i in 30:

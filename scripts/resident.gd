@@ -99,6 +99,10 @@ var ripple: Callable   # set by the level: (room) -> whether the Roused ripple h
 var _rise_from := RISE_TIME
 var _timer := 0.0
 var _hit_this_lunge := false
+var headless := false     # the shotgun took the head: it goes down and never gets up
+var _pose := ""           # how the last hit threw it: "blunt", "blade", "shot" or "blast" (hit_pose)
+var _pose_side := 1.0     # which way: +1 hit from its right, -1 from its left
+var _stun_len := 1.0
 var _knock := Vector3.ZERO
 var _fall := 0.0            # counts down while the body is falling
 var _fall_from := 0.0
@@ -237,6 +241,63 @@ func damage(amount: int, from: Vector3) -> bool:
 	return false
 
 
+## Each weapon throws a body its own way (main.gd calls this after a hit that didn't drop it):
+## a pipe or a bat snaps the head and shoulders sideways, the axe doubles them over, a round
+## spins them at the shoulder, and the shotgun bends them back and throws them furthest.
+const POSES := {"pipe": "blunt", "clock_hand": "blunt", "fire_axe": "blade", "letter_opener": "blade",
+	"revolver": "shot", "shotgun": "blast"}
+const POSE_KNOCK := {"blunt": 0.7, "blade": 0.3, "shot": 0.85, "blast": 1.0}
+
+func hit_pose(weapon: String, from: Vector3) -> void:
+	if state != State.STUNNED:
+		return
+	_pose = str(POSES.get(weapon, "blunt"))
+	var local := to_local(from)
+	_pose_side = 1.0 if local.x >= 0.0 else -1.0
+	_knock *= float(POSE_KNOCK[_pose])
+	if _pose == "blunt":
+		# A swing from the side pushes them sideways as well as back
+		_knock = _knock.rotated(Vector3.UP, -0.6 * _pose_side)
+	_body.rotation.y = 0.0
+
+
+func _hit_pose_tick() -> void:
+	var k := clampf(_timer / _stun_len, 0.0, 1.0)
+	match _pose:
+		"blunt":
+			_body.rotation = Vector3(0.12 * k, 0.0, -0.5 * _pose_side * k)
+		"blade":
+			_body.rotation = Vector3(-0.5 * k, 0.0, 0.0)   # doubled over the blade
+			_body.position.y = -0.12 * k
+		"shot":
+			_body.rotation = Vector3(0.3 * k, 0.75 * _pose_side * k, 0.0)   # spun at the shoulder
+		"blast":
+			_body.rotation = Vector3(0.8 * k, 0.0, 0.1 * _pose_side * k)   # bent right back
+		_:
+			_body.rotation.x = 0.35 * clampf(_timer * fury / STUN_TIME, 0.0, 1.0)  # reeling back
+
+
+## The shotgun took the head (main.gd _blow_head_off). It falls the way the blast throws it and
+## never gets up.
+func lose_head(from: Vector3) -> void:
+	if not _body.lose_head():
+		return
+	headless = true
+	finished_by = "headless"
+	provoked = true
+	hp = 0
+	_go_down()
+	var away := global_position - from
+	away.y = 0.0
+	_knock = away.normalized() * 3.6 if away.length() > 0.01 else Vector3.ZERO
+
+
+## Whether the shotgun can take this one's head: not the Keeper, the Founder or the Penitent
+## (his head is under the clock's iron face), and not one already on the floor.
+func can_lose_head() -> bool:
+	return is_target() and kind not in ["keeper", "founder", "penitent"] and _body.has_method("lose_head") and _body.has_head()
+
+
 ## A gunshot nearby. Sleepers in the same room wake up.
 func hear(from: Vector3) -> void:
 	if state in [State.ASLEEP, State.STIRRING] and bounds.has_point(from + Vector3(0, 0.5, 0)):
@@ -255,6 +316,9 @@ func finish(how: String) -> void:
 		return
 	finished_by = how
 	state = State.DEAD
+	if how == "headless":
+		headless = true
+		_body.lose_head()
 	_fall = 0.0
 	_body.rotation.x = -PI / 2
 	_body.position.y = _down_y
@@ -314,6 +378,7 @@ func _go_down() -> void:
 	_knock = Vector3.ZERO
 	_fall = FALL_TIME
 	_fall_from = _body.rotation.x
+	_body.rotation.y = 0.0
 	_body.rotation.z = 0.0
 	collision_layer = 0
 	went_down.emit()
@@ -358,6 +423,8 @@ func stagger(from: Vector3, seconds := STUN_TIME) -> void:
 		return
 	state = State.STUNNED
 	_timer = seconds / fury
+	_stun_len = maxf(_timer, 0.05)
+	_pose = ""
 	var away := global_position - from
 	away.y = 0.0
 	_knock = away.normalized() * 4.0 if away.length() > 0.01 else Vector3.ZERO
@@ -380,6 +447,8 @@ func _physics_process(delta: float) -> void:
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 7.0)
 		velocity.x = _knock.x
 		velocity.z = _knock.z
+	if headless and state == State.DOWN and _fall <= 0.0:
+		state = State.DEAD   # the shotgun took the head: on the floor for good
 	if target == null:
 		if state not in [State.ASLEEP, State.STIRRING]:
 			move_and_slide()
@@ -410,6 +479,8 @@ func _physics_process(delta: float) -> void:
 				_body.rotation.z = 0.0
 			elif _timer <= 0.0:
 				_wake()
+		State.DOWN when headless:
+			pass
 		State.DOWN:
 			if _timer <= RISE_WARNING and not _warned:
 				_warned = true
@@ -496,14 +567,16 @@ func _physics_process(delta: float) -> void:
 			_knock = _knock.move_toward(Vector3.ZERO, delta * 6.0)
 			velocity.x = _knock.x
 			velocity.z = _knock.z
-			_body.rotation.x = 0.35 * clampf(_timer * fury / STUN_TIME, 0.0, 1.0)  # reeling back
+			_hit_pose_tick()
 			if _timer <= 0.0:
-				_body.rotation.x = 0.0
+				_body.rotation = Vector3.ZERO
+				_body.position.y = 0.0
+				_pose = ""
 				state = State.STALKING
 
 	if state == State.STALKING:
 		_body.rotation.z = sin(_bob) * 0.06  # an uneven, wrong walk
-	elif state not in [State.DOWN, State.DEAD, State.ASLEEP, State.STIRRING, State.RISING]:
+	elif state not in [State.DOWN, State.DEAD, State.ASLEEP, State.STIRRING, State.RISING] and not (state == State.STUNNED and _pose != ""):
 		_body.rotation.z = 0.0
 	# Lying on a bed or gurney: stay put. Its collision box would push the sleeper off it.
 	if state not in [State.ASLEEP, State.STIRRING]:

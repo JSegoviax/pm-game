@@ -77,6 +77,7 @@ var _skirt_top := -1.0
 var _skirt_hem := 0.0
 var _skirt_flare := 1.0
 var _head_skin := Color.WHITE
+var _split_head := true   # the head (from the jaw up) is a mesh of its own, so a shotgun can take it
 
 
 # ---------------------------------------------------------------- looks
@@ -761,6 +762,9 @@ func _camera() -> void:
 ## Adds a block to a group: `size` at the bottom, the top scaled by `top` (x, z) and slid by `shift`,
 ## turned by `rot`, centred on `c`. Returns a handle used to light it up.
 func _box(g: String, c: Vector3, size: Vector3, col: Color, top := Vector2.ONE, shift := Vector2.ZERO, rot := Vector3.ZERO) -> Dictionary:
+	# Everything on the body from the jaw up goes on the head's own mesh (see lose_head)
+	if g == "body" and _split_head and c.y >= _shoulder_y + 0.07:
+		g = "head"
 	# Anything on a limb below the knee or a straight arm's elbow goes on the lower half,
 	# measured from that joint
 	if not jointed:
@@ -834,6 +838,7 @@ func _finish() -> void:
 	char_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	var pivots := {
 		"body": [null, Vector3.ZERO],
+		"head": [null, Vector3.ZERO],
 		"arm_l": ["arm_l", Vector3(-(0.20 * _w + 0.05), _shoulder_y - 0.02, 0)],
 		"arm_r": ["arm_r", Vector3(0.20 * _w + 0.05, _shoulder_y - 0.02, 0)],
 		"leg_l": ["leg_l", Vector3(-0.085 * _w, _hip_y, 0)],
@@ -868,7 +873,7 @@ func _finish() -> void:
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var mi := MeshInstance3D.new()
-		mi.name = "Mesh"
+		mi.name = "Head" if g == "head" else "Mesh"
 		mi.mesh = mesh
 		mi.material_override = char_material
 		holder.add_child(mi)
@@ -884,6 +889,7 @@ func stop_smiling() -> void:
 		return
 	var keep := _parts
 	_parts = {}
+	_split_head = false
 	var fz := -0.105
 	_box("body", _head + Vector3(0, -0.062, fz - 0.012), Vector3(0.16, 0.036, 0.008), _head_skin)
 	_box("body", _head + Vector3(0, -0.066, fz - 0.017), Vector3(0.075, 0.009, 0.004), Color(0.22, 0.07, 0.07))
@@ -900,3 +906,53 @@ func stop_smiling() -> void:
 	mi.material_override = char_material
 	add_child(mi)
 	_parts = keep
+	_split_head = true
+
+
+## The shotgun took the head (main.gd _blow_head_off): the head's mesh goes, and a ragged stump
+## is left at the neck. Returns false for a body built without a head of its own.
+func lose_head() -> bool:
+	var head := get_node_or_null("Head") as MeshInstance3D
+	if head == null:
+		return false
+	head.visible = false
+	var smile := get_node_or_null("NoSmile")
+	if smile:
+		smile.visible = false
+	if get_node_or_null("Stump") != null:
+		return true
+	var keep := _parts
+	_parts = {}
+	_split_head = false
+	var top := _shoulder_y + 0.10
+	_box("body", Vector3(0, top, 0), Vector3(0.11, 0.035, 0.11), Color(0.36, 0.05, 0.05))
+	_box("body", Vector3(0, top + 0.03, 0.0), Vector3(0.045, 0.04, 0.045), Color(0.85, 0.80, 0.70))   # bone
+	for x in [-0.04, 0.04]:
+		_box("body", Vector3(x, top + 0.02, -0.03), Vector3(0.03, 0.03, 0.025), Color(0.5, 0.06, 0.06))
+	_box("body", Vector3(0, _shoulder_y - 0.02, -0.11), Vector3(0.12, 0.14, 0.01), Color(0.38, 0.04, 0.04))   # down the front
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _parts.body.v
+	arrays[Mesh.ARRAY_NORMAL] = _parts.body.n
+	arrays[Mesh.ARRAY_COLOR] = _parts.body.c
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.name = "Stump"
+	mi.mesh = mesh
+	mi.material_override = char_material
+	mi.layers = head.layers
+	add_child(mi)
+	_parts = keep
+	_split_head = true
+	return true
+
+
+func has_head() -> bool:
+	var head := get_node_or_null("Head") as Node3D
+	return head != null and head.visible
+
+
+## Where the head is, in the world.
+func head_point() -> Vector3:
+	return to_global(_head)

@@ -156,6 +156,7 @@ func _initialize() -> void:
 	a.hp = 20; b.hp = 20
 	a.target = p; b.target = p   # they're coming for you: that's when a blast can throw them
 	p.attack_cd = 0.0
+	main.head_odds = 0.0   # heads stay on here (test_weapon_hits.gd has the head shots)
 	main._attack()
 	check(a.hp == 20 - main.shotgun_damage(6, 2.3) and b.hp == 20 - main.shotgun_damage(6, 2.3), "one shot hurts them both, hard up close (%d, %d)" % [a.hp, b.hp])
 	check(a.state == a.State.STUNNED and b.state == b.State.STUNNED, "and stops them where they stand")
