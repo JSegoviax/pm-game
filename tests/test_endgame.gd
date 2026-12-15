@@ -122,6 +122,10 @@ func _initialize() -> void:
 	stand(main, pen, 1.5, 1.0)
 	var slammed := false
 	var stuck := false
+	# This checks the slam itself, not the grace moment a line or a freeze just before would give
+	# (main.gd text_grace); without this the choir closes in during the grace and lands first
+	p.frozen = false
+	gs.attack_hold = 0.0
 	for i in 40:
 		await secs(0.05)
 		stand(main, pen, 1.5, 1.0)

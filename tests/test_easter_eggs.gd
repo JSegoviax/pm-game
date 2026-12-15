@@ -261,6 +261,10 @@ func _initialize() -> void:
 	main = await night(7800)
 	eg = main.eggs
 	eg.loop_night = true
+	# The hallway's own residents stay out of it: this checks the loop, not a fight in it
+	for r in main.residents:
+		r.set_physics_process(false)
+		r.set_process(false)
 	main._room = "East Hallway"
 	var door := {"room": "Records Room", "flag": "door_records_open", "to": main.RECORDS, "yaw": 0.0}
 	var looped := 0

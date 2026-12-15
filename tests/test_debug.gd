@@ -29,7 +29,7 @@ func _initialize() -> void:
 	await frames(5)
 	check(gs.debug.infinite_ammo, "switch turns on")
 	check(gs.has_item("revolver") and gs.equipped == "revolver", "you're handed the revolver, ready")
-	main.hud._picked.emit(9)
+	main.hud._picked.emit(main.hud._options.find("Close"))
 	await frames(5)
 	check(not main._busy, "Close returns to the game")
 	await frames(30)  # the game ignores input for a moment after a menu closes
@@ -107,7 +107,7 @@ func _initialize() -> void:
 	main.hud._picked.emit(1)
 	await frames(5)
 	check(gs.debug.infinite_ammo and gs.equipped == "revolver", "and the switch works from there")
-	main.hud._picked.emit(9)
+	main.hud._picked.emit(main.hud._options.find("Close"))
 	await frames(5)
 	check(main.hud._choice_active and paused, "Close goes back to the pause menu, still paused")
 	main.hud._picked.emit(0)
@@ -131,7 +131,7 @@ func _initialize() -> void:
 	check("test sound" in main.hud._menu_sub.text and "Buses:" in main.hud._menu_sub.text, "the result and the sound path are shown (%s)" % main.hud._menu_sub.text.left(160))
 	main.hud._picked.emit(3)   # Back
 	await frames(5)
-	main.hud._picked.emit(9)   # Close
+	main.hud._picked.emit(main.hud._options.find("Close"))   # Close
 	await frames(5)
 	main.hud._picked.emit(0)   # Resume
 	await frames(5)
@@ -158,7 +158,7 @@ func _initialize() -> void:
 	main.hud._picked.emit(0)   # Back
 	await frames(5)
 	check(main.hud._choice_active and main.hud._options[8] == "Tonight's answers", "Back returns to the debug menu")
-	main.hud._picked.emit(9)   # Close
+	main.hud._picked.emit(main.hud._options.find("Close"))   # Close
 	await frames(5)
 	main.hud._picked.emit(0)   # Resume
 	await frames(5)
