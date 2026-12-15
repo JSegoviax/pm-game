@@ -25,3 +25,13 @@ static func save(bytes: PackedByteArray, file_name: String, mime: String) -> voi
 		JavaScriptBridge.get_interface("pmShare").save(Marshalls.raw_to_base64(bytes), file_name)
 	else:
 		JavaScriptBridge.download_buffer(bytes, file_name, mime)
+
+
+## What the page's sound helper (tools/web/pm_audio.js) saw: whether the browser's sound output is
+## running, how many taps tried to start it, and whether Godot's audio helper scripts loaded.
+## Empty off the web.
+static func audio_summary() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	var s: Variant = JavaScriptBridge.eval("(window.pmAudio && window.pmAudio.summary) ? window.pmAudio.summary() : 'Web Audio: no sound helper on this page'", true)
+	return str(s) if s != null else ""

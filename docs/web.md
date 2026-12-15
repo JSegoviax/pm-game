@@ -30,6 +30,20 @@ What's different on the web, and only there:
   mutes a page's sound. A small script in the page (`html/head_include` in the Web preset) asks
   for media playback, which plays through Silent Mode, and plays a moment of silence on the first
   tap, which also wakes the sound on older iPads.
+- **Sound that stays silent on the iPad** (fixed in v0.9.35). Godot's web sound by default plays
+  every sound effect as a browser "sample" that waits for a helper script
+  (`index.audio.position.worklet.js`), and mixes music through another (`index.audio.worklet.js`).
+  Both load as separate files, and if they don't load (a sandboxed frame, a host's rules), Godot
+  never notices and every sound waits forever. Godot also starts its sound output on a touch only
+  when it thinks the output is "suspended", and iPadOS can stop it as "interrupted" instead. So the
+  web build now (1) mixes everything itself and plays it through the browser's ScriptProcessor
+  output, which needs no helper file (`project.godot`: `audio/driver/driver.web="ScriptProcessor"`,
+  `audio/general/default_playback_type.web=0`, so the bus effects play on the web as on the
+  desktop), and (2) adds `tools/web/pm_audio.js` (inlined by `web_audio.py`), which starts every
+  sound output that isn't running on each tap, click or key and when the page comes back into view,
+  plays one silent sample on the first tap, and loads a copy of a helper script from the page when
+  its file won't load. The play log's Audio line on the web says what it saw
+  (`WebShare.audio_summary()`): the output's state, taps, starts asked and any errors.
 - **Files out of the page** (`tools/web/pm_share.js`, inlined into `index.html` by
   `small_loader.py`, and `scripts/web_share.gd`): the claude.ai page runs in a sandboxed frame that
   refuses plain downloads ("File downloads aren't available for this artifact"). The page declares

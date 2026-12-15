@@ -385,6 +385,13 @@ Jaime's Deck run of v0.9.33 (14 Dec 2026): enemies by the door hit him the momen
 - **Keys on the map.** A room where you saw a key and left it is outlined in gold with a small key. Debug > Keys on the map marks every key's room. L1 now opens the map (View still does), and a one-time tip names the button.
 - **Hour keys you can see.** The Matins Key in the Security Office (night shift) lay on a console the room's camera never shows; it's on the desk now. The Well Yard, Tonic Lab and Master Bedroom keys moved to spots the camera shows too, and every key is drawn bigger with a stronger glint. Hour keys always land in their region, and Debug > Tonight's answers lists each one's room.
 
+## Sound on the iPad web build (v0.9.35)
+
+Jaime (15 Dec 2026): no sound on the iPad page. A web-only change; the Deck build plays as before.
+
+- **The web build mixes its own sound.** Godot's web default plays each sound effect as a browser "sample" that waits for a small helper script loaded as its own file; if that file can't load in the page, every sound waits forever without an error. The web build now mixes everything in the game, like the desktop does, and plays it through the browser's ScriptProcessor output, which needs no extra file (`project.godot` `[audio]`). The reverb and muffling on the buses now play on the web too.
+- **Every tap starts the sound.** `tools/web/pm_audio.js` starts any stopped sound output on each tap, click or key and when the page comes back into view (iPadOS stops it when the app goes to the background), plays one silent sample on the first tap, and loads a copy of a helper script from the page if its file won't load. The play log's Audio line on the web says what it saw. Details in `docs/web.md`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.

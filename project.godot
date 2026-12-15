@@ -13,10 +13,15 @@ config_version=5
 config/name="P.M. Postmortem"
 config/description="A reporter. An occult compound. It is not empty."
 run/main_scene="res://scenes/main.tscn"
-config/version="0.9.34"
+config/version="0.9.35"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="PM-Postmortem"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[audio]
+
+driver/driver.web="ScriptProcessor"
+general/default_playback_type.web=0
 
 [autoload]
 

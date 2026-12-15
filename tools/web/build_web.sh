@@ -16,6 +16,7 @@ rm -rf build/web build/web-small
 mkdir -p build/web
 "$GODOT" --headless --path . --export-release "Web" build/web/index.html
 test -s build/web/index.wasm
+python3 -I tools/web/web_audio.py build/web/index.html
 mkdir -p build/web-small
 cp build/web/* build/web-small/
 for f in index.wasm index.pck; do

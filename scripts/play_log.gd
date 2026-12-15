@@ -605,6 +605,8 @@ func sound_started(kind: String, name: String, bus: String) -> void:
 	add("sound", "first %s played: %s on the %s bus (%s, Master %.0f dB), driver %s, output \"%s\", last mix %d ms ago" % [
 		kind, name, bus, level, AudioServer.get_bus_volume_db(0), AudioServer.get_driver_name(),
 		AudioServer.output_device, GameState.SOUND_CHECK.ms_since_mix()])
+	if OS.has_feature("web"):
+		add("sound", WebShare.audio_summary())
 
 
 ## Notes once when Godot stops mixing sound (the output no longer asks for it), and when it starts again.
@@ -619,6 +621,8 @@ func _watch_mixer() -> void:
 	if ms > 1000 and not _mix_stalled:
 		_mix_stalled = true
 		add("sound", "the sound output stopped asking for sound: nothing mixed for %d ms (driver %s, output \"%s\")" % [ms, AudioServer.get_driver_name(), AudioServer.output_device])
+		if OS.has_feature("web"):
+			add("sound", WebShare.audio_summary())
 	elif ms < 200 and _mix_stalled:
 		_mix_stalled = false
 		add("sound", "the sound output is asking for sound again")
@@ -656,6 +660,8 @@ func _describe() -> Array[String]:
 	out.append("Audio: driver %s, output \"%s\" (devices: %s), %d Hz, %d ms latency, speakers %s" % [
 		AudioServer.get_driver_name(), AudioServer.output_device, ", ".join(AudioServer.get_output_device_list()),
 		int(AudioServer.get_mix_rate()), int(AudioServer.get_output_latency() * 1000.0), _speakers()])
+	if OS.has_feature("web"):
+		out.append(WebShare.audio_summary())
 	if OS.has_environment(GameState.SOUND_CHECK.RETRY_ENV):
 		out.append("Sound start: the first start found no sound output, so the game started itself again without Steam's runtime libraries. This is that second start.")
 	out.append(GameState.SOUND_CHECK.report())
