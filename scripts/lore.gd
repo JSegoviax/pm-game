@@ -348,6 +348,10 @@ const FILES := {
 		"title": "The roll of the Kept", "by": "The Fellowship", "date": "1931 to tonight", "room": "Hall of Names",
 		"text": "{roll}",
 	},
+	"warden_cell": {
+		"title": "Card on the warden's cot", "by": "A. Tate, warden", "date": "1934", "room": "Warden's Cell", "at": [-1.5, 0.47, -0.7],
+		"text": "When I come down, the brother on the stair rolls the stone across. When the Founder wants me, he has it rolled back.\n\nAt the asylum they said I would never be let out. The Founder let me out. He gave me every key in the house and one rule: nothing that has been below comes back up.\n\nI keep the rule. I do not sleep. I sit here with the keys on their hooks and listen to the water.\n\nIf the stone is open and the hooks are empty, I am out on the floors. Do not wait here for me. I always come back here.",
+	},
 	"last_sample": {
 		"title": "Pryce's last sample", "by": "Dr. Lowell Pryce", "date": "October 1993", "room": "Well Shaft",
 		"text": "Flow from the spring is down by a third since 1987. The bloom beds are thinning.\n\nThe Founder takes more from the cup every year, and gives less to the rest of them.\n\nWhen it runs dry, he will need something else to drink. I think he already knows what.",
@@ -761,7 +765,9 @@ func spawn() -> void:
 			var f: Dictionary = files[id]
 			if f.has("at"):
 				var a: Array = f.at
-				var pos: Vector3 = main.get_node(room).global_position + Vector3(a[0], a[1], a[2])
+				# The room's centre on its floor (a room's node can be named apart from the room)
+				var box: AABB = main._bounds[room]
+				var pos: Vector3 = Vector3(box.get_center().x, box.position.y + 1.0, box.get_center().z) + Vector3(a[0], a[1], a[2])
 				used.append(pos)
 				place(id, pos, r.randf() * TAU)
 				continue

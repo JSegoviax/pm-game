@@ -18,6 +18,7 @@ const TEXT := Color(0.92, 0.90, 0.86)
 const DIM := Color(0.55, 0.55, 0.60)
 const LEAD := Color(0.98, 0.62, 0.30)    # the room your next lead points to
 const KEEPER := Color(0.85, 0.30, 0.25)  # the Keeper's line, while he hunts
+const HINT := Color(1.0, 0.80, 0.25, 0.4)  # Debug: the way toward a key's room, dotted
 const NextLead := preload("res://scripts/next_lead.gd")
 const Regions := preload("res://scripts/regions.gd")
 ## A line of the small font, for the next lead and the Keeper's line under the plan.
@@ -538,6 +539,12 @@ func _draw_map() -> void:
 		var state := door_state(l)
 		shown_doors[state] = true
 		_draw_door(c, door_line(l.a, l.b, all), state)
+	# In Debug, faint dots toward a key's room that nothing drawn yet reaches
+	for l in hint_links():
+		if all.has(l.a) and all.has(l.b):
+			var pts := door_line(l.a, l.b, all)
+			for i in range(0, pts.size() - 1):
+				c.draw_dashed_line(pts[i], pts[i + 1], HINT, 1.0, 1.0)
 	# Then the rooms
 	var room_marks := marks()
 	var shown_marks := {}
@@ -666,6 +673,57 @@ func door_line(a: String, b: String, all: Dictionary) -> PackedVector2Array:
 		if i > 0 and i < cells.size() - 1 and cells[i] - cells[i - 1] == cells[i + 1] - cells[i]:
 			continue
 		out.append(_centre(cells[i]).floor() + Vector2(0.5, 0.5))
+	return out
+
+
+## Debug only (v0.9.36, Jaime: "Add lines only in debug mode"). Debug > Keys on the map marks a
+## key's room before anyone has been near it, so it floats on the plan with no doors drawn. These
+## are the doors of the shortest way to each such room from the rooms you know, past the one
+## already drawn: the map draws them faint and dotted, a direction rather than a route. In normal
+## play there are none.
+func hint_links() -> Array:
+	if not GameState.debug.get("keys_on_map", false):
+		return []
+	var nbrs := {}
+	for l in links():
+		for pair in [[l.a, l.b], [l.b, l.a]]:
+			if not nbrs.has(pair[0]):
+				nbrs[pair[0]] = []
+			nbrs[pair[0]].append(pair[1])
+	for n in nbrs:
+		nbrs[n].sort()
+	var is_known := func(n: String) -> bool: return known(n) or n == str(main._room)
+	var out := []
+	var seen := {}
+	var room_marks := marks()
+	var names: Array = room_marks.keys()
+	names.sort()
+	for room in names:
+		if not room_marks[room].has("key") or is_known.call(room) or _next_to_mapped(room):
+			continue
+		# Out from the key's room until a room you know
+		var prev := {room: ""}
+		var queue: Array = [room]
+		var found := ""
+		while not queue.is_empty():
+			var u: String = queue.pop_front()
+			if u != room and is_known.call(u):
+				found = u
+				break
+			for v in nbrs.get(u, []):
+				if not prev.has(v):
+					prev[v] = u
+					queue.append(v)
+		if found == "":
+			continue
+		var x: String = found
+		while x != room:
+			var y: String = prev[x]
+			var k := _link_key(x, y)
+			if not is_known.call(x) and not is_known.call(y) and not seen.has(k):
+				seen[k] = true
+				out.append({"a": x, "b": y})
+			x = y
 	return out
 
 

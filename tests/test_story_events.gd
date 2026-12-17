@@ -139,6 +139,9 @@ func _initialize() -> void:
 
 	# ---- R04 and R09 on 50 seeds: opening the Records Room rings the bell, opening the Infirmary
 	# brings the founder on the speakers, every night
+	# R06's member talks over the action now (v0.9.36), each line held for its reading time; on 50
+	# nights that's minutes of waiting, so his lines move on quickly here
+	load("res://scripts/main.gd").bark_pace = 0.15
 	var r04 := 0
 	var r09 := 0
 	var bell_seen := 0
@@ -173,6 +176,7 @@ func _initialize() -> void:
 		if gs.events.any(func(e) -> bool: return e.type == "message" and str(e.text).contains("found the kitchen")):
 			guest_seen += 1
 		main.queue_free(); await frames(2)
+	load("res://scripts/main.gd").bark_pace = 1.0
 	check(r04 == 50 and bell_seen == 50, "R04 fires and the bell line shows on all 50 seeds (%d, %d)" % [r04, bell_seen])
 	check(r09 == 50 and guest_seen == 50, "R09 fires and the founder's line shows on all 50 seeds (%d, %d)" % [r09, guest_seen])
 	check(gs.alert() == 2, "the compound is Roused after both")

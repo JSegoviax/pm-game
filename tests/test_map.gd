@@ -146,7 +146,19 @@ func _initialize() -> void:
 	check(not m.marks().get(kroom, {}).has("key"), "a key's room isn't marked before anyone has been in it tonight")
 	gs.debug.keys_on_map = true
 	check(m.marks().get(kroom, {}).has("key"), "Debug > Keys on the map marks every key's room")
+	# A key's room nothing drawn reaches gets faint dots toward it in Debug, and only in Debug
+	var floating: Array = m.marks().keys().filter(func(n) -> bool:
+		return m.marks()[n].has("key") and not m.known(n) and n != main._room and not m._next_to_mapped(n))
+	var hints: Array = m.hint_links()
+	check(not floating.is_empty(), "with every key shown, some key's room floats on the plan (%s)" % [floating])
+	var reached := func(n: String) -> bool: return hints.any(func(l) -> bool: return l.a == n or l.b == n)
+	check(floating.all(func(n) -> bool: return reached.call(n)), "Debug draws dots toward every key's room that floats (%d dotted doors)" % hints.size())
+	check(hints.all(func(l) -> bool: return not m.known(l.a) and not m.known(l.b) and l.a != main._room and l.b != main._room),
+		"the dots never go over a door the map already draws")
+	var linked := func(l: Dictionary) -> bool: return m.links().any(func(x) -> bool: return (x.a == l.a and x.b == l.b) or (x.a == l.b and x.b == l.a))
+	check(hints.all(linked), "the dots follow real doors")
 	gs.debug.keys_on_map = false
+	check(m.hint_links().is_empty(), "with Debug's keys off, no dots")
 	gs.log_event("room", {"room": kroom})
 	check(m.marks().get(kroom, {}).has("key"), "once you've been in its room tonight, the key shows on the map")
 	check(m.legend_rows({"key": true}).any(func(r) -> bool: return r[1] == "A key lies here"), "the legend explains the key mark")

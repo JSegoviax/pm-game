@@ -384,6 +384,31 @@ func founder_lenses(title: String) -> void:
 	GameState.add_lead("lead_sleepless")
 
 
+## After the story has run he's gone from the Sanctum, but the paper with his photograph on the
+## front page is still on his desk. The spectacles show the same thing in the photograph, and the
+## Courier printed what he said (Jaime, v0.9.34: "After beating the game the cult leader isn't
+## present. Meaning that I can't put on the glasses to see the secret").
+func paper_lenses_ready() -> bool:
+	return GameState.has_item("observer_lenses") and not GameState.flags.get("egg_lenses_seen", false)
+
+
+func paper_lenses() -> void:
+	if not paper_lenses_ready():
+		return
+	GameState.flags["egg_lenses_seen"] = true
+	find("lenses")
+	main._busy = true
+	get_tree().paused = true
+	await main.hud.choose("The Courier", ["Go on"], false,
+		"You put on the Observer's spare spectacles and look at the front page. In the photograph Father Ashgrove is smiling at the camera, and through the amber glass his eyes are the colour of the tonic, all the way through.")
+	await main.hud.choose("The Courier", ["Done"], false,
+		"Under the photograph, the line the Courier printed, circled in green ink:\n\n\"I haven't slept,\" Father Ashgrove told our reporter, \"since 1931.\"")
+	get_tree().paused = false
+	main._busy = false
+	main._ui_cd = 0.3
+	GameState.add_lead("lead_sleepless")
+
+
 # ---------------------------------------------------------------- Thirteen bells
 
 const RINGS := ["ring_silas", "ring_ada"]

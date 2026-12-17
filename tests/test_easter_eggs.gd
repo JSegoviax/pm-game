@@ -239,6 +239,25 @@ func _initialize() -> void:
 	main.eggs.founder_lenses.call("Father Silas Ashgrove")
 	await answer_pages(1)
 	check(gs.leads.has("lead_sleepless") and gs.world("egg_lenses"), "through them, he admits he hasn't slept since 1931")
+	await gone(main)
+	# After the story has run he's gone from the Sanctum, but his photograph on the front page of
+	# the paper on his desk shows the same through them (Jaime, v0.9.34)
+	gs.remember("story_printed")
+	main = await night(7750)
+	var founder_here := false
+	for r in main.residents:
+		if is_instance_valid(r) and r.kind == "founder": founder_here = true
+	check(not founder_here, "once the story has run, Father Ashgrove isn't in the Sanctum")
+	gs.leads.erase("lead_sleepless")
+	if not gs.has_item("observer_lenses"):
+		gs.add_item("observer_lenses")
+	check(main.eggs.paper_lenses_ready(), "with the spectacles, the newspaper on his desk has something to show")
+	main.eggs.paper_lenses.call()
+	await answer_pages(2)
+	check(gs.leads.has("lead_sleepless"), "his photograph through them, and the line the Courier printed: the same lead")
+	check(not main.eggs.paper_lenses_ready(), "once a night")
+	gs.meta.world.erase("story_printed")
+	gs.save_meta()
 
 	# 6. The post-mortem
 	var pm: String = main._post_mortem_text({"reporter": 4, "time": 300, "cause": "caught in Records Room", "sent": [], "lost": ["Sermon reel"], "hits": 2, "opened": [], "night_seed": 1})

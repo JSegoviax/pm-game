@@ -717,6 +717,8 @@ static func build_seal_chamber(m: Node3D, room: Node3D, v: String, c: Dictionary
 		m._light(room, Vector3(0, 1.3, -3.4), Color(0.5, 1.0, 0.55), 0.8, 6.0, true)
 		m._light(room, Vector3(0, 3.1, 2.0), BLUE, 0.5, 7.0)
 		m.tpl_mark(c, "floor", Vector3(-3.2, 0.06, -3.2))
+		# v0.9.36 (Jaime: "I can't go into that hole/vault"): the opening goes somewhere
+		m.tpl_annex(c, room, Vector3(0, 0, -3.94), "wardens_cell")
 	else:
 		m._solid(room, Vector3(2.6, 2.6, 0.4), Vector3(0, 1.3, -3.76))
 		D.cyl(room, 1.3, 0.4, Vector3(0, 1.3, -3.76), stone, 10, -1.0, Vector3(PI / 2, 0, 0))
@@ -731,3 +733,51 @@ static func build_seal_chamber(m: Node3D, room: Node3D, v: String, c: Dictionary
 	m.tpl_mark(c, "key", ped + Vector3(0.0, 0.53, 0.05))
 	m.tpl_stand(c, Vector3(-1.8, 0, -0.5), PI)
 	m.tpl_stand(c, Vector3(1.8, 0, 1.6), 0.0)
+
+
+## Behind the Seal Chamber's rolled-back stone: where the warden is kept when he isn't out on the
+## floors. A stone cot, his habit folded on it, a rail of hooks with every key gone from it, the
+## days scratched into the wall, and the spring running green along the floor. Nothing waits
+## here. His note is on the cot (lore.gd "warden_cell"); a box of rounds he took off a guest is
+## on the ledge. 4 x 5, the opening in the south wall.
+static func build_wardens_cell(m: Node3D, room: Node3D, _v: String, _c: Dictionary) -> void:
+	var stone := D.mat("stone")
+	var dark := D.mat("stone_dark")
+	# The opening he comes and goes by, as the Seal Chamber shows it from its side
+	D.cyl(room, 1.2, 0.02, Vector3(0, 1.3, 2.49), D.flat(Color(0.01, 0.02, 0.01)), 10, -1.0, Vector3(PI / 2, 0, 0))
+	D.box(room, Vector3(2.6, 0.12, 0.5), Vector3(0, 0.06, 2.2), dark)
+	# A stone cot along the west wall, his habit folded at its head
+	m._solid(room, Vector3(0.9, 0.45, 2.0), Vector3(-1.5, 0.225, -0.9))
+	D.box(room, Vector3(0.9, 0.45, 2.0), Vector3(-1.5, 0.225, -0.9), stone)
+	D.box(room, Vector3(0.55, 0.1, 0.42), Vector3(-1.5, 0.5, -1.6), D.flat(Color(0.36, 0.22, 0.14)))
+	D.box(room, Vector3(0.5, 0.06, 0.36), Vector3(-1.5, 0.58, -1.6), D.flat(Color(0.30, 0.18, 0.11)))
+	# The key rail on the north wall: thirty hooks, every one of them empty
+	var iron := D.mat("iron")
+	D.box(room, Vector3(2.6, 0.14, 0.08), Vector3(0.3, 1.95, -2.45), D.mat("wood_dark"))
+	for i in 15:
+		var x := -0.85 + i * 0.165
+		for row in 2:
+			D.box(room, Vector3(0.025, 0.1, 0.07), Vector3(x + row * 0.08, 1.86 - row * 0.3, -2.42), iron)
+	D.box(room, Vector3(2.6, 0.1, 0.06), Vector3(0.3, 1.6, -2.46), D.mat("wood_dark"))
+	# The days, scratched into the east wall in fives, more of them than there's wall for
+	var scratch := D.flat(Color(0.82, 0.8, 0.72))
+	for g in 18:
+		var y := 0.7 + (g % 6) * 0.28
+		var z := -2.0 + int(g / 6) * 0.55
+		for k in 4:
+			D.box(room, Vector3(0.01, 0.2, 0.015), Vector3(1.985, y, z + k * 0.06), scratch)
+		D.box(room, Vector3(0.01, 0.02, 0.26), Vector3(1.985, y, z + 0.09), scratch, Vector3(0.6, 0, 0))
+	# The spring, in a channel cut along the east side of the floor
+	D.box(room, Vector3(0.34, 0.03, 4.6), Vector3(1.55, 0.012, -0.1), D.flat(Color(0.32, 0.82, 0.42), 1.2))
+	D.box(room, Vector3(0.06, 0.06, 4.6), Vector3(1.35, 0.03, -0.1), dark)
+	m._light(room, Vector3(1.4, 0.5, -0.6), Color(0.5, 1.0, 0.55), 0.7, 4.0, true)
+	# A stone ledge in the north-east corner: a box of rounds he took off a guest
+	m._solid(room, Vector3(0.7, 0.9, 0.4), Vector3(1.55, 0.45, -2.25))
+	D.box(room, Vector3(0.7, 0.9, 0.4), Vector3(1.55, 0.45, -2.25), stone)
+	m._annex_pickups.append(["rounds_box#wardens_cell", (room.global_position as Vector3) + Vector3(1.55, 0.93, -2.2)])
+	# Candle stubs at the foot of the cot, burnt almost to nothing
+	P.candle(room, Vector3(-1.5, 0.45, 0.0), 0.06, "wax_red")
+	P.candle(room, Vector3(-0.9, 0.0, 0.3), 0.08, "wax_red")
+	_bones(room, Vector3(0.4, 0, 0.8), 2)
+	m._light(room, Vector3(-1.2, 1.4, -0.2), CANDLE, 0.6, 5.0, true)
+	m._light(room, Vector3(0.0, 3.1, 1.0), BLUE, 0.3, 5.0)

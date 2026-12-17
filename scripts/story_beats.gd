@@ -385,9 +385,10 @@ func beat_look_down(_s: Dictionary, _ctx: Dictionary) -> void:
 
 # ---------------------------------------------------------------- R06 he stops smiling
 
-## The member from R02 is waiting outside the Records Room door. He talks, then a close cut shows
-## the turn: the smile goes, the tray drops, the arms come up. After a 2-second grace he follows
-## the ordinary rules: shove him and walk away.
+## The member from R02 is waiting outside the Records Room door. He talks (over the action, the game
+## goes on), then a close cut shows the turn: the smile goes, the tray drops, the arms come up.
+## After a 2-second grace he follows the ordinary rules: shove him and walk away. With someone else
+## already after the reporter in the room, or the reporter gone, there's no cut: he turns in view.
 func beat_waiting(_s: Dictionary, ctx: Dictionary) -> void:
 	var r = resident_by_id(str(GameState.flags.get("story_tray_member", "")))
 	if r == null or r.is_hostile() or r.is_dead() or r.is_down():
@@ -420,28 +421,37 @@ func beat_waiting(_s: Dictionary, ctx: Dictionary) -> void:
 	r.carrying = true
 	r.turn_line = ""   # the cut says it
 	GameState.flags["waiting_member"] = r.resident_id
-	hold_player(0.8)
+	if not main.hostile_here():
+		hold_player(0.8)
 	Sfx.play("step_wood", -6.0)
 	await _wait(0.6)
-	await main._say(r.words(_line("member.waiting.there", ctx)))
+	# He talks over the action: the game doesn't stop for him (Jaime, v0.9.34 on the Deck: "He
+	# should talk but the game should not be paused"). The reporter keeps the stick throughout.
+	await main._say(r.words(_line("member.waiting.there", ctx)), true)
 	await _wait(0.7)
-	await main._say(r.words(_line("member.waiting.cup", ctx)))
+	await main._say(r.words(_line("member.waiting.cup", ctx)), true)
 	if not is_instance_valid(r):
 		return
-	# The close cut: his face, from just past the reporter's shoulder
-	var head: Vector3 = r.global_position + Vector3(0, 1.62, 0)
-	var face_dir: Vector3 = -r.global_transform.basis.z
-	var right := face_dir.cross(Vector3.UP).normalized()
-	hold_player(3.0)
-	cut(head + face_dir * 0.95 + right * 0.22 + Vector3(0, -0.05, 0), head, 4.2, 40.0)
-	await _wait(0.9)
-	main.hud.show_message(r.words(_line("member.waiting.turn", ctx)), 3.0)
+	# The close cut: his face, from just past the reporter's shoulder. Only while the reporter is
+	# still in front of him and nobody else in the room is coming for them: the cut takes the stick.
+	var cut_ok: bool = main._room == to and not main.hostile_here() and main.player.global_position.distance_to(r.global_position) < 4.0
+	if cut_ok:
+		var head: Vector3 = r.global_position + Vector3(0, 1.62, 0)
+		var face_dir: Vector3 = -r.global_transform.basis.z
+		var right := face_dir.cross(Vector3.UP).normalized()
+		hold_player(3.0)
+		cut(head + face_dir * 0.95 + right * 0.22 + Vector3(0, -0.05, 0), head, 4.2, 40.0)
+		await _wait(0.9)
+	if main._room == to:
+		main.hud.show_message(r.words(_line("member.waiting.turn", ctx)), 3.0)
 	_turn_pose(r)
 	await _wait(0.9)
 	_drop_tray(r)
-	await cut_done()
+	if cut_ok:
+		await cut_done()
 	if is_instance_valid(r):
-		r.held_until = GameState.night_time + 2.0   # the grace: then his own rules
+		# The grace after the cut, then his own rules. Without a cut the reporter was never held.
+		r.held_until = GameState.night_time + (2.0 if cut_ok else 0.6)
 		r.hold_face = true
 
 

@@ -31,6 +31,11 @@ enum State { IDLE, TALKING, STALKING, WINDUP, LUNGE, RECOVER, STUNNED, ASLEEP, S
 @export var stir_line := "In the bunk beside you, someone stirs."
 
 const MODEL := preload("res://scripts/character_model.gd")
+## Blocks a body on the floor lies on top of, where they stand above what the feet walk on: the
+## basement steps, drawn on a smooth ramp (main.gd _build_stairs). Each has meta "lie_half", its
+## half size. Anywhere else a body lies on the floor it fell on.
+const SURFACE_GROUP := "lie_surface"
+const LIE_LENGTH := 1.75    # feet to the top of the head, lying down
 
 const MAX_HP := 6
 const RISE_HP := 4          # they come back weaker, but they come back
@@ -40,7 +45,10 @@ const RISE_TIME := 1.6
 const WAKE_WALK := 1.3      # sleepers stir if you walk this close
 const WAKE_RUN := 2.6       # or run this close
 const STIR_TIME := 1.5      # back away while he stirs and he settles again
-const WAKE_RISE := 2.2      # a woken sleeper takes this long to get up
+const WAKE_RISE := 2.8      # a woken sleeper takes this long to get out of bed
+## Who sleeps on what: the top of the mattress (or the gurney's sheet) above the floor, and half
+## its width. Every bed and gurney a sleeper or subject lies on is long along z, pillow at -z.
+const BED := {"sleeper": [0.6, 0.475], "subject": [0.86, 0.35]}
 
 const NOTICE_RANGE := 2.4   # walks up on you without talking first
 const TALK_RANGE := 3.2     # how far away you can start a conversation
@@ -107,6 +115,13 @@ var _knock := Vector3.ZERO
 var _fall := 0.0            # counts down while the body is falling
 var _fall_from := 0.0
 var _down_y := 0.32         # how high off the floor the model's middle lies once down
+var _ground_lift := 0.0     # on the steps: how far a body on the floor rides above where it fell
+var _ground_pitch := 0.0    # and how far it tips, head up the stairs (floor_fit)
+var _in_bed := false        # a sleeper or subject lying in bed (start_asleep)
+var _bed_rise := false      # getting out of it: sits up, swings the legs off, stands (_bed_pose)
+var _bed_down := false      # knocked down where they lay: they stay lying on the bed
+var _bed: Transform3D       # the bed: its middle on the floor, the pillow toward -z
+var _bed_side := 1.0        # which side of it they get out on, along the bed's x
 var _body: Node3D
 var _bob := 0.0
 var _walk := 0.0
@@ -130,6 +145,7 @@ func _ready() -> void:
 
 	_body = MODEL.new()
 	_body.name = "Model"
+	_body.jointed = BED.has(kind)   # they sit up and swing their legs off the bed: knees bend
 	add_child(_body)
 	if kind == "reporter":
 		# One who came before you: the last reporter, wearing what they wore, and the smile
@@ -145,7 +161,8 @@ func _process(delta: float) -> void:
 	if strolling:
 		_walk += delta * 4.5
 	var reach := state in [State.STALKING, State.WINDUP, State.LUNGE, State.RECOVER] or carrying or reaching
-	_body.animate(_walk, moving, reach, delta)
+	if not in_bed_pose():
+		_body.animate(_walk, moving, reach, delta)
 
 
 # ---------------------------------------------------------------- public
@@ -320,8 +337,12 @@ func finish(how: String) -> void:
 		headless = true
 		_body.lose_head()
 	_fall = 0.0
-	_body.rotation.x = -PI / 2
-	_body.position.y = _down_y
+	if _bed_down:
+		_bed_pose(0.0)
+	else:
+		floor_fit()
+		_body.rotation.x = -PI / 2 + _ground_pitch
+		_body.position.y = _down_y + _ground_lift
 	if how == "burned":
 		_body.scorch()
 		var fire := OmniLight3D.new()
@@ -359,23 +380,184 @@ func down_left() -> float:
 
 func start_asleep() -> void:
 	state = State.ASLEEP
-	_body.rotation.x = -PI / 2
-	_body.position = Vector3(0, 0.85, 0)
+	if not BED.has(kind):
+		_body.rotation.x = -PI / 2
+		_body.position = Vector3(0, 0.85, 0)
+		return
+	# On their back, head on the pillow. Where they stand is the middle of the bed.
+	_in_bed = true
+	_bed = Transform3D(Basis(Vector3.UP, global_rotation.y), global_position)
+	_bed_pose(0.0)
 
 
 func _wake() -> void:
 	state = State.RISING
 	_timer = WAKE_RISE
 	_rise_from = WAKE_RISE
+	if _in_bed and is_inside_tree():
+		_out_of_bed()
+
+
+## Up from the bed: limbs back to the walk's control.
+func _bed_pose_clear() -> void:
+	for n in [_body.leg_l, _body.leg_r, _body.shin_l, _body.shin_r, _body.arm_l, _body.arm_r]:
+		if n != null:
+			(n as Node3D).rotation = Vector3.ZERO
+
+
+## Whether the model is posed by _bed_pose and not by the walk (animate).
+func in_bed_pose() -> bool:
+	return (_in_bed and state in [State.ASLEEP, State.STIRRING]) or (_bed_rise and state == State.RISING) \
+		or (_bed_down and state in [State.DOWN, State.DEAD])
+
+
+## Getting out of bed: they'll stand beside it, on the side toward you if there's room there,
+## facing away from it. The body stays on the bed and gets up from there (_bed_pose).
+func _out_of_bed() -> void:
+	_bed_rise = true
+	_bed_down = false
+	var half: float = BED[kind][1]
+	var toward := 1.0
+	if target != null and is_instance_valid(target):
+		toward = 1.0 if (_bed.affine_inverse() * target.global_position).x >= 0.0 else -1.0
+	var space := get_world_3d().direct_space_state
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.collision_mask = 1
+	q.exclude = [get_rid()]
+	_bed_side = toward
+	for side in [toward, -toward]:
+		var at: Vector3 = _bed * Vector3(side * (half + 0.45), 0.0, 0.0)
+		q.transform = Transform3D(Basis.IDENTITY, at + Vector3(0, 0.95, 0))
+		if space.intersect_shape(q, 1).is_empty():
+			_bed_side = side
+			break
+	global_position = _bed * Vector3(_bed_side * (half + 0.45), 0.0, 0.0)
+	global_rotation = Vector3(0, _bed.basis.get_euler().y - _bed_side * PI / 2, 0)
+	_bed_pose(0.0)
+
+
+## The body on a bed, `t` of the way from lying on its back (0) to standing beside it (1):
+## sits up (legs out along the bed), swings round with the legs over the side and the knees
+## bent, then leans forward and stands, hips and knees straightening. `roll` turns them over in
+## their sleep. Jaime, v0.9.34: "When cult members get up from the beds they stand up without bending".
+func _bed_pose(t: float, roll := 0.0) -> void:
+	var top: float = BED[kind][0]
+	var half: float = BED[kind][1]
+	var s := _bed_side
+	var hip_y: float = _body._hip_y
+	# Keyframes in the bed's frame: where the hips are, how the body is turned (pitch, yaw), the
+	# thighs (positive swings them forward) and the knees (negative bends them)
+	var lie := [Vector3(0, top + 0.1, 0.1), Vector2(PI / 2, PI), 0.0, 0.0]
+	var sit := [Vector3(0, top + 0.06, 0.1), Vector2(-0.15, PI), PI / 2, 0.0]
+	var edge := [Vector3(s * (half - 0.1), top + 0.06, 0.05), Vector2(-0.1, -s * PI / 2), PI / 2, -PI / 2]
+	var stand := [Vector3(s * (half + 0.45), hip_y, 0.0), Vector2(0.0, -s * PI / 2), 0.0, 0.0]
+	var a: Array = lie
+	var b: Array = sit
+	var u := 0.0
+	var lean := 0.0
+	if t <= 0.0:
+		u = 0.0
+	elif t < 0.4:
+		u = t / 0.4
+	elif t < 0.65:
+		a = sit
+		b = edge
+		u = (t - 0.4) / 0.25
+	else:
+		a = edge
+		b = stand
+		u = (t - 0.65) / 0.35
+		lean = -0.5 * sin(PI * clampf(u * 1.2, 0.0, 1.0))   # forward over the knees to get up
+	u = smoothstep(0.0, 1.0, u)
+	var hip: Vector3 = (a[0] as Vector3).lerp(b[0], u)
+	var turn_a: Vector2 = a[1]
+	var turn_b: Vector2 = b[1]
+	var turn := Basis.from_euler(Vector3(lerpf(turn_a.x, turn_b.x, u) + lean, lerp_angle(turn_a.y, turn_b.y, u), roll))
+	var pose := Transform3D(turn, hip - turn * Vector3(0, hip_y, 0))
+	_body.transform = global_transform.affine_inverse() * _bed * pose
+	var thigh := lerpf(a[2], b[2], u)
+	var knee := lerpf(a[3], b[3], u)
+	for leg: Node3D in [_body.leg_l, _body.leg_r]:
+		leg.rotation = Vector3(thigh, 0, 0)
+	for shin in [_body.shin_l, _body.shin_r]:
+		if shin != null:
+			(shin as Node3D).rotation = Vector3(knee, 0, 0)
+	for arm: Node3D in [_body.arm_l, _body.arm_r]:
+		arm.rotation = Vector3.ZERO
+
+
+## The top of whatever is drawn under `p` and marked as something a body lies on (the steps of the
+## Basement Stairs, main.gd _build_stairs), or -INF where nothing is. Feet walk on a smooth ramp
+## there that the drawn steps stand up to 0.3 m proud of, so a body laid on the ramp sank into them.
+func surface_at(p: Vector3) -> float:
+	var best := -INF
+	if not is_inside_tree():
+		return best
+	for n in get_tree().get_nodes_in_group(SURFACE_GROUP):
+		var box := n as Node3D
+		if box == null or not box.has_meta("lie_half"):
+			continue
+		var half: Vector3 = box.get_meta("lie_half")
+		var local := box.global_transform.affine_inverse() * p
+		if absf(local.x) > half.x or absf(local.z) > half.z:
+			continue
+		var top := box.global_position.y + half.y
+		if top > p.y - 2.0 and top < p.y + 1.6 and top > best:
+			best = top
+	return best
+
+
+## How a body lying here rests on what's drawn under it: `_ground_lift` (how far above where it
+## fell its feet lie) and `_ground_pitch` (head up or down the slope). Both 0 on a flat floor.
+func floor_fit() -> void:
+	_ground_lift = 0.0
+	_ground_pitch = 0.0
+	if not is_inside_tree():
+		return
+	var at := global_position
+	var head := -global_basis.z
+	head.y = 0.0
+	if head.length() < 0.01:
+		return
+	head = head.normalized()
+	const N := 5
+	var h := []
+	var any := false
+	for i in N:
+		var top := surface_at(at + head * LIE_LENGTH * float(i) / float(N - 1))
+		any = any or top > -INF
+		h.append(top if top > -INF else at.y)
+	if not any:
+		return
+	var h0: float = h[0]
+	var h1: float = h[N - 1]
+	var lift := 0.0
+	for i in N:
+		lift = maxf(lift, float(h[i]) - lerpf(h0, h1, float(i) / float(N - 1)))
+	_ground_pitch = atan2(h1 - h0, LIE_LENGTH)
+	_ground_lift = h0 - at.y + lift
 
 
 ## Down on the floor. They fall over FALL_TIME rather than snapping flat (see the DOWN state);
 ## `lie_down` puts a body straight on the floor, for one that was already there.
 func _go_down() -> void:
+	var in_bed := _in_bed and state in [State.ASLEEP, State.STIRRING]
 	state = State.DOWN
 	_timer = down_time
 	_warned = false
 	_knock = Vector3.ZERO
+	if in_bed:
+		# Struck where they lay: they stay lying there
+		_bed_down = true
+		_fall = 0.0
+		_bed_pose(0.0)
+		collision_layer = 0
+		went_down.emit()
+		return
 	_fall = FALL_TIME
 	_fall_from = _body.rotation.x
 	_body.rotation.y = 0.0
@@ -387,8 +569,9 @@ func _go_down() -> void:
 func lie_down() -> void:
 	_fall = 0.0
 	_knock = Vector3.ZERO
-	_body.rotation = Vector3(-PI / 2, 0, 0)
-	_body.position = Vector3(0, _down_y, 0)
+	floor_fit()
+	_body.rotation = Vector3(-PI / 2 + _ground_pitch, 0, 0)
+	_body.position = Vector3(0, _down_y + _ground_lift, 0)
 
 
 func engage(by_player: bool) -> void:
@@ -442,15 +625,16 @@ func _physics_process(delta: float) -> void:
 		_fall = maxf(0.0, _fall - delta)
 		var k := 1.0 - _fall / FALL_TIME
 		k *= k
-		_body.rotation.x = lerpf(_fall_from, -PI / 2, k)
-		_body.position = Vector3(0, _down_y * k, 0)
+		floor_fit()
+		_body.rotation.x = lerpf(_fall_from, -PI / 2 + _ground_pitch, k)
+		_body.position = Vector3(0, (_down_y + _ground_lift) * k, 0)
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 7.0)
 		velocity.x = _knock.x
 		velocity.z = _knock.z
 	if headless and state == State.DOWN and _fall <= 0.0:
 		state = State.DEAD   # the shotgun took the head: on the floor for good
 	if target == null:
-		if state not in [State.ASLEEP, State.STIRRING]:
+		if state not in [State.ASLEEP, State.STIRRING] and not (_bed_down and state in [State.DOWN, State.DEAD]):
 			move_and_slide()
 		return
 
@@ -471,12 +655,18 @@ func _physics_process(delta: float) -> void:
 				spoke.emit(stir_line, 2.0)
 				stirred.emit()
 		State.STIRRING:
-			_body.rotation.z = sin(_timer * 18.0) * 0.08  # turning over
+			if _in_bed:
+				_bed_pose(0.0, sin(_timer * 18.0) * 0.08)   # turning over
+			else:
+				_body.rotation.z = sin(_timer * 18.0) * 0.08
 			var running: bool = target.get("running") == true
 			var too_close := target_here and dist < (WAKE_RUN if running else WAKE_WALK) * fury + 0.4
 			if not too_close:
 				state = State.ASLEEP  # you backed off; he settles
-				_body.rotation.z = 0.0
+				if _in_bed:
+					_bed_pose(0.0)
+				else:
+					_body.rotation.z = 0.0
 			elif _timer <= 0.0:
 				_wake()
 		State.DOWN when headless:
@@ -487,16 +677,28 @@ func _physics_process(delta: float) -> void:
 				if target_here:
 					spoke.emit("On the floor, a hand closes. Then opens.", 3.0)
 			if _timer <= RISE_WARNING:
-				_body.rotation.z = sin(_timer * 30.0) * 0.05  # twitching
-			if _timer <= 0.0:
+				if _bed_down:
+					_bed_pose(0.0, sin(_timer * 30.0) * 0.05)
+				else:
+					_body.rotation.z = sin(_timer * 30.0) * 0.05  # twitching
+			if _timer <= 0.0 and _bed_down:
+				_wake()   # gets out of the bed they were struck down in
+			elif _timer <= 0.0:
 				state = State.RISING
 				_timer = RISE_TIME
 				_rise_from = RISE_TIME
 		State.RISING:
 			var k := clampf(_timer / _rise_from, 0.0, 1.0)
-			_body.rotation = Vector3(-PI / 2 * k, 0, 0)
-			_body.position = Vector3(0, _down_y * k, 0)
+			if _bed_rise:
+				_bed_pose(1.0 - k)
+			else:
+				_body.rotation = Vector3((-PI / 2 + _ground_pitch) * k, 0, 0)
+				_body.position = Vector3(0, (_down_y + _ground_lift) * k, 0)
 			if _timer <= 0.0:
+				if _bed_rise:
+					_bed_rise = false
+					_in_bed = false
+					_bed_pose_clear()
 				_body.rotation = Vector3.ZERO
 				_body.position = Vector3.ZERO
 				collision_layer = 1
@@ -579,7 +781,7 @@ func _physics_process(delta: float) -> void:
 	elif state not in [State.DOWN, State.DEAD, State.ASLEEP, State.STIRRING, State.RISING] and not (state == State.STUNNED and _pose != ""):
 		_body.rotation.z = 0.0
 	# Lying on a bed or gurney: stay put. Its collision box would push the sleeper off it.
-	if state not in [State.ASLEEP, State.STIRRING]:
+	if state not in [State.ASLEEP, State.STIRRING] and not (_bed_down and state in [State.DOWN, State.DEAD]):
 		move_and_slide()
 
 

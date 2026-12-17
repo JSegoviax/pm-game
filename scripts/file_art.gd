@@ -35,7 +35,7 @@ const KIND := {
 	"attic_trunk": "Label", "servant_letter": "Letter", "grower_notes": "Notes",
 	"boat_log": "Log book", "gate_book": "Gate book", "lenore_stone": "Headstone",
 	"bell_card": "Card", "brochure_1902": "Brochure", "nursery_note": "Note",
-	"board_minutes": "Minutes", "kept_roll": "Roll", "last_sample": "Sample note",
+	"board_minutes": "Minutes", "kept_roll": "Roll", "last_sample": "Sample note", "warden_cell": "Card",
 	"egg_float_confession": "Torn page", "egg_keepers_log": "Door book",
 	"egg_ticket_1152": "Notebook", "egg_sticky_note": "Sticky note",
 	"egg_stringer": "Press badge", "egg_subject_zero": "Specimen jar", "egg_roadmap": "Whiteboard",
@@ -2136,6 +2136,19 @@ class Picture extends Control:
 					box(x - 3, y - 2, 1, 3, RED)
 					box(x - 4, y - 1, 3, 1, RED)
 		ribbon(54, 92, 10, RED)
+
+	## The warden's card on his cot: a few square lines, and a row of hooks with nothing on them.
+	func _f_warden_cell() -> void:
+		paper(26, 18, 60, 76, Color(0.80, 0.76, 0.64), 0.7)
+		hand(32, 25, 48, 4, 6, BLACK, 0.5)
+		# the rail, and every hook on it empty
+		box(32, 56, 48, 3, Color(0.30, 0.20, 0.12))
+		for k in 8:
+			box(34 + k * 6, 59, 1, 4, BLACK)
+			box(34 + k * 6, 62, 3, 1, BLACK)
+		# one drop of green, from the spring under the cot
+		disc(72, 82, 3, Color(0.32, 0.72, 0.40))
+		hand(32, 72, 30, 2, 6, BLACK, 0.7)
 
 	## Pryce's last sample: a vial from the spring, and the flow falling year on year.
 	func _f_last_sample() -> void:

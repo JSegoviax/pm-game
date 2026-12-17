@@ -159,6 +159,8 @@ var _feeds: Array = []         # the Monitor Room's live screens
 var _link_doors := {}          # link id -> {"a": door, "b": door}: story-room doors random rooms go between
 var room_graph := {}           # region -> tonight's plan (regions.gd), for the map and the tests
 var random_rooms := {}         # room name -> {"region", "tags", "id"}: tonight's random rooms
+var _annexes := []             # small rooms behind an opening in a random room (tpl_annex)
+var _annex_pickups := []       # [item id, position]: what lies in them, put out with the other pickups
 ## Gun racks tonight's rooms put up (the Grounds' safe rooms each have one): where the shotgun hangs.
 var gun_racks: Array = []      # [{"pos", "turn", "room", "needs"}]
 var _feed_t := 0.0
@@ -902,6 +904,54 @@ func _build_random_rooms(region: String) -> void:
 		return socket_doors["%d:%d" % [e.room, e.socket]]
 	for w in plan.wires:
 		_wire(door_of.call(w[0]), door_of.call(w[1]))
+	for a in _annexes.filter(func(x) -> bool: return x.region == region and not x.has("built")):
+		_build_annex(a)
+
+
+## The small rooms that open off a random room (v0.9.36: the Seal Chamber's rolled-back stone
+## opens on the warden's cell). Each is built behind the wall its opening is in, joined to it by
+## one door, and kept off tonight's draws: no wanderers, no random items.
+const ANNEXES := {
+	"wardens_cell": {"name": "Warden's Cell", "size": Vector2(4.0, 5.0), "floor": "floor_crypt", "wall": "wall_rock",
+		"ceil": "ceil_stone", "kit": preload("res://scripts/rooms_crypt.gd"), "build": "build_wardens_cell",
+		"in": "Climb through the opening", "out": "Climb back out"},
+}
+
+
+## A random room's template asks for an annex behind its wall at `door_at` (on an end wall).
+func tpl_annex(c: Dictionary, room: Node3D, door_at: Vector3, id: String) -> void:
+	_annexes.append({"id": id, "parent": c.name, "parent_room": room, "door_at": door_at, "center": c.center,
+		"region": random_rooms[c.name].region})
+
+
+func _build_annex(a: Dictionary) -> void:
+	a["built"] = true
+	var spec: Dictionary = ANNEXES[a.id]
+	var size: Vector2 = spec.size
+	var at: Vector3 = a.door_at
+	var out := Vector3(0, 0, signf(at.z))   # away from the parent, through its end wall
+	var center: Vector3 = (a.center as Vector3) + out * (absf(at.z) + 1.0 + size.y / 2.0)
+	var name_: String = spec.name
+	var room := _room_shell(name_.replace("'", "").to_pascal_case(), center, size.x, size.y, spec.floor, spec.wall, spec.ceil, "none")
+	random_rooms[name_] = {"region": a.region, "tags": ["annex"], "id": a.id, "index": -1, "annex_of": a.parent, "out": out}
+	_spots[name_] = []
+	var c := {"id": a.id, "name": name_, "center": center, "needs": []}
+	(spec.kit as Script).call(spec.build, self, room, "", c)
+	# Two cameras from opposite corners, as a random room has
+	var hx := size.x / 2.0
+	var hz := size.y / 2.0
+	var cam_a := _camera(room, Vector3(hx - 0.4, 3.3, hz - 0.4), Vector3(-hx * 0.5, 0.5, -hz * 0.5), 62.0)
+	var cam_b := _camera(room, Vector3(-hx + 0.4, 3.3, -hz + 0.4), Vector3(hx * 0.5, 0.5, hz * 0.5), 62.0)
+	cam_a.set_meta("lens_mid", true)
+	cam_b.set_meta("lens_mid", true)
+	_zone(room, name_, Vector3(-hx, -1, -hz), Vector3(hx, 4, 0), cam_a)
+	_zone(room, name_, Vector3(-hx, -1, 0), Vector3(hx, 4, hz), cam_b)
+	_bounds[name_] = AABB(center + Vector3(-hx, -1, -hz), Vector3(size.x, 5, size.y))
+	var d := _door(a.parent_room, at, Vector3.ZERO, 0.0, "", {"style": "hole", "prompt": spec.in})
+	d["_from"] = a.parent
+	var e := _door(room, -out * (hz - 0.06), Vector3.ZERO, 0.0, "", {"style": "hole", "prompt": spec.out})
+	e["_from"] = name_
+	_wire(d, e)
 
 
 ## Where a room sits on the map, in map cells (a story room's cell is its 40 m grid square).
@@ -911,6 +961,10 @@ func map_cell(name_: String) -> Vector2:
 		var c := (_bounds[name_] as AABB).get_center()
 		return Vector2(roundf(c.x / 40.0), roundf(c.z / 40.0))
 	var info: Dictionary = random_rooms[name_]
+	if info.has("annex_of"):
+		# Beside the room it opens off, on the side its opening is
+		var o: Vector3 = info.out
+		return map_cell(info.annex_of) + Vector2(o.x, o.z) * 0.32
 	var plan: Dictionary = room_graph[info.region]
 	var r: Dictionary = plan.rooms[info.index]
 	if r.link != "":
@@ -953,6 +1007,8 @@ func tpl_stand(c: Dictionary, local_pos: Vector3, yaw: float) -> void:
 
 ## What a door looks like. Frame, leaf and handle; the lamp above it is _door's.
 func _door_look(door: Node3D, style: String, local_in: Vector3) -> void:
+	if style == "hole":
+		return   # an opening in the rock: the room around it draws it
 	var frame_key := {"": "wood_dark", "steel": "steel", "sealed": "steel_dark", "lift": "steel_dark", "gate": "iron", "crypt": "stone"}
 	var leaf_key := {"": "door_wood", "steel": "door_steel", "sealed": "door_sealed", "lift": "door_lift", "crypt": "door_crypt"}
 	var trim := D.mat(frame_key.get(style, "wood_dark"))
@@ -1817,13 +1873,20 @@ func _build_stairs() -> void:
 	var stone := D.mat("floor_stone", Vector2(2, 2))
 	var wall := D.mat("wall_stairs", Vector2(2, WALL_H))
 	# Landing at the top, a ramp down (with step shapes on it), and the bottom landing
-	_box(room, Vector3(4.0, 0.2, 4.0), Vector3(0, -0.1, 2.0), stone)
+	# Feet walk on the ramp; the steps drawn on it stand up to 0.3 m proud of it. A body on the
+	# floor lies on what's drawn instead (resident.gd, floor_fit), so it lies on the steps and
+	# not in them: every block here that you can see the top of is a lying surface.
+	var lie_on := func(n: Node3D, size: Vector3) -> void:
+		n.set_meta("lie_half", size * 0.5)
+		n.add_to_group(RESIDENT_SCRIPT.SURFACE_GROUP)
+	lie_on.call(_box(room, Vector3(4.0, 0.2, 4.0), Vector3(0, -0.1, 2.0), stone), Vector3(4.0, 0.2, 4.0))
 	var ramp := _box(room, Vector3(4.0, 0.2, 4.6), Vector3(0, -1.25, -1.9), stone)
 	ramp.rotation.x = -atan2(2.4, 4.0)
 	for i in 8:
-		_box(room, Vector3(3.9, 0.3, 0.5), Vector3(0, -0.15 - i * 0.3, -0.25 - i * 0.5), D.mat("stone"), false)
-	_box(room, Vector3(4.0, 0.2, 2.6), Vector3(0, -2.5, -5.3), stone)
-	_box(room, Vector3(4.0, 0.2, 1.9), Vector3(0, -2.5, -7.55), stone)   # beyond the gate, in the dark
+		var step := Vector3(3.9, 0.3, 0.5)
+		lie_on.call(_box(room, step, Vector3(0, -0.15 - i * 0.3, -0.25 - i * 0.5), D.mat("stone"), false), step)
+	lie_on.call(_box(room, Vector3(4.0, 0.2, 2.6), Vector3(0, -2.5, -5.3), stone), Vector3(4.0, 0.2, 2.6))
+	lie_on.call(_box(room, Vector3(4.0, 0.2, 1.9), Vector3(0, -2.5, -7.55), stone), Vector3(4.0, 0.2, 1.9))   # beyond the gate, in the dark
 	# Walls and ceiling
 	for x in [-2.15, 2.15]:
 		_box(room, Vector3(0.3, 7.0, 13.0), Vector3(x, 0.8, -2.0), wall)
@@ -2485,7 +2548,11 @@ func _build_sanctum() -> void:
 		func() -> Vector3: return SANCTUM + Vector3(0, 0, -2.2),
 		1.4,
 		func() -> String: return "Read the newspaper" if GameState.world("story_printed") else "",
-		func() -> void: hud.show_message("The Courier, folded to the front page. Someone has circled the headline in green ink.", 4.0))
+		func() -> void:
+			if eggs.paper_lenses_ready():
+				eggs.paper_lenses()   # his photograph, through the Observer's spectacles
+			else:
+				hud.show_message("The Courier, folded to the front page. Someone has circled the headline in green ink.", 4.0))
 
 	var cam_a := _camera(room, Vector3(3.4, 3.4, 4.6), Vector3(-0.6, 0.6, -2.0))
 	_zone(room, "Ashgrove's Sanctum", Vector3(-4, -1, -5), Vector3(4, 4, 5), cam_a)
@@ -3026,6 +3093,8 @@ const MARKERS := [
 
 
 func _spawn_pickups() -> void:
+	for p in _annex_pickups:
+		_pickup(p[0], p[1])   # set where the annex put them, every night alike
 	if endgame.shuffled_pickups():
 		return   # the Randomizer places everything its own way
 	var free := markers.duplicate()
@@ -3341,6 +3410,8 @@ func _spawn_wanderers() -> void:
 	names.sort()
 	for name_ in names:
 		var info: Dictionary = random_rooms[name_]
+		if info.has("annex_of"):
+			continue   # nobody waits in an annex, and it draws nothing from the night's streams
 		var spec: Dictionary = Regions.ENEMIES.get(info.region, {})
 		var chance: float = float(spec.get("chance", 0.0))
 		if "corridor" in info.tags:
@@ -4864,8 +4935,14 @@ func pause_if_playing() -> bool:
 	return true
 
 
-## One line of conversation: everything waits while the player reads it.
-func _say(line: String) -> void:
+## One line of conversation: everything waits while the player reads it. With anyone hostile on
+## their feet in the room (or `bark`, for a line said by one of the Kept as they come for you), the
+## game doesn't stop for it: the line is said over the action, as a subtitle (Jaime, v0.9.34 on the
+## Deck: "He should talk but the game should not be paused").
+func _say(line: String, bark := false) -> void:
+	if bark or hostile_here():
+		await _bark(line)
+		return
 	_busy = true
 	get_tree().paused = true
 	await hud.say(line)
@@ -4873,6 +4950,37 @@ func _say(line: String) -> void:
 	_busy = false
 	_ui_cd = 0.3
 	GameState.hold_attacks(text_grace())   # a moment to move before anyone can hit you
+
+
+## A line said while the game goes on: on screen for as long as it takes to read, nothing stops,
+## and the reporter keeps the stick. No grace after it: the reporter was never held still.
+func _bark(line: String) -> void:
+	var seconds := clampf(hud.read_time(line), BARK_MIN, BARK_MAX)
+	hud.show_message(line, seconds)
+	GameState.log_event("bark", {"room": _room})
+	await get_tree().create_timer(seconds * bark_pace, false).timeout
+
+
+const BARK_MIN := 2.2
+const BARK_MAX := 6.0
+## Tests that run a scripted night many times over turn this down, so a bark doesn't hold the
+## next event for its whole reading time (the line still shows for that long). 1.0 in the game.
+static var bark_pace := 1.0
+
+
+## Anyone who is after the reporter, on their feet, in the room the reporter is in: one of the
+## Kept stalking or swinging, or a member the alert has turned who just hasn't moved yet. One held
+## by a scripted event (story_beats.gd) doesn't count until the event lets go.
+func hostile_here() -> bool:
+	if _room == "":
+		return false
+	for r in residents:
+		if not is_instance_valid(r) or not r.visible or r.is_down() or r.is_dead():
+			continue
+		var after_you: bool = r.is_hostile() or (r.state == r.State.IDLE and r.wants_you() and not r.story_held())
+		if after_you and _room_at(r.global_position) == _room:
+			return true
+	return false
 
 
 ## Aim assist (a setting, on by default): raising a weapon turns you toward the nearest hostile

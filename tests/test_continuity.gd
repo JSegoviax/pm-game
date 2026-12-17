@@ -49,7 +49,7 @@ func _initialize() -> void:
 	for l in lines.lines:
 		texts.append(["lines.json", str(l.text)])
 	var lore = load("res://scripts/lore.gd")
-	check(lore.FILES.size() == 67, "the 67 lore files are all read, the evidence board too (%d)" % lore.FILES.size())
+	check(lore.FILES.size() == 68, "the 68 lore files are all read, the evidence board too (%d)" % lore.FILES.size())
 	for id in lore.FILES:
 		texts.append(["lore " + id, str(lore.FILES[id].get("text", ""))])
 		texts.append(["lore " + id, str(lore.FILES[id].get("date", ""))])

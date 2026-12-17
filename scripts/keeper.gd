@@ -84,6 +84,7 @@ const CRYPT_TIME := 70.0
 ## What falls from his habit each time he goes down in a night, in order. Then nothing.
 const KEEPER_DROPS := ["rounds", "bandages", "hammer_spring", "rounds_box"]
 
+var _kneel_lift := 0.0   # on the steps, how far up he kneels (_kneel_on)
 var main: Node                       # set by main.gd before it's added
 var where := Where.DORMANT
 var eta := 0.0                       # seconds until he comes through the door (COMING), or rests (AWAY/WAITING)
@@ -234,10 +235,24 @@ func _go_down() -> void:
 	_warned = false
 	_knock = Vector3.ZERO
 	_body.rotation = Vector3(-0.5, 0, 0)    # down on one knee, head bowed
-	_body.position = Vector3(0, -0.45, 0)
+	_kneel_lift = _kneel_on()
+	_body.position = Vector3(0, -0.45 + _kneel_lift, 0)
 	went_down.emit()
 	GameState.log_event("keeper_down", {"room": room})
 	_drop()
+
+
+## How far above his feet the floor he kneels on is drawn: on the Basement Stairs the steps stand
+## proud of the ramp he walks on, and he sank into them (Jaime, v0.9.34 on the Deck: "The stalker
+## clips through the ground when he goes down"). He kneels on the highest step under him.
+func _kneel_on() -> float:
+	var ahead := -global_basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD
+	var top := -INF
+	for d in [-0.4, 0.0, 0.3, 0.6, 0.9]:
+		top = maxf(top, surface_at(global_position + ahead * float(d)))
+	return maxf(0.0, top - global_position.y) if top > -INF else 0.0
 
 
 ## Something falls out of his habit as he goes down: the next thing in KEEPER_DROPS.
@@ -746,7 +761,7 @@ func _here(delta: float) -> void:
 		State.RISING:
 			var k := clampf(_timer / RISE_TIME, 0.0, 1.0)
 			_body.rotation = Vector3(-0.5 * k, 0, 0)
-			_body.position = Vector3(0, -0.45 * k, 0)
+			_body.position = Vector3(0, (-0.45 + _kneel_lift) * k, 0)
 			if _timer <= 0.0:
 				_body.rotation = Vector3.ZERO
 				_body.position = Vector3.ZERO
