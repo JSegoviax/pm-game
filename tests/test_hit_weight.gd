@@ -126,6 +126,12 @@ func _initialize() -> void:
 	if b.state != b.State.STALKING: b.state = b.State.STALKING
 	a._body.rotation = Vector3.ZERO; a._body.position = Vector3.ZERO
 	b._body.rotation = Vector3.ZERO; b._body.position = Vector3.ZERO
+	# The two bodies from above go out of the way: with a loaded revolver a body on the floor within
+	# a couple of metres is something to aim at (the finishing shot), and on some nights the first
+	# one fell right where the reporter turns to aim at nobody
+	for x in [r, r2]:
+		x.set_physics_process(false)
+		x.global_position += Vector3(0, -60, 0)
 	var along: Vector3 = Vector3(1, 0, 0) if r.bounds.size.x > r.bounds.size.z else Vector3(0, 0, 1)
 	var side: Vector3 = Vector3(along.z, 0, -along.x)
 	var mid: Vector3 = r.bounds.get_center()

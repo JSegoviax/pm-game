@@ -113,7 +113,8 @@ func _initialize() -> void:
 	var door_list := []
 	for it in main.interactables:
 		var p: String = it.prompt.call()
-		if p.begins_with("Open door") or p.begins_with("Examine door") or p.begins_with("Ride the lift") or p.begins_with("Go through the gate"):
+		if p.begins_with("Open door") or p.begins_with("Examine door") or p.begins_with("Ride the lift") or p.begins_with("Go through the gate") \
+				or p.begins_with("Climb "):   # the Warden's Cell opening (v0.9.36)
 			door_list.append(it)
 	for f in ["door_records_open", "door_infirmary_open", "door_monitor_open", "door_crypt_open", "gate_open", "sanctum_open"]:
 		gs.remember(f)
