@@ -87,6 +87,10 @@ const B_FOOT_R := 12
 
 var kind := ""
 var jointed := false   # kept for whoever sets it: everybody bends at the knees and elbows now
+## Whether this person breathes and shifts their weight standing still. Only the reporter you play
+## does: a body that never stops moving makes its room's shadowed light redraw every frame (about
+## 100 more draw calls a frame on the Deck), and at 320x240 a breath is less than a pixel.
+var idle_life := false
 var look := {}
 var char_material: StandardMaterial3D
 var char_texture: ImageTexture
@@ -496,9 +500,10 @@ func animate(phase: float, moving: bool, reach := false, delta := 0.016, run := 
 	var s := sin(phase)
 	var c := cos(phase + 0.5)
 	# Standing: breath, a slow shift of weight from foot to foot, and the eyes wandering
-	var breath := sin(_clock * 1.7 + _quirk)
-	var shift := sin(_clock * 0.43 + _quirk * 2.0)
-	var glance := sin(_clock * 0.31 + _quirk * 3.0) * sin(_clock * 0.13 + _quirk)
+	var life := 1.0 if idle_life else go   # (see idle_life) the others hold still when they stand
+	var breath := sin(_clock * 1.7 + _quirk) * life
+	var shift := sin(_clock * 0.43 + _quirk * 2.0) * life
+	var glance := sin(_clock * 0.31 + _quirk * 3.0) * sin(_clock * 0.13 + _quirk) * life
 
 	var sway := 0.0   # +1 while the left leg swings through, -1 the right
 	for side: int in [-1, 1]:
@@ -929,20 +934,25 @@ func _process(_delta: float) -> void:
 	sync()
 
 
-## Copies the nodes onto the bones (only the ones that moved).
-func sync() -> void:
+## Copies the nodes onto the bones (only the ones that moved) and returns how many it sent. A
+## body that sends none costs nothing: its mesh isn't bent again and no shadow is redrawn for it.
+func sync() -> int:
 	if _rig == null:
-		return
+		return 0
+	var sent := 0
 	for i in _nodes.size():
 		var n: Node3D = _nodes[i]
 		var p := n.position
-		if p != _sent_p[i]:
+		if not p.is_equal_approx(_sent_p[i]):
 			_sent_p[i] = p
 			_rig.set_bone_pose_position(i, p)
+			sent += 1
 		var q := n.quaternion
-		if q != _sent_q[i]:
+		if absf(q.dot(_sent_q[i])) < 0.9999995:
 			_sent_q[i] = q
 			_rig.set_bone_pose_rotation(i, q)
+			sent += 1
+	return sent
 
 
 ## Hangs something (a blindfold, a lantern) on the head, so it follows when the head moves. `at`
@@ -2004,6 +2014,9 @@ func _mesh(part: Dictionary, mesh_name: String) -> MeshInstance3D:
 	mi.mesh = mesh
 	mi.material_override = char_material
 	mi.skin = _skin
+	# A fixed box round anywhere the body can be (standing, lying, mid fall), so a camera that
+	# can't see this person skips them without the bones being asked where they are
+	mi.custom_aabb = AABB(Vector3(-1.0, -0.3, -2.0), Vector3(2.0, 2.6, 3.0))
 	add_child(mi)
 	mi.skeleton = mi.get_path_to(_rig)
 	return mi

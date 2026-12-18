@@ -119,6 +119,22 @@ func _initialize() -> void:
 	gm.stand_clear()
 	gm.animate(0.0, false, false, 0.05)
 	check(not gm._posed, "back on their feet, the walk takes the body again")
+	# Standing still, the Kept hold still: a body that keeps moving makes its room's shadowed light
+	# redraw every frame (Chapel went from 104 to 235 draw calls with one worshipper breathing)
+	for i in 240:
+		gm.animate(0.0, false, false, 1.0 / 60.0)
+		gm.sync()
+	var moved := 0
+	for i in 60:
+		gm.animate(0.0, false, false, 1.0 / 60.0)
+		moved += gm.sync()
+	check(moved == 0, "someone standing still sends no bones to the graphics card (%d sent in a second)" % moved)
+	gm.idle_life = true
+	moved = 0
+	for i in 60:
+		gm.animate(0.0, false, false, 1.0 / 60.0)
+		moved += gm.sync()
+	check(moved > 30, "the reporter you play breathes and shifts their weight (%d sent in a second)" % moved)
 	gm.queue_free()
 
 	var seen := {}

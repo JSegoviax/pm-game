@@ -69,6 +69,7 @@ func _ready() -> void:
 	_body = MODEL.new()
 	_body.name = "Model"
 	_body.jointed = true   # the reporter runs, so bends at the knees and elbows
+	_body.idle_life = true   # and breathes and shifts their weight standing still
 	add_child(_body)
 	dress(int(GameState.meta.reporter))
 
