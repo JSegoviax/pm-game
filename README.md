@@ -403,11 +403,19 @@ Jaime's Deck run of v0.9.34 (17 Dec 2026): the Keeper sank into the steps when h
 - **The glasses secret after the ending.** Once the story has run, the Founder isn't in the Sanctum any more; wearing the Observer's spectacles, the newspaper on his desk shows the same thing he would have. `easter_eggs.paper_lenses`.
 - **Debug map hints.** With Debug > Keys on the map on, a key's room that no drawn door reaches gets faint gold dots along the way to it from the rooms you know. Normal play is unchanged. `map_screen.hint_links`.
 
+## Title, briefing and Debug menu on the Deck (v0.9.37)
+
+Jaime's Deck run of v0.9.36 (18 Dec 2026): after an ending the title sat off to the right with Quit cut off, the "Before you left" findings read as a wall of capital telegrams ending in STOP, and the Debug menu changed size when a switch was flipped or a screenshot was saved.
+
+- **Menus fit the screen they're on.** A menu was laid out once, when it opened. On the Deck the game can start on a 1920x1080 picture and settle on 1280x800 a moment later, which left the title laid out for the wider screen. Now an open menu is laid out again whenever the screen changes size, so the title is centered and every option fits. `hud._screen_changed`, `hud._relayout`.
+- **Menus keep their size.** A menu that comes straight back (the Debug menu after a switch or a screenshot) keeps the size and place it had, and a switch is measured at its longer state, so ON and OFF are the same width. `hud._menu_hold`, `hud._longest_state`.
+- **The briefing reads as plain sentences.** Each finding the office has is a short sentence on its own line, the latest first to stay when space is short. The telegrams themselves are still kept (the Founder reads one out word for word). Every lead has a `said` line; older saves' telegrams are matched back to it. `GameState.briefing_notes`, `GameState.said_for`, `main.briefing_text`, test `test_deck_screens.gd`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
 
-- **Save a screenshot (v0.9.17):** closes the menu, saves a picture of the game screen as you see it (the night stays paused), and opens the menu again with the file's name. It goes in the play log folder (**Home > PMLogs** on the Deck), named for the time and the room, like `PM-shot-2026-12-12_214503_Welcome-Hall.png`, scaled up 4x with sharp pixels. The play log gets a SHOT line with the room and your health. The newest 60 are kept. On the web build the picture downloads instead.
+- **Save a screenshot (v0.9.17):** closes the menu, saves a picture of the game screen as you see it (the night stays paused), and opens the menu again with a short note that it was saved (v0.9.37: the menu keeps its size and place). It goes in the play log folder (**Home > PMLogs** on the Deck), named for the time and the room, like `PM-shot-2026-12-12_214503_Welcome-Hall.png`, scaled up 4x with sharp pixels. The play log gets a SHOT line with the room and your health. The newest 60 are kept. On the web build the picture downloads instead.
 - **Unlimited rounds and shells:** hands you the revolver, readied, and neither it nor the shotgun ever runs out or needs loading (v0.9.31; before, only the revolver did). It stays on for later reporters until you switch it off or quit the game.
 - **Hand me the shotgun:** puts the shotgun in your hands, loaded, with ten more shells.
 - **Send the Keeper now:** opens one of his stretches and sends him after you, from wherever you are.

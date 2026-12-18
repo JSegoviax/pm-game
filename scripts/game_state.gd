@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.36"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
+const VERSION := "0.9.37"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -355,12 +355,15 @@ const ITEMS := {
 
 ## Evidence. Leads go in the notebook, not item slots, and only count once sent home.
 ## `channel`: what the typewriter must be able to send (1 = short text). `reveals`: a fact
-## the lead exposes; sending it home locks that fact for every later night.
+## the lead exposes; sending it home locks that fact for every later night. `words` is the
+## telegram the typewriter sends; `said` is the same finding as the office tells it to the next
+## reporter, in a plain sentence ("Before you left").
 const LEADS := {
 	"lead_code": {
 		"name": "Note with numbers",
 		"desc": "Torn from a pocket diary: \"Records cabinet. {cabinet_code}. Don't let Brother Ames see.\"",
 		"words": "RECORDS ROOM CABINET PADLOCK CODE IS {cabinet_code}",
+		"said": "The Records Room cabinet's padlock code is {cabinet_code}.",
 		"reveals": "cabinet_code",
 		"channel": 1,
 	},
@@ -368,72 +371,84 @@ const LEADS := {
 		"name": "Donation ledger",
 		"desc": "A page of member donations. The sums are absurd for a church this size, and every one is marked \"for the Work.\"",
 		"words": "CHURCH TAKING HUGE DONATIONS FOR THE WORK",
+		"said": "The church takes in huge donations, all marked for the Work.",
 		"channel": 1,
 	},
 	"lead_benefactors": {
 		"name": "Benefactor roll",
 		"desc": "A leather-bound roll of members by giving. The top names have gold stars and a note: \"Diamond Circle. Separate tonic. Dines with the Founder.\"",
 		"words": "RICH MEMBERS GET SEPARATE TONIC AND THE FOUNDER",
+		"said": "The richest members get their own tonic, and dine with the Founder.",
 		"channel": 1,
 	},
 	"lead_batch": {
 		"name": "Batch label",
 		"desc": "Peeled from a crate: \"Batch 41. General membership. Benefactor batches are drawn separately, by hand.\"",
 		"words": "TONIC BOTTLED HERE IN TWO GRADES",
+		"said": "The tonic is bottled here, in two grades.",
 		"channel": 1,
 	},
 	"lead_reel": {
 		"name": "Sermon reel",
 		"desc": "A reel of tape labeled with last month's date. You know the voice from photographs that are sixty years old.",
 		"words": "FOUNDER VOICE ON TAPE DATED LAST MONTH",
+		"said": "A tape of the Founder's voice is dated last month.",
 		"channel": 1,
 	},
 	"lead_trial": {
 		"name": "Consent form",
 		"desc": "A Perennial Biosciences trial consent form, signed by a member. Under \"possible effects\", someone has typed: loss of will; obedience; the subject is Kept.",
 		"words": "PERENNIAL TONIC TRIAL MAKES VOLUNTEERS OBEDIENT",
+		"said": "Perennial's tonic trial makes its volunteers obedient.",
 		"channel": 1,
 	},
 	"lead_tapes": {
 		"name": "Trial tapes",
 		"desc": "A reel labeled SUBJECT 12, WEEK 9, in a neat clinical hand: \"No longer answers to own name. Answers to Father.\"",
 		"words": "TRIAL TAPES SHOW SUBJECTS ANSWER ONLY TO THE FOUNDER",
+		"said": "On the trial tapes, subjects answer only to the Founder.",
 		"channel": 1,
 	},
 	"lead_founding": {
 		"name": "Cornerstone rubbing",
 		"desc": "Pencil rubbed over stone: FELLOWSHIP OF THE QUIET HOUR. FOUNDED 1931 BY FATHER SILAS ASHGROVE. HE WILL KEEP US.",
 		"words": "FELLOWSHIP FOUNDED 1931 BY FATHER SILAS ASHGROVE",
+		"said": "Father Silas Ashgrove founded the Fellowship in 1931.",
 		"channel": 1,
 	},
 	"lead_shipping": {
 		"name": "Shipping slip",
 		"desc": "A courier slip for twelve crates of \"tonic\" to addresses across the city. Dated this week.",
 		"words": "TWELVE CRATES OF TONIC SHIPPING ACROSS CITY THIS WEEK",
+		"said": "Twelve crates of tonic go out across the city this week.",
 		"channel": 1,
 	},
 	"lead_congregation": {
 		"name": "Congregation photograph",
 		"desc": "The Fellowship on the chapel steps, 1931, from the drawer of the tall clock. Father Ashgrove stands in the middle. It's the same face as the man downstairs. Not younger. The same.",
 		"words": "1931 PHOTOGRAPH SHOWS FOUNDER WITH SAME FACE AS TODAY",
+		"said": "A 1931 photograph shows the Founder with the same face as today.",
 		"channel": 1,
 	},
 	"lead_sleepless": {
 		"name": "The founder's admission",
 		"desc": "Through the Observer's amber spectacles, Father Ashgrove's eyes were the colour of the tonic. He said he hasn't slept since 1931.",
 		"words": "FOUNDER SAYS HE HAS NOT SLEPT SINCE 1931",
+		"said": "The Founder says he hasn't slept since 1931.",
 		"channel": 1,
 	},
 	"lead_roadmap": {
 		"name": "Whiteboard notes",
 		"desc": "Copied from the Staff Lounge whiteboard: the tonic's plan for the quarter. Under risks, \"Obedience: working as intended\" is crossed out and changed to KNOWN ISSUE.",
 		"words": "TONIC PLANNERS LIST OBEDIENCE AS KNOWN ISSUE",
+		"said": "The tonic's planners list obedience as a known issue.",
 		"channel": 1,
 	},
 	"lead_loop": {
 		"name": "Clipboard page",
 		"desc": "Pushed under a door in the East Hallway: \"Reporter walked the same hall five times. Did not see the camera in the portrait. The Observer.\"",
 		"words": "OBSERVER WATCHES REPORTERS THROUGH THE PORTRAITS",
+		"said": "The Observer watches reporters through the portraits.",
 		"channel": 1,
 	},
 }
@@ -1547,7 +1562,7 @@ func send_leads() -> Array:
 		meta.sent.append(id)
 		leads.erase(id)
 	var header := "TO CITY DESK FROM REPORTER %d  %s" % [int(meta.reporter), clock_time()]
-	meta.dispatches.append({"reporter": meta.reporter, "header": header, "lines": lines})
+	meta.dispatches.append({"reporter": meta.reporter, "header": header, "lines": lines, "ids": ids.duplicate()})
 	log_event("dispatch", {"ids": ids, "lines": lines})
 	save_meta()
 	return [header] + lines
@@ -1577,6 +1592,51 @@ func briefing() -> Array:
 			if not out.has(line):
 				out.append(line)
 	return out
+
+
+## What the earlier reporters found, as the office tells it to the next one: one plain sentence
+## per finding, oldest first ("Before you left"). The telegrams themselves are in briefing().
+func briefing_notes() -> Array:
+	var out := []
+	for d in meta.dispatches:
+		var said := []
+		if d.has("ids"):
+			for id in d.ids:
+				if LEADS.has(id):
+					said.append(lead_text(id, "said"))
+		else:
+			# Sent before the dispatches kept their leads: read each telegram back
+			for line in d.get("lines", [d.get("text", "")] if d.has("text") else []):
+				said.append(said_for(str(line)))
+		for t in said:
+			if t != "" and not out.has(t):
+				out.append(t)
+	return out
+
+
+## The plain sentence for one telegram line ("... STOP"). A line from no lead we know is put in
+## sentence case without its STOP.
+static func said_for(line: String) -> String:
+	var tele := line.trim_suffix(" STOP").strip_edges()
+	if tele == "":
+		return ""
+	for id in LEADS:
+		var words: String = LEADS[id].words
+		var said: String = LEADS[id].said
+		var cut := words.find("{")
+		if cut < 0:
+			if tele == words:
+				return said
+			continue
+		# A line with a fact in it ({cabinet_code}): the fact is whatever stands in its place
+		var key := words.substr(cut + 1, words.find("}") - cut - 1)
+		var before := words.substr(0, cut)
+		var after := words.substr(words.find("}") + 1)
+		if tele.begins_with(before) and tele.ends_with(after) and tele.length() > before.length() + after.length():
+			var value := tele.substr(before.length(), tele.length() - before.length() - after.length())
+			return said.replace("{%s}" % key, value)
+	var plain := tele.to_lower()
+	return plain.left(1).to_upper() + plain.substr(1) + "."
 
 
 # ---------------------------------------------------------------- the end of a night
