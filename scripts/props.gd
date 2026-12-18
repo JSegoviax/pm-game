@@ -319,7 +319,10 @@ static func sigil(p: Node3D, pos: Vector3, radius: float, front: Vector3) -> voi
 	p.add_child(ring)
 	ring.position = pos
 	ring.rotation = Vector3(PI / 2, 0, 0) if absf(front.z) > 0.5 else Vector3(0, 0, PI / 2)
-	D.decal(p, Vector2(radius * 1.9, radius * 1.9), pos - front * 0.02, D.cutout("sigil"), Vector3(0, _yaw(front), 0))
+	# No shadow: several lamps threw several hoop shadows across the mark and made a scribble of it.
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var plate := D.decal(p, Vector2(radius * 1.9, radius * 1.9), pos - front * 0.02, D.cutout("sigil_plate"), Vector3(0, _yaw(front), 0))
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A candle, with a flame that glows. pos is its foot.

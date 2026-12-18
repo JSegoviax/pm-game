@@ -90,6 +90,10 @@ static func cutout(key: String, glow := 0.0) -> StandardMaterial3D:
 		return _mats[k]
 	var m := mat(key).duplicate() as StandardMaterial3D
 	m.uv1_scale = Vector3.ONE
+	# The copy carries mat()'s "tiled" mark, which made decal() count its picture in metres: a
+	# 1.3 m sigil showed the picture one and a third times, a 0.4 m clock showed a corner of
+	# its face. A cutout's picture fits its quad once.
+	m.remove_meta("tiled")
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.alpha_scissor_threshold = 0.5
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -572,6 +576,8 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"painting_b": return _painting(r, Color(0.12, 0.16, 0.18), Color(0.70, 0.66, 0.60))
 		"painting_c": return _landscape(r)
 		"plaque": return _plaque(r)
+		"plaque_big": return _plaque_big(r)
+		"stencil_circle": return _stencil(["THE CIRCLE"], Color(0.84, 0.68, 0.28), r)
 		"crt": return _crt(r, false)
 		"crt_rec": return _crt(r, true)
 		"console": return _console(r)
@@ -584,6 +590,7 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"door_crypt": return _door_crypt(r)
 		"door_sealed": return _door_sealed(r)
 		"sigil": return _sigil(r)
+		"sigil_plate": return _sigil_plate(r)
 		"altar_cloth": return _altar_cloth(r)
 		"newspaper": return _newspaper(r)
 		"note": return _note(r)
@@ -1544,30 +1551,57 @@ static func _door_sealed(r: RandomNumberGenerator) -> Image:
 	return img
 
 
-## The Perennial sigil: a ring with a sprouting stem. Transparent around it.
+## Is this pixel of the Fellowship's mark painted? `at` is measured from the middle of a 32x32
+## picture. A seedling: a stem, a leaf each side, the ground under it; `ring` adds the ring round it.
+## Drawn fat (a stem four pixels wide, two whole leaves) because thin strokes fall apart at
+## 320x240: the first one was a stem with six hair-thin barbs and nobody could say what it was.
+static func _sigil_mark(at: Vector2, ring: bool) -> bool:
+	var d := at.length()
+	var on := ring and d > 12.5 and d < 15.0
+	on = on or (absf(at.x) < 2.0 and at.y > -1.0 and at.y < 9.0)      # the stem
+	on = on or (absf(at.x) < 7.5 - maxf(0.0, at.y - 9.0) * 1.2 and at.y >= 8.0 and at.y < 11.0 and d < 12.5)   # the ground
+	for side: float in [-1.0, 1.0]:                                   # a leaf each side
+		var p := at - Vector2(side * 6.2, -4.2)
+		var along := p.dot(Vector2(side * 0.80, -0.60))
+		var across := p.dot(Vector2(side * 0.60, 0.80))
+		on = on or (along * along / 44.0 + across * across / 10.5 < 1.0)
+	return on
+
+
+## The mark daubed in red straight onto a wall or a floor.
 static func _sigil(r: RandomNumberGenerator) -> Image:
 	var img := _new(32, 32, Color(0, 0, 0, 0))
 	var red := Color(0.55, 0.06, 0.05)
 	for y in 32:
 		for x in 32:
-			var d := Vector2(x - 15.5, y - 15.5).length()
-			if d > 12.5 and d < 15.0:
-				img.set_pixel(x, y, red)
-	for y in range(8, 26):
-		img.set_pixel(15, y, red)
-		img.set_pixel(16, y, red)
-	for i in 3:
-		var y := 10 + i * 5
-		for k in 5:
-			_px(img, 14 - k, y - k / 2, red)
-			_px(img, 17 + k, y - k / 2, red)
-	for y in range(24, 27):
-		for x in range(11, 21):
-			img.set_pixel(x, y, red)
+			if _sigil_mark(Vector2(x - 15.5, y - 15.5), true):
+				img.set_pixel(x, y, red * (0.9 + r.randf() * 0.2))
 	# where the paint ran
 	for x: int in [9, 15, 22]:
 		for y in range(28, 31):
 			img.set_pixel(x, y, red * 0.8)
+	return img
+
+
+## The mark as the Fellowship hangs it: a pale painted roundel with the seedling in dark red, so
+## it reads against any wallpaper. The iron hoop round it is a mesh (props.gd sigil).
+static func _sigil_plate(r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, Color(0, 0, 0, 0))
+	var bone := Color(0.80, 0.74, 0.60)
+	var red := Color(0.50, 0.05, 0.04)
+	for y in 32:
+		for x in 32:
+			var at := Vector2(x - 15.5, y - 15.5)
+			var d := at.length()
+			if d > 15.6:
+				continue
+			var c := bone * (0.92 + r.randf() * 0.1)
+			if d > 12.8:
+				c = bone * 0.72
+			if _sigil_mark(at, false):
+				c = red * (0.9 + r.randf() * 0.2)
+			c.a = 1.0
+			img.set_pixel(x, y, c)
 	return img
 
 
@@ -1997,4 +2031,25 @@ static func _ceil_glass(r: RandomNumberGenerator) -> Image:
 		for k: int in [0, 16]:
 			img.set_pixel(i, k, Color(0.42, 0.40, 0.33))
 			img.set_pixel(k, i, Color(0.42, 0.40, 0.33))
+	return img
+
+
+## A giver's brass plaque, big enough to see what it is from across the hall: a bevelled plate,
+## a screw in each corner, a name cut in one line and a smaller line under it.
+static func _plaque_big(r: RandomNumberGenerator) -> Image:
+	var img := _new(24, 14, Color(0.70, 0.54, 0.20))
+	_grain(img, r, 0.06)
+	_rect(img, 0, 0, 24, 1, Color(0.94, 0.80, 0.42))
+	_rect(img, 0, 0, 1, 14, Color(0.86, 0.70, 0.34))
+	_rect(img, 0, 13, 24, 1, Color(0.36, 0.26, 0.09))
+	_rect(img, 23, 0, 1, 14, Color(0.42, 0.31, 0.11))
+	for p: Vector2i in [Vector2i(2, 2), Vector2i(21, 2), Vector2i(2, 11), Vector2i(21, 11)]:
+		img.set_pixel(p.x, p.y, Color(0.30, 0.22, 0.08))
+	var cut := Color(0.24, 0.16, 0.05)
+	var x := 5
+	while x < 19:   # the name: a line of cut letters with gaps between the words
+		var w := r.randi_range(2, 4)
+		_rect(img, x, 5, mini(w, 19 - x), 2, cut)
+		x += w + 1
+	_rect(img, 8, 9, 8, 1, cut)
 	return img

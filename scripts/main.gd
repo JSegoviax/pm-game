@@ -778,9 +778,18 @@ func _fixture(room: Node3D, pos: Vector3) -> void:
 		"fluoro":
 			P.fluoro(room, Vector3(pos.x, top - 0.03, pos.z))
 		"pendant":
-			D.cyl(room, 0.01, 0.2, Vector3(pos.x, top - 0.1, pos.z), D.flat(Color(0.05, 0.05, 0.05)), 4)
-			D.cyl(room, 0.22, 0.14, Vector3(pos.x, top - 0.27, pos.z), D.mat("shade", Vector2(1.4, 0.14), Color.WHITE, 0.6), 6, 0.08)
-			D.cyl(room, 0.06, 0.06, Vector3(pos.x, top - 0.35, pos.z), D.flat(Color(1.0, 0.9, 0.7), 2.0), 6)
+			# A brass rose on the ceiling, a rod down from it, a cloth shade and the bulb under it.
+			# The cord used to be a centimetre thick (nothing, at 320x240) and the shade threw a
+			# black disc on the ceiling from the room's light just below it, so the lamp read as
+			# floating under a hole. None of these parts casts a shadow now.
+			var parts: Array[MeshInstance3D] = [
+				D.cyl(room, 0.1, 0.04, Vector3(pos.x, top - 0.02, pos.z), D.mat("brass"), 8),
+				D.cyl(room, 0.022, 0.32, Vector3(pos.x, top - 0.2, pos.z), D.flat(Color(0.07, 0.06, 0.05)), 6),
+				D.cyl(room, 0.3, 0.18, Vector3(pos.x, top - 0.43, pos.z), D.mat("shade", Vector2(1.9, 0.18), Color(0.92, 0.84, 0.68), 0.25), 8, 0.09),
+				D.cyl(room, 0.07, 0.08, Vector3(pos.x, top - 0.52, pos.z), D.flat(Color(1.0, 0.9, 0.7), 2.0), 6),
+			]
+			for part in parts:
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _camera(room: Node3D, pos: Vector3, look_at_point: Vector3, fov := 55.0) -> Camera3D:
@@ -1519,7 +1528,7 @@ func _build_foyer() -> void:
 	P.book_open(foyer, desk + Vector3(-0.55, 0.5, 0), 0.2)
 	D.cyl(foyer, 0.05, 0.05, desk + Vector3(0.6, 0.525, 0.1), D.mat("brass"), 6, 0.02)
 	# The sigil on the north wall, and the founder's motto under it
-	P.sigil(foyer, Vector3(-3.0, 2.6, -4.82), 0.7, Vector3(0, 0, 1))
+	P.sigil(foyer, Vector3(-3.0, 2.6, -4.9), 0.7, Vector3(0, 0, 1))
 	P.sign(foyer, Vector3(-3.0, 1.6, -4.84), "plaque", 0.3, Vector3(0, 0, 1))
 	# Wall lights either side of the hallway door, pictures on the other walls
 	for x in [2.4, 4.6]:
@@ -1692,12 +1701,20 @@ func _build_welcome_hall() -> void:
 	D.box(room, Vector3(0.5, 0.06, 0.7), seats + Vector3(-0.1, 0.43, 0.1), D.mat("newspapers", Vector2(0.5, 0.7)), Vector3(0, 0.3, 0))
 	_mark("welcome_table", WELCOME + seats + Vector3(0, 0.43, 0), [])
 	_mark("welcome_lectern", WELCOME + lectern + Vector3(0, 1.13, 0), [])
-	# The donor wall: brass plaques by tier
-	for row in 3:
-		for i in 5 - row:
-			var size := Vector3(0.04, 0.24 - row * 0.04, 0.5 - row * 0.08)
-			D.box(room, size, Vector3(-4.97, 2.6 - row * 0.5, -3.2 + i * 0.9 + row * 0.4), D.mat("plaque", Vector2(size.z, size.y), Color.WHITE, 0.25))
-	P.sign(room, Vector3(-4.97, 3.2, -1.4), "plaque", 0.26, Vector3(1, 0, 0))
+	# The donor wall: a framed slab of dark marble on the west wall, the Circle's name across the
+	# top, five big brass plaques in a row (the five the puzzle presses, puzzles.gd) and a row of
+	# small ones under them for the lesser givers. Big, few and on a board, so it reads as a
+	# memorial wall through the camera and not as scraps on the wallpaper.
+	var board := Vector3(-4.96, 2.42, -1.4)
+	D.box(room, Vector3(0.05, 1.95, 4.8), board, D.mat("marble", Vector2(2, 2), Color(0.30, 0.33, 0.32)))
+	for s: float in [-1.0, 1.0]:
+		D.box(room, Vector3(0.09, 0.1, 5.0), board + Vector3(0.02, s * 1.02, 0), D.mat("wood_dark"))
+		D.box(room, Vector3(0.09, 2.14, 0.1), board + Vector3(0.02, 0, s * 2.45), D.mat("wood_dark"))
+	P.stencil(room, board + Vector3(0.03, 0.62, 0), "stencil_circle", Vector3(1, 0, 0), 0.08)
+	for i in 5:
+		D.box(room, Vector3(0.04, 0.42, 0.72), board + Vector3(0.04, -0.02, -1.84 + i * 0.92), D.self_lit("plaque_big", Vector2(0.72, 0.42), 0.3))
+	for i in 8:
+		D.box(room, Vector3(0.03, 0.2, 0.44), board + Vector3(0.035, -0.6, -1.96 + i * 0.56), D.self_lit("plaque", Vector2(0.44, 0.2), 0.2))
 	# The founder's portrait over the chapel doors, lit from below by two wall lights
 	P.picture(room, Vector3(0, 3.45, -5.93), Vector2(0.7, 0.85), "portrait", Vector3(0, 0, 1))
 	for x in [-1.3, 1.3]:
