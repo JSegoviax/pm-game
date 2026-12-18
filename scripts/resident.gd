@@ -64,6 +64,10 @@ const TURN_RATE := 4.0
 const GRAVITY := 9.8
 const LINE_TIME := 3.0
 const FALL_TIME := 0.45     # how long a body takes to hit the floor
+## How each kind gets back up. Most push up onto hands and knees and bring a foot under; the
+## ones from the infirmary fold up from the hips, head last; the devout come up through kneeling.
+const FLOOR_STYLE := {"nurse": "pike", "sleeper": "pike", "subject": "pike", "observer": "pike",
+	"worshipper": "kneel", "choir": "kneel", "benefactor": "kneel"}
 const STEER_LOOK := 0.7     # metres ahead it feels for furniture
 const STEER_THINK := 0.12   # seconds between feeling ahead
 const STEER_KEEP := 1.4     # seconds it keeps to the side it chose
@@ -114,7 +118,11 @@ var _stun_len := 1.0
 var _knock := Vector3.ZERO
 var _fall := 0.0            # counts down while the body is falling
 var _fall_from := 0.0
-var _down_y := 0.32         # how high off the floor the model's middle lies once down
+var _down_y := 0.32         # (bodies that can't pose, see _floor) how high the model's middle lies once down
+## How this one gets up off the floor (character_model.gd FLOOR_STYLES). Empty for a body that
+## can't pose itself: that one tips over and back up in one piece, the old way.
+var _floor_style := ""
+var _slab := false          # asleep laid out flat on something (start_asleep, not in a bed)
 var _ground_lift := 0.0     # on the steps: how far a body on the floor rides above where it fell
 var _ground_pitch := 0.0    # and how far it tips, head up the stairs (floor_fit)
 var _in_bed := false        # a sleeper or subject lying in bed (start_asleep)
@@ -152,6 +160,8 @@ func _ready() -> void:
 		_body.build_reporter(maxi(1, int(GameState.meta.reporter) - 1), true)
 	else:
 		_body.build_kind(kind, resident_id, she)
+	if _body.has_method("floor_pose"):
+		_floor_style = str(FLOOR_STYLE.get(kind, "push"))
 
 
 func _process(delta: float) -> void:
@@ -341,8 +351,7 @@ func finish(how: String) -> void:
 		_bed_pose(0.0)
 	else:
 		floor_fit()
-		_body.rotation.x = -PI / 2 + _ground_pitch
-		_body.position.y = _down_y + _ground_lift
+		_floor(0.0)
 	if how == "burned":
 		_body.scorch()
 		var fire := OmniLight3D.new()
@@ -381,6 +390,7 @@ func down_left() -> float:
 func start_asleep() -> void:
 	state = State.ASLEEP
 	if not BED.has(kind):
+		_slab = true
 		_body.rotation.x = -PI / 2
 		_body.position = Vector3(0, 0.85, 0)
 		return
@@ -570,8 +580,30 @@ func lie_down() -> void:
 	_fall = 0.0
 	_knock = Vector3.ZERO
 	floor_fit()
-	_body.rotation = Vector3(-PI / 2 + _ground_pitch, 0, 0)
-	_body.position = Vector3(0, _down_y + _ground_lift, 0)
+	_floor(0.0)
+
+
+## Poses the body somewhere between lying face down on the floor (`t` 0) and on its feet (1),
+## resting on whatever is drawn under it (floor_fit). The model does the posing, stage by stage
+## (character_model.gd floor_pose): `style` picks which way, this kind's own way up if left empty.
+## `twitch` shakes a hand and the head. A body that can't pose tips over in one piece.
+func _floor(t: float, style := "", twitch := 0.0) -> void:
+	if _floor_style == "":
+		var k := 1.0 - t
+		_body.rotation = Vector3((-PI / 2 + _ground_pitch) * k, 0, twitch)
+		_body.position = Vector3(0, (_down_y + _ground_lift) * k, 0)
+		return
+	_body.floor_pose(t, style if style != "" else _floor_style, twitch)
+	var down: float = _body.floor_amount()
+	_body.rotation = Vector3(_ground_pitch * down, 0, 0)
+	_body.position = Vector3(0, _ground_lift * down, 0)
+
+
+## 0 on its feet .. 1 flat on the floor.
+func lying() -> float:
+	if _floor_style == "":
+		return clampf(-_body.rotation.x / (PI / 2), 0.0, 1.0)
+	return _body.floor_amount() if _body._posed else 0.0
 
 
 func engage(by_player: bool) -> void:
@@ -626,8 +658,11 @@ func _physics_process(delta: float) -> void:
 		var k := 1.0 - _fall / FALL_TIME
 		k *= k
 		floor_fit()
-		_body.rotation.x = lerpf(_fall_from, -PI / 2 + _ground_pitch, k)
-		_body.position = Vector3(0, (_down_y + _ground_lift) * k, 0)
+		_floor(1.0 - k, "fall")
+		if _floor_style == "":
+			_body.rotation.x = lerpf(_fall_from, -PI / 2 + _ground_pitch, k)
+		else:
+			_body.rotation.x += _fall_from * (1.0 - k)   # out of whatever the blow bent it into
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 7.0)
 		velocity.x = _knock.x
 		velocity.z = _knock.z
@@ -680,7 +715,9 @@ func _physics_process(delta: float) -> void:
 				if _bed_down:
 					_bed_pose(0.0, sin(_timer * 30.0) * 0.05)
 				else:
-					_body.rotation.z = sin(_timer * 30.0) * 0.05  # twitching
+					# Twitching: in fits, and harder as the time runs out
+					var fit := pow(maxf(0.0, sin(_timer * 2.3)), 3.0) * lerpf(1.0, 0.45, clampf(_timer / RISE_WARNING, 0.0, 1.0))
+					_floor(0.0, "", sin(_timer * 30.0) * (0.05 if _floor_style == "" else 0.16 * fit))
 			if _timer <= 0.0 and _bed_down:
 				_wake()   # gets out of the bed they were struck down in
 			elif _timer <= 0.0:
@@ -691,10 +728,15 @@ func _physics_process(delta: float) -> void:
 			var k := clampf(_timer / _rise_from, 0.0, 1.0)
 			if _bed_rise:
 				_bed_pose(1.0 - k)
+			elif _slab:
+				_body.rotation = Vector3(-PI / 2 * k, 0, 0)
+				_body.position = Vector3(0, 0.85 * k, 0)
 			else:
-				_body.rotation = Vector3((-PI / 2 + _ground_pitch) * k, 0, 0)
-				_body.position = Vector3(0, (_down_y + _ground_lift) * k, 0)
+				_floor(1.0 - k)
 			if _timer <= 0.0:
+				_slab = false
+				if _body.has_method("stand_clear"):
+					_body.stand_clear()
 				if _bed_rise:
 					_bed_rise = false
 					_in_bed = false

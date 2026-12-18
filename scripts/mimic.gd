@@ -36,8 +36,7 @@ func _ready() -> void:
 func _lie() -> void:
 	feigning = true
 	state = State.IDLE
-	_body.rotation = Vector3(-PI / 2, 0, 0)
-	_body.position = Vector3(0, 0.32, 0)
+	_floor(0.0)   # lying exactly the way the dead ones do
 	collision_layer = 0
 
 
@@ -130,6 +129,7 @@ func start_dead(how: String) -> void:
 ## Once it has shown itself it's one of the Kept like any other.
 func start_hostile() -> void:
 	feigning = false
+	_body.stand_clear()
 	_body.rotation = Vector3.ZERO
 	_body.position = Vector3.ZERO
 	collision_layer = 1
