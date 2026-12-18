@@ -403,6 +403,18 @@ Jaime's Deck run of v0.9.34 (17 Dec 2026): the Keeper sank into the steps when h
 - **The glasses secret after the ending.** Once the story has run, the Founder isn't in the Sanctum any more; wearing the Observer's spectacles, the newspaper on his desk shows the same thing he would have. `easter_eggs.paper_lenses`.
 - **Debug map hints.** With Debug > Keys on the map on, a key's room that no drawn door reaches gets faint gold dots along the way to it from the rooms you know. Normal play is unchanged. `map_screen.hint_links`.
 
+## Items you can read at a glance (v0.9.37)
+
+Jaime's Deck run of v0.9.36 (18 Dec 2026): the things in the item screen's slots were too small and too plain to tell apart. The research behind the change (Resident Evil 2 and 4, Signalis, Tormented Souls and others) is in the doc "P.M. items and inventory screen: research and plan".
+
+- **Every item rebuilt.** `item_models.gd` builds each item from flat-shaded parts with a shape of its own: seven keys with different bows (ring, plate, trefoil, star, eye, bell, sunburst) and tags, the pipe, letter opener, fire axe and clock hand, the revolver and the shotgun, rounds and shells one by one (with their box behind when there are many), bandage rolls, tonic and iodine bottles you can tell apart by colour and shape, the dressing, lamp oil, tape, satchel, spring, the three seals with their signs, ribbon, lenses, hymnal, note and the leads. The wedding rings keep their one-band model. `main._item_look` asks `item_models.gd` first.
+- **Slots show icons.** `item_icon.gd` gives each item a pose that shows its outline best, an orthographic camera fitted to the slot, and a shader that draws a dark 1-pixel outline and a small shadow. On screens the models are lit by the screen's lamps, not from inside, so their shapes show; in the rooms they still glow a little so you can find them.
+- **Slot states.** Empty, full and picked slots differ in fill and edge; the picked icon bobs a pixel. The weapon in hand wears a brass READY tab on the slot's top edge. A melee weapon's wear is a row of pips that turn amber, then red. Counts sit on a small plate.
+- **A pulse on the press pass.** The condition line has a heartbeat trace that quickens and sharpens from Fine to Caution to Danger.
+- **Item box and pick-up picture.** Both use the same models and lighting; the item box uses the same icons.
+- **The wristwatch stays out of the way.** The opening's wristwatch hid a corner of the item screen if you opened it during the first minute; the HUD hides it under a full screen now.
+- Tests: `tests/test_item_icons.gd`; pictures: `tests/render_items.gd`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.

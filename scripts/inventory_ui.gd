@@ -1562,11 +1562,11 @@ func model_picture(id: String, count: int, box: Vector2) -> Control:
 	if main != null and main.has_method("_item_look") and GameState.ITEMS.has(id):
 		var look := Node3D.new()
 		spin.add_child(look)
-		main._item_look(look, id, str(GameState.ITEMS[id].kind), count)
+		# Lit by the picture's lamps, not from inside, so its shapes show (as on the item screen)
+		main._item_look(look, id, str(GameState.ITEMS[id].kind), count, 0.0)
 		var b := _bounds(look, Transform3D.IDENTITY)
-		var s := maxf(b.size.x, maxf(b.size.y, b.size.z))
-		if s > 0.0:
-			look.scale = Vector3.ONE * (1.0 / s)
+		if b.size.length() > 0.0:
+			look.scale = Vector3.ONE * (0.72 * 2.0 / b.size.length())
 			look.position = -b.get_center() * look.scale
 	(w.pivot as Node3D).basis = Basis(Vector3.RIGHT, 0.75)
 	return root

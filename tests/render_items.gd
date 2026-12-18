@@ -110,6 +110,17 @@ func _initialize() -> void:
 	await shot("11_third_case", 40)
 	inv.close()
 	await ticks(10)
+	_case(gs, ["shotgun", "shells", "seal_word", "seal_bone", "bellringer_note", "ring_ada"], "shotgun")
+	gs.shells = 5
+	inv._sel = 1
+	inv.open()
+	await shot("13_fourth_case", 40)
+	for pick in [[0, "14_shotgun"], [2, "15_seal"]]:
+		inv._sel = pick[0]
+		inv._refresh("")
+		await shot(pick[1], 30)
+	inv.close()
+	await ticks(10)
 	# Hurt: the press pass says so
 	if main.player and "health" in main.player:
 		main.player.health = 2
