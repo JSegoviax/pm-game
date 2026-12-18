@@ -22,6 +22,13 @@ static var _g := 0.0
 ## Builds `item` under `n`. False when this item hasn't been remade yet.
 static func build(n: Node3D, item: String, kind: String, count := 0, glow := 0.0) -> bool:
 	_g = glow
+	var made := _build(n, item, kind, count)
+	if made:
+		n.set_meta("item_model", true)   # weld() only welds what was built here
+	return made
+
+
+static func _build(n: Node3D, item: String, kind: String, count: int) -> bool:
 	match kind:
 		"key":
 			return _key(n, item)
@@ -84,8 +91,8 @@ static func build(n: Node3D, item: String, kind: String, count := 0, glow := 0.0
 ## then costs a draw call per colour, not per part (a revolver is 30 parts and 7 colours); the
 ## rooms' draw-call budget is in tests/test_speed.gd. It looks the same: same materials.
 static func weld(n: Node3D) -> void:
-	if n.get_child_count() == 1 and n.get_child(0) is MeshInstance3D and n.get_child(0).get_child_count() == 0:
-		return   # one mesh already (the wedding rings)
+	if not n.has_meta("item_model"):
+		return   # not built here: the wedding rings are one band already (tests/test_ring_look.gd)
 	var tools := {}   # Material -> SurfaceTool
 	var order: Array[Material] = []
 	_gather(n, Transform3D.IDENTITY, tools, order)

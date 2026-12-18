@@ -29,7 +29,7 @@ func _pickups_welded(main: Node) -> bool:
 		main._pickup(id, Vector3(0, 5, 0))
 		var node := main.get_child(main.get_child_count() - 1)
 		var look := node.get_child(0)
-		if look.get_child_count() != 1 or not (look.get_child(0) is MeshInstance3D):
+		if not id.begins_with("ring_") and (look.get_child_count() != 1 or not (look.get_child(0) is MeshInstance3D)):
 			return false
 	return true
 
@@ -110,6 +110,9 @@ func _initialize() -> void:
 		ItemModels.weld(loose)
 		var after: AABB = inv._bounds(loose, Transform3D.IDENTITY)
 		var mi := loose.get_child(0) as MeshInstance3D
+		if id.begins_with("ring_"):
+			loose.free()
+			continue   # the rings keep their band and its engraving
 		if loose.get_child_count() != 1 or mi == null or mi.mesh.get_surface_count() > mini(parts, 12) \
 				or not before.grow(0.002).encloses(after) or after.size.length() < before.size.length() * 0.8:
 			worst += "%s (%d parts, %d surfaces) " % [id, parts, mi.mesh.get_surface_count() if mi else -1]
