@@ -25,35 +25,59 @@ static func build(n: Node3D, item: String, kind: String, count := 0, glow := 0.0
 	match kind:
 		"key":
 			return _key(n, item)
+		"lead":
+			_pages(n)
 		"melee":
-			if item == "pipe":
-				_pipe(n)
-				return true
-			if item == "letter_opener":
-				_letter_opener(n)
-				return true
+			match item:
+				"pipe": _pipe(n)
+				"letter_opener": _letter_opener(n)
+				"fire_axe": _fire_axe(n)
+				"clock_hand": _clock_hand(n)
+				_: return false
 		"gun":
-			if item == "revolver":
-				_revolver(n)
-				return true
+			match item:
+				"revolver": _revolver(n)
+				"shotgun": _shotgun(n)
+				_: return false
 		"ammo":
-			if item == "shells_box":
-				_ammo_box(n, Color(0.50, 0.10, 0.09), 4, 2, 0.0105, true)
-				return true
-			if item == "rounds_box":
-				_ammo_box(n, Color(0.62, 0.50, 0.30), 5, 3, 0.0065, false)
-				return true
-			if item == GameState.ROUNDS:
-				_rounds(n, count if count > 0 else int(GameState.ITEMS[item].amount))
-				return true
+			var have := count if count > 0 else int(GameState.ITEMS[item].amount)
+			match item:
+				"shells_box": _ammo_box(n, Color(0.50, 0.10, 0.09), 4, 2, 0.0105, true)
+				"rounds_box": _ammo_box(n, Color(0.62, 0.50, 0.30), 5, 3, 0.0065, false)
+				GameState.ROUNDS: _rounds(n, have)
+				GameState.SHELLS: _shells(n, have)
+				_: return false
 		"heal":
-			if item == "tonic":
-				_tonic(n)
-				return true
-			if item == GameState.BANDAGES:
-				_bandages(n, clampi(count, 1, GameState.BANDAGE_PACK))
-				return true
-	return false
+			match item:
+				"tonic": _tonic(n)
+				"iodine": _iodine(n)
+				"field_dressing": _field_dressing(n)
+				GameState.BANDAGES: _bandages(n, clampi(count, 1, GameState.BANDAGE_PACK))
+				_: return false
+		"finisher":
+			_lamp_oil(n)
+		"mend":
+			_tape(n)
+		"pack":
+			_satchel(n)
+		"part":
+			_spring(n)
+		"seal":
+			_seal(n, item)
+		"ribbon":
+			_ribbon(n)
+		"curio":
+			if item != "observer_lenses":
+				return false   # the wedding rings keep the model main.gd builds (tests/test_ring_look.gd)
+			_lenses(n)
+		"book":
+			if item == "bellringer_note":
+				_note(n)
+			else:
+				_hymnal(n)
+		_:
+			return false
+	return true
 
 
 # ---------------------------------------------------------------- shapes
@@ -509,3 +533,284 @@ static func _tonic(n: Node3D) -> void:
 	D.box(n, Vector3(0.030, 0.004, 0.002), Vector3(0, 0.030, 0.031), _c(Color(0.30, 0.24, 0.20)))
 	# A line of light down the shoulder of the glass
 	D.box(n, Vector3(0.005, 0.070, 0.003), Vector3(-0.020, 0.046, 0.022), _c(Color(0.50, 0.86, 0.58), 0.2), Vector3(0, -0.6, 0))
+
+
+## The Fellowship's iodine: a squat brown bottle, corked, a poison-ridged shoulder and a label
+## with one dark band. Brown and squat where the tonic is green and tall.
+static func _iodine(n: Node3D) -> void:
+	var glass := _c(Color(0.42, 0.20, 0.07), 0.1)
+	var deep := _c(Color(0.24, 0.11, 0.04), 0.06)
+	D.cyl(n, 0.034, 0.060, Vector3(0, 0.030, 0), glass, 8)
+	D.cyl(n, 0.035, 0.008, Vector3(0, 0.004, 0), deep, 8)
+	D.cyl(n, 0.034, 0.016, Vector3(0, 0.068, 0), glass, 8, 0.014)
+	D.cyl(n, 0.014, 0.018, Vector3(0, 0.085, 0), deep, 8)
+	D.cyl(n, 0.017, 0.006, Vector3(0, 0.094, 0), glass, 8)
+	D.cyl(n, 0.012, 0.018, Vector3(0, 0.104, 0), _c(Color(0.66, 0.48, 0.28)), 6, 0.014)
+	D.box(n, Vector3(0.050, 0.036, 0.004), Vector3(0, 0.032, 0.0325), _c(Color(0.90, 0.86, 0.72)))
+	D.box(n, Vector3(0.050, 0.008, 0.005), Vector3(0, 0.042, 0.0328), _c(Color(0.24, 0.11, 0.04)))
+	D.box(n, Vector3(0.030, 0.004, 0.005), Vector3(0, 0.026, 0.0328), _c(Color(0.30, 0.24, 0.20)))
+	D.box(n, Vector3(0.005, 0.048, 0.003), Vector3(-0.024, 0.034, 0.024), _c(Color(0.80, 0.52, 0.26), 0.2), Vector3(0, -0.6, 0))
+
+
+## A field dressing: a thick folded pad, the iodine soaked brown through the middle of it,
+## tied both ways with strips of gauze and knotted on top.
+static func _field_dressing(n: Node3D) -> void:
+	var linen := _c(Color(0.92, 0.88, 0.76))
+	var shade := _c(Color(0.68, 0.63, 0.52))
+	D.box(n, Vector3(0.13, 0.034, 0.095), Vector3(0, 0.017, 0), linen)
+	D.box(n, Vector3(0.132, 0.006, 0.097), Vector3(0, 0.012, 0), shade)
+	prism(n, _poly([Vector2(-0.036, -0.028), Vector2(0.020, -0.034), Vector2(0.044, -0.008), Vector2(0.030, 0.030), Vector2(-0.020, 0.034), Vector2(-0.046, 0.006)]),
+		0.003, Vector3(0, 0.0355, 0), _c(Color(0.52, 0.26, 0.08)))
+	D.box(n, Vector3(0.020, 0.040, 0.099), Vector3(-0.030, 0.019, 0), shade)
+	D.box(n, Vector3(0.134, 0.040, 0.018), Vector3(0, 0.019, 0.012), shade)
+	D.box(n, Vector3(0.026, 0.012, 0.024), Vector3(-0.030, 0.043, 0.012), linen, Vector3(0, 0.5, 0))
+	D.box(n, Vector3(0.040, 0.004, 0.012), Vector3(-0.056, 0.041, 0.030), linen, Vector3(0, 0.7, 0))
+
+
+# ---------------------------------------------------------------- more weapons
+
+## The fire axe: a long ash handle, the head painted red, its bit ground bright, a pick behind.
+static func _fire_axe(n: Node3D) -> void:
+	var wood := _c(Color(0.66, 0.50, 0.28))
+	var y := 0.02
+	prism(n, _poly([Vector2(-0.40, -0.026), Vector2(-0.34, -0.018), Vector2(0.36, -0.020), Vector2(0.36, 0.020),
+		Vector2(-0.30, 0.018), Vector2(-0.36, 0.030), Vector2(-0.41, 0.022)]), 0.030, Vector3(0, y, 0), wood)
+	D.box(n, Vector3(0.44, 0.002, 0.006), Vector3(0.02, y + 0.016, -0.004), _c(Color(0.84, 0.70, 0.46)))
+	D.box(n, Vector3(0.10, 0.032, 0.040), Vector3(-0.30, y, 0.002), _c(Color(0.16, 0.14, 0.13)))
+	# The head: red paint, the bit flaring down to a ground steel edge, a short pick behind
+	var red := _c(Color(0.70, 0.11, 0.08))
+	prism(n, _poly([Vector2(0.27, -0.034), Vector2(0.39, -0.034), Vector2(0.39, 0.030), Vector2(0.43, 0.150),
+		Vector2(0.23, 0.150), Vector2(0.28, 0.030)]), 0.040, Vector3(0, y, 0), red)
+	prism(n, _poly([Vector2(0.23, 0.150), Vector2(0.43, 0.150), Vector2(0.445, 0.186), Vector2(0.215, 0.186)]), 0.034, Vector3(0, y, 0), _c(Color(0.80, 0.83, 0.88)))
+	prism(n, _poly([Vector2(0.30, -0.034), Vector2(0.36, -0.034), Vector2(0.345, -0.100), Vector2(0.315, -0.100)]), 0.034, Vector3(0, y, 0), _c(Color(0.46, 0.48, 0.53)))
+	D.box(n, Vector3(0.10, 0.002, 0.012), Vector3(0.33, y + 0.021, 0.06), _c(Color(0.90, 0.30, 0.22)))
+
+
+## The tower clock's minute hand: black iron longer than your arm, a pierced lozenge before
+## the point, the brass boss it turned on, and the counterweight tail behind.
+static func _clock_hand(n: Node3D) -> void:
+	var iron := _c(Color(0.20, 0.20, 0.23))
+	var edge := _c(Color(0.44, 0.45, 0.50))
+	var y := 0.012
+	prism(n, _poly([Vector2(-0.34, -0.026), Vector2(0.20, -0.012), Vector2(0.20, 0.012), Vector2(-0.34, 0.026)]), 0.018, Vector3(0, y, 0), iron)
+	D.box(n, Vector3(0.50, 0.002, 0.005), Vector3(-0.07, y + 0.010, -0.006), edge)
+	ring(n, 0.078, 0.040, 0.018, Vector3(0.27, y, 0), iron, 4)
+	prism(n, _poly([Vector2(0.33, -0.022), Vector2(0.52, 0.0), Vector2(0.33, 0.022)]), 0.018, Vector3(0, y, 0), iron)
+	prism(n, _poly([Vector2(0.34, -0.010), Vector2(0.49, 0.0), Vector2(0.34, 0.0)]), 0.002, Vector3(0, y + 0.010, 0), edge)
+	ring(n, 0.062, 0.022, 0.026, Vector3(-0.39, 0.013, 0), _c(BRASS), 8)
+	ring(n, 0.062, 0.052, 0.028, Vector3(-0.39, 0.014, 0), _c(BRASS_LIGHT), 8)
+	prism(n, _poly([Vector2(-0.44, -0.030), Vector2(-0.57, -0.052), Vector2(-0.53, 0.0), Vector2(-0.57, 0.052), Vector2(-0.44, 0.030)]), 0.018, Vector3(0, y, 0), iron)
+
+
+## The gatekeeper's shotgun on its side: two long barrels, the action and its two hammers, a
+## plain walnut stock dropping to a brass butt plate.
+static func _shotgun(n: Node3D) -> void:
+	var blued := _c(Color(0.22, 0.25, 0.32))
+	var dark := _c(Color(0.12, 0.13, 0.17))
+	var shine := _c(Color(0.56, 0.62, 0.74))
+	var wood := _c(Color(0.42, 0.23, 0.11))
+	var grain := _c(Color(0.58, 0.34, 0.17))
+	var y := 0.030
+	for by in [0.014, 0.046]:
+		D.cyl(n, 0.017, 0.50, Vector3(0.25, by, -0.012), blued, 8, -1.0, Vector3(0, 0, PI / 2))
+		D.cyl(n, 0.011, 0.004, Vector3(0.501, by, -0.012), _c(Color(0.03, 0.03, 0.04)), 8, -1.0, Vector3(0, 0, PI / 2))
+	D.box(n, Vector3(0.50, 0.012, 0.010), Vector3(0.25, y, -0.030), dark)
+	D.box(n, Vector3(0.44, 0.002, 0.006), Vector3(0.25, 0.064, -0.014), shine)
+	D.box(n, Vector3(0.010, 0.010, 0.012), Vector3(0.49, y, -0.040), _c(BRASS))
+	# The fore-end under the barrels, and the action
+	prism(n, _poly([Vector2(0.02, 0.002), Vector2(0.22, 0.002), Vector2(0.20, 0.030), Vector2(0.02, 0.036)]), 0.046, Vector3(0, y, 0), wood)
+	prism(n, _poly([Vector2(-0.11, -0.036), Vector2(0.02, -0.036), Vector2(0.02, 0.038), Vector2(-0.06, 0.042), Vector2(-0.11, 0.030)]), 0.056, Vector3(0, y, 0), blued)
+	D.box(n, Vector3(0.09, 0.002, 0.008), Vector3(-0.045, y + 0.029, -0.022), shine)
+	for hy in [0.016, 0.044]:
+		prism(n, _poly([Vector2(-0.100, -0.036), Vector2(-0.084, -0.036), Vector2(-0.098, -0.064), Vector2(-0.116, -0.058)]), 0.012, Vector3(0, hy, 0), dark)
+	var guard := [Vector2(-0.02, 0.040), Vector2(-0.03, 0.066), Vector2(-0.07, 0.072), Vector2(-0.10, 0.050)]
+	for i in guard.size() - 1:
+		stick(n, guard[i], guard[i + 1], y, 0.006, dark, 0.014)
+	stick(n, Vector2(-0.05, 0.042), Vector2(-0.058, 0.060), y, 0.005, dark, 0.008)
+	# The stock
+	prism(n, _poly([Vector2(-0.11, -0.030), Vector2(-0.11, 0.032), Vector2(-0.17, 0.052), Vector2(-0.40, 0.124),
+		Vector2(-0.42, 0.040), Vector2(-0.20, -0.012)]), 0.044, Vector3(0, y, 0), wood)
+	prism(n, _poly([Vector2(-0.16, 0.004), Vector2(-0.19, 0.040), Vector2(-0.37, 0.094), Vector2(-0.38, 0.056)]), 0.002, Vector3(0, y + 0.023, 0), grain)
+	prism(n, _poly([Vector2(-0.40, 0.126), Vector2(-0.42, 0.038), Vector2(-0.434, 0.040), Vector2(-0.414, 0.130)]), 0.048, Vector3(0, y, 0), _c(BRASS))
+
+
+## Loose shotgun shells: fat red paper hulls on brass heads, as many as there are up to six,
+## and their box behind them when there are more.
+static func _shells(n: Node3D, have: int) -> void:
+	var shown := clampi(have, 1, 6)
+	var hull := _c(Color(0.64, 0.12, 0.09))
+	var crimp := _c(Color(0.40, 0.07, 0.06))
+	var head := _c(Color(0.92, 0.72, 0.24))
+	for i in shown:
+		var x := (i - (shown - 1) / 2.0) * 0.046
+		var z := 0.008 * (1 if i % 2 == 0 else -1)
+		D.cyl(n, 0.019, 0.054, Vector3(x, 0.020, z), hull, 8, -1.0, Vector3(PI / 2, 0, 0))
+		D.cyl(n, 0.020, 0.018, Vector3(x, 0.020, z + 0.035), head, 8, -1.0, Vector3(PI / 2, 0, 0))
+		D.cyl(n, 0.014, 0.004, Vector3(x, 0.020, z - 0.028), crimp, 8, -1.0, Vector3(PI / 2, 0, 0))
+		D.box(n, Vector3(0.005, 0.002, 0.040), Vector3(x - 0.006, 0.039, z), _c(Color(0.92, 0.36, 0.28)))
+	if have > 6:
+		_card_box(n, Vector3(0, 0, -0.105), Vector3(0.15, 0.06, 0.08), Color(0.50, 0.10, 0.09))
+
+
+# ---------------------------------------------------------------- tools and oddments
+
+## A tin of lamp oil: a green can with a screw spout on one shoulder, a wire handle, and a
+## label with a flame on it.
+static func _lamp_oil(n: Node3D) -> void:
+	var tin := _c(Color(0.24, 0.40, 0.24))
+	var dark := _c(Color(0.13, 0.24, 0.14))
+	D.box(n, Vector3(0.12, 0.15, 0.075), Vector3(0, 0.075, 0), tin)
+	D.box(n, Vector3(0.124, 0.010, 0.079), Vector3(0, 0.005, 0), dark)
+	D.box(n, Vector3(0.124, 0.010, 0.079), Vector3(0, 0.148, 0), dark)
+	D.box(n, Vector3(0.084, 0.080, 0.004), Vector3(0, 0.074, 0.038), _c(Color(0.90, 0.84, 0.64)))
+	prism(n, _poly([Vector2(0.0, -0.030), Vector2(0.018, -0.004), Vector2(0.012, 0.022), Vector2(-0.012, 0.022), Vector2(-0.018, -0.004)]),
+		0.003, Vector3(0, 0.074, 0.041), _c(Color(0.92, 0.46, 0.10), 0.2), Vector3(PI / 2, 0, 0))
+	D.box(n, Vector3(0.060, 0.006, 0.003), Vector3(0, 0.042, 0.041), _c(Color(0.30, 0.24, 0.20)))
+	# The spout, cocked off one shoulder, with its brass cap, and the wire handle
+	D.cyl(n, 0.016, 0.050, Vector3(0.040, 0.172, 0), _c(BRASS_DARK), 6, 0.009, Vector3(0, 0, -0.45))
+	D.cyl(n, 0.011, 0.014, Vector3(0.054, 0.198, 0), _c(BRASS), 6, -1.0, Vector3(0, 0, -0.45))
+	var wire := _c(Color(0.62, 0.64, 0.68))
+	D.box(n, Vector3(0.006, 0.030, 0.006), Vector3(-0.050, 0.166, 0), wire)
+	D.box(n, Vector3(0.006, 0.030, 0.006), Vector3(0.004, 0.166, 0), wire)
+	D.box(n, Vector3(0.060, 0.006, 0.006), Vector3(-0.023, 0.182, 0), wire)
+	D.box(n, Vector3(0.006, 0.110, 0.004), Vector3(-0.046, 0.076, 0.038), _c(Color(0.44, 0.66, 0.42)))
+
+
+## Friction tape: a fat roll of black cloth tape on a card core, a loose end peeled off it.
+static func _tape(n: Node3D) -> void:
+	var black := _c(Color(0.09, 0.09, 0.10))
+	ring(n, 0.050, 0.024, 0.030, Vector3(0, 0.015, 0), black, 10)
+	ring(n, 0.050, 0.044, 0.032, Vector3(0, 0.016, 0), _c(Color(0.24, 0.24, 0.26)), 10)
+	ring(n, 0.026, 0.019, 0.034, Vector3(0, 0.017, 0), _c(Color(0.70, 0.56, 0.36)), 10)
+	prism(n, _poly([Vector2(0.030, 0.038), Vector2(0.092, 0.044), Vector2(0.098, 0.070), Vector2(0.040, 0.062)]), 0.003, Vector3(0, 0.0015, 0), black)
+	prism(n, _poly([Vector2(0.092, 0.044), Vector2(0.104, 0.046), Vector2(0.108, 0.070), Vector2(0.098, 0.070)]), 0.004, Vector3(0, 0.002, 0), _c(Color(0.30, 0.30, 0.32)))
+
+
+## The satchel, lying flat: canvas, the flap over it with the Perennial ring stencilled on,
+## two buckled straps and the shoulder strap looped beside it.
+static func _satchel(n: Node3D) -> void:
+	var canvas := _c(Color(0.46, 0.42, 0.28))
+	var flap := _c(Color(0.56, 0.52, 0.36))
+	var leather := _c(Color(0.34, 0.19, 0.09))
+	D.box(n, Vector3(0.25, 0.07, 0.17), Vector3(0, 0.035, 0), canvas)
+	D.box(n, Vector3(0.254, 0.012, 0.174), Vector3(0, 0.006, 0), _c(Color(0.30, 0.27, 0.18)))
+	prism(n, _poly([Vector2(-0.128, -0.088), Vector2(0.128, -0.088), Vector2(0.128, 0.030), Vector2(0.100, 0.052), Vector2(-0.100, 0.052), Vector2(-0.128, 0.030)]),
+		0.014, Vector3(0, 0.076, 0), flap)
+	ring(n, 0.028, 0.017, 0.004, Vector3(0, 0.085, -0.028), _c(Color(0.18, 0.40, 0.24)), 10)
+	for x in [-0.075, 0.075]:
+		D.box(n, Vector3(0.024, 0.016, 0.150), Vector3(x, 0.078, 0.004), leather)
+		D.box(n, Vector3(0.034, 0.020, 0.018), Vector3(x, 0.080, 0.060), _c(BRASS))
+		D.box(n, Vector3(0.014, 0.022, 0.008), Vector3(x, 0.080, 0.060), _c(BRASS_DARK))
+	var loop := [Vector2(-0.125, -0.06), Vector2(-0.19, -0.10), Vector2(-0.23, -0.02), Vector2(-0.20, 0.08), Vector2(-0.13, 0.07)]
+	for i in loop.size() - 1:
+		stick(n, loop[i], loop[i + 1], 0.006, 0.026, leather, 0.010)
+
+
+## The revolver's hammer spring: a stiff steel coil, oiled, on the scrap of rag it came in.
+static func _spring(n: Node3D) -> void:
+	prism(n, _poly([Vector2(-0.075, -0.050), Vector2(0.060, -0.058), Vector2(0.080, -0.020), Vector2(0.070, 0.052), Vector2(-0.050, 0.058), Vector2(-0.082, 0.020)]),
+		0.004, Vector3(0, 0.002, 0), _c(Color(0.46, 0.40, 0.32)))
+	prism(n, _poly([Vector2(-0.030, -0.020), Vector2(0.030, -0.026), Vector2(0.040, 0.018), Vector2(-0.020, 0.028)]), 0.002, Vector3(0, 0.0045, 0), _c(Color(0.26, 0.22, 0.17)))
+	var steel := _c(Color(0.66, 0.69, 0.76))
+	var dark := _c(Color(0.34, 0.36, 0.42))
+	for i in 7:
+		ring(n, 0.024, 0.016, 0.007, Vector3(-0.042 + i * 0.014, 0.028, 0), steel if i % 2 == 0 else dark, 8, Vector3(0, 0.22, PI / 2))
+	D.box(n, Vector3(0.020, 0.006, 0.006), Vector3(-0.058, 0.010, 0.012), steel)
+	D.box(n, Vector3(0.020, 0.006, 0.006), Vector3(0.056, 0.046, -0.010), steel)
+
+
+## One of the three seals: a heavy disc with a raised rim and its sign sunk in the face. Brass
+## for the Word (three lines of text), red wax for Blood (a drop), ivory for Bone (a bone).
+static func _seal(n: Node3D, item: String) -> void:
+	var face := Color(0.80, 0.60, 0.22)
+	if item == "seal_blood":
+		face = Color(0.62, 0.09, 0.07)
+	elif item == "seal_bone":
+		face = Color(0.88, 0.84, 0.70)
+	var sunk := _c(face.darkened(0.72))
+	D.cyl(n, 0.074, 0.018, Vector3(0, 0.009, 0), _c(face.darkened(0.25)), 10)
+	D.cyl(n, 0.060, 0.004, Vector3(0, 0.020, 0), _c(face), 10)
+	ring(n, 0.074, 0.060, 0.008, Vector3(0, 0.022, 0), _c(face.lightened(0.25)), 10)
+	var y := 0.0235
+	match item:
+		"seal_blood":
+			prism(n, _poly([Vector2(0.0, -0.040), Vector2(0.022, -0.004), Vector2(0.024, 0.016), Vector2(0.012, 0.032), Vector2(-0.012, 0.032), Vector2(-0.024, 0.016), Vector2(-0.022, -0.004)]),
+				0.003, Vector3(0, y, 0), sunk)
+		"seal_bone":
+			stick(n, Vector2(-0.026, 0.020), Vector2(0.026, -0.020), y, 0.012, sunk, 0.003)
+			for e: Vector2 in [Vector2(-0.034, 0.016), Vector2(-0.024, 0.030), Vector2(0.034, -0.016), Vector2(0.024, -0.030)]:
+				D.cyl(n, 0.009, 0.003, Vector3(e.x, y, e.y), sunk, 6)
+		_:
+			for i in 3:
+				D.box(n, Vector3(0.064 - absf(i - 1) * 0.016, 0.003, 0.008), Vector3(0, y, -0.020 + i * 0.020), sunk)
+
+
+## A typewriter ribbon: a tin spool with its three holes, the ribbon wound on it, and a tail
+## of it, black over red, run out to one side.
+static func _ribbon(n: Node3D) -> void:
+	var tin := _c(Color(0.62, 0.64, 0.70))
+	D.cyl(n, 0.050, 0.004, Vector3(0, 0.002, 0), _c(Color(0.36, 0.38, 0.44)), 10)
+	D.cyl(n, 0.042, 0.018, Vector3(0, 0.013, 0), _c(Color(0.07, 0.07, 0.09)), 10)
+	ring(n, 0.050, 0.014, 0.004, Vector3(0, 0.024, 0), tin, 10)
+	for i in 3:
+		var a := TAU * i / 3.0 + 0.4
+		D.cyl(n, 0.011, 0.005, Vector3(cos(a) * 0.031, 0.0245, sin(a) * 0.031), _c(Color(0.05, 0.05, 0.07)), 6)
+	D.cyl(n, 0.008, 0.008, Vector3(0, 0.026, 0), _c(BRASS), 6)
+	prism(n, _poly([Vector2(0.030, 0.030), Vector2(0.110, 0.052), Vector2(0.106, 0.066), Vector2(0.024, 0.042)]), 0.003, Vector3(0, 0.0015, 0), _c(Color(0.07, 0.07, 0.09)))
+	prism(n, _poly([Vector2(0.024, 0.042), Vector2(0.106, 0.066), Vector2(0.102, 0.080), Vector2(0.018, 0.054)]), 0.003, Vector3(0, 0.0015, 0), _c(Color(0.62, 0.10, 0.08)))
+
+
+## The observer's lenses: round wire spectacles with amber glass, their arms folded behind.
+static func _lenses(n: Node3D) -> void:
+	var wire := _c(Color(0.56, 0.52, 0.44))
+	var amber := _c(Color(0.95, 0.62, 0.16), 0.2)
+	for x in [-0.040, 0.040]:
+		D.cyl(n, 0.027, 0.004, Vector3(x, 0.006, 0), amber, 8)
+		ring(n, 0.033, 0.026, 0.008, Vector3(x, 0.006, 0), wire, 8)
+		D.box(n, Vector3(0.010, 0.002, 0.022), Vector3(x - 0.008, 0.0085, -0.004), _c(Color(1.0, 0.86, 0.50), 0.2), Vector3(0, 0.5, 0))
+	stick(n, Vector2(-0.012, -0.010), Vector2(0.012, -0.010), 0.006, 0.006, wire)
+	for sx in [-1.0, 1.0]:
+		stick(n, Vector2(sx * 0.070, -0.006), Vector2(sx * 0.082, -0.016), 0.006, 0.006, wire)
+		stick(n, Vector2(sx * 0.082, -0.016), Vector2(sx * 0.050, -0.090), 0.006, 0.006, wire)
+		stick(n, Vector2(sx * 0.050, -0.090), Vector2(sx * 0.036, -0.100), 0.006, 0.007, _c(Color(0.24, 0.16, 0.10)))
+
+
+## The pocket hymnal: a small red book, its pages yellowed, the ring in gold on the cover and
+## a ribbon marking a page.
+static func _hymnal(n: Node3D) -> void:
+	var cover := _c(Color(0.44, 0.09, 0.08))
+	D.box(n, Vector3(0.112, 0.006, 0.160), Vector3(0, 0.003, 0), cover)
+	D.box(n, Vector3(0.100, 0.022, 0.150), Vector3(0.004, 0.017, 0), _c(Color(0.86, 0.80, 0.62)))
+	D.box(n, Vector3(0.112, 0.006, 0.160), Vector3(0, 0.031, 0), cover)
+	D.box(n, Vector3(0.014, 0.034, 0.160), Vector3(-0.052, 0.017, 0), _c(Color(0.28, 0.05, 0.05)))
+	ring(n, 0.024, 0.015, 0.003, Vector3(0.006, 0.035, -0.024), _c(Color(0.92, 0.74, 0.28)), 10)
+	D.box(n, Vector3(0.056, 0.003, 0.006), Vector3(0.006, 0.035, 0.026), _c(Color(0.92, 0.74, 0.28)))
+	D.box(n, Vector3(0.040, 0.003, 0.005), Vector3(0.006, 0.035, 0.038), _c(Color(0.92, 0.74, 0.28)))
+	D.box(n, Vector3(0.010, 0.002, 0.034), Vector3(0.024, 0.018, 0.094), _c(Color(0.16, 0.36, 0.22)))
+
+
+## The bellringer's note: one sheet folded in four and opened again, a few lines in pencil.
+static func _note(n: Node3D) -> void:
+	_sheet(n, Vector3(0, 0.003, 0), 0.35, Vector2(0.11, 0.12), 4, Color(0.86, 0.80, 0.64))
+	D.box(n, Vector3(0.11, 0.0015, 0.002), Vector3(0, 0.0062, 0), _c(Color(0.62, 0.56, 0.42)), Vector3(0, 0.35, 0))
+
+
+## A lead: two typed pages held by a paper clip.
+static func _pages(n: Node3D) -> void:
+	_sheet(n, Vector3(0.012, 0.002, 0.010), 0.22, Vector2(0.20, 0.26), 0, Color(0.74, 0.70, 0.58))
+	_sheet(n, Vector3(-0.008, 0.006, -0.006), 0.0, Vector2(0.20, 0.26), 8, Color(0.90, 0.86, 0.74))
+	var clip := _c(Color(0.66, 0.68, 0.74))
+	D.box(n, Vector3(0.012, 0.004, 0.050), Vector3(-0.070, 0.010, -0.116), clip)
+	D.box(n, Vector3(0.012, 0.004, 0.036), Vector3(-0.054, 0.010, -0.122), clip)
+	D.box(n, Vector3(0.028, 0.004, 0.008), Vector3(-0.062, 0.010, -0.138), clip)
+
+
+static func _sheet(n: Node3D, at: Vector3, turn: float, size: Vector2, lines: int, col: Color) -> void:
+	var page := Node3D.new()
+	page.position = at
+	page.rotation = Vector3(0, turn, 0)
+	n.add_child(page)
+	D.box(page, Vector3(size.x, 0.004, size.y), Vector3.ZERO, _c(col))
+	for i in lines:
+		var w := size.x * (0.72 if i % 3 != 2 else 0.46)
+		D.box(page, Vector3(w, 0.001, size.y * 0.035), Vector3(-(size.x * 0.78 - w) / 2.0, 0.0026, -size.y * 0.36 + i * size.y * 0.72 / maxi(lines - 1, 1)), _c(Color(0.22, 0.19, 0.18)))
