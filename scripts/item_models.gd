@@ -80,6 +80,45 @@ static func build(n: Node3D, item: String, kind: String, count := 0, glow := 0.0
 	return true
 
 
+## Welds every part under `n` into one mesh with a surface per colour. A model lying in a room
+## then costs a draw call per colour, not per part (a revolver is 30 parts and 7 colours); the
+## rooms' draw-call budget is in tests/test_speed.gd. It looks the same: same materials.
+static func weld(n: Node3D) -> void:
+	if n.get_child_count() == 1 and n.get_child(0) is MeshInstance3D and n.get_child(0).get_child_count() == 0:
+		return   # one mesh already (the wedding rings)
+	var tools := {}   # Material -> SurfaceTool
+	var order: Array[Material] = []
+	_gather(n, Transform3D.IDENTITY, tools, order)
+	if order.is_empty():
+		return
+	for ch in n.get_children():
+		n.remove_child(ch)
+		ch.free()
+	var mesh := ArrayMesh.new()
+	for m in order:
+		(tools[m] as SurfaceTool).commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	n.add_child(mi)
+
+
+static func _gather(n: Node, xf: Transform3D, tools: Dictionary, order: Array[Material]) -> void:
+	for ch in n.get_children():
+		var t := xf * (ch as Node3D).transform if ch is Node3D else xf
+		var mi := ch as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(s)
+				if not tools.has(m):
+					var st := SurfaceTool.new()
+					st.begin(Mesh.PRIMITIVE_TRIANGLES)
+					tools[m] = st
+					order.append(m)
+				(tools[m] as SurfaceTool).append_from(mi.mesh, s, t)
+		_gather(ch, t, tools, order)
+
+
 # ---------------------------------------------------------------- shapes
 
 static func _c(col: Color, lift := 0.0) -> StandardMaterial3D:

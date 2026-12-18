@@ -1078,6 +1078,7 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 	var look := Node3D.new()
 	node.add_child(look)
 	_item_look(look, item, kind, int(drop.get("n", 0)))
+	ItemModels.weld(look)   # one mesh, a draw call per colour: the rooms have a draw-call budget
 	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book" or kind == "curio" or kind == "mend" or kind == "pack":
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "key":

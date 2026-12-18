@@ -23,6 +23,17 @@ func _meshes(n: Node) -> int:
 	return c
 
 
+## True when an item put down in the compound gets a model of one mesh.
+func _pickups_welded(main: Node) -> bool:
+	for id in ["revolver#t", "key_east#t", "ring_ada#t"]:
+		main._pickup(id, Vector3(0, 5, 0))
+		var node := main.get_child(main.get_child_count() - 1)
+		var look := node.get_child(0)
+		if look.get_child_count() != 1 or not (look.get_child(0) is MeshInstance3D):
+			return false
+	return true
+
+
 func _initialize() -> void:
 	var gs = root.get_node("GameState")
 	gs.reset_all()
@@ -87,6 +98,24 @@ func _initialize() -> void:
 	var lead := Node3D.new()
 	check("a lead is two typed pages and a clip", ItemModels.build(lead, "", "lead") and _meshes(lead) >= 8)
 	lead.free()
+
+	# In a room a model is welded into one mesh, a surface per colour, the same size as before
+	var worst := ""
+	for id in gs.ITEMS:
+		var loose := Node3D.new()
+		root.add_child(loose)
+		main._item_look(loose, id, str(gs.ITEMS[id].kind))
+		var parts := _meshes(loose)
+		var before: AABB = inv._bounds(loose, Transform3D.IDENTITY)
+		ItemModels.weld(loose)
+		var after: AABB = inv._bounds(loose, Transform3D.IDENTITY)
+		var mi := loose.get_child(0) as MeshInstance3D
+		if loose.get_child_count() != 1 or mi == null or mi.mesh.get_surface_count() > mini(parts, 12) \
+				or not before.grow(0.002).encloses(after) or after.size.length() < before.size.length() * 0.8:
+			worst += "%s (%d parts, %d surfaces) " % [id, parts, mi.mesh.get_surface_count() if mi else -1]
+		loose.free()
+	check("in a room every model is one mesh of at most 12 colours, the same size %s" % worst, worst == "")
+	check("the pickups lying in the compound are welded", _pickups_welded(main))
 
 	# More loose shells show more shells
 	var few := Node3D.new()
