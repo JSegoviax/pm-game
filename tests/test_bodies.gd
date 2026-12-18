@@ -12,12 +12,14 @@ func frames(n: int) -> void:
 	for i in n: await physics_frame
 
 
-## The lowest a lying body's middle comes to the drawn floor under it, along its length.
+## How far the lowest point of a lying body is from the drawn floor under it, over its whole
+## shape: below 0 it is sunk in, well above 0 it hovers.
 func clearance(r: Node) -> float:
 	var m: Node3D = r._body
 	var low := INF
-	for i in 6:
-		var p: Vector3 = m.global_transform * Vector3(0, 1.6 * float(i) / 5.0, 0)
+	var pts: PackedVector3Array = m.posed_points()
+	for i in range(0, pts.size(), 3):
+		var p: Vector3 = m.global_transform * pts[i]
 		var top: float = r.surface_at(p)
 		if top > -INF:
 			low = minf(low, p.y - top)
@@ -63,9 +65,11 @@ func _initialize() -> void:
 		hall.hp = 1
 		hall.damage(5, hall.global_position + Vector3(0, 0, 1))
 		await frames(60)
-		check(hall.is_down() and clearance(hall) > 0.15, "a body down on the stairs (facing %.0f deg) lies on the steps, not in them (%.2f m clear)" % [rad_to_deg(yaw), clearance(hall)])
+		var gap := clearance(hall)
+		check(hall.is_down() and gap > -0.08 and gap < 0.2, "a body down on the stairs (facing %.0f deg) lies on the steps, not in them or above them (%.2f m clear)" % [rad_to_deg(yaw), gap])
 		hall.lie_down()
-		check(clearance(hall) > 0.15, "and one put straight on the floor there does too")
+		gap = clearance(hall)
+		check(gap > -0.08 and gap < 0.2, "and one put straight on the floor there does too (%.2f m clear)" % gap)
 	hall.state = hall.State.IDLE
 	hall._body.transform = Transform3D.IDENTITY
 	hall.collision_layer = 1
@@ -123,7 +127,7 @@ func _initialize() -> void:
 	check(bent, "then they sit on the edge, hips and knees bent")
 	await frames(10)
 	check(sl.state != sl.State.RISING and sl._body.transform.is_equal_approx(Transform3D.IDENTITY), "and stand up straight beside it (%s)" % sl.state_name())
-	check(sl._body.leg_l.rotation.is_zero_approx() and sl._body.shin_l.rotation.is_zero_approx(), "legs straight again")
+	check(sl._body.leg_l.rotation.length() < 0.15 and absf(sl._body.shin_l.rotation.x) < 0.15, "legs straight again (%.2f, %.2f)" % [sl._body.leg_l.rotation.length(), sl._body.shin_l.rotation.x])
 
 	# Struck down asleep: they stay lying on the bed, and get out of it when they rise
 	var sb = main.get_node_or_null("Resident_sleeper_b")

@@ -105,13 +105,15 @@ func _initialize() -> void:
 	check(down and r.is_down(), "a last blow puts him down")
 	check(r._body.rotation.x > -0.5, "he's still upright the moment it lands (%.2f)" % r._body.rotation.x)
 	await frames(10)
-	check(r._body.rotation.x < -0.02 and r._body.rotation.x > -PI / 2 + 0.05, "a moment later he's on the way down (%.2f)" % r._body.rotation.x)
+	check(r.lying() > 0.02 and r.lying() < 0.95, "a moment later he's on the way down (%.2f of the way)" % r.lying())
 	await frames(40)
-	check(absf(r._body.rotation.x + PI / 2) < 0.01 and absf(r._body.position.y - 0.32) < 0.01, "then flat on the floor")
+	var rest := _rest(r)
+	check(r.lying() > 0.99 and rest > -0.01 and rest < 0.03, "then flat on the floor, resting on it: not sunk in, not hovering (%.3f m above)" % rest)
 	check(r.global_position.distance_to(home) > 0.05, "carried a little way by the blow (%.2f m)" % r.global_position.distance_to(home))
 	check(not main._aim_target(3.0, 0.0) == r, "a body on the floor isn't a target")
 	r2.start_dead("axe")
-	check(absf(r2._body.rotation.x + PI / 2) < 0.01, "a body that was already there when the night resumed lies flat at once")
+	rest = _rest(r2)
+	check(r2.lying() > 0.99 and rest > -0.01 and rest < 0.03, "a body that was already there when the night resumed lies flat on the floor at once (%.3f m above)" % rest)
 
 	# --- the mark, and walls
 	var third: Array = main.residents.filter(func(x) -> bool: return x != r and x != r2 and x.is_target() and x.kind in ["member", "worshipper", "nurse", "sleeper"])
@@ -201,3 +203,11 @@ func _initialize() -> void:
 	gs.reset_all()
 	print("\nDONE: %d fail(s)" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## How far the lowest point of a body is above the floor it stands or lies on.
+func _rest(r: Node) -> float:
+	var low := INF
+	for p in r._body.posed_points():
+		low = minf(low, (r._body.global_transform * p).y)
+	return low - r.global_position.y

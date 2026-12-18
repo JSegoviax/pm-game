@@ -119,6 +119,7 @@ var _last_yaw := 0.0
 var _has_yaw := false
 var _quirk := 0.0    # this person's own offset, so a crowd doesn't breathe in step
 var _posed := false  # a floor pose holds the body; animate() keeps off
+var _prone_fix := INF       # (floor_pose) how far to lift the body lying flat so it rests on the floor
 var _floor_cache := {}
 var _h := 1.0
 var _w := 1.0
@@ -605,11 +606,27 @@ func floor_pose(t: float, style := "push", twitch := 0.0) -> void:
 		(nodes[n] as Node3D).rotation = va.lerp(vb, u)
 	var at: Vector3 = (pa["at"] as Vector3).lerp(pb["at"], u)
 	hips.position = Vector3(0.0, at.y, at.z)
+	if _prone_fix == INF:
+		_prone_fix = _measure_prone()
+		floor_pose(t, style, twitch)
+		return
+	# Flat out, the lowest point of the body rests on the floor, whatever this person wears
+	hips.position.y += _prone_fix * clampf(1.0 - (at.y - 0.11) / maxf(0.01, _hip_y - 0.11), 0.0, 1.0)
 	if twitch != 0.0:
 		fore_l.rotation.z += twitch * 0.5
 		fore_r.rotation.x += twitch * 0.8
 		head_node.rotation.y += twitch * 0.6
 		shin_r.rotation.x -= absf(twitch) * 0.6
+
+
+## How far the body has to come up, lying flat, for its lowest point to touch the floor.
+func _measure_prone() -> float:
+	_prone_fix = 0.0
+	floor_pose(0.0, "push")
+	var low := INF
+	for p in posed_points():
+		low = minf(low, p.y)
+	return 0.0 if low == INF else 0.004 - low
 
 
 ## Back on its feet: animate() takes the body again.
@@ -624,7 +641,8 @@ func stand_clear() -> void:
 func floor_amount() -> float:
 	if hips == null:
 		return 0.0
-	return clampf(1.0 - (hips.position.y - 0.11) / maxf(0.01, _hip_y - 0.11), 0.0, 1.0)
+	var fix := _prone_fix if _prone_fix != INF else 0.0
+	return clampf(1.0 - (hips.position.y - 0.11 - fix) / maxf(0.01, _hip_y - 0.11 - fix), 0.0, 1.0)
 
 
 func _floor_keys(style: String) -> Array:
@@ -717,9 +735,20 @@ func _key(hip_y: float, hip_z: float, pitch: float, arch: float, head: Vector3,
 ## mesh's own box is the standing one, whatever the pose.) Slow: for tests and for laying a body
 ## on the floor, not for every frame.
 func posed_aabb() -> AABB:
+	var pts := posed_points()
+	if pts.is_empty():
+		return AABB()
+	var box := AABB(pts[0], Vector3.ZERO)
+	for at in pts:
+		box = box.expand(at)
+	return box
+
+
+## Every corner of the body as it is posed right now, in the model's own space (the graphics card
+## does this bending when it draws; this does the same sum by hand, for tests).
+func posed_points() -> PackedVector3Array:
 	sync()
-	var box := AABB()
-	var first := true
+	var out := PackedVector3Array()
 	var bone_xf: Array[Transform3D] = []
 	for i in _nodes.size():
 		bone_xf.append(_rig.get_bone_global_pose(i) * _skin.get_bind_pose(i))
@@ -736,12 +765,8 @@ func posed_aabb() -> AABB:
 				var w := weights[v * 4 + j]
 				if w > 0.0:
 					at += (bone_xf[bones[v * 4 + j]] * verts[v]) * w
-			if first:
-				box = AABB(at, Vector3.ZERO)
-				first = false
-			else:
-				box = box.expand(at)
-	return box
+			out.append(at)
+	return out
 
 
 ## How many triangles this person is made of.

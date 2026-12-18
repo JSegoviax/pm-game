@@ -36,6 +36,8 @@ const MODEL := preload("res://scripts/character_model.gd")
 ## half size. Anywhere else a body lies on the floor it fell on.
 const SURFACE_GROUP := "lie_surface"
 const LIE_LENGTH := 1.75    # feet to the top of the head, lying down
+const LIE_REACH := 0.7      # and how far out to each side the arms lie
+const LIE_MARGIN := 0.05
 
 const MAX_HP := 6
 const RISE_HP := 4          # they come back weaker, but they come back
@@ -125,6 +127,7 @@ var _floor_style := ""
 var _slab := false          # asleep laid out flat on something (start_asleep, not in a bed)
 var _ground_lift := 0.0     # on the steps: how far a body on the floor rides above where it fell
 var _ground_pitch := 0.0    # and how far it tips, head up the stairs (floor_fit)
+var _ground_roll := 0.0     # and to one side, lying across the steps
 var _in_bed := false        # a sleeper or subject lying in bed (start_asleep)
 var _bed_rise := false      # getting out of it: sits up, swings the legs off, stands (_bed_pose)
 var _bed_down := false      # knocked down where they lay: they stay lying on the bed
@@ -522,10 +525,13 @@ func surface_at(p: Vector3) -> float:
 
 
 ## How a body lying here rests on what's drawn under it: `_ground_lift` (how far above where it
-## fell its feet lie) and `_ground_pitch` (head up or down the slope). Both 0 on a flat floor.
+## fell its feet lie), `_ground_pitch` (head up or down the slope) and `_ground_roll` (one arm
+## higher than the other, lying across the steps). All 0 on a flat floor. It looks under the whole
+## body, arms included, close enough together that no step's edge is missed.
 func floor_fit() -> void:
 	_ground_lift = 0.0
 	_ground_pitch = 0.0
+	_ground_roll = 0.0
 	if not is_inside_tree():
 		return
 	var at := global_position
@@ -534,22 +540,51 @@ func floor_fit() -> void:
 	if head.length() < 0.01:
 		return
 	head = head.normalized()
-	const N := 5
-	var h := []
-	var any := false
-	for i in N:
-		var top := surface_at(at + head * LIE_LENGTH * float(i) / float(N - 1))
-		any = any or top > -INF
-		h.append(top if top > -INF else at.y)
-	if not any:
+	if surface_at(at) == -INF and surface_at(at + head * LIE_LENGTH) == -INF and surface_at(at + head * LIE_LENGTH * 0.5) == -INF:
 		return
-	var h0: float = h[0]
-	var h1: float = h[N - 1]
-	var lift := 0.0
-	for i in N:
-		lift = maxf(lift, float(h[i]) - lerpf(h0, h1, float(i) / float(N - 1)))
+	var side := Vector3(-head.z, 0.0, head.x)   # the model's own +x, flat on the ground
+	const N := 13
+	const LANES := 11
+	var lanes: Array[float] = [0.0]
+	if _floor_style != "":
+		lanes = []
+		for i in LANES:
+			lanes.append(lerpf(-LIE_REACH, LIE_REACH, float(i) / float(LANES - 1)))
+	var rows := []
+	for lane in lanes:
+		var h := []
+		for i in N:
+			var top := surface_at(at + side * lane + head * LIE_LENGTH * float(i) / float(N - 1))
+			h.append(top if top > -INF else at.y)
+		rows.append(h)
+	var mid: Array = rows[rows.size() / 2]
+	var h0: float = mid[0]
+	var h1: float = mid[N - 1]
 	_ground_pitch = atan2(h1 - h0, LIE_LENGTH)
-	_ground_lift = h0 - at.y + lift
+	var tilt := 0.0
+	if rows.size() > 1:
+		# The slope from one hand to the other: the straight line that fits the lanes' heights best
+		var sum_xy := 0.0
+		var sum_xx := 0.0
+		var mean := 0.0
+		var avg := []
+		for r in rows.size():
+			var a := 0.0
+			for i in N:
+				a += float(rows[r][i])
+			avg.append(a / float(N))
+			mean += a / float(N) / float(rows.size())
+		for r in rows.size():
+			sum_xy += lanes[r] * (float(avg[r]) - mean)
+			sum_xx += lanes[r] * lanes[r]
+		tilt = sum_xy / sum_xx
+		_ground_roll = atan(tilt)
+	var lift := 0.0
+	for r in rows.size():
+		for i in N:
+			var plane := lerpf(h0, h1, float(i) / float(N - 1)) + tilt * lanes[r]
+			lift = maxf(lift, float(rows[r][i]) - plane)
+	_ground_lift = h0 - at.y + lift + LIE_MARGIN   # a step's edge can fall between two looks
 
 
 ## Down on the floor. They fall over FALL_TIME rather than snapping flat (see the DOWN state);
@@ -595,7 +630,7 @@ func _floor(t: float, style := "", twitch := 0.0) -> void:
 		return
 	_body.floor_pose(t, style if style != "" else _floor_style, twitch)
 	var down: float = _body.floor_amount()
-	_body.rotation = Vector3(_ground_pitch * down, 0, 0)
+	_body.rotation = Vector3(_ground_pitch * down, 0, _ground_roll * down)
 	_body.position = Vector3(0, _ground_lift * down, 0)
 
 
