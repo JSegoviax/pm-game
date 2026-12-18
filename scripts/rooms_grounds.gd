@@ -39,7 +39,7 @@ const TEMPLATES := [
 		"variants": ["stacked", "spilled"], "build": "build_service_lane"},
 	# ------------------------------------------------------------ places
 	{"id": "greenhouse", "name": "Greenhouse", "region": "grounds", "tags": ["garden"],
-		"size": Vector2(8, 8), "floor": "floor_stone", "wall": "wall_brick", "ceil": "ceil_night", "fixture": "none",
+		"size": Vector2(8, 8), "floor": "floor_stone", "wall": "wall_brick", "ceil": "ceil_glass", "fixture": "none",
 		"sockets": [Vector3(0, 0, 3.94), Vector3(-3.94, 0, 0.5)],
 		"variants": ["tended", "gone_wild"], "build": "build_greenhouse"},
 	{"id": "herb_garden", "name": "Herb Garden", "region": "grounds", "tags": ["garden"],
@@ -419,16 +419,19 @@ static func build_service_lane(m: Node3D, room: Node3D, v: String, c: Dictionary
 static func build_greenhouse(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:
 	var cream := D.mat("painted_cream")
 	var wild := v == "gone_wild"
-	# Glazing on the two walls without doors, and bars across the sky
-	D.box(room, Vector3(7.9, 2.4, 0.02), Vector3(0, 2.3, -3.96), D.flat(GLASS, 0.35))
-	D.box(room, Vector3(0.02, 2.4, 7.9), Vector3(3.96, 2.3, 0), D.flat(GLASS, 0.35))
+	# A lean-to glasshouse in the corner of two brick walls: glazing on the two walls without
+	# doors, from a brick sill to the eaves, and a glass roof on rafters (the template's ceiling,
+	# "ceil_glass"). Every pane is its own bit of night; none of it is see-through.
+	var glass := D.self_lit("glass_night", Vector2(4.0, 2.85), 0.9)
+	D.box(room, Vector3(8.0, 2.85, 0.02), Vector3(0, 2.525, -3.96), glass)
+	D.box(room, Vector3(0.02, 2.85, 8.0), Vector3(3.96, 2.525, 0), glass)
 	for i in 9:
-		D.box(room, Vector3(0.06, 2.6, 0.06), Vector3(-4.0 + i, 2.3, -3.93), cream)
-		D.box(room, Vector3(0.06, 2.6, 0.06), Vector3(3.93, 2.3, -4.0 + i), cream)
-	D.box(room, Vector3(7.9, 0.08, 0.08), Vector3(0, 1.08, -3.92), cream)
-	D.box(room, Vector3(0.08, 0.08, 7.9), Vector3(3.92, 1.08, 0), cream)
-	for x: float in [-3.0, -1.5, 0.0, 1.5, 3.0]:
-		D.box(room, Vector3(0.06, 0.06, 7.9), Vector3(x, 3.55, 0), cream)
+		D.box(room, Vector3(0.06, 2.92, 0.06), Vector3(-4.0 + i, 2.51, -3.93), cream)
+		D.box(room, Vector3(0.06, 2.92, 0.06), Vector3(3.93, 2.51, -4.0 + i), cream)
+	D.box(room, Vector3(7.9, 0.08, 0.1), Vector3(0, 1.08, -3.91), cream)
+	D.box(room, Vector3(0.1, 0.08, 7.9), Vector3(3.91, 1.08, 0), cream)
+	for x: float in [-2.0, 0.0, 2.0]:
+		D.box(room, Vector3(0.06, 0.1, 7.9), Vector3(x, 3.95, 0), cream)
 	if wild:
 		for p: Vector3 in [Vector3(-1.5, 2.0, -3.93), Vector3(3.93, 2.4, 1.0)]:
 			D.box(room, Vector3(0.9, 1.0, 0.05) if p.z < -3.0 else Vector3(0.05, 1.0, 0.9), p, D.flat(Color(0.02, 0.02, 0.03)))

@@ -186,6 +186,23 @@ static func cyl(parent: Node3D, radius: float, height: float, pos: Vector3, m: M
 	return mi
 
 
+## A texture that shows at its own painted colours however dark the room is (night seen through
+## glass). mat()'s `glow` adds white on top of the texture, which washes a dark one out to grey;
+## this adds only the texture.
+static func self_lit(key: String, tile := Vector2(1, 1), energy := 1.0) -> StandardMaterial3D:
+	var k := "selflit|%s|%.3f|%.3f|%.2f" % [key, tile.x, tile.y, energy]
+	if _mats.has(k):
+		return _mats[k]
+	var m := mat(key, tile).duplicate() as StandardMaterial3D
+	m.emission_enabled = true
+	m.emission = Color.BLACK
+	m.emission_texture = m.albedo_texture
+	m.emission_energy_multiplier = energy
+	m.set_meta("tiled", true)
+	_mats[k] = m
+	return m
+
+
 ## Paint with see-through gaps, fitted to a face of `size` metres (stencilled letters on a wall).
 static func painted_on(key: String, size: Vector2) -> StandardMaterial3D:
 	var k := "paint|%s|%.3f|%.3f" % [key, size.x, size.y]
@@ -496,6 +513,8 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"ceil_lab": return _ceil_drop(r)
 		"ceil_stone": return _ceil_stone(r)
 		"ceil_night": return _night_sky(r)
+		"ceil_glass": return _ceil_glass(r)
+		"glass_night": return _glass_night(r)
 		# ---- what stands beyond an open-air room's walls (outdoors.gd)
 		"sky_night": return _sky_night(r)
 		"sky_top": return _sky_top(r)
@@ -1924,4 +1943,58 @@ static func _shutter(r: RandomNumberGenerator) -> Image:
 	_grain(img, r, 0.05)
 	for i in 3:
 		_stain(img, r.randi_range(0, 15), r.randi_range(0, 15), 2, 0.2)
+	return img
+
+
+## One pane of glass with the night behind it, painted into `img` at (x0, y0): its own depth of
+## blue, sometimes a slanting glint, dirt gathered along its bottom edge. `low` panes have the
+## dark of the garden's bushes standing up into them.
+static func _night_pane(img: Image, r: RandomNumberGenerator, x0: int, y0: int, w: int, h: int, low: bool) -> void:
+	var tone := 0.7 + r.randf() * 0.7
+	var glint := r.randi_range(-h, w + h) if r.randf() < 0.6 else -99
+	var bush := r.randi_range(h / 3, h * 2 / 3)
+	for y in h:
+		for x in w:
+			var c := Color(0.045, 0.07, 0.125) * tone * (1.25 - 0.5 * float(y) / h)   # a little sky glow high up
+			if absi(x + y - glint) <= 1:
+				c = c * 2.2 + Color(0.02, 0.03, 0.04)
+			if low and y > h - bush - int(2.0 * sin(x * 1.3 + tone * 9.0)):
+				c = Color(0.008, 0.012, 0.014)
+			if y >= h - 3 and r.randf() < 0.3 + 0.25 * (y - (h - 3)):
+				c = c.lerp(Color(0.10, 0.12, 0.07), 0.7)   # green dirt along the bottom of the pane
+			c.a = 1.0
+			img.set_pixel(x0 + x, y0 + y, c)
+	if r.randf() < 0.35:   # a run of old water down it
+		var dx := x0 + r.randi_range(1, w - 2)
+		for y in r.randi_range(h / 3, h):
+			_shade(img, dx, y0 + y, 1.6)
+
+
+## The Greenhouse's glazed walls: four panes across and two up (4 m by 2.85 m a copy), no two
+## alike, a white bar between the rows. The upright bars are real ones in the room.
+static func _glass_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(64, 48, Color(0.03, 0.05, 0.09))
+	for row in 2:
+		for i in 4:
+			_night_pane(img, r, i * 16, row * 24, 16, 24, row == 1)
+	_grain(img, r, 0.06)
+	for x in 64:
+		img.set_pixel(x, 24, Color(0.50, 0.47, 0.38))
+	return img
+
+
+## The Greenhouse's roof from below (2 m a copy): white glazing bars a metre apart, the night
+## through dirty glass, a star or two.
+static func _ceil_glass(r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, Color(0.03, 0.05, 0.09))
+	for py in 2:
+		for px in 2:
+			_night_pane(img, r, px * 16, py * 16, 16, 16, false)
+	_grain(img, r, 0.06)
+	for i in 3:
+		img.set_pixel(r.randi_range(2, 29), r.randi_range(2, 29), Color(0.55, 0.58, 0.62))
+	for i in 32:
+		for k: int in [0, 16]:
+			img.set_pixel(i, k, Color(0.42, 0.40, 0.33))
+			img.set_pixel(k, i, Color(0.42, 0.40, 0.33))
 	return img
