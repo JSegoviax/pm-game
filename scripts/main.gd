@@ -595,11 +595,46 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide :=
 	body.add_child(mi)
 	if collide:
 		var cs := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = size
-		cs.shape = shape
+		cs.shape = _shape_for(parent, body, size, pos)
 		body.add_child(cs)
 	return body
+
+
+## How low a flat thing on the floor has to be for people to walk over it instead of into it.
+## In Jaime's words: "If something is on the ground and flat the player and enemies should be
+## able to climb on it".
+const LOW_TOP := 0.3
+const LOW_SLOPE := 1.5   # the skirt runs out this many times the height: about 34 degrees
+
+
+## Whether a solid of this size at `pos` in a room is a low flat thing lying on its floor: a
+## pallet, a grave slab, a bottom step.
+func _is_low_flat(parent: Node3D, size: Vector3, pos: Vector3) -> bool:
+	return parent != null and parent.has_meta("half") and size.y <= LOW_TOP \
+			and absf(pos.y - size.y * 0.5) <= 0.03 and minf(size.x, size.z) >= 0.5
+
+
+## The collision for a solid box. A low flat thing on the floor gets sloped sides instead of
+## walls, so the reporter and the residents step up onto it, and a body that falls there lies
+## on its top (resident.gd floor_fit).
+func _shape_for(parent: Node3D, body: Node3D, size: Vector3, pos: Vector3) -> Shape3D:
+	if not _is_low_flat(parent, size, pos):
+		var box := BoxShape3D.new()
+		box.size = size
+		return box
+	var w := size.x * 0.5
+	var d := size.z * 0.5
+	var h := size.y * 0.5
+	var out := size.y * LOW_SLOPE
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = PackedVector3Array([
+		Vector3(-w, h, -d), Vector3(w, h, -d), Vector3(w, h, d), Vector3(-w, h, d),
+		Vector3(-w - out, -h, -d - out), Vector3(w + out, -h, -d - out),
+		Vector3(w + out, -h, d + out), Vector3(-w - out, -h, d + out)])
+	body.set_meta("walk_over", true)
+	body.set_meta("lie_half", size * 0.5)
+	body.add_to_group(RESIDENT_SCRIPT.SURFACE_GROUP)
+	return hull
 
 
 ## Collision only, for a thing whose looks props.gd draws. Same body _box would make.
@@ -609,9 +644,7 @@ func _solid(parent: Node3D, size: Vector3, pos: Vector3, yaw := 0.0) -> StaticBo
 	body.rotation.y = yaw
 	parent.add_child(body)
 	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	cs.shape = shape
+	cs.shape = _shape_for(parent, body, size, pos)
 	body.add_child(cs)
 	return body
 
