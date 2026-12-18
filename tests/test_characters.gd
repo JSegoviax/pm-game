@@ -1,6 +1,6 @@
 extends SceneTree
-## Headless test: the character models. Every kind builds as a person (body, two arms, two legs) in
-## five draw calls and a small triangle budget, the reporter you play bends at the knees and elbows
+## Headless test: the character models. Every kind builds as a person (one skinned body and a head
+## on a rig of bones) in two draw calls and a small triangle budget, everyone bends at the knees and elbows
 ## and runs with its own cycle, no two of the first 60 reporters look alike, two in
 ## a row never share a coat, a reporter's look never changes, and in the game tonight's reporter wears
 ## their own look while the one in Cold Storage wears the last reporter's.
@@ -26,13 +26,11 @@ func _initialize() -> void:
 		await process_frame
 		var meshes := m.find_children("*", "MeshInstance3D", true, false)
 		var limbs: bool = m.arm_l != null and m.arm_r != null and m.leg_l != null and m.leg_r != null
-		check(meshes.size() == 6 and limbs and m.has_node("Head"), "%s: body, head, arms and legs in %d meshes" % [k, meshes.size()])
+		var joints: bool = m.shin_l != null and m.shin_r != null and m.fore_l != null and m.fore_r != null
+		check(meshes.size() == 2 and limbs and joints and m.has_node("Rig") and m.has_node("Head"), "%s: one skinned body and a head on a rig with knees and elbows, in %d meshes" % [k, meshes.size()])
 		var tris: int = m.triangle_count()
 		check(tris > 150 and tris <= MAX_TRIS, "%s: %d triangles" % [k, tris])
-		var aabb := AABB()
-		for mi in meshes:
-			var box: AABB = mi.global_transform * (mi as MeshInstance3D).get_aabb()
-			aabb = box if aabb.size == Vector3.ZERO else aabb.merge(box)
+		var aabb: AABB = m.posed_aabb()
 		check(aabb.position.y > -0.02 and aabb.end.y > 1.6 and aabb.end.y < 2.05, "%s: stands on the floor, %.2f m tall" % [k, aabb.end.y])
 		# Arms swing when walking and reach out in front (towards -z)
 		for i in 30:
@@ -52,8 +50,8 @@ func _initialize() -> void:
 	root.add_child(rr)
 	await process_frame
 	var rm := rr.find_children("*", "MeshInstance3D", true, false).size()
-	check(rm == 9 and rr.shin_l != null and rr.shin_r != null, "the reporter you play bends at the knees, in %d meshes" % rm)
-	check(rr.fore_l != null and rr.fore_r == null, "the reporter's free arm bends at the elbow; the notebook arm stays bent")
+	check(rm == 2 and rr.shin_l != null and rr.shin_r != null, "the reporter you play bends at the knees, in %d meshes" % rm)
+	check(rr.fore_l != null and rr.fore_r != null and absf(rr.fore_r.rotation.x) > 0.8, "the reporter's free arm bends at the elbow; the notebook arm stays bent")
 	check(rr.triangle_count() <= MAX_TRIS, "the jointed reporter is %d triangles" % rr.triangle_count())
 	for i in 30:
 		rr.animate(1.2, true, true, 0.05)
