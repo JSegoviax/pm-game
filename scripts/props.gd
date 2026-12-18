@@ -551,6 +551,16 @@ static func autopsy(p: Node3D, pos: Vector3, size: Vector3) -> void:
 		D.box(p, Vector3(0.02, 0.01, 0.15), pos + Vector3(size.x / 2 - 0.03 + i * 0.06, size.y + 0.115, -size.z / 2 + 0.3), _m("steel_dark"))
 
 
+## Words stencilled on a wall, big enough to read through the room's cameras: sized by the
+## painted pixel (0.1 m), not by a height, so each letter is 0.3 m by 0.5 m. `pos` is the middle,
+## `front` into the room. Texture keys: dressing.gd "stencil_*".
+const STENCIL_TEXEL := 0.1
+static func stencil(p: Node3D, pos: Vector3, key: String, front: Vector3, texel := STENCIL_TEXEL) -> void:
+	var t := D.tex(key)
+	var size := Vector2(t.get_width(), t.get_height()) * texel
+	D.decal(p, size, pos + front * 0.006, D.painted_on(key, size), Vector3(0, _yaw(front), 0))
+
+
 ## A sign on the wall. `front` into the room.
 static func sign(p: Node3D, pos: Vector3, key: String, height: float, front: Vector3) -> void:
 	var t := D.tex(key)

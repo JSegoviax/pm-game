@@ -186,6 +186,19 @@ static func cyl(parent: Node3D, radius: float, height: float, pos: Vector3, m: M
 	return mi
 
 
+## Paint with see-through gaps, fitted to a face of `size` metres (stencilled letters on a wall).
+static func painted_on(key: String, size: Vector2) -> StandardMaterial3D:
+	var k := "paint|%s|%.3f|%.3f" % [key, size.x, size.y]
+	if _mats.has(k):
+		return _mats[k]
+	var m := mat(key, size).duplicate() as StandardMaterial3D
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.set_meta("tiled", true)
+	_mats[k] = m
+	return m
+
+
 ## A flat picture facing +z (turn it with `rot`). Its texture fits it exactly.
 static func decal(parent: Node3D, size: Vector2, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	# Textured materials from mat() count UVs in metres (like cuboid), so their quad does too;
@@ -559,6 +572,12 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"cornerstone": return _cornerstone(r)
 		"drain": return _drain(r)
 		"poster": return _poster(r)
+		"stencil_staff": return _stencil(["STAFF", "ONLY"], Color(0.86, 0.84, 0.76), r)
+		"stencil_keep_clear": return _stencil(["KEEP", "CLEAR"], Color(0.80, 0.68, 0.22), r)
+		"dock_face": return _dock_face(r)
+		"dock_top": return _concrete(Color(0.50, 0.49, 0.46), r)
+		"hazard": return _hazard(r)
+		"shutter": return _shutter(r)
 		"sign_staff": return _sign("STAFF ONLY", Color(0.86, 0.86, 0.82), Color(0.60, 0.08, 0.06), r)
 		"sign_cold": return _sign("COLD ROOM", Color(0.86, 0.86, 0.82), Color(0.12, 0.22, 0.40), r)
 		# ---- the intro (scripts/intro.gd)
@@ -1844,4 +1863,65 @@ static func _tree_night(tall: bool, r: RandomNumberGenerator) -> Image:
 		var x := 19 + i * 2 - 4
 		for k in 7:
 			_px(img, x + (k if i > 2 else -k) / 2 + i, 34 - k, dark)
+	return img
+
+
+## Letters stencilled straight onto a wall, one word to a line, nothing behind them. Made to be
+## read through the room's cameras at 320x240: props.gd stencil() hangs it at a tenth of a metre
+## to the painted pixel, so a letter is 0.3 m by 0.5 m and its strokes stay about two screen
+## pixels thick from across the room, even seen at a slant.
+static func _stencil(lines: Array, fg: Color, r: RandomNumberGenerator) -> Image:
+	var w := 0
+	for s: String in lines:
+		w = maxi(w, _text_width(s))
+	var h := lines.size() * 6 - 1
+	var img := _new(w, h, Color(fg.r, fg.g, fg.b, 0.0))
+	var y := 0
+	for s: String in lines:
+		_text(img, s, (w - _text_width(s)) / 2, y, fg)
+		y += 6
+	for y2 in h:
+		for x in w:
+			_shade(img, x, y2, 1.0 - r.randf() * 0.12)   # paint gone thin in places
+	return img
+
+
+## The front of a loading dock: dark poured concrete, the board lines of its formwork, run-off.
+static func _dock_face(r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, Color(0.25, 0.24, 0.23))
+	_grain(img, r, 0.10)
+	for y in [10, 21]:
+		for x in 32:
+			_shade(img, x, y, 0.72)
+	for i in 5:
+		var x := r.randi_range(0, 31)
+		for y in r.randi_range(8, 30):
+			_shade(img, x, y, 0.80)
+	for x in 32:
+		_shade(img, x, 30, 0.75)
+		_shade(img, x, 31, 0.6)
+	return img
+
+
+## Yellow and black warning stripes (1 m by 0.5 m a copy).
+static func _hazard(r: RandomNumberGenerator) -> Image:
+	var img := _new(16, 8, Color(0.07, 0.07, 0.07))
+	for y in 8:
+		for x in 16:
+			if posmod(x + y / 2, 8) < 4:
+				img.set_pixel(x, y, Color(0.72, 0.58, 0.12))
+	_grain(img, r, 0.10)
+	return img
+
+
+## A roller shutter: painted steel slats, a quarter of a metre each.
+static func _shutter(r: RandomNumberGenerator) -> Image:
+	var img := _new(16, 16, Color(0.33, 0.38, 0.36))
+	for y in 16:
+		var f := [1.18, 1.0, 0.94, 0.66][y % 4] as float
+		for x in 16:
+			_shade(img, x, y, f)
+	_grain(img, r, 0.05)
+	for i in 3:
+		_stain(img, r.randi_range(0, 15), r.randi_range(0, 15), 2, 0.2)
 	return img
