@@ -2,6 +2,7 @@ extends Node3D
 ## P.M. — the vertical slice level.
 ## Rooms are built in code from simple shapes so we can iterate fast before real assets.
 
+const ItemModels := preload("res://scripts/item_models.gd")   # the remade item models
 const DebugShot := preload("res://scripts/debug_shot.gd")
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
@@ -1240,8 +1241,12 @@ func _ring_band(outer: float, inner: float, height: float, sides := 12) -> Array
 
 ## The shape of an item lying where you find it. It glows a little, as the boxes did.
 ## `count` is how many of it to show, for the rounds in the item screen (0: what one pickup holds).
-func _item_look(n: Node3D, item: String, kind: String, count := 0) -> void:
-	var g := 0.45
+func _item_look(n: Node3D, item: String, kind: String, count := 0, glow := 0.45) -> void:
+	# The remade items (v0.9.37) are built in item_models.gd. `glow` is how much an item lights
+	# itself: 0.45 where it lies in a dark room, 0 on the item screen, whose own lamps light it
+	if ItemModels.build(n, item, kind, count, glow):
+		return
+	var g := glow
 	var brass := D.mat("brass", Vector2(1, 1), Color.WHITE, g)
 	var steel := D.mat("steel", Vector2(1, 1), Color.WHITE, g)
 	match kind:
