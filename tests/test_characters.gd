@@ -71,6 +71,56 @@ func _initialize() -> void:
 	check(half.thigh > walk.thigh and half.thigh < run.thigh, "a half run sits between the walk and the run")
 	rr.queue_free()
 
+	# Getting up off the floor is a staged motion, not a plank tipping upright (Jaime, v0.9.36:
+	# "These enemies still get up like Michael Jackson in moonwalker")
+	# (Measured on someone in a coat: a long robe's hem is cloth, and pools into the floor.)
+	var gm: Node3D = MODEL.new()
+	gm.build_reporter(1)
+	root.add_child(gm)
+	await process_frame
+	var stand_hips: float = gm.hips.position.y
+	var mids := {}
+	for style in MODEL.FLOOR_STYLES:
+		gm.floor_pose(0.0, style)
+		var flat: AABB = gm.posed_aabb()
+		check(flat.position.y > -0.01 and flat.position.y < 0.03 and flat.end.y < 0.45, "%s: lying, the body is flat on the floor (%.3f to %.2f m)" % [style, flat.position.y, flat.end.y])
+		var plank := 0
+		var sunk := 0.0
+		var crouched := false
+		var last := 0.0
+		var dipped := false
+		for i in 41:
+			gm.floor_pose(float(i) / 40.0, style)
+			var h: float = gm.hips.position.y
+			var knees: float = maxf(absf(gm.shin_l.rotation.x), absf(gm.shin_r.rotation.x))
+			if h > stand_hips * 0.3 and h < stand_hips * 0.6:
+				crouched = crouched or knees > 1.0 or maxf(absf(gm.leg_l.rotation.x), absf(gm.leg_r.rotation.x)) > 0.7
+				# Stiff is straight knees AND straight hips; folded double at the waist isn't a plank
+				if knees < 0.4 and maxf(absf(gm.leg_l.rotation.x), absf(gm.leg_r.rotation.x)) < 0.35:
+					plank += 1
+			sunk = minf(sunk, gm.posed_aabb().position.y)
+			dipped = dipped or h < last - 0.12
+			last = h
+			if i == 20:
+				mids[style] = [gm.hips.position, gm.leg_l.rotation, gm.leg_r.rotation, gm.arm_l.rotation]
+		check(crouched and plank == 0, "%s: on the way up the body folds at the knees or the waist, never a stiff plank (%d stiff moments)" % [style, plank])
+		check(sunk > -0.06 and not dipped, "%s: nothing goes through the floor on the way up (%.2f m)" % [style, sunk])
+		var up: AABB = gm.posed_aabb()
+		check(up.end.y > 1.6 and absf(gm.hips.position.y - stand_hips) < 0.02, "%s: and ends standing (%.2f m tall)" % [style, up.end.y])
+	var differ := true
+	for a in MODEL.FLOOR_STYLES:
+		for b in MODEL.FLOOR_STYLES:
+			if a < b:
+				var d := 0.0
+				for j in 4:
+					d += ((mids[a][j] as Vector3) - (mids[b][j] as Vector3)).length()
+				differ = differ and d > 0.3
+	check(differ, "the %d ways up are different motions" % MODEL.FLOOR_STYLES.size())
+	gm.stand_clear()
+	gm.animate(0.0, false, false, 0.05)
+	check(not gm._posed, "back on their feet, the walk takes the body again")
+	gm.queue_free()
+
 	var seen := {}
 	var same := []
 	var coat_repeat := []
@@ -132,6 +182,35 @@ func _initialize() -> void:
 	check(model.shin_l != null, "the reporter you play has knees")
 	check(ran > 0.95 and lean < -0.1, "holding Run runs and leans in (blend %.2f, lean %.2f)" % [ran, lean])
 	check(walked < 0.05, "letting go of Run eases back into the walk (blend %.2f)" % walked)
+	# In the game, the Kept get up their own ways and end on their feet
+	var ways := {}
+	for x in main.residents:
+		if x._floor_style != "":
+			ways[x._floor_style] = true
+	check(ways.size() >= 2, "the Kept in tonight's compound get up %d different ways" % ways.size())
+	var riser = null
+	for x in main.residents:
+		if x._floor_style != "" and x.is_target() and not x._in_bed and x.kind != "founder":
+			riser = x
+			break
+	if riser != null:
+		riser.hp = 1
+		riser.damage(5, riser.global_position + Vector3(0, 0, 1))
+		for i in 60:
+			await physics_frame
+		check(riser.is_down() and riser.lying() > 0.99, "one struck down lies flat (%s)" % riser.kind)
+		riser._timer = 0.05
+		var bent_up := false
+		for i in 400:
+			await physics_frame
+			if riser.state == riser.State.RISING and riser.lying() > 0.2 and riser.lying() < 0.8 and absf(riser._body.shin_l.rotation.x) + absf(riser._body.shin_r.rotation.x) > 1.0:
+				bent_up = true
+			if riser.state not in [riser.State.DOWN, riser.State.RISING]:
+				break
+		check(bent_up, "and gets up through bent knees")
+		check(riser.state not in [riser.State.DOWN, riser.State.RISING] and not riser._body._posed and riser._body.position.length() < 0.01, "then stands on their feet again (%s)" % riser.state_name())
+	else:
+		print("SKIP nobody to knock down on this seed")
 	# Burned bodies go black
 	var someone = main.residents[0]
 	someone.get_node("Model").scorch()

@@ -119,6 +119,9 @@ var _last_yaw := 0.0
 var _has_yaw := false
 var _quirk := 0.0    # this person's own offset, so a crowd doesn't breathe in step
 var _posed := false  # a floor pose holds the body; animate() keeps off
+var _hand_drop := 0.0       # (_clear_floor) elbow to the end of the hand, and ankle to the sole
+var _sole_drop := 0.0
+var _down := 0.0            # (floor_pose) 0 with the hips at standing height .. 1 flat on the floor
 var _prone_fix := INF       # (floor_pose) how far to lift the body lying flat so it rests on the floor
 var _floor_cache := {}
 var _h := 1.0
@@ -611,12 +614,79 @@ func floor_pose(t: float, style := "push", twitch := 0.0) -> void:
 		floor_pose(t, style, twitch)
 		return
 	# Flat out, the lowest point of the body rests on the floor, whatever this person wears
-	hips.position.y += _prone_fix * clampf(1.0 - (at.y - 0.11) / maxf(0.01, _hip_y - 0.11), 0.0, 1.0)
+	_down = clampf(1.0 - (at.y - 0.11) / maxf(0.01, _hip_y - 0.11), 0.0, 1.0)
+	hips.position.y += _prone_fix * _down
+	if t > 0.0 and t < 1.0:
+		_clear_floor()
 	if twitch != 0.0:
 		fore_l.rotation.z += twitch * 0.5
 		fore_r.rotation.x += twitch * 0.8
 		head_node.rotation.y += twitch * 0.6
 		shin_r.rotation.x -= absf(twitch) * 0.6
+
+
+## Nothing goes through the floor on the way down or up: a hand or a foot the pose would push
+## under it is turned back at the shoulder or the ankle until it clears, and if a knee or an
+## ankle is still under, the whole body comes up by that much.
+func _clear_floor() -> void:
+	if not is_inside_tree():
+		return
+	if _hand_drop == 0.0:
+		_measure_limbs()
+	var inv := global_transform.affine_inverse()
+	var hand := Vector3(0, -_hand_drop, 0)
+	var toe := Vector3(0, -_sole_drop, -0.15)
+	var heel := Vector3(0, -_sole_drop, 0.05)
+	var jobs := [[fore_l, hand, arm_l], [fore_r, hand, arm_r], [foot_l, toe, foot_l], [foot_r, toe, foot_r],
+		[foot_l, heel, foot_l], [foot_r, heel, foot_r]]
+	var held := Vector3(0, -_hand_drop, -0.14)   # whatever a bent arm holds sticks out past the hand
+	if _bent_rot.has("left"):
+		jobs.append([fore_l, held, arm_l])
+	if _bent_rot.has("right"):
+		jobs.append([fore_r, held, arm_r])
+	for job in jobs:
+		var node: Node3D = job[0]
+		var point: Vector3 = job[1]
+		var joint: Node3D = job[2]
+		for n in 5:
+			var y := (inv * node.global_transform * point).y
+			if y >= 0.0:
+				break
+			var step := clampf(-y / 0.3, 0.02, 0.4)
+			joint.rotation.x += step
+			if (inv * node.global_transform * point).y <= y:
+				joint.rotation.x -= step * 2.0
+				if (inv * node.global_transform * point).y <= y:
+					joint.rotation.x += step
+					break
+	var low := 0.0
+	for job in jobs:
+		low = minf(low, (inv * (job[0] as Node3D).global_transform * (job[1] as Vector3)).y)
+	for joint: Node3D in [shin_l, shin_r, foot_l, foot_r, fore_l, fore_r]:
+		low = minf(low, (inv * joint.global_position).y - 0.055)
+	hips.position.y -= low
+
+
+## How far below the elbow the hand ends, and below the ankle the sole.
+func _measure_limbs() -> void:
+	_hand_drop = 0.3
+	_sole_drop = 0.08
+	if _skin == null:
+		return
+	var elbow := _skin.get_bind_pose(B_FORE_L).affine_inverse().origin.y
+	var ankle := _skin.get_bind_pose(B_FOOT_L).affine_inverse().origin.y
+	var mi := get_node_or_null("Mesh") as MeshInstance3D
+	if mi == null or mi.mesh == null:
+		return
+	var arrays := mi.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var lowest := elbow
+	for v in verts.size():
+		if bones[v * 4] == B_FORE_L:
+			lowest = minf(lowest, verts[v].y)
+	_hand_drop = maxf(0.1, elbow - lowest)
+	_sole_drop = maxf(0.02, ankle)
 
 
 ## How far the body has to come up, lying flat, for its lowest point to touch the floor.
@@ -634,6 +704,7 @@ func stand_clear() -> void:
 	if not _posed:
 		return
 	_posed = false
+	_down = 0.0
 	_go = 0.0
 
 
@@ -641,8 +712,7 @@ func stand_clear() -> void:
 func floor_amount() -> float:
 	if hips == null:
 		return 0.0
-	var fix := _prone_fix if _prone_fix != INF else 0.0
-	return clampf(1.0 - (hips.position.y - 0.11 - fix) / maxf(0.01, _hip_y - 0.11 - fix), 0.0, 1.0)
+	return _down if _posed else 0.0
 
 
 func _floor_keys(style: String) -> Array:
@@ -1036,6 +1106,10 @@ func _skirt(color: Color, hem: float, flare: float) -> void:
 		rings.append(mid)
 	var last := _ring(hem, rx1, 0.11 * flare, 0.11 * flare, 0.005, [B_HIPS, 1.0], 1.0)
 	last["legs"] = lerpf(0.2, 0.62, long)
+	if hem < _hip_y + _knee() - 0.05:
+		# A long robe's hem goes with the shins, so it lies along them when they kneel
+		last["legs"] = 0.85
+		last["shins"] = true
 	rings.append(last)
 	_tube("body", Vector3.ZERO, rings, 10, R, Color.WHITE, 0, 0.8)
 	# Dark inside the hem, so you don't see through to the room
@@ -1707,11 +1781,12 @@ func _tube(g: String, origin: Vector3, rings: Array, sides: int, rect: Rect2i, t
 				for j in range(0, w.size(), 2):
 					out.append(w[j])
 					out.append(float(w[j + 1]) * (1.0 - legs))
+				var shins := bool(ring.get("shins", false))
 				if left > 0.0:
-					out.append(B_LEG_L)
+					out.append(B_SHIN_L if shins else B_LEG_L)
 					out.append(legs * left)
 				if left < 1.0:
-					out.append(B_LEG_R)
+					out.append(B_SHIN_R if shins else B_LEG_R)
 					out.append(legs * (1.0 - left))
 				w = out
 			wts.append(w)
