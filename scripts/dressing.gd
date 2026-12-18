@@ -59,6 +59,30 @@ static func flat(c: Color, glow := 0.0) -> StandardMaterial3D:
 	return m
 
 
+## Scenery beyond an open-air room's walls: drawn at its own brightness, since no lamp in the
+## room reaches it. `fit` textures cover the face once; the others tile in metres. The sky is
+## not fogged, so the roofs and trees in front of it stand out darker.
+static func backdrop(key: String, tile := Vector2.ZERO, fogged := true, cut := false) -> StandardMaterial3D:
+	var k := "back|%s|%.2f|%.2f|%s|%s" % [key, tile.x, tile.y, fogged, cut]
+	if _mats.has(k):
+		return _mats[k]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex(key)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.disable_fog = not fogged
+	if tile != Vector2.ZERO:
+		m.uv1_scale = Vector3(1.0 / tile.x, 1.0 / tile.y, 1.0)
+		m.set_meta("tiled", true)
+	if cut:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.5
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.set_meta("base_color", _average(m.albedo_texture.get_image()))
+	_mats[k] = m
+	return m
+
+
 ## A decal with see-through parts (the sigil, a flame).
 static func cutout(key: String, glow := 0.0) -> StandardMaterial3D:
 	var k := "cut|%s|%.2f" % [key, glow]
@@ -459,6 +483,15 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"ceil_lab": return _ceil_drop(r)
 		"ceil_stone": return _ceil_stone(r)
 		"ceil_night": return _night_sky(r)
+		# ---- what stands beyond an open-air room's walls (outdoors.gd)
+		"sky_night": return _sky_night(r)
+		"sky_top": return _sky_top(r)
+		"facade_night": return _facade_night(r)
+		"roof_night": return _roof_night(r)
+		"window_dark": return _window_night(false, r)
+		"window_lit": return _window_night(true, r)
+		"tree_night": return _tree_night(false, r)
+		"cypress_night": return _tree_night(true, r)
 		"ceil_beams": return _planks(Color(0.18, 0.12, 0.08), r)
 		# ---- materials for props (tile per metre unless the name says otherwise)
 		"wood": return _wood(Color(0.34, 0.21, 0.12), r)
@@ -1695,4 +1728,120 @@ static func _clock(r: RandomNumberGenerator) -> Image:
 		img.set_pixel(4, 4 - i, Color(0.1, 0.1, 0.1))
 	for i in 3:
 		img.set_pixel(5 + i, 5, Color(0.1, 0.1, 0.1))
+	return img
+
+
+# ================================================================ beyond the walls
+
+## The night sky seen side-on, 28 m wide and 18 m tall at 8 texels a metre: lighter at the
+## horizon so roofs and trees stand dark against it, banded cloud, a few small stars high up.
+static func _sky_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(224, 144, Color.BLACK)
+	var noise := FastNoiseLite.new()
+	noise.seed = 1911
+	noise.frequency = 0.035
+	for y in 144:
+		var t := float(y) / 143.0   # 0 at the top
+		var base := Color(0.03, 0.04, 0.08).lerp(Color(0.13, 0.17, 0.27), pow(t, 1.6))
+		for x in 224:
+			var cloud := noise.get_noise_2d(x * 0.45, y * 2.2)
+			var c := base
+			if cloud > 0.12:
+				c = base.lerp(Color(0.20, 0.23, 0.31), minf(0.55, (cloud - 0.12) * 1.6))
+			if (x + y) % 2 == 0:
+				c = c * 1.06   # dither the bands
+			img.set_pixel(x, y, c)
+	for i in 26:
+		var x := r.randi_range(0, 223)
+		var y := r.randi_range(0, 80)
+		if noise.get_noise_2d(x * 0.45, y * 2.2) < 0.05:
+			img.set_pixel(x, y, Color(0.50, 0.54, 0.62) if i % 3 == 0 else Color(0.32, 0.35, 0.44))
+	return img
+
+
+static func _sky_top(r: RandomNumberGenerator) -> Image:
+	var img := _new(64, 64, Color(0.03, 0.04, 0.08))
+	for i in 9:
+		img.set_pixel(r.randi_range(0, 63), r.randi_range(0, 63), Color(0.36, 0.40, 0.48))
+	return img
+
+
+## The house's brick at night, 4 m square: courses you can just make out, a stone band.
+static func _facade_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(64, 64, Color(0.115, 0.085, 0.08))
+	for y in 64:
+		for x in 64:
+			var row := y / 4
+			var mortar := y % 4 == 3 or (x + (row % 2) * 4) % 8 == 7
+			if mortar:
+				img.set_pixel(x, y, Color(0.075, 0.065, 0.065))
+			elif r.randf() < 0.22:
+				img.set_pixel(x, y, Color(0.14, 0.095, 0.085))
+	_rect(img, 0, 0, 64, 3, Color(0.15, 0.14, 0.14))
+	return img
+
+
+static func _roof_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(16, 16, Color(0.06, 0.07, 0.09))
+	for y in 16:
+		for x in 16:
+			if y % 4 == 3:
+				img.set_pixel(x, y, Color(0.035, 0.04, 0.055))
+			elif (x + (y / 4) * 3) % 6 == 5:
+				img.set_pixel(x, y, Color(0.045, 0.05, 0.07))
+	return img
+
+
+## A sash window in the dark, 1 m by 1.5 m: unlit glass with a cold glint, or a room with a
+## lamp on behind half-drawn curtains.
+static func _window_night(lit: bool, r: RandomNumberGenerator) -> Image:
+	var img := _new(16, 24, Color(0.20, 0.19, 0.18))
+	for y in range(2, 22):
+		for x in range(2, 14):
+			var c := Color(0.03, 0.04, 0.07)
+			if lit:
+				c = Color(0.80, 0.58, 0.26)
+				if x < 5 or x > 10:
+					c = Color(0.46, 0.27, 0.12)   # the curtains
+				elif y > 15:
+					c = Color(0.66, 0.44, 0.18)
+			elif absi((x - 2) - (y - 4)) <= 1 and y < 12:
+				c = Color(0.13, 0.17, 0.26)       # the moon on the glass
+			img.set_pixel(x, y, c)
+	var bar := Color(0.20, 0.19, 0.18) if not lit else Color(0.12, 0.09, 0.07)
+	_rect(img, 2, 11, 12, 1, bar)
+	_rect(img, 7, 2, 2, 20, bar)
+	_rect(img, 1, 22, 14, 2, Color(0.26, 0.25, 0.24))   # the sill
+	return img
+
+
+## A tree against the sky: a dark crown with a little moonlight down one side, bare at the
+## edges. `tall` is a cypress, the kind that lines a drive.
+static func _tree_night(tall: bool, r: RandomNumberGenerator) -> Image:
+	var w := 16 if tall else 40
+	var img := _new(w, 48, Color(0, 0, 0, 0))
+	var dark := Color(0.03, 0.05, 0.045)
+	var rim := Color(0.07, 0.10, 0.10)
+	if tall:
+		for y in range(0, 44):
+			var half := 1.0 + 5.5 * sin(PI * pow(float(y) / 44.0, 0.7)) + r.randf() * 1.2
+			for x in w:
+				if absf(x - 7.5) < half:
+					img.set_pixel(x, y, rim if x - 7.5 < -half + 1.6 and y % 3 != 0 else dark)
+		_rect(img, 7, 44, 2, 4, dark)
+		return img
+	var blobs := [Vector3(20, 14, 13), Vector3(11, 20, 9), Vector3(29, 21, 10), Vector3(19, 25, 11), Vector3(14, 10, 7), Vector3(27, 11, 7)]
+	for y in 40:
+		for x in w:
+			for b: Vector3 in blobs:
+				var d := Vector2(x - b.x, y - b.y).length()
+				if d < b.z - r.randf() * 1.6:
+					img.set_pixel(x, y, rim if x < b.x - b.z * 0.55 and (x + y) % 3 != 0 else dark)
+					break
+	for y in range(30, 48):
+		_rect(img, 18 + (1 if y < 36 else 0), y, 4 if y > 40 else 3, 1, dark)
+	for i in 5:   # bare boughs
+		var x := 19 + i * 2 - 4
+		for k in 7:
+			_px(img, x + (k if i > 2 else -k) / 2 + i, 34 - k, dark)
 	return img

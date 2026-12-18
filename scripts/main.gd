@@ -43,6 +43,7 @@ const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://
 	preload("res://scripts/rooms_crypt.gd")]
 const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
 const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
+const OUTDOORS := preload("res://scripts/outdoors.gd")   # what stands over an open-air room's walls
 
 const WALL_H := 4.0
 const WALL_T := 0.3
@@ -670,7 +671,11 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	_box(room, Vector3(size_x, 0.22, 0.05), Vector3(0, 0.11, bz), base, false)
 	_box(room, Vector3(0.05, 0.22, size_z), Vector3(-bx, 0.11, 0), base, false)
 	_box(room, Vector3(0.05, 0.22, size_z), Vector3(bx, 0.11, 0), base, false)
-	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false).set_meta("lens_shell", true)
+	if ceil_key == "ceil_night":
+		room.set_meta("open_air", true)
+		OUTDOORS.build(room, size_x, size_z, wall_key)   # the yards and gardens: no ceiling
+	else:
+		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false).set_meta("lens_shell", true)
 	var hx := size_x / 2.0
 	var hz := size_z / 2.0
 	_box(room, Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, -hz - WALL_T / 2), wall_mat).set_meta("lens_shell", true)
