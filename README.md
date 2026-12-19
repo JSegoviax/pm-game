@@ -411,7 +411,19 @@ Jaime's Deck run of v0.9.36 (18 Dec 2026): after an ending the title sat off to 
 - **Menus keep their size.** A menu that comes straight back (the Debug menu after a switch or a screenshot) keeps the size and place it had, and a switch is measured at its longer state, so ON and OFF are the same width. `hud._menu_hold`, `hud._longest_state`.
 - **The briefing reads as plain sentences.** Each finding the office has is a short sentence on its own line, the latest first to stay when space is short. The telegrams themselves are still kept (the Founder reads one out word for word). Every lead has a `said` line; older saves' telegrams are matched back to it. `GameState.briefing_notes`, `GameState.said_for`, `main.briefing_text`, test `test_deck_screens.gd`.
 
-## Rooms that read at a glance (v0.9.38)
+## Items you can read at a glance (v0.9.38)
+
+Jaime's Deck run of v0.9.36 (18 Dec 2026): the things in the item screen's slots were too small and too plain to tell apart. The research behind the change (Resident Evil 2 and 4, Signalis, Tormented Souls and others) is in the doc "P.M. items and inventory screen: research and plan".
+
+- **Every item rebuilt.** `item_models.gd` builds each item from flat-shaded parts with a shape of its own: seven keys with different bows (ring, plate, trefoil, star, eye, bell, sunburst) and tags, the pipe, letter opener, fire axe and clock hand, the revolver and the shotgun, rounds and shells one by one (with their box behind when there are many), bandage rolls, tonic and iodine bottles you can tell apart by colour and shape, the dressing, lamp oil, tape, satchel, spring, the three seals with their signs, ribbon, lenses, hymnal, note and the leads. The wedding rings keep their one-band model. `main._item_look` asks `item_models.gd` first.
+- **Slots show icons.** `item_icon.gd` gives each item a pose that shows its outline best, an orthographic camera fitted to the slot, and a shader that draws a dark 1-pixel outline and a small shadow. On screens the models are lit by the screen's lamps, not from inside, so their shapes show; in the rooms they still glow a little so you can find them.
+- **Slot states.** Empty, full and picked slots differ in fill and edge; the picked icon bobs a pixel. The weapon in hand wears a brass READY tab on the slot's top edge. A melee weapon's wear is a row of pips that turn amber, then red. Counts sit on a small plate.
+- **A pulse on the press pass.** The condition line has a heartbeat trace that quickens and sharpens from Fine to Caution to Danger.
+- **Item box and pick-up picture.** Both use the same models and lighting; the item box uses the same icons.
+- **The wristwatch stays out of the way.** The opening's wristwatch hid a corner of the item screen if you opened it during the first minute; the HUD hides it under a full screen now.
+- **Cheaper in the rooms.** An item lying in a room is welded into one mesh with a surface per colour, so its extra detail costs no extra draw calls.
+- Tests: `tests/test_item_icons.gd`; pictures: `tests/render_items.gd`.
+## Rooms that read at a glance (v0.9.39)
 
 Jaime's Deck run of v0.9.36 (18 Dec 2026), with photos: a ceiling light that seemed to float, plaques and signs nobody could read, a sigil nobody could name, a Loading Dock that read as "a shelf of some sort" with a thing on the ground you couldn't walk on, and outdoor rooms with brick walls under an open starry ceiling.
 

@@ -565,6 +565,10 @@ func _process(delta: float) -> void:
 	_weapon.visible = not quiet
 	_prompt.visible = not quiet
 	_condition.visible = not quiet
+	# The wristwatch of the night's opening (story_beats.gd) would sit over the item screen's corner
+	var watch := get_node_or_null("StoryWatch") as CanvasItem
+	if watch:
+		watch.visible = not quiet
 	# The version is for bug reports: it shows on menus, not over play
 	_version.visible = _choice_active and not _overlay
 

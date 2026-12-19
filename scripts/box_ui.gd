@@ -8,6 +8,7 @@ extends Control
 signal closed
 
 const UI := preload("res://scripts/ui_skin.gd")
+const ItemIcon := preload("res://scripts/item_icon.gd")
 const COLS := 4
 
 var hud: Node     # set by main
@@ -105,14 +106,14 @@ func _build() -> void:
 			var at := Vector2(gx + (i % COLS) * cell, top + 21 + int(i / COLS) * cell)
 			var c := UI.frame(_root, at, Vector2(cell - 2, cell - 2))
 			c.fill = UI.FILL_DEEP
-			var wd: Dictionary = inv_ui._small_world()
+			var wd: Dictionary = inv_ui._small_world(true)   # an icon, as in the item screen's slots
 			var view: SubViewportContainer = wd.view
 			view.position = Vector2(2, 2)
 			view.size = Vector2(cell - 6, cell - 6)
 			c.add_child(view)
 			var badge := UI.label(c, "", Vector2(2, cell - 14), Vector2(cell - 7, 11), UI.INK)
 			badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			_cells[s].append({"panel": c, "vp": wd.vp, "pivot": wd.pivot, "shown": "", "badge": badge})
+			_cells[s].append({"panel": c, "view": view, "vp": wd.vp, "pivot": wd.pivot, "cam": wd.cam, "cam_base": wd.cam_base, "shown": "", "badge": badge})
 	_more_up = UI.label(_root, "^", Vector2(ox + pw - 14, top + 4), Vector2(8, 11), UI.BRASS)
 	_more_down = UI.label(_root, "v", Vector2(ox + pw - 14, top + ph - 12), Vector2(8, 11), UI.BRASS)
 	var ty := top + ph + 4.0
@@ -169,7 +170,7 @@ func _refresh() -> void:
 			var key := "%s:%s" % [id, badge_of(st)]
 			if c.shown != key:
 				c.shown = key
-				_model(c.pivot, st)
+				_model(c, st)
 				(c.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 	var cur := stack_in(side, sel)
 	_name.text = GameState.stack_label(cur) if not cur.is_empty() else ""
@@ -178,8 +179,10 @@ func _refresh() -> void:
 	_footer.text = hud.keys("[{interact}] %s    [{cancel}] Close the box" % verb) if hud else ""
 
 
-## Puts a model of the stack in a cell's little world.
-func _model(pivot: Node3D, st: Dictionary) -> void:
+## Puts a model of the stack in a cell's little world, as the same outlined icon the item screen
+## shows: lit by the lamps, in the pose that shows its outline best, filling the cell.
+func _model(c: Dictionary, st: Dictionary) -> void:
+	var pivot: Node3D = c.pivot
 	for ch in pivot.get_children():
 		pivot.remove_child(ch)
 		ch.queue_free()
@@ -193,13 +196,16 @@ func _model(pivot: Node3D, st: Dictionary) -> void:
 	if id == GameState.ROUNDS or id == GameState.SHELLS:
 		kind = "ammo"
 		n = mini(n, 7)   # drawn one by one: a handful reads as many
-	main._item_look(look, id, kind, n)
+	main._item_look(look, id, kind, n, 0.0)
 	var b: AABB = inv_ui._bounds(look, Transform3D.IDENTITY)
 	var big := maxf(b.size.x, maxf(b.size.y, b.size.z))
 	if big > 0.0:
 		look.scale = Vector3.ONE * (1.0 / big)
 		look.position = -b.get_center() * look.scale
-	pivot.basis = Basis(Vector3.RIGHT, 0.85) * Basis(Vector3.UP, 0.55)
+	var base: Transform3D = c.cam_base
+	pivot.basis = ItemIcon.pose(id, kind)
+	var seen: AABB = inv_ui._bounds(pivot, base.affine_inverse() * pivot.transform)
+	ItemIcon.fit(c.cam, base, seen, (c.view as Control).size)
 
 
 ## Moves the cursor: dx across (crossing to the other side at the edge), dy down.
