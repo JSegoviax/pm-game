@@ -565,7 +565,16 @@ static func stencil(p: Node3D, pos: Vector3, key: String, front: Vector3, texel 
 
 
 ## A sign on the wall. `front` into the room.
+## Word signs are stencilled on the wall in letters half a metre tall (see stencil): a small
+## enamel plate can't be read at 320x240, whatever is written on it.
+const SIGN_STENCILS := {"sign_staff": "stencil_staff", "sign_cold": "stencil_cold", "sign_trial": "stencil_trial"}
+
 static func sign(p: Node3D, pos: Vector3, key: String, height: float, front: Vector3) -> void:
+	if SIGN_STENCILS.has(key):
+		var st: String = SIGN_STENCILS[key]
+		var half := D.tex(st).get_height() * STENCIL_TEXEL / 2.0
+		stencil(p, Vector3(pos.x, clampf(pos.y, 0.9 + half, 3.85 - half), pos.z), st, front)
+		return
 	var t := D.tex(key)
 	var size := Vector2(height * t.get_width() / t.get_height(), height)
 	D.decal(p, size, pos, D.mat(key, size), Vector3(0, _yaw(front), 0))

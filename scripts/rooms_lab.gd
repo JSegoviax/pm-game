@@ -216,7 +216,7 @@ static func build_cold_press(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 	var drum := Vector3(-2.6, 0, -2.2)
 	m._solid(room, Vector3(0.8, 0.9, 0.8), drum + Vector3(0, 0.45, 0))
 	D.cyl(room, 0.4, 0.9, drum + Vector3(0, 0.45, 0), D.mat("painted_green"), 8)
-	P.sign(room, Vector3(2.5, 2.2, -2.97), "sign_cold", 0.4, Vector3(0, 0, 1))
+	P.sign(room, Vector3(-3.97, 2.6, -1.75), "sign_cold", 0.4, Vector3(1, 0, 0))
 	if v == "pressing":
 		m._light(room, Vector3(0, 3.3, 0.0), COLD, 1.1, 8.0)
 		m._light(room, press + Vector3(0, 1.0, 1.1), GREEN, 0.6, 4.0)
@@ -404,12 +404,12 @@ static func build_decontamination_corridor(m: Node3D, room: Node3D, v: String, c
 	if v == "sluiced":
 		m._light(room, Vector3(0, 3.3, -2.5), FLUORO, 1.1, 7.0)
 		m._light(room, Vector3(0, 3.3, 2.5), Color(0.75, 1.0, 0.85), 0.9, 7.0)
-		P.sign(room, Vector3(-1.47, 2.0, -2.0), "sign_trial", 0.4, Vector3(1, 0, 0))
+		P.sign(room, Vector3(0, 3.3, -4.97), "sign_trial", 0.4, Vector3(0, 0, 1))
 		m.tpl_mark(c, "locker", Vector3(0.7, 0.06, 0.4))
 	else:
 		# Sealed: a sheet over the floor, the far tube dead
 		D.box(room, Vector3(1.6, 0.02, 1.8), Vector3(-0.2, 0.01, 2.2), D.mat("sheet_lab"), Vector3(0, 0.2, 0))
-		P.sign(room, Vector3(-1.47, 2.0, -2.0), "sign_cold", 0.4, Vector3(1, 0, 0))
+		P.sign(room, Vector3(0, 3.3, -4.97), "sign_cold", 0.4, Vector3(0, 0, 1))
 		m._light(room, Vector3(0, 3.3, -2.5), DIM, 0.8, 7.0, true)
 		m.tpl_mark(c, "sheet", Vector3(-0.3, 0.06, 2.4))
 	m.tpl_mark(c, "floor", Vector3(-0.9, 0.06, -4.2))
@@ -456,7 +456,7 @@ static func build_works_stairwell(m: Node3D, room: Node3D, v: String, c: Diction
 	for i in 5:
 		D.box(room, Vector3(0.04, 1.6, 0.04), Vector3(0.9 + i * 0.22, 2.3, -3.6), D.mat("iron"))
 	D.box(room, Vector3(1.1, 0.05, 0.05), Vector3(1.35, 3.05, -3.6), D.mat("iron"))
-	P.sign(room, Vector3(-1.97, 2.0, -0.5), "sign_staff", 0.4, Vector3(1, 0, 0))
+	P.sign(room, Vector3(-1.97, 3.05, -0.5), "sign_staff", 0.4, Vector3(1, 0, 0))
 	if v == "chained":
 		D.box(room, Vector3(0.9, 0.06, 0.06), Vector3(1.35, 2.0, -3.55), D.mat("steel"), Vector3(0, 0, 0.3))
 		D.box(room, Vector3(0.12, 0.16, 0.06), Vector3(1.35, 1.95, -3.52), D.mat("brass"))

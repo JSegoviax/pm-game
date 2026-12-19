@@ -2154,7 +2154,7 @@ func _build_lab_corridor(order: Array) -> void:
 			_mark("lab_hall_a", LAB_HALL + Vector3(-1.6, 1.03, -6.8), LAB)
 			_mark("lab_hall_b", LAB_HALL + Vector3(1.4, 0.06, 6.5), LAB)
 	# Signs: what's at the far end, and whose lab this is
-	P.sign(room, Vector3(0, 3.35, -9.97), "sign_cold", 0.26, Vector3(0, 0, 1))
+	P.stencil(room, Vector3(0, 3.4, -9.97), "stencil_cold_line", Vector3(0, 0, 1))
 	P.sign(room, Vector3(-1.97, 2.1, 0.0), "sign_trial", 0.4, Vector3(1, 0, 0))
 	P.sign(room, Vector3(1.97, 1.9, -7.0 if _layout["Lab Corridor"] != "dark" else 2.0), "chart", 0.5, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0, 2.3, 9.97), "poster", 0.6, Vector3(0, 0, -1))
@@ -2231,7 +2231,7 @@ func _build_trial_ward() -> void:
 			_mark("ward_b", WARD + Vector3(-3.6, 0.88, 0.9), LAB)
 			_mark("ward_c", WARD + Vector3(-2.2, 0.06, 3.4), LAB)
 	_spots["Trial Ward"] = spots
-	P.sign(room, Vector3(-1.0, 2.6, 3.97), "sign_trial", 0.4, Vector3(0, 0, -1))
+	P.sign(room, Vector3(-1.5, 3.2, -3.97), "sign_trial", 0.4, Vector3(0, 0, 1))
 	P.clock(room, Vector3(2.0, 3.0, 3.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.3, 0), Color(0.85, 0.95, 1.0), 1.3, 10.0, true)
 	_light(room, Vector3(-3.0, 2.6, -2.5), Color(0.6, 0.9, 1.0), 0.5, 5.0)
@@ -2276,7 +2276,7 @@ func _build_monitor_room() -> void:
 			_mark("monitor_shelf", MONITOR + Vector3(-2.65, 1.13, 1.2), LAB_MONITOR)
 	for s in screens:
 		_add_feed(room, s[0], s[1])
-	P.sign(room, Vector3(2.97, 2.6, -1.6), "sign_staff", 0.3, Vector3(-1, 0, 0))
+	P.sign(room, Vector3(2.97, 3.2, -1.95), "sign_staff", 0.3, Vector3(-1, 0, 0))
 	P.clock(room, Vector3(0.8, 3.1, 2.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.2, 0.5), Color(0.6, 0.8, 1.0), 0.8, 7.0)
 	_light(room, Vector3(-1.0, 1.6, -1.0), Color(0.4, 0.9, 0.6), 0.6, 4.0, true)
@@ -2381,7 +2381,7 @@ func _build_staff_lounge() -> void:
 			_save_prompt("The telex")).map = "save"
 	set_meta("telex_at", LOUNGE + telex_at)
 	add_item_box(room, Vector3(2.68, 0, -2.1), Vector3(-1, 0, 0))   # in the corner past the door
-	P.sign(room, Vector3(2.97, 2.5, -1.4), "sign_staff", 0.3, Vector3(-1, 0, 0))
+	P.sign(room, Vector3(2.97, 3.2, -1.95), "sign_staff", 0.3, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0.6, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
 	P.clock(room, Vector3(-0.8, 3.0, 2.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.0, 0), Color(1.0, 0.82, 0.55), 1.5, 8.0)
