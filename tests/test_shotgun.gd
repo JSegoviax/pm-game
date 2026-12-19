@@ -201,7 +201,7 @@ func _initialize() -> void:
 	check(a.is_down(), "down on the floor")
 	check(main._resident_prompt(a) == "Finish with the shotgun", "with no oil or axe, the shotgun finishes it")
 	main._finish_body(a)
-	# (v0.9.38: the barrels go to the head, and the head bursts, so the body is remembered headless)
+	# (v0.9.39: the barrels go to the head, and the head bursts, so the body is remembered headless)
 	check(a.finished_by == "headless" and not a._body.has_head() and gs.shotgun_loaded() == 1 and gs.flags.get("dead_" + a.resident_id, "") == "headless", "for one shell, the head bursts, and it stays down")
 	gs.add_item("lamp_oil")
 	b.hp = 1

@@ -35,7 +35,11 @@ const HourKeys := preload("res://scripts/hour_keys.gd")
 const NextLead := preload("res://scripts/next_lead.gd")
 const Combine := preload("res://scripts/combine.gd")
 const FileArt := preload("res://scripts/file_art.gd")
+const ItemIcon := preload("res://scripts/item_icon.gd")   # how an item sits in a slot
 const RING_W := 22.0
+const SLOT_EMPTY := Color(0.022, 0.020, 0.022, 0.96)    # a recess
+const SLOT_FULL := Color(0.090, 0.082, 0.076, 0.97)     # a plate with something on it
+const SLOT_PICKED := Color(0.150, 0.128, 0.098, 0.98)
 const LIST_X := 25.0         # where the titles start in the Files list, after each file's mark
 const TYPE_RATE := 260.0     # characters a second the description types out at
 const KIND_NAMES := {
@@ -73,6 +77,7 @@ var _pass_title: Label
 var _pass_who: Label
 var _cond_title: Label
 var _cond: Label
+var _pulse: _Pulse           # the heartbeat beside the condition: its pace and colour say how hurt you are
 var _slots: Array = []       # {panel, view, vp, pivot, shown, badge, tag}
 var _folder: UI.Frame
 var _folder_icon: Control
@@ -169,18 +174,24 @@ func _ready() -> void:
 	_cond_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_cond = UI.label(_pass, "", Vector2(6, 17), Vector2(10, 11), UI.CONDITION.Fine)
 	_cond.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_pulse = _Pulse.new()
+	_pass.add_child(_pulse)
 
 	# The slots, each with the item itself in it: as many as there can ever be, the ones not in
 	# use tonight hidden
 	for i in GameState.MOST_SLOTS:
 		var f := UI.frame(p, Vector2.ZERO, Vector2(10, 10))
-		f.fill = Color(0.035, 0.032, 0.032, 0.96)
-		var w := _small_world()
+		f.fill = SLOT_EMPTY
+		var w := _small_world(true)
 		f.add_child(w.view)
+		# Over the icon: the plate its count sits on, the READY tab, a weapon's wear
+		var marks := _SlotMarks.new()
+		f.add_child(marks)
 		var badge := UI.label(f, "", Vector2.ZERO, Vector2(10, 11), UI.INK)
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		var tag := UI.label(f, "", Vector2(4, 2), Vector2(40, 11), UI.BRASS)
-		_slots.append({"panel": f, "view": w.view, "vp": w.vp, "pivot": w.pivot, "shown": "", "badge": badge, "tag": tag})
+		var tag := UI.label(f, "", Vector2(5, -3), Vector2(40, 11), UI.FILL_DEEP, 8, false)   # on a tab that sits on the frame's top edge, clear of the icon
+		_slots.append({"panel": f, "view": w.view, "vp": w.vp, "pivot": w.pivot, "cam": w.cam, "cam_base": w.cam_base,
+			"shown": "", "badge": badge, "tag": tag, "marks": marks})
 
 	# The Files folder, under the slots
 	_folder = UI.frame(p, Vector2.ZERO, Vector2(10, 10))
@@ -296,6 +307,8 @@ func _layout() -> void:
 	_cond.size = Vector2(rw - 12, 11)
 	_pass_who.position.y = 15
 	_cond.position.y = 15
+	_pulse.position = Vector2(rw - 126.0, 3)
+	_pulse.size = Vector2(64, 11)
 	for i in _slots.size():
 		var s: Dictionary = _slots[i]
 		var f: UI.Frame = s.panel
@@ -307,6 +320,8 @@ func _layout() -> void:
 		v.size = Vector2(cell_w - 6, cell_h - 6)
 		(s.badge as Label).position = Vector2(3, cell_h - 13)
 		(s.badge as Label).size = Vector2(cell_w - 7, 11)
+		(s.marks as Control).size = f.size
+		s.shown = "?"   # the slot's size may have changed: draw its icon again to fit
 	_folder.position = Vector2(rx, bt + uh - 16.0)
 	_folder.size = Vector2(rw, 16)
 	_folder_icon.position = Vector2(6, 4)
@@ -426,7 +441,9 @@ func _build_view() -> void:
 			_cam = c
 
 
-func _small_world() -> Dictionary:
+## A little world for one item. `icon`: it's a slot's icon (see item_icon.gd), drawn with a
+## dark outline; the camera is set flat to fit each item as it's put in.
+func _small_world(icon := false) -> Dictionary:
 	var view := SubViewportContainer.new()
 	view.stretch = true
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -435,11 +452,19 @@ func _small_world() -> Dictionary:
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	view.add_child(vp)
 	var pivot := _make_world(vp, 24.0)
-	return {"view": view, "vp": vp, "pivot": pivot}
+	var cam: Camera3D = null
+	for c in vp.get_children():
+		if c is Camera3D:
+			cam = c
+	if icon:
+		view.material = ItemIcon.material()
+	return {"view": view, "vp": vp, "pivot": pivot, "cam": cam, "cam_base": cam.transform}
 
 
-## Puts a model of the item in a little world, sized to fill it.
-func _put_model(pivot: Node3D, id: String, count := 0) -> void:
+## Puts a model of the item in a little world, sized to fill it. `reach`: size it so that it
+## stays that far inside the picture's centre however it's turned (the viewfinder, where it
+## turns); 0 sizes it by its longest side.
+func _put_model(pivot: Node3D, id: String, count := 0, reach := 0.0) -> void:
 	for c in pivot.get_children():
 		pivot.remove_child(c)
 		c.queue_free()
@@ -447,15 +472,16 @@ func _put_model(pivot: Node3D, id: String, count := 0) -> void:
 		return
 	var look := Node3D.new()
 	pivot.add_child(look)
+	# No glow of its own here (the last argument): the screen's lamps light it, so its shapes show
 	if id == GameState.ROUNDS or id == GameState.SHELLS:
-		main._item_look(look, id, "ammo", GameState.ammo_of(id))   # as many rounds (or shells) as there are
+		main._item_look(look, id, "ammo", GameState.ammo_of(id), 0.0)   # as many rounds (or shells) as there are
 	else:
-		main._item_look(look, id, str(GameState.ITEMS[id].kind), count)   # count: rolls in a pack of bandages
+		main._item_look(look, id, str(GameState.ITEMS[id].kind), count, 0.0)   # count: rolls in a pack of bandages
 	var box := _bounds(look, Transform3D.IDENTITY)
 	var size := maxf(box.size.x, maxf(box.size.y, box.size.z))
 	if size <= 0.0:
 		return
-	look.scale = Vector3.ONE * (1.0 / size)
+	look.scale = Vector3.ONE * (1.0 / size if reach <= 0.0 else reach * 2.0 / box.size.length())
 	look.position = -box.get_center() * look.scale
 
 
@@ -465,7 +491,7 @@ func _show_model(id: String) -> void:
 	if key == _shown:
 		return
 	_shown = key
-	_put_model(_pivot, id, GameState.pack_at(_sel))
+	_put_model(_pivot, id, GameState.pack_at(_sel), 0.72)   # as big as the viewfinder holds, Examine included
 	_yaw = 0.4
 	_pitch = 0.9   # most items lie flat: tip them up so you see their face
 	_turn(0.0, 0.0)
@@ -479,7 +505,14 @@ func _refresh_slot_models() -> void:
 		if s.shown != _model_key(id, i):
 			s.shown = _model_key(id, i)
 			_put_model(s.pivot, id, GameState.pack_at(i))
-			(s.pivot as Node3D).basis = Basis(Vector3.RIGHT, 0.85) * Basis(Vector3.UP, 0.55)
+			if id != "":
+				# The icon: the item in the pose that shows its outline best, filling the slot
+				var pivot: Node3D = s.pivot
+				var cam: Camera3D = s.cam
+				var base: Transform3D = s.cam_base
+				pivot.basis = ItemIcon.pose(id, str(GameState.ITEMS[id].kind))
+				var seen := _bounds(pivot, base.affine_inverse() * pivot.transform)
+				ItemIcon.fit(cam, base, seen, (s.view as Control).size)
 		(s.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
@@ -578,6 +611,12 @@ func _process(delta: float) -> void:
 		lit = _ring[_sel - RING_SLOT].panel
 	lit.pulse = pulse
 	lit.queue_redraw()
+	# The picked item lifts a pixel and settles, twice a second: motion says "this one" as
+	# well as the brass frame does
+	for i in _slots.size():
+		var up := i == _sel and _mode in ["grid", "menu", "combine"] and fmod(_t, 1.0) < 0.5
+		(_slots[i].view as Control).position.y = 2.0 if up else 3.0
+	_pulse.beat(delta)
 	# The description types itself out
 	if _desc.visible_characters >= 0:
 		_desc.visible_characters += maxi(1, int(TYPE_RATE * delta))
@@ -1206,15 +1245,27 @@ func _refresh(note: String) -> void:
 	for i in _slots.size():
 		var s: Dictionary = _slots[i]
 		var id: String = GameState.inventory[i] if i < GameState.inventory.size() else ""
-		(s.panel as UI.Frame).lit = (i == _sel or i == _combine_from) and _mode != "examine"
+		var panel: UI.Frame = s.panel
+		panel.lit = (i == _sel or i == _combine_from) and _mode != "examine"
+		# Three states you can tell apart without colour: an empty slot is a dark recess, a full
+		# one a lighter plate, the picked one brighter again inside its brass frame
+		panel.fill = SLOT_EMPTY if id == "" else (SLOT_PICKED if panel.lit else SLOT_FULL)
+		panel.edge = UI.EDGE.darkened(0.25) if id == "" else UI.EDGE
+		panel.inner = Color(0.15, 0.135, 0.12) if id == "" else UI.EDGE_LIGHT
+		panel.queue_redraw()
 		var badge: Label = s.badge
 		var tag: Label = s.tag
+		var marks: _SlotMarks = s.marks
 		badge.text = ""
 		tag.text = ""
+		marks.pips = -1
 		if id != "":
 			var it: Dictionary = GameState.ITEMS[id]
 			if it.kind == "melee" and not it.get("unbreakable", false):
-				badge.text = str(int(GameState.wear.get(id, 0)))
+				# How much is left in a weapon is a row of pips, not a number: numbers are for
+				# things you count (rounds, rolls of bandage)
+				marks.pips = int(GameState.wear.get(id, 0))
+				marks.pips_of = maxi(int(it.get("uses", 0)), marks.pips)
 			elif it.kind == "ammo":
 				badge.text = str(GameState.ammo_of(id))
 			elif it.kind == "gun" and not GameState.debug.infinite_ammo:
@@ -1224,9 +1275,13 @@ func _refresh(note: String) -> void:
 			tag.text = "READY" if id == GameState.equipped else ""
 			if _mode == "combine" and i == _combine_from:
 				tag.text = "WITH"
+		marks.tab_w = (tag.get_minimum_size().x + 5.0) if tag.text != "" else 0.0
+		marks.count_w = (badge.get_minimum_size().x + 5.0) if badge.text != "" else 0.0
+		marks.queue_redraw()
 	var c: String = player.condition() if player and player.has_method("condition") else "Fine"
 	_cond.text = c.to_upper()
 	_cond.add_theme_color_override("font_color", UI.CONDITION.get(c, UI.INK))
+	_pulse.condition = c
 	# Ribbons have no slot: say how many, beside who's carrying them. Rounds have a slot of
 	# their own; only ones a full case had no room for (an older paused night) are counted here.
 	var who := GameState.reporter_name()   # the press pass: the Courier's name for them
@@ -1326,6 +1381,93 @@ func _refresh(note: String) -> void:
 	_desc.max_lines_visible = desc_lines
 
 
+## What's drawn over a slot's icon: the dark plate its count sits on, the brass tab behind READY
+## (or WITH), and for a weapon that wears out, a pip for each blow it has left.
+class _SlotMarks extends Control:
+	var tab_w := 0.0
+	var count_w := 0.0
+	var pips := -1          # blows left; -1: not a thing that wears
+	var pips_of := 0        # blows when new
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if tab_w > 0.0:
+			draw_rect(Rect2(3, -3, tab_w, 9), UI.BRASS)
+			draw_rect(Rect2(3, 6, tab_w, 1), UI.BRASS_DARK)
+			draw_rect(Rect2(3, -3, tab_w, 1), UI.BRASS.lightened(0.3))
+		if count_w > 0.0:
+			var r := Rect2(size.x - 2.0 - count_w, size.y - 12.0, count_w, 10)
+			draw_rect(r, Color(0.02, 0.018, 0.02, 0.92))
+			draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), UI.EDGE)
+			draw_rect(Rect2(r.position, Vector2(1, r.size.y)), UI.EDGE)
+		if pips >= 0:
+			var left := UI.INK
+			if pips <= 1:
+				left = UI.CONDITION.Danger
+			elif pips * 2 <= pips_of:
+				left = UI.CONDITION.Caution
+			var w := pips_of * 4.0 + 3.0
+			draw_rect(Rect2(3, size.y - 9.0, w, 7), Color(0.02, 0.018, 0.02, 0.92))
+			for i in pips_of:
+				draw_rect(Rect2(5.0 + i * 4.0, size.y - 7.0, 3, 3), left if i < pips else UI.FAINT)
+
+
+## The reporter's pulse on the press pass, as a trace that sweeps across like the one on a ward
+## monitor: slow and green when they're fine, quicker and amber when hurt, fast, shallow and
+## red when one more blow ends it. It says the same as the word beside it, by shape and pace
+## as well as colour.
+class _Pulse extends Control:
+	const RATE := {"Fine": 1.0, "Caution": 1.5, "Danger": 2.3}
+	const HEIGHT := {"Fine": 1.0, "Caution": 0.8, "Danger": 0.55}
+	var condition := "Fine"
+	var _t := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func beat(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	## The height of the trace at `f` (0..1) through one beat: a small bump, the spike, a dip,
+	## a slower bump.
+	static func wave(f: float) -> float:
+		if f > 0.10 and f < 0.22:
+			return 0.14 * sin((f - 0.10) / 0.12 * PI)
+		if f >= 0.34 and f < 0.40:
+			return -0.12 * (f - 0.34) / 0.06
+		if f >= 0.40 and f < 0.46:
+			return lerpf(-0.12, 1.0, (f - 0.40) / 0.06)
+		if f >= 0.46 and f < 0.54:
+			return lerpf(1.0, -0.38, (f - 0.46) / 0.08)
+		if f >= 0.54 and f < 0.60:
+			return lerpf(-0.38, 0.0, (f - 0.54) / 0.06)
+		if f > 0.70 and f < 0.90:
+			return 0.22 * sin((f - 0.70) / 0.20 * PI)
+		return 0.0
+
+	func _draw() -> void:
+		var col: Color = UI.CONDITION.get(condition, UI.INK)
+		var w := int(size.x)
+		var base := size.y - 3.0
+		var amp := (size.y - 4.0) * float(HEIGHT.get(condition, 1.0))
+		var beat_px := 26.0 / sqrt(float(RATE.get(condition, 1.0)))
+		var head := fmod(_t * 34.0 * float(RATE.get(condition, 1.0)), w + 24.0)
+		var last := base
+		for x in w:
+			var y := roundf(base - amp * wave(fposmod(x / beat_px, 1.0)))
+			# Bright just behind the sweep, fading back along the trace
+			var behind := head - x
+			var a := 0.28
+			if behind >= 0.0:
+				a = clampf(1.0 - behind / 44.0, 0.28, 1.0)
+			var top := minf(y, last)
+			draw_rect(Rect2(x, top, 1, maxf(absf(y - last), 1.0)), Color(col, a))
+			last = y
+
+
 ## A faint film grain over the dark, so the black isn't flat.
 class _Grain extends Control:
 	func _init() -> void:
@@ -1420,11 +1562,11 @@ func model_picture(id: String, count: int, box: Vector2) -> Control:
 	if main != null and main.has_method("_item_look") and GameState.ITEMS.has(id):
 		var look := Node3D.new()
 		spin.add_child(look)
-		main._item_look(look, id, str(GameState.ITEMS[id].kind), count)
+		# Lit by the picture's lamps, not from inside, so its shapes show (as on the item screen)
+		main._item_look(look, id, str(GameState.ITEMS[id].kind), count, 0.0)
 		var b := _bounds(look, Transform3D.IDENTITY)
-		var s := maxf(b.size.x, maxf(b.size.y, b.size.z))
-		if s > 0.0:
-			look.scale = Vector3.ONE * (1.0 / s)
+		if b.size.length() > 0.0:
+			look.scale = Vector3.ONE * (0.72 * 2.0 / b.size.length())
 			look.position = -b.get_center() * look.scale
 	(w.pivot as Node3D).basis = Basis(Vector3.RIGHT, 0.75)
 	return root

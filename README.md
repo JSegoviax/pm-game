@@ -147,7 +147,7 @@ Plants, straw, roots, sacks and coal are built in code by `scripts/plants.gd`, P
 
 ## The people (v0.6.2)
 
-Everyone is built in code, like a PS1 model: one low-poly body and a head bent by 13 bones, with a small texture painted in code (a face, cloth, buttons, shoes). Each person is two meshes on one material (v0.9.38; before that they were loose flat-shaded blocks, five or six meshes each).
+Everyone is built in code, like a PS1 model: one low-poly body and a head bent by 13 bones, with a small texture painted in code (a face, cloth, buttons, shoes). Each person is two meshes on one material (v0.9.39; before that they were loose flat-shaded blocks, five or six meshes each).
 
 - **Reporters all look different.** The reporter's number decides the coat (eleven kinds, from a tan trench to a yellow rain slicker, never the same two nights running), colours, hair, hat, glasses, scarf, camera, bag and build. Every reporter carries a notebook held up in front, so you can tell which way they face.
 - **The reporter in Cold Storage is the one you played last night,** in the same clothes, soaked, with the smile.
@@ -411,7 +411,20 @@ Jaime's Deck run of v0.9.36 (18 Dec 2026): after an ending the title sat off to 
 - **Menus keep their size.** A menu that comes straight back (the Debug menu after a switch or a screenshot) keeps the size and place it had, and a switch is measured at its longer state, so ON and OFF are the same width. `hud._menu_hold`, `hud._longest_state`.
 - **The briefing reads as plain sentences.** Each finding the office has is a short sentence on its own line, the latest first to stay when space is short. The telegrams themselves are still kept (the Founder reads one out word for word). Every lead has a `said` line; older saves' telegrams are matched back to it. `GameState.briefing_notes`, `GameState.said_for`, `main.briefing_text`, test `test_deck_screens.gd`.
 
-## Characters with more detail and better movement (v0.9.38)
+## Items you can read at a glance (v0.9.38)
+
+Jaime's Deck run of v0.9.36 (18 Dec 2026): the things in the item screen's slots were too small and too plain to tell apart. The research behind the change (Resident Evil 2 and 4, Signalis, Tormented Souls and others) is in the doc "P.M. items and inventory screen: research and plan".
+
+- **Every item rebuilt.** `item_models.gd` builds each item from flat-shaded parts with a shape of its own: seven keys with different bows (ring, plate, trefoil, star, eye, bell, sunburst) and tags, the pipe, letter opener, fire axe and clock hand, the revolver and the shotgun, rounds and shells one by one (with their box behind when there are many), bandage rolls, tonic and iodine bottles you can tell apart by colour and shape, the dressing, lamp oil, tape, satchel, spring, the three seals with their signs, ribbon, lenses, hymnal, note and the leads. The wedding rings keep their one-band model. `main._item_look` asks `item_models.gd` first.
+- **Slots show icons.** `item_icon.gd` gives each item a pose that shows its outline best, an orthographic camera fitted to the slot, and a shader that draws a dark 1-pixel outline and a small shadow. On screens the models are lit by the screen's lamps, not from inside, so their shapes show; in the rooms they still glow a little so you can find them.
+- **Slot states.** Empty, full and picked slots differ in fill and edge; the picked icon bobs a pixel. The weapon in hand wears a brass READY tab on the slot's top edge. A melee weapon's wear is a row of pips that turn amber, then red. Counts sit on a small plate.
+- **A pulse on the press pass.** The condition line has a heartbeat trace that quickens and sharpens from Fine to Caution to Danger.
+- **Item box and pick-up picture.** Both use the same models and lighting; the item box uses the same icons.
+- **The wristwatch stays out of the way.** The opening's wristwatch hid a corner of the item screen if you opened it during the first minute; the HUD hides it under a full screen now.
+- **Cheaper in the rooms.** An item lying in a room is welded into one mesh with a surface per colour, so its extra detail costs no extra draw calls.
+- Tests: `tests/test_item_icons.gd`; pictures: `tests/render_items.gd`.
+
+## Characters with more detail and better movement (v0.9.39)
 
 Jaime's Deck run of v0.9.36 (18 Dec 2026): "These models are too blocky, low resolution. I like the 8bit style but these need improvement. All character models need more detail, better movement." Then: "These enemies still get up like Michael Jackson in moonwalker", "Bodies hover above ground", and "When you use the shotgun on a downed enemy to finish them off their head should explode. The animation should be gruesome and cool".
 
@@ -492,7 +505,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The gold rings, redrawn (v0.9.29):** each ring is one round gold band with a hole and a shadowed inside, in place of eight glowing boxes that showed as a white lump on the item screen
 - [x] **Jaime's story decisions (v0.9.30):** Clara's letter unspoken, everything the last reporter carried comes back from Cold Storage, Lenore heard and glimpsed at the wellhead, and the tonic: a full heal that costs the reporter their name
 - [x] **More slots, packs of bandages and fair reloading (v0.9.31):** eight slots, a Canvas Satchel in the lab for two more (kept for good from v0.9.32 once saved at a typewriter), bandages in packs of three, guns that hold their own six or two so loading leaves the rest in the slot, and debug unlimited ammo for the shotgun too
-- [x] **Characters with more detail and better movement (v0.9.38):** skinned bodies with painted faces and clothes, knees and elbows, staged get-ups, bodies that rest on the floor and stairs, and a head burst for a shotgun finish on a downed enemy.
+- [x] **Characters with more detail and better movement (v0.9.39):** skinned bodies with painted faces and clothes, knees and elbows, staged get-ups, bodies that rest on the floor and stairs, and a head burst for a shotgun finish on a downed enemy.
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
