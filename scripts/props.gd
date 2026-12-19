@@ -330,7 +330,7 @@ static func sigil(p: Node3D, pos: Vector3, radius: float, front: Vector3) -> voi
 
 ## A candle, with a flame that glows. pos is its foot.
 static func candle(p: Node3D, pos: Vector3, height := 0.3, wax := "wax_white") -> void:
-	D.cyl(p, 0.035, height, pos + Vector3(0, height / 2, 0), _m(wax), 6)
+	D.cyl(p, 0.035, height, pos + Vector3(0, height / 2, 0), _m(wax), 6).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var f := D.cutout("flame", 2.5)
 	for yaw in [0.0, PI / 2]:
 		# A flame is light: it casts no shadow (and each shadow-casting lamp drew it again)
@@ -474,7 +474,9 @@ static func niche(p: Node3D, pos: Vector3, size: Vector3, front: Vector3) -> voi
 	D.box(p, size, pos, _m("stone_dark"))
 	var w := size.z if absf(front.x) > 0.5 else size.x
 	var depth := size.x if absf(front.x) > 0.5 else size.z
-	D.decal(p, Vector2(w * 0.85, size.y * 0.7), pos + front * (depth / 2 + 0.005), D.mat("skulls", Vector2(w * 0.85, size.y * 0.7)), Vector3(0, _yaw(front), 0))
+	# The skulls are a picture lying on the niche's own face: nothing for it to shadow, so it
+	# stays out of every lamp's shadow pass (the Ossuary has eight and sat at its draw-call budget)
+	D.decal(p, Vector2(w * 0.85, size.y * 0.7), pos + front * (depth / 2 + 0.005), D.mat("skulls", Vector2(w * 0.85, size.y * 0.7)), Vector3(0, _yaw(front), 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func tomb(p: Node3D, pos: Vector3, size: Vector3) -> void:

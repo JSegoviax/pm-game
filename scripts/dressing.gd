@@ -290,6 +290,8 @@ static func merge(root: Node3D) -> void:
 		var xf := inv * mi.global_transform
 		var centre := xf * mi.mesh.get_aabb().get_center()
 		var key := [m, floori(centre.x / CELL), floori(centre.z / CELL), int(mi.cast_shadow)]
+		if _one_piece(mi, root):
+			key = [m, 0, 0, int(mi.cast_shadow)]
 		if not groups.has(key):
 			groups[key] = []
 		(groups[key] as Array).append([mi.mesh, xf])
@@ -341,6 +343,16 @@ static func merge(root: Node3D) -> void:
 	for mi in done:
 		mi.get_parent().remove_child(mi)
 		mi.free()
+
+
+## Under a node with meta "one_piece" (the scenery past an open-air room's walls): one mesh per
+## material however far it spreads, since it is all in view together.
+static func _one_piece(n: Node, root: Node) -> bool:
+	while n != null and n != root:
+		if n.has_meta("one_piece"):
+			return true
+		n = n.get_parent()
+	return false
 
 
 static func _kept(n: Node, root: Node) -> bool:

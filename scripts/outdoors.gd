@@ -23,6 +23,7 @@ static func build(room: Node3D, size_x: float, size_z: float, wall_key: String) 
 	var out := Node3D.new()
 	out.name = "Outside"
 	out.set_meta("lens_shell", true)   # scenery: no camera plans around it
+	out.set_meta("one_piece", true)    # and merged into one mesh per material (dressing.merge)
 	room.add_child(out)
 	var hx := size_x / 2.0
 	var hz := size_z / 2.0
@@ -62,6 +63,10 @@ static func build(room: Node3D, size_x: float, size_z: float, wall_key: String) 
 				_trees(out, base - n * r.randf_range(1.4, 2.4), t, n, w, r, 4 if garden else 3)
 			first = false
 			from += w
+	# Scenery is drawn at its own brightness and stands outside the room's lamps: it casts no
+	# shadow, so no lamp's shadow pass draws it a second time (the Deck's draw-call budget).
+	for mi in out.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The top of the walls: a stone coping on brick, tufts standing up out of a hedge.
