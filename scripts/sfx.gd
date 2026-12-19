@@ -523,6 +523,17 @@ func _build_all() -> void:
 		_noise(b, 0.0, 0.3, 400.0, 3000.0, 0.7, 3.0, 0.03)
 		_saw(b, 0.0, 0.35, 150.0 + i * 20.0, 110.0, 650.0, 2.0, 0.02)
 		return _wav(b, 0.7))
+	# A head bursting under the shotgun: a deep knock, a wet crack, then it lands in pieces
+	_takes("head_burst", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.9)
+		_tone(b, 0.0, 0.22, 95.0, 38.0, 1.0, 7.0)
+		_noise(b, 0.0, 0.07, 500.0, 3800.0, 1.0, 14.0)
+		_noise(b, 0.02, 0.22, 120.0, 900.0, 0.9, 7.0)
+		for n in 5:
+			var at := 0.16 + 0.11 * n + 0.02 * ((n + i) % 3)
+			_noise(b, at, 0.07, 180.0 + 60.0 * ((n * 7 + i) % 4), 1300.0, 0.55 - 0.08 * n, 16.0)
+			_tone(b, at, 0.05, 130.0 - 12.0 * n, 70.0, 0.3, 14.0)
+		return _wav(b, 0.9))
 	_takes("body_fall", 1, func(_i: int) -> AudioStreamWAV:
 		var b := _buf(0.6)
 		_tone(b, 0.0, 0.3, 75.0, 45.0, 1.0, 5.0)

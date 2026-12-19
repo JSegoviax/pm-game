@@ -113,6 +113,8 @@ var ripple: Callable   # set by the level: (room) -> whether the Roused ripple h
 var _rise_from := RISE_TIME
 var _timer := 0.0
 var _hit_this_lunge := false
+const JOLT_TIME := 0.45
+var _jolt := 0.0          # (jolt) how much longer the body on the floor kicks
 var headless := false     # the shotgun took the head: it goes down and never gets up
 var _pose := ""           # how the last hit threw it: "blunt", "blade", "shot" or "blast" (hit_pose)
 var _pose_side := 1.0     # which way: +1 hit from its right, -1 from its left
@@ -324,6 +326,18 @@ func lose_head(from: Vector3) -> void:
 
 ## Whether the shotgun can take this one's head: not the Keeper, the Founder or the Penitent
 ## (his head is under the clock's iron face), and not one already on the floor.
+## Whether a shotgun put to this body where it lies bursts the head (main.gd _finish_body).
+func can_burst_head() -> bool:
+	return is_down() and not is_dead() and kind not in ["keeper", "founder", "penitent"] \
+		and _body.has_method("lose_head") and _body.has_head()
+
+
+## The body kicks once under a blast (the head burst): arms and a leg jerk, then nothing.
+func jolt() -> void:
+	if _floor_style != "" and not _bed_down:
+		_jolt = JOLT_TIME
+
+
 func can_lose_head() -> bool:
 	return is_target() and kind not in ["keeper", "founder", "penitent"] and _body.has_method("lose_head") and _body.has_head()
 
@@ -701,6 +715,10 @@ func _physics_process(delta: float) -> void:
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 7.0)
 		velocity.x = _knock.x
 		velocity.z = _knock.z
+	if _jolt > 0.0:
+		_jolt = maxf(0.0, _jolt - delta)
+		var k := _jolt / JOLT_TIME
+		_floor(0.0, "", sin(_jolt * 42.0) * k * k * 1.5)
 	if headless and state == State.DOWN and _fall <= 0.0:
 		state = State.DEAD   # the shotgun took the head: on the floor for good
 	if target == null:

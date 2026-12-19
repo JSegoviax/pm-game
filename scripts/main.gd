@@ -4208,10 +4208,18 @@ func _finish_body(r: Node3D) -> void:
 			hud.show_message("One blow. You don't look at what you did.", 3.5)
 		"shotgun":
 			shotgun_point_blank(r)
-			r.finish("shotgun")
-			GameState.flags["dead_" + r.resident_id] = "shotgun"
-			GameState.log_event("finished", {"who": r.resident_id, "how": "shotgun", "shells_left": GameState.shells})
-			hud.show_message(r.words("You put the barrels to {him} and fire. {He} won't get up from that."), 3.5)
+			# Barrels to the head of a body on the floor: the head bursts, every time (Jaime,
+			# v0.9.36: "their head should explode. The animation should be gruesome and cool")
+			var burst: bool = r.has_method("can_burst_head") and r.can_burst_head()
+			var head_at: Vector3 = r.get_node("Model").head_point() if burst else Vector3.ZERO
+			r.finish("headless" if burst else "shotgun")
+			GameState.flags["dead_" + r.resident_id] = "headless" if burst else "shotgun"
+			GameState.log_event("finished", {"who": r.resident_id, "how": "shotgun", "head": "burst" if burst else "kept", "shells_left": GameState.shells})
+			if burst:
+				_head_explode(r, head_at)
+				hud.show_message(r.words("You put the barrels to {his} head and fire. There's nothing left of it to get up."), 3.5)
+			else:
+				hud.show_message(r.words("You put the barrels to {him} and fire. {He} won't get up from that."), 3.5)
 		"shot":
 			shot_effects(r)
 			_shot_finish(r)
@@ -4566,6 +4574,36 @@ func _blow_head_off(t: Node3D) -> void:
 	_on_finished(t)
 	if awake():
 		_check_room_cleared(t)
+
+
+## The head of a body on the floor bursts under the shotgun (head_burst.gd): skull and red thrown
+## in a ring, blood sprayed across the floor, a pool that spreads, the body kicking once, a hard
+## knock of the camera and a wet crack over the shot.
+const HEAD_BURST := preload("res://scripts/head_burst.gd")
+var bursts := 0
+
+func _head_explode(r: Node3D, at: Vector3) -> void:
+	bursts += 1
+	var away: Vector3 = r.global_position - player.global_position
+	var head_way: Vector3 = at - r.global_position
+	head_way.y = 0.0
+	if head_way.length() > 0.3:
+		away = away.normalized() * 0.5 + head_way.normalized()   # out past the top of the head, mostly
+	# What the head lies on: the bed, a step of the stairs, or the floor the body is on
+	var floor_y: float = r.global_position.y
+	if r.get("_bed_down"):
+		floor_y = at.y - 0.12
+	elif r.has_method("surface_at") and r.surface_at(at) > -INF:
+		floor_y = r.surface_at(at)
+	var gore: Node3D = HEAD_BURST.new()
+	add_child(gore)
+	gore.setup(at, away, floor_y, _bounds.get(_room_at(Vector3(at.x, r.global_position.y, at.z)), AABB()), GameState.rng("gore"))
+	if r.has_method("jolt"):
+		r.jolt()
+	_hit_flash(r)
+	_camera_kick(0.16)
+	GameState.rumble(1.0, 1.0, 0.5)
+	Sfx.play_at("head_burst", at, 2.0)
 
 
 ## Chunky PS1 gore: a handful of dark red, skin and bone cubes thrown from `at` along `away`,
