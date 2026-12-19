@@ -13,6 +13,7 @@ const MIMIC_SCRIPT := preload("res://scripts/mimic.gd")
 const CHOIR_PACK_SCRIPT := preload("res://scripts/choir_pack.gd")
 const SHEPHERD_SCRIPT := preload("res://scripts/shepherd.gd")
 const ENDGAME_SCRIPT := preload("res://scripts/endgame.gd")
+const OVERTURNED_SCRIPT := preload("res://scripts/overturned.gd")
 const INTRO_SCRIPT := preload("res://scripts/intro.gd")      # the opening: the letter, the newsroom, the road, the gate
 ## Hardcore's Kept take a little more and get up sooner, but still talk as they do in the story.
 const HARDCORE_HP := 8
@@ -129,6 +130,7 @@ var menus: Node   # pause menu, settings, controls
 var endings: CanvasLayer   # the front page and the credits
 var map_screen: CanvasLayer   # the map, on View or M
 var endgame: Node   # the endgame's Kept and modes
+var overturned: Node   # the compound turned over: the spectacles' ending (scripts/overturned.gd)
 
 var zones: Array = []          # { box, camera, room }
 var interactables: Array = []  # { pos: Callable, range, prompt: Callable, action: Callable }
@@ -201,6 +203,10 @@ func _ready() -> void:
 	endgame.name = "Endgame"
 	endgame.main = self
 	add_child(endgame)
+	overturned = OVERTURNED_SCRIPT.new()
+	overturned.name = "Overturned"
+	overturned.main = self
+	add_child(overturned)
 	SteamService.overlay_toggled.connect(_on_steam_overlay)
 	Sfx.place = sound_place
 
@@ -237,6 +243,7 @@ func _ready() -> void:
 
 
 var _save_notice_shown := false
+const OVERTURNED_TITLE := "The compound, upside down"
 
 
 func _title_screen() -> String:
@@ -252,6 +259,8 @@ func _title_screen() -> String:
 		if GameState.has_save():
 			opts.append(cont)
 		opts.append("Send the next reporter" if GameState.has_history() else "New Game")
+		if OVERTURNED_SCRIPT.open() and paused_mode != "overturned":
+			opts.append(OVERTURNED_TITLE)   # the spectacles' compound, turned over, until it's put right
 		if ENDINGS_SCRIPT.found().has("expose"):
 			opts.append("Endgame")
 			opts.append("The last edition")
@@ -279,6 +288,13 @@ func _title_screen() -> String:
 		match opts[i]:
 			"Continue the night":
 				return "continue"
+			OVERTURNED_TITLE:
+				if GameState.has_save():
+					var c: int = await hud.choose("Start a new night?", ["Keep the paused night", "Start anyway"], true,
+						"There's a paused night waiting. Starting this one ends it.")
+					if c != 1:
+						continue
+				return "mode:overturned"
 			"Endgame":
 				var m: String = await endgame.title_menu()
 				if m != "":
@@ -429,6 +445,7 @@ func _start(mode: String) -> void:
 	add_child(danger)
 	if GameState.debug.infinite_ammo:
 		_debug_give_gun()
+	overturned.night_began(loaded)   # the compound turned over: cameras, the sword, the five
 	Recorder.flush()
 	_key_lights()
 	_layer_rooms()
@@ -491,7 +508,8 @@ func _night_intro_text() -> String:
 	var mode := ENDGAME_SCRIPT.mode_name()
 	# The press pass: the Courier knows its reporters by name (the Fellowship only by number)
 	return "THE COURIER  PRESS\n%s%s\nCompound of the Quiet Hour, 11:52 P.M." % [GameState.reporter_name(), ("    " + mode) if mode != "" else ""] \
-		+ ("\nHold out until dawn." if GameState.mode == "long_night" else ("\nThe story ran. The Kept are awake." if awake() else ""))
+		+ ("\nHold out until dawn." if GameState.mode == "long_night" else ("\nThe compound has turned over." if GameState.mode == "overturned" \
+			else ("\nThe story ran. The Kept are awake." if awake() else "")))
 
 
 ## The opening beat of a night: who you are, and what the earlier reporters sent home.
@@ -2623,7 +2641,11 @@ func _build_sanctum() -> void:
 		func() -> String: return "Read the newspaper" if GameState.world("story_printed") else "",
 		func() -> void:
 			if eggs.paper_lenses_ready():
-				eggs.paper_lenses()   # his photograph, through the Observer's spectacles
+				await eggs.paper_lenses()   # his photograph, through the Observer's spectacles
+				if overturned.can_look():
+					overturned.paper_reveal()
+			elif overturned.can_look():
+				overturned.paper_reveal()   # and what else is in it: the way into the compound turned over
 			else:
 				hud.show_message("The Courier, folded to the front page. Someone has circled the headline in green ink.", 4.0))
 
@@ -3628,6 +3650,7 @@ func _physics_process(delta: float) -> void:
 	if not _dead:
 		GameState.night_time += delta
 		endgame.tick(delta)
+		overturned.tick(delta)
 		_ripple_tick(delta)
 	_update_camera()
 	_update_rim(delta)
@@ -4223,7 +4246,7 @@ func _resident_prompt(r: Node3D) -> String:
 		if not r.can_finish():
 			return "Examine"
 		return FINISH_PROMPTS.get(finish_how(), "Examine")
-	if r.kind == "founder":
+	if r.kind == "founder" and not r.takeable:
 		return "Talk to the old man" if not GameState.flags.get("met_founder", false) else "Talk to Father Ashgrove"
 	if r.can_talk() and r.talk_lines.size() > 0:
 		return "Talk"
@@ -4235,6 +4258,10 @@ func _resident_prompt(r: Node3D) -> String:
 func _resident_action(r: Node3D) -> void:
 	if r.has_method("custom_active") and r.custom_active():
 		r.custom_action(self)
+		return
+	if r.kind == "founder" and overturned.on():
+		if not r.takeable:
+			overturned.founder_talk(r)
 		return
 	if r.kind == "founder":
 		_founder_talk(r)
@@ -4254,7 +4281,7 @@ func _resident_action(r: Node3D) -> void:
 		hud.show_message(r.words("You shove {him} back. Go."), 1.6)
 
 
-const FINISH_PROMPTS := {"burned": "Burn the body", "axe": "Finish with the axe", "shotgun": "Finish with the shotgun", "shot": "Finish with the revolver"}
+const FINISH_PROMPTS := {"sword": "Finish with the sword", "burned": "Burn the body", "axe": "Finish with the axe", "shotgun": "Finish with the shotgun", "shot": "Finish with the revolver"}
 
 func finish_how() -> String:
 	return GameState.finish_how()
@@ -4267,6 +4294,11 @@ func _finish_body(r: Node3D) -> void:
 		hud.show_message(r.rest_line(), 3.5)
 		return
 	match finish_how():
+		"sword":
+			r.finish("sword")
+			GameState.flags["dead_" + r.resident_id] = "sword"
+			GameState.log_event("finished", {"who": r.resident_id, "how": "sword"})
+			hud.show_message(r.words("You put the sabre's point through {him}. {He} won't be getting up."), 3.0)
 		"burned":
 			GameState.remove_item("lamp_oil")
 			r.finish("burned")
@@ -4369,6 +4401,7 @@ func shot_effects(r: Node3D) -> void:
 ## gives back everything they carried.
 func _on_finished(r: Node3D) -> void:
 	endgame.on_finished(r)
+	overturned.on_finished(r)
 	if r.get("kind") == "reporter":
 		_recover_last_carried(r)
 
@@ -4916,6 +4949,9 @@ func _attack() -> void:
 	GameState.log_event("swing", {"weapon": w, "hit": t.resident_id if t else ""})
 	if t == null:
 		return
+	if item.get("one_blow", false):
+		_sword_cut(t)
+		return
 	var stunned: bool = t.state == t.State.STUNNED
 	var down := _strike(t, int(item.damage), w)
 	_hit_flash(t)
@@ -4928,6 +4964,31 @@ func _attack() -> void:
 	elif not down and t.has_method("hit_line"):
 		hud.show_message(t.hit_line(), 1.5)
 	_wear(w)
+
+
+## Dracula's Sword (the compound turned over): one cut and the body goes down, and once it has
+## fallen it's finished for good. Only the Keeper can't be finished: he goes down on one knee.
+func _sword_cut(t: Node3D) -> void:
+	var down: bool = t.has_method("cut_down") and t.cut_down(player.global_position)
+	_hit_flash(t)
+	_hit_stop([player, t], 0.1)
+	_camera_kick(0.06)
+	if not down:
+		return
+	GameState.log_event("sword_cut", {"who": t.resident_id})
+	if not t.can_finish():
+		hud.show_message(t.words("The sabre goes through {him}, and {he} goes down on one knee."), 2.5)
+		return
+	await get_tree().create_timer(t.FALL_TIME + 0.05, false).timeout
+	if not is_instance_valid(t) or not t.is_down() or t.is_dead() or _dead:
+		return
+	t.finish("sword")
+	GameState.flags["dead_" + t.resident_id] = "sword"
+	GameState.log_event("finished", {"who": t.resident_id, "how": "sword"})
+	hud.show_message(t.words("One cut. {He} goes down and stays down."), 2.5)
+	_on_finished(t)
+	if awake():
+		_check_room_cleared(t)
 
 
 ## The shotgun: one barrel, everyone in the spread, thrown back. After the second barrel it's
@@ -5195,7 +5256,7 @@ func _debug_menu(from_pause := false) -> void:
 	var shot_note := ""
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Keys on the map: " + ("ON" if GameState.debug.keys_on_map else "OFF"), "Close"]
+		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Keys on the map: " + ("ON" if GameState.debug.keys_on_map else "OFF"), "Turn the compound over", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -5242,6 +5303,17 @@ func _debug_menu(from_pause := false) -> void:
 		elif i == 9:
 			GameState.debug.keys_on_map = not GameState.debug.keys_on_map
 			GameState.log_event("debug", {"keys_on_map": GameState.debug.keys_on_map})
+		elif i == 10:
+			# Straight into the spectacles' ending (scripts/overturned.gd), from wherever you stand
+			GameState.log_event("debug", {"overturned": true})
+			_busy = false
+			get_tree().paused = false
+			if GameState.mode == "overturned":
+				hud.show_message("Debug: the compound is already upside down.", 2.5)
+				break
+			GameState.back_to_story()
+			await overturned.turn_over()
+			return
 		else:
 			break
 	if from_pause:
@@ -5971,8 +6043,17 @@ func _founder_talk(r: Node3D) -> void:
 	# Clara's last letter stays unspoken: he slit it open this autumn, and never says so (Jaime, 12 Dec).
 	var outcome := ""
 	while outcome == "":
-		var i: int = await hud.choose(title, ["Why do you want it printed?", "The story isn't about you living forever.", "Leave"], true,
+		var asks := ["Why do you want it printed?", "The story isn't about you living forever.", "Leave"]
+		if overturned.can_look():
+			asks.insert(2, "Look at him through the spectacles")
+		var i: int = await hud.choose(title, asks, true,
 			"He waits, pen in hand, as if he's going to take notes on your answer.")
+		if i >= 0 and asks[i] == "Look at him through the spectacles":
+			if await overturned.founder_reveal(title):
+				outcome = "overturned"
+			continue
+		if i == asks.size() - 1:
+			i = 2   # Leave
 		match i:
 			0:
 				await hud.choose(title, ["Go on"], false,
@@ -5986,6 +6067,8 @@ func _founder_talk(r: Node3D) -> void:
 	_busy = false
 	_ui_cd = 0.3
 	match outcome:
+		"overturned":
+			overturned.turn_over()
 		"expose":
 			_ending_expose()
 		"his_story":

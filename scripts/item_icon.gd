@@ -25,6 +25,7 @@ const POSES := {
 	"letter_opener": [1.10, 0.0, 0.60],
 	"fire_axe": [1.12, 0.0, 0.55],
 	"clock_hand": [1.12, 0.0, 0.50],
+	"dracula_sword": [1.12, 0.0, 0.50],
 	"revolver": [1.16, 0.0, 0.10],
 	"shotgun": [1.16, 0.0, 0.42],
 	"rounds": [0.86, 0.45, 0.0],
