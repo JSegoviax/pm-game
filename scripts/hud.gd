@@ -44,6 +44,9 @@ var _menu_down: Label
 var _menu_help: Control
 var _menu_logo_line: Label
 var _menu_big := false
+var _relayout_due := false
+## The size of the last plain menu, kept when the same menu comes straight back (_layout_menu)
+var _menu_hold := {}
 var _skyline: Control        # the compound at night, behind the title screen
 var _menu_first := 0         # the first option row shown, when there are more than fit
 var _menu_fit := 0           # how many option rows fit
@@ -184,6 +187,10 @@ func _ready() -> void:
 	_menu_help = UI.prompts(_menu, Vector2.ZERO, Vector2(10, 12))
 	_menu_opts = _label(8, HORIZONTAL_ALIGNMENT_CENTER, TEXT, _menu)
 	_menu_opts.visible = false
+
+	# The screen can change size while a menu is up: the Steam Deck can start the game on a
+	# bigger screen and then hand it the Deck's own 1280x800. The menu is laid out again for it.
+	get_viewport().size_changed.connect(_screen_changed)
 
 	_debug_on = bool(GameState.settings.get("show_stats", false))
 	_vp_rid = get_viewport().get_viewport_rid()
@@ -431,6 +438,25 @@ func choose_at(title: String, options: Array, allow_cancel: bool, subtitle: Stri
 	return await choose(title, options, allow_cancel, subtitle)
 
 
+func _screen_changed() -> void:
+	if not _relayout_due:
+		_relayout_due = true
+		_relayout.call_deferred()   # after GameState has fitted the picture to the new size
+
+
+func _relayout() -> void:
+	_relayout_due = false
+	if _choice_active:
+		_layout_menu()
+
+
+## A switch's label ("...: ON") measured as its longer state, so flipping it doesn't move the menu.
+static func _longest_state(o: String) -> String:
+	if o.ends_with(": ON"):
+		return o.trim_suffix("ON") + "OFF"
+	return o
+
+
 ## Shows a menu and waits for a pick. Returns the option index, or -1 if cancelled.
 func choose(title: String, options: Array, allow_cancel := true, subtitle := "", big := false) -> int:
 	_options = options
@@ -662,7 +688,7 @@ func _layout_menu() -> void:
 				sub = str(t)
 	var widest := 0.0
 	for o in _options:
-		widest = maxf(widest, font.get_string_size(str(o), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+		widest = maxf(widest, font.get_string_size(_longest_state(str(o)), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
 	var long := sub.length() > 70 or sub.count("\n") > 2
 	_menu_panel.visible = not _menu_big
 	_menu_rule.visible = not _menu_big
@@ -709,6 +735,13 @@ func _layout_menu() -> void:
 		var pw := clampf(maxf(widest + 64.0, title_w + 40.0), 176.0, max_w)
 		if long:
 			pw = max_w
+		# The same menu shown again straight after a pick (a switch flipped, a screenshot saved)
+		# keeps the size it had: the words under the title wrap inside it instead of moving it
+		var held: bool = not _menu_hold.is_empty() and _menu_hold.title == title and _menu_hold.n == n \
+			and _menu_hold.pic == pic_w and _menu_hold.scr == scr \
+			and (_choice_active or Time.get_ticks_msec() - _menu_closed_at < 3000)
+		if held:
+			pw = _menu_hold.pw
 		var sw := pw - 28.0
 		_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if long and _notes.is_empty() else HORIZONTAL_ALIGNMENT_CENTER
 		_menu_sub.add_theme_color_override("font_color", UI.PAPER_INK if _paper else (UI.INK if long or not _notes.is_empty() else UI.DIM))
@@ -731,6 +764,9 @@ func _layout_menu() -> void:
 		var ph := fixed + sh + (8.0 if sh > 0.0 else 0.0) + _menu_fit * row_h
 		if _picture != null:
 			ph = maxf(ph, _picture.size.y + 8.0)
+		if held:
+			ph = maxf(ph, _menu_hold.ph)   # taller only if the new words wouldn't fit otherwise
+		_menu_hold = {"title": title, "n": n, "pic": pic_w, "scr": scr, "pw": pw, "ph": ph}
 		var px := floorf((scr.x - pw - (pic_w + 8.0 if pic_w > 0.0 else 0.0)) / 2.0)
 		var py := floorf((scr.y - ph) / 2.0)
 		if _picture != null:
@@ -752,7 +788,10 @@ func _layout_menu() -> void:
 		y += 7.0
 		_menu_sub.position = Vector2(px + 14.0, y)
 		_menu_sub.size = Vector2(sw, sh)
-		if sh > 0.0:
+		if held:
+			# The options sit just above the help line, so they stay where they were
+			y = py + ph - 26.0 - _menu_fit * row_h
+		elif sh > 0.0:
 			y += sh + 8.0
 		_menu_layout = {"x": px + 10.0, "w": pw - 20.0, "y": y, "help_y": py + ph - 18.0, "help_x": px, "help_w": pw}
 	_menu_sub.visible = sub != ""
