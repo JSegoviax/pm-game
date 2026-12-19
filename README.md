@@ -423,6 +423,7 @@ Jaime's Deck run of v0.9.36 (18 Dec 2026): the things in the item screen's slots
 - **The wristwatch stays out of the way.** The opening's wristwatch hid a corner of the item screen if you opened it during the first minute; the HUD hides it under a full screen now.
 - **Cheaper in the rooms.** An item lying in a room is welded into one mesh with a surface per colour, so its extra detail costs no extra draw calls.
 - Tests: `tests/test_item_icons.gd`; pictures: `tests/render_items.gd`.
+
 ## Rooms that read at a glance (v0.9.39)
 
 Jaime's Deck run of v0.9.36 (18 Dec 2026), with photos: a ceiling light that seemed to float, plaques and signs nobody could read, a sigil nobody could name, a Loading Dock that read as "a shelf of some sort" with a thing on the ground you couldn't walk on, and outdoor rooms with brick walls under an open starry ceiling.
