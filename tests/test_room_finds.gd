@@ -157,6 +157,10 @@ func _initialize() -> void:
 		var left: bool = main.interactables.any(func(e) -> bool: return e.get("item", "") == item and (e.pos.call() as Vector3).distance_to(main.finds.placed[id].pos) < 0.1)
 		check(left and main.interactables.size() == before + 1, "reading %s leaves %s to pick up" % [id, item])
 		check(gs.flags.get("finds", []).has(id), "and the compound remembers it was found")
+		var here: Vector3 = main.finds.placed[id].pos
+		var prompts: Array = main.interactables.filter(func(e) -> bool:
+			return Vector2(e.pos.call().x - here.x, e.pos.call().z - here.z).length() < 0.1).map(func(e) -> String: return str(e.prompt.call()))
+		check(prompts.has("Pick up") and not prompts.has(FINDS.FINDS[id].prompt), "standing there, the prompt is to pick it up %s" % [prompts])
 		await read.call(id)
 		check(main.interactables.size() == before + 1, "reading it again gives nothing more")
 	if kinds.has("scare"):

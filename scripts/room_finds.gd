@@ -319,8 +319,8 @@ func build() -> void:
 		var then: Dictionary = f.get("then", {})
 		var entry: Dictionary = main._add_interactable(
 			func() -> Vector3: return pos,
-			1.4,
-			func() -> String: return str(f.prompt),
+			1.5,
+			func() -> String: return "" if _item_waiting(id) else str(f.prompt),
 			func() -> void: _use(id))
 		entry.map = "find"
 		placed[id] = {"room": name_, "pos": pos, "region": info.region, "entry": entry}
@@ -404,19 +404,21 @@ func after_files() -> void:
 			main.lore.place(id, pos, r.randf() * TAU)
 
 
-## A bit of floor in `room` clear of its doors and of everything you can use.
+## A bit of floor in `room` clear of its doors and of everything you can use; in a closet with no
+## such floor, the clearances shrink until something fits.
 func _clear_floor(room: String, r: RandomNumberGenerator) -> Vector3:
 	var busy: Array = main.doors.map(func(d) -> Vector3: return d.pos)
 	var near: Array = []
 	for e in main.interactables:
 		near.append(e.pos.call())
-	var pool: Array = main._floor_points(room).filter(func(p: Vector3) -> bool:
-		return busy.all(func(q: Vector3) -> bool: return Vector2(q.x - p.x, q.z - p.z).length() > 1.6) \
-			and near.all(func(q: Vector3) -> bool: return Vector2(q.x - p.x, q.z - p.z).length() > 0.9))
-	if pool.is_empty():
-		return Vector3.INF
-	return pool[r.randi_range(0, pool.size() - 1)]
-
+	var floor_: Array = main._floor_points(room)
+	for gap in [[1.6, 0.9], [1.1, 0.6], [0.8, 0.45]]:
+		var pool: Array = floor_.filter(func(p: Vector3) -> bool:
+			return busy.all(func(q: Vector3) -> bool: return Vector2(q.x - p.x, q.z - p.z).length() > gap[0]) \
+				and near.all(func(q: Vector3) -> bool: return Vector2(q.x - p.x, q.z - p.z).length() > gap[1]))
+		if not pool.is_empty():
+			return pool[r.randi_range(0, pool.size() - 1)]
+	return Vector3.INF
 
 func _use(id: String) -> void:
 	var f: Dictionary = FINDS[id]
@@ -447,6 +449,14 @@ func _use(id: String) -> void:
 	elif then.has("sting"):
 		Sfx.play("sting", -2.0)
 		main.hud.show_message(str(then.sting), 3.5)
+
+
+## The find has been read and what it gave still lies on its spot: the pickup's prompt comes first.
+func _item_waiting(id: String) -> bool:
+	var then: Dictionary = FINDS[id].get("then", {})
+	if not then.has("item") or not GameState.flags.get("finds", []).has(id):
+		return false
+	return not GameState.flags.get("picked_%s#find_%s" % [then.item, id], false)
 
 
 ## What the find gave, lying where it was found, until it's picked up.
