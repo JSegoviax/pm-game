@@ -228,7 +228,7 @@ static func build_scrub_room(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 		D.box(room, Vector3(0.25, 0.04, 0.04), Vector3(-1.85, 1.1, z), D.mat("brass"))
 		D.box(room, Vector3(0.04, 0.2, 0.04), Vector3(-1.75, 1.0, z), D.mat("brass"))
 	D.box(room, Vector3(0.03, 0.7, 1.6), Vector3(-1.98, 1.65, 0), D.flat(Color(0.5, 0.56, 0.58), 0.1))
-	P.sign(room, Vector3(-1.97, 2.4, 0), "sign_staff", 0.25, Vector3(1, 0, 0))
+	P.sign(room, Vector3(-1.97, 2.62, 0), "sign_staff", 0.25, Vector3(1, 0, 0))
 	var gowns := 3 if v == "clean" else 1
 	for i in gowns:
 		D.box(room, Vector3(0.05, 0.05, 0.05), Vector3(1.96, 1.9, -0.8 + i * 0.8), D.mat("steel"))
@@ -324,7 +324,7 @@ static func build_generator_room(m: Node3D, room: Node3D, v: String, c: Dictiona
 	# conduit to a panel on the north wall
 	D.box(room, Vector3(1.2, 1.4, 0.2), Vector3(2.6, 1.6, -3.88), D.mat("steel_dark"))
 	D.box(room, Vector3(0.08, 1.4, 0.08), Vector3(2.6, 3.0, -3.88), D.mat("steel"))
-	P.sign(room, Vector3(2.6, 1.6, -3.77), "sign_staff", 0.25, Vector3(0, 0, 1))
+	P.stencil(room, Vector3(2.6, 1.6, -3.77), "stencil_staff", Vector3(0, 0, 1), 0.055)
 	for d: Vector3 in [Vector3(-3.2, 0, -3.2), Vector3(-2.5, 0, -3.4)]:
 		m._solid(room, Vector3(0.6, 0.9, 0.6), d + Vector3(0, 0.45, 0))
 		D.cyl(room, 0.3, 0.9, d + Vector3(0, 0.45, 0), D.mat("painted_green" if d.x < -3.0 else "steel_dark"), 8)
@@ -423,7 +423,7 @@ static func build_specimen_store(m: Node3D, room: Node3D, v: String, c: Dictiona
 				D.cyl(room, 0.12, 0.3, Vector3(pos.x, y + 0.15, pos.z - size.z / 2 + 0.25 + i * 0.5), D.mat("tonic", Vector2(0.3, 0.3), Color(0.8, 1.0, 0.85), 0.5 if not smashed else 0.2), 6)
 	m._solid(room, Vector3(3.6, 2.0, 0.6), Vector3(0, 1.0, -2.7))
 	P.morgue(room, Vector3(0, 1.0, -2.7), Vector3(3.6, 2.0, 0.6), Vector3(0, 0, 1), [-1.2, 0.0, 1.2], [0.5, 1.15, 1.8])
-	P.sign(room, Vector3(0, 2.4, -2.38), "sign_cold", 0.3, Vector3(0, 0, 1))
+	P.sign(room, Vector3(0, 2.85, -2.97), "sign_cold", 0.3, Vector3(0, 0, 1))
 	if smashed:
 		# one drawer pulled out, empty; glass and green on the floor
 		m._solid(room, Vector3(0.7, 0.35, 1.2), Vector3(0, 0.5, -1.8))

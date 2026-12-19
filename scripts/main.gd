@@ -44,6 +44,7 @@ const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://
 	preload("res://scripts/rooms_crypt.gd")]
 const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
 const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
+const OUTDOORS := preload("res://scripts/outdoors.gd")   # what stands over an open-air room's walls
 
 const WALL_H := 4.0
 const WALL_T := 0.3
@@ -608,11 +609,46 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide :=
 	body.add_child(mi)
 	if collide:
 		var cs := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = size
-		cs.shape = shape
+		cs.shape = _shape_for(parent, body, size, pos)
 		body.add_child(cs)
 	return body
+
+
+## How low a flat thing on the floor has to be for people to walk over it instead of into it.
+## In Jaime's words: "If something is on the ground and flat the player and enemies should be
+## able to climb on it".
+const LOW_TOP := 0.3
+const LOW_SLOPE := 1.5   # the skirt runs out this many times the height: about 34 degrees
+
+
+## Whether a solid of this size at `pos` in a room is a low flat thing lying on its floor: a
+## pallet, a grave slab, a bottom step.
+func _is_low_flat(parent: Node3D, size: Vector3, pos: Vector3) -> bool:
+	return parent != null and parent.has_meta("half") and size.y <= LOW_TOP \
+			and absf(pos.y - size.y * 0.5) <= 0.03 and minf(size.x, size.z) >= 0.5
+
+
+## The collision for a solid box. A low flat thing on the floor gets sloped sides instead of
+## walls, so the reporter and the residents step up onto it, and a body that falls there lies
+## on its top (resident.gd floor_fit).
+func _shape_for(parent: Node3D, body: Node3D, size: Vector3, pos: Vector3) -> Shape3D:
+	if not _is_low_flat(parent, size, pos):
+		var box := BoxShape3D.new()
+		box.size = size
+		return box
+	var w := size.x * 0.5
+	var d := size.z * 0.5
+	var h := size.y * 0.5
+	var out := size.y * LOW_SLOPE
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = PackedVector3Array([
+		Vector3(-w, h, -d), Vector3(w, h, -d), Vector3(w, h, d), Vector3(-w, h, d),
+		Vector3(-w - out, -h, -d - out), Vector3(w + out, -h, -d - out),
+		Vector3(w + out, -h, d + out), Vector3(-w - out, -h, d + out)])
+	body.set_meta("walk_over", true)
+	body.set_meta("lie_half", size * 0.5)
+	body.add_to_group(RESIDENT_SCRIPT.SURFACE_GROUP)
+	return hull
 
 
 ## Collision only, for a thing whose looks props.gd draws. Same body _box would make.
@@ -622,9 +658,7 @@ func _solid(parent: Node3D, size: Vector3, pos: Vector3, yaw := 0.0) -> StaticBo
 	body.rotation.y = yaw
 	parent.add_child(body)
 	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	cs.shape = shape
+	cs.shape = _shape_for(parent, body, size, pos)
 	body.add_child(cs)
 	return body
 
@@ -650,7 +684,11 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	_box(room, Vector3(size_x, 0.22, 0.05), Vector3(0, 0.11, bz), base, false)
 	_box(room, Vector3(0.05, 0.22, size_z), Vector3(-bx, 0.11, 0), base, false)
 	_box(room, Vector3(0.05, 0.22, size_z), Vector3(bx, 0.11, 0), base, false)
-	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false).set_meta("lens_shell", true)
+	if ceil_key == "ceil_night":
+		room.set_meta("open_air", true)
+		OUTDOORS.build(room, size_x, size_z, wall_key)   # the yards and gardens: no ceiling
+	else:
+		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false).set_meta("lens_shell", true)
 	var hx := size_x / 2.0
 	var hz := size_z / 2.0
 	_box(room, Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, -hz - WALL_T / 2), wall_mat).set_meta("lens_shell", true)
@@ -753,9 +791,18 @@ func _fixture(room: Node3D, pos: Vector3) -> void:
 		"fluoro":
 			P.fluoro(room, Vector3(pos.x, top - 0.03, pos.z))
 		"pendant":
-			D.cyl(room, 0.01, 0.2, Vector3(pos.x, top - 0.1, pos.z), D.flat(Color(0.05, 0.05, 0.05)), 4)
-			D.cyl(room, 0.22, 0.14, Vector3(pos.x, top - 0.27, pos.z), D.mat("shade", Vector2(1.4, 0.14), Color.WHITE, 0.6), 6, 0.08)
-			D.cyl(room, 0.06, 0.06, Vector3(pos.x, top - 0.35, pos.z), D.flat(Color(1.0, 0.9, 0.7), 2.0), 6)
+			# A brass rose on the ceiling, a rod down from it, a cloth shade and the bulb under it.
+			# The cord used to be a centimetre thick (nothing, at 320x240) and the shade threw a
+			# black disc on the ceiling from the room's light just below it, so the lamp read as
+			# floating under a hole. None of these parts casts a shadow now.
+			var parts: Array[MeshInstance3D] = [
+				D.cyl(room, 0.1, 0.04, Vector3(pos.x, top - 0.02, pos.z), D.mat("brass"), 8),
+				D.cyl(room, 0.022, 0.32, Vector3(pos.x, top - 0.2, pos.z), D.flat(Color(0.07, 0.06, 0.05)), 6),
+				D.cyl(room, 0.3, 0.18, Vector3(pos.x, top - 0.43, pos.z), D.mat("shade", Vector2(1.9, 0.18), Color(0.92, 0.84, 0.68), 0.25), 8, 0.09),
+				D.cyl(room, 0.07, 0.08, Vector3(pos.x, top - 0.52, pos.z), D.flat(Color(1.0, 0.9, 0.7), 2.0), 6),
+			]
+			for part in parts:
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _camera(room: Node3D, pos: Vector3, look_at_point: Vector3, fov := 55.0) -> Camera3D:
@@ -1499,7 +1546,7 @@ func _build_foyer() -> void:
 	P.book_open(foyer, desk + Vector3(-0.55, 0.5, 0), 0.2)
 	D.cyl(foyer, 0.05, 0.05, desk + Vector3(0.6, 0.525, 0.1), D.mat("brass"), 6, 0.02)
 	# The sigil on the north wall, and the founder's motto under it
-	P.sigil(foyer, Vector3(-3.0, 2.6, -4.82), 0.7, Vector3(0, 0, 1))
+	P.sigil(foyer, Vector3(-3.0, 2.6, -4.9), 0.7, Vector3(0, 0, 1))
 	P.sign(foyer, Vector3(-3.0, 1.6, -4.84), "plaque", 0.3, Vector3(0, 0, 1))
 	# Wall lights either side of the hallway door, pictures on the other walls
 	for x in [2.4, 4.6]:
@@ -1672,12 +1719,20 @@ func _build_welcome_hall() -> void:
 	D.box(room, Vector3(0.5, 0.06, 0.7), seats + Vector3(-0.1, 0.43, 0.1), D.mat("newspapers", Vector2(0.5, 0.7)), Vector3(0, 0.3, 0))
 	_mark("welcome_table", WELCOME + seats + Vector3(0, 0.43, 0), [])
 	_mark("welcome_lectern", WELCOME + lectern + Vector3(0, 1.13, 0), [])
-	# The donor wall: brass plaques by tier
-	for row in 3:
-		for i in 5 - row:
-			var size := Vector3(0.04, 0.24 - row * 0.04, 0.5 - row * 0.08)
-			D.box(room, size, Vector3(-4.97, 2.6 - row * 0.5, -3.2 + i * 0.9 + row * 0.4), D.mat("plaque", Vector2(size.z, size.y), Color.WHITE, 0.25))
-	P.sign(room, Vector3(-4.97, 3.2, -1.4), "plaque", 0.26, Vector3(1, 0, 0))
+	# The donor wall: a framed slab of dark marble on the west wall, the Circle's name across the
+	# top, five big brass plaques in a row (the five the puzzle presses, puzzles.gd) and a row of
+	# small ones under them for the lesser givers. Big, few and on a board, so it reads as a
+	# memorial wall through the camera and not as scraps on the wallpaper.
+	var board := Vector3(-4.96, 2.42, -1.4)
+	D.box(room, Vector3(0.05, 1.95, 4.8), board, D.mat("marble", Vector2(2, 2), Color(0.30, 0.33, 0.32)))
+	for s: float in [-1.0, 1.0]:
+		D.box(room, Vector3(0.09, 0.1, 5.0), board + Vector3(0.02, s * 1.02, 0), D.mat("wood_dark"))
+		D.box(room, Vector3(0.09, 2.14, 0.1), board + Vector3(0.02, 0, s * 2.45), D.mat("wood_dark"))
+	P.stencil(room, board + Vector3(0.03, 0.62, 0), "stencil_circle", Vector3(1, 0, 0), 0.08)
+	for i in 5:
+		D.box(room, Vector3(0.04, 0.42, 0.72), board + Vector3(0.04, -0.02, -1.84 + i * 0.92), D.self_lit("plaque_big", Vector2(0.72, 0.42), 0.3))
+	for i in 8:
+		D.box(room, Vector3(0.03, 0.2, 0.44), board + Vector3(0.035, -0.6, -1.96 + i * 0.56), D.self_lit("plaque", Vector2(0.44, 0.2), 0.2))
 	# The founder's portrait over the chapel doors, lit from below by two wall lights
 	P.picture(room, Vector3(0, 3.45, -5.93), Vector2(0.7, 0.85), "portrait", Vector3(0, 0, 1))
 	for x in [-1.3, 1.3]:
@@ -2117,7 +2172,7 @@ func _build_lab_corridor(order: Array) -> void:
 			_mark("lab_hall_a", LAB_HALL + Vector3(-1.6, 1.03, -6.8), LAB)
 			_mark("lab_hall_b", LAB_HALL + Vector3(1.4, 0.06, 6.5), LAB)
 	# Signs: what's at the far end, and whose lab this is
-	P.sign(room, Vector3(0, 3.35, -9.97), "sign_cold", 0.26, Vector3(0, 0, 1))
+	P.stencil(room, Vector3(0, 3.4, -9.97), "stencil_cold_line", Vector3(0, 0, 1))
 	P.sign(room, Vector3(-1.97, 2.1, 0.0), "sign_trial", 0.4, Vector3(1, 0, 0))
 	P.sign(room, Vector3(1.97, 1.9, -7.0 if _layout["Lab Corridor"] != "dark" else 2.0), "chart", 0.5, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0, 2.3, 9.97), "poster", 0.6, Vector3(0, 0, -1))
@@ -2194,7 +2249,7 @@ func _build_trial_ward() -> void:
 			_mark("ward_b", WARD + Vector3(-3.6, 0.88, 0.9), LAB)
 			_mark("ward_c", WARD + Vector3(-2.2, 0.06, 3.4), LAB)
 	_spots["Trial Ward"] = spots
-	P.sign(room, Vector3(-1.0, 2.6, 3.97), "sign_trial", 0.4, Vector3(0, 0, -1))
+	P.sign(room, Vector3(-1.5, 3.2, -3.97), "sign_trial", 0.4, Vector3(0, 0, 1))
 	P.clock(room, Vector3(2.0, 3.0, 3.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.3, 0), Color(0.85, 0.95, 1.0), 1.3, 10.0, true)
 	_light(room, Vector3(-3.0, 2.6, -2.5), Color(0.6, 0.9, 1.0), 0.5, 5.0)
@@ -2239,7 +2294,7 @@ func _build_monitor_room() -> void:
 			_mark("monitor_shelf", MONITOR + Vector3(-2.65, 1.13, 1.2), LAB_MONITOR)
 	for s in screens:
 		_add_feed(room, s[0], s[1])
-	P.sign(room, Vector3(2.97, 2.6, -1.6), "sign_staff", 0.3, Vector3(-1, 0, 0))
+	P.sign(room, Vector3(2.97, 3.2, -1.95), "sign_staff", 0.3, Vector3(-1, 0, 0))
 	P.clock(room, Vector3(0.8, 3.1, 2.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.2, 0.5), Color(0.6, 0.8, 1.0), 0.8, 7.0)
 	_light(room, Vector3(-1.0, 1.6, -1.0), Color(0.4, 0.9, 0.6), 0.6, 4.0, true)
@@ -2344,7 +2399,7 @@ func _build_staff_lounge() -> void:
 			_save_prompt("The telex")).map = "save"
 	set_meta("telex_at", LOUNGE + telex_at)
 	add_item_box(room, Vector3(2.68, 0, -2.1), Vector3(-1, 0, 0))   # in the corner past the door
-	P.sign(room, Vector3(2.97, 2.5, -1.4), "sign_staff", 0.3, Vector3(-1, 0, 0))
+	P.sign(room, Vector3(2.97, 3.2, -1.95), "sign_staff", 0.3, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0.6, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
 	P.clock(room, Vector3(-0.8, 3.0, 2.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.0, 0), Color(1.0, 0.82, 0.55), 1.5, 8.0)

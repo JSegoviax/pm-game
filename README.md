@@ -147,7 +147,7 @@ Plants, straw, roots, sacks and coal are built in code by `scripts/plants.gd`, P
 
 ## The people (v0.6.2)
 
-Everyone is built in code, like a PS1 model: one low-poly body and a head bent by 13 bones, with a small texture painted in code (a face, cloth, buttons, shoes). Each person is two meshes on one material (v0.9.39; before that they were loose flat-shaded blocks, five or six meshes each).
+Everyone is built in code, like a PS1 model: one low-poly body and a head bent by 13 bones, with a small texture painted in code (a face, cloth, buttons, shoes). Each person is two meshes on one material (v0.9.40; before that they were loose flat-shaded blocks, five or six meshes each).
 
 - **Reporters all look different.** The reporter's number decides the coat (eleven kinds, from a tan trench to a yellow rain slicker, never the same two nights running), colours, hair, hat, glasses, scarf, camera, bag and build. Every reporter carries a notebook held up in front, so you can tell which way they face.
 - **The reporter in Cold Storage is the one you played last night,** in the same clothes, soaked, with the smile.
@@ -424,7 +424,21 @@ Jaime's Deck run of v0.9.36 (18 Dec 2026): the things in the item screen's slots
 - **Cheaper in the rooms.** An item lying in a room is welded into one mesh with a surface per colour, so its extra detail costs no extra draw calls.
 - Tests: `tests/test_item_icons.gd`; pictures: `tests/render_items.gd`.
 
-## Characters with more detail and better movement (v0.9.39)
+## Rooms that read at a glance (v0.9.39)
+
+Jaime's Deck run of v0.9.36 (18 Dec 2026), with photos: a ceiling light that seemed to float, plaques and signs nobody could read, a sigil nobody could name, a Loading Dock that read as "a shelf of some sort" with a thing on the ground you couldn't walk on, and outdoor rooms with brick walls under an open starry ceiling.
+
+- **Low flat things can be walked over.** His rule: "If something is on the ground and flat the player and enemies should be able to climb on it". Any solid that sits on the floor, is no taller than 30 cm and is at least 50 cm across gets a ramped collision shape instead of a box, so the reporter and the residents step over pallets, mats and boards. `main._is_low_flat`, `main._shape_for`, `tests/test_low_props.gd`. Taller things (the dock itself, garden beds, stair flights) stay solid: residents steer straight at you and can't climb, so a ledge would be a safe spot.
+- **Outdoor rooms have something beyond the wall.** Resident Evil 2 and 3 keep the sky mostly out of frame and close a street with building fronts, fences and shutters. Every room with the night-sky ceiling now gets wall copings, and house fronts with dark and lit windows, sheds and trees standing past its walls against a night sky, placed from the room's own size so a room looks the same every night. `scripts/outdoors.gd`, `D.backdrop`.
+- **The Loading Dock reads as a dock.** A poured-concrete platform with a steel edge and a hazard strip, a roller shutter with KEEP CLEAR on it, rubber buffers, yellow bay lines across the yard, a pallet you can cross and a burst tonic crate. No steps: the platform stays too high to climb.
+- **Word signs are stencilled on the wall.** At 320x240 a 3x5-pixel letter needs about 10 cm a pixel to be read from a corner camera, so STAFF ONLY, COLD ROOM, TRIAL 7 and KEEP CLEAR are painted in letters half a metre tall. `P.sign` routes the three sign keys to `P.stencil`; signs that hung behind a door or on a wall no camera faces moved.
+- **The Greenhouse has a glass roof.** Rafters and glazing bars overhead, and night glass where every pane has its own sky, cloud and bushes. `D.self_lit` shows a dark texture at its own colours; `D.mat`'s glow adds white, which is what washed the panes to one grey-blue.
+- **Lights and plaques sit where they belong.** Pendant lights hang on a rod from a ceiling rose and cast no shadow (the shade's shadow read as a hole in the ceiling). Wall lamps have a backplate, an arm and a cloth shade. The Welcome Hall donor wall is one framed board headed THE CIRCLE with five large brass plaques, and brass plaques everywhere are bevelled plates with corner screws.
+- **The sigil is a seedling.** A bold red sprout on a pale roundel in its iron hoop. Cutout decals (the sigil, clock faces, candle flames, drains) now show their whole picture once: they had been drawn in metres, so a 1.3 m sigil showed its picture one and a third times and a 40 cm clock showed a corner of its face.
+- Also: the Sewing Room's dress form stands on a turned foot, and the Master Bedroom mirror has a gilt frame.
+- Pictures: `tests/render_rooms.gd` draws every fixed camera of the story rooms, `tests/render_template.gd` draws one random room through its two cameras.
+
+## Characters with more detail and better movement (v0.9.40)
 
 Jaime's Deck run of v0.9.36 (18 Dec 2026): "These models are too blocky, low resolution. I like the 8bit style but these need improvement. All character models need more detail, better movement." Then: "These enemies still get up like Michael Jackson in moonwalker", "Bodies hover above ground", and "When you use the shotgun on a downed enemy to finish them off their head should explode. The animation should be gruesome and cool".
 
@@ -505,7 +519,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The gold rings, redrawn (v0.9.29):** each ring is one round gold band with a hole and a shadowed inside, in place of eight glowing boxes that showed as a white lump on the item screen
 - [x] **Jaime's story decisions (v0.9.30):** Clara's letter unspoken, everything the last reporter carried comes back from Cold Storage, Lenore heard and glimpsed at the wellhead, and the tonic: a full heal that costs the reporter their name
 - [x] **More slots, packs of bandages and fair reloading (v0.9.31):** eight slots, a Canvas Satchel in the lab for two more (kept for good from v0.9.32 once saved at a typewriter), bandages in packs of three, guns that hold their own six or two so loading leaves the rest in the slot, and debug unlimited ammo for the shotgun too
-- [x] **Characters with more detail and better movement (v0.9.39):** skinned bodies with painted faces and clothes, knees and elbows, staged get-ups, bodies that rest on the floor and stairs, and a head burst for a shotgun finish on a downed enemy.
+- [x] **Characters with more detail and better movement (v0.9.40):** skinned bodies with painted faces and clothes, knees and elbows, staged get-ups, bodies that rest on the floor and stairs, and a head burst for a shotgun finish on a downed enemy.
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

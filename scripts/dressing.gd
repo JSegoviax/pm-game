@@ -59,6 +59,30 @@ static func flat(c: Color, glow := 0.0) -> StandardMaterial3D:
 	return m
 
 
+## Scenery beyond an open-air room's walls: drawn at its own brightness, since no lamp in the
+## room reaches it. `fit` textures cover the face once; the others tile in metres. The sky is
+## not fogged, so the roofs and trees in front of it stand out darker.
+static func backdrop(key: String, tile := Vector2.ZERO, fogged := true, cut := false) -> StandardMaterial3D:
+	var k := "back|%s|%.2f|%.2f|%s|%s" % [key, tile.x, tile.y, fogged, cut]
+	if _mats.has(k):
+		return _mats[k]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex(key)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.disable_fog = not fogged
+	if tile != Vector2.ZERO:
+		m.uv1_scale = Vector3(1.0 / tile.x, 1.0 / tile.y, 1.0)
+		m.set_meta("tiled", true)
+	if cut:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.5
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.set_meta("base_color", _average(m.albedo_texture.get_image()))
+	_mats[k] = m
+	return m
+
+
 ## A decal with see-through parts (the sigil, a flame).
 static func cutout(key: String, glow := 0.0) -> StandardMaterial3D:
 	var k := "cut|%s|%.2f" % [key, glow]
@@ -66,6 +90,10 @@ static func cutout(key: String, glow := 0.0) -> StandardMaterial3D:
 		return _mats[k]
 	var m := mat(key).duplicate() as StandardMaterial3D
 	m.uv1_scale = Vector3.ONE
+	# The copy carries mat()'s "tiled" mark, which made decal() count its picture in metres: a
+	# 1.3 m sigil showed the picture one and a third times, a 0.4 m clock showed a corner of
+	# its face. A cutout's picture fits its quad once.
+	m.remove_meta("tiled")
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.alpha_scissor_threshold = 0.5
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -162,6 +190,36 @@ static func cyl(parent: Node3D, radius: float, height: float, pos: Vector3, m: M
 	return mi
 
 
+## A texture that shows at its own painted colours however dark the room is (night seen through
+## glass). mat()'s `glow` adds white on top of the texture, which washes a dark one out to grey;
+## this adds only the texture.
+static func self_lit(key: String, tile := Vector2(1, 1), energy := 1.0) -> StandardMaterial3D:
+	var k := "selflit|%s|%.3f|%.3f|%.2f" % [key, tile.x, tile.y, energy]
+	if _mats.has(k):
+		return _mats[k]
+	var m := mat(key, tile).duplicate() as StandardMaterial3D
+	m.emission_enabled = true
+	m.emission = Color.BLACK
+	m.emission_texture = m.albedo_texture
+	m.emission_energy_multiplier = energy
+	m.set_meta("tiled", true)
+	_mats[k] = m
+	return m
+
+
+## Paint with see-through gaps, fitted to a face of `size` metres (stencilled letters on a wall).
+static func painted_on(key: String, size: Vector2) -> StandardMaterial3D:
+	var k := "paint|%s|%.3f|%.3f" % [key, size.x, size.y]
+	if _mats.has(k):
+		return _mats[k]
+	var m := mat(key, size).duplicate() as StandardMaterial3D
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.set_meta("tiled", true)
+	_mats[k] = m
+	return m
+
+
 ## A flat picture facing +z (turn it with `rot`). Its texture fits it exactly.
 static func decal(parent: Node3D, size: Vector2, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	# Textured materials from mat() count UVs in metres (like cuboid), so their quad does too;
@@ -232,6 +290,8 @@ static func merge(root: Node3D) -> void:
 		var xf := inv * mi.global_transform
 		var centre := xf * mi.mesh.get_aabb().get_center()
 		var key := [m, floori(centre.x / CELL), floori(centre.z / CELL), int(mi.cast_shadow)]
+		if _one_piece(mi, root):
+			key = [m, 0, 0, int(mi.cast_shadow)]
 		if not groups.has(key):
 			groups[key] = []
 		(groups[key] as Array).append([mi.mesh, xf])
@@ -283,6 +343,16 @@ static func merge(root: Node3D) -> void:
 	for mi in done:
 		mi.get_parent().remove_child(mi)
 		mi.free()
+
+
+## Under a node with meta "one_piece" (the scenery past an open-air room's walls): one mesh per
+## material however far it spreads, since it is all in view together.
+static func _one_piece(n: Node, root: Node) -> bool:
+	while n != null and n != root:
+		if n.has_meta("one_piece"):
+			return true
+		n = n.get_parent()
+	return false
 
 
 static func _kept(n: Node, root: Node) -> bool:
@@ -459,6 +529,17 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"ceil_lab": return _ceil_drop(r)
 		"ceil_stone": return _ceil_stone(r)
 		"ceil_night": return _night_sky(r)
+		"ceil_glass": return _ceil_glass(r)
+		"glass_night": return _glass_night(r)
+		# ---- what stands beyond an open-air room's walls (outdoors.gd)
+		"sky_night": return _sky_night(r)
+		"sky_top": return _sky_top(r)
+		"facade_night": return _facade_night(r)
+		"roof_night": return _roof_night(r)
+		"window_dark": return _window_night(false, r)
+		"window_lit": return _window_night(true, r)
+		"tree_night": return _tree_night(false, r)
+		"cypress_night": return _tree_night(true, r)
 		"ceil_beams": return _planks(Color(0.18, 0.12, 0.08), r)
 		# ---- materials for props (tile per metre unless the name says otherwise)
 		"wood": return _wood(Color(0.34, 0.21, 0.12), r)
@@ -507,6 +588,8 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"painting_b": return _painting(r, Color(0.12, 0.16, 0.18), Color(0.70, 0.66, 0.60))
 		"painting_c": return _landscape(r)
 		"plaque": return _plaque(r)
+		"plaque_big": return _plaque_big(r)
+		"stencil_circle": return _stencil(["THE CIRCLE"], Color(0.84, 0.68, 0.28), r)
 		"crt": return _crt(r, false)
 		"crt_rec": return _crt(r, true)
 		"console": return _console(r)
@@ -519,6 +602,7 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"door_crypt": return _door_crypt(r)
 		"door_sealed": return _door_sealed(r)
 		"sigil": return _sigil(r)
+		"sigil_plate": return _sigil_plate(r)
 		"altar_cloth": return _altar_cloth(r)
 		"newspaper": return _newspaper(r)
 		"note": return _note(r)
@@ -526,6 +610,15 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"cornerstone": return _cornerstone(r)
 		"drain": return _drain(r)
 		"poster": return _poster(r)
+		"stencil_staff": return _stencil(["STAFF", "ONLY"], Color(0.86, 0.84, 0.76), r)
+		"stencil_keep_clear": return _stencil(["KEEP", "CLEAR"], Color(0.80, 0.68, 0.22), r)
+		"stencil_cold": return _stencil(["COLD", "ROOM"], Color(0.10, 0.20, 0.42), r)
+		"stencil_cold_line": return _stencil(["COLD ROOM"], Color(0.10, 0.20, 0.42), r)
+		"stencil_trial": return _stencil(["TRIAL 7"], Color(0.08, 0.34, 0.16), r)
+		"dock_face": return _dock_face(r)
+		"dock_top": return _concrete(Color(0.50, 0.49, 0.46), r)
+		"hazard": return _hazard(r)
+		"shutter": return _shutter(r)
 		"sign_staff": return _sign("STAFF ONLY", Color(0.86, 0.86, 0.82), Color(0.60, 0.08, 0.06), r)
 		"sign_cold": return _sign("COLD ROOM", Color(0.86, 0.86, 0.82), Color(0.12, 0.22, 0.40), r)
 		# ---- the intro (scripts/intro.gd)
@@ -1473,30 +1566,57 @@ static func _door_sealed(r: RandomNumberGenerator) -> Image:
 	return img
 
 
-## The Perennial sigil: a ring with a sprouting stem. Transparent around it.
+## Is this pixel of the Fellowship's mark painted? `at` is measured from the middle of a 32x32
+## picture. A seedling: a stem, a leaf each side, the ground under it; `ring` adds the ring round it.
+## Drawn fat (a stem four pixels wide, two whole leaves) because thin strokes fall apart at
+## 320x240: the first one was a stem with six hair-thin barbs and nobody could say what it was.
+static func _sigil_mark(at: Vector2, ring: bool) -> bool:
+	var d := at.length()
+	var on := ring and d > 12.5 and d < 15.0
+	on = on or (absf(at.x) < 2.0 and at.y > -1.0 and at.y < 9.0)      # the stem
+	on = on or (absf(at.x) < 7.5 - maxf(0.0, at.y - 9.0) * 1.2 and at.y >= 8.0 and at.y < 11.0 and d < 12.5)   # the ground
+	for side: float in [-1.0, 1.0]:                                   # a leaf each side
+		var p := at - Vector2(side * 6.2, -4.2)
+		var along := p.dot(Vector2(side * 0.80, -0.60))
+		var across := p.dot(Vector2(side * 0.60, 0.80))
+		on = on or (along * along / 44.0 + across * across / 10.5 < 1.0)
+	return on
+
+
+## The mark daubed in red straight onto a wall or a floor.
 static func _sigil(r: RandomNumberGenerator) -> Image:
 	var img := _new(32, 32, Color(0, 0, 0, 0))
 	var red := Color(0.55, 0.06, 0.05)
 	for y in 32:
 		for x in 32:
-			var d := Vector2(x - 15.5, y - 15.5).length()
-			if d > 12.5 and d < 15.0:
-				img.set_pixel(x, y, red)
-	for y in range(8, 26):
-		img.set_pixel(15, y, red)
-		img.set_pixel(16, y, red)
-	for i in 3:
-		var y := 10 + i * 5
-		for k in 5:
-			_px(img, 14 - k, y - k / 2, red)
-			_px(img, 17 + k, y - k / 2, red)
-	for y in range(24, 27):
-		for x in range(11, 21):
-			img.set_pixel(x, y, red)
+			if _sigil_mark(Vector2(x - 15.5, y - 15.5), true):
+				img.set_pixel(x, y, red * (0.9 + r.randf() * 0.2))
 	# where the paint ran
 	for x: int in [9, 15, 22]:
 		for y in range(28, 31):
 			img.set_pixel(x, y, red * 0.8)
+	return img
+
+
+## The mark as the Fellowship hangs it: a pale painted roundel with the seedling in dark red, so
+## it reads against any wallpaper. The iron hoop round it is a mesh (props.gd sigil).
+static func _sigil_plate(r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, Color(0, 0, 0, 0))
+	var bone := Color(0.80, 0.74, 0.60)
+	var red := Color(0.50, 0.05, 0.04)
+	for y in 32:
+		for x in 32:
+			var at := Vector2(x - 15.5, y - 15.5)
+			var d := at.length()
+			if d > 15.6:
+				continue
+			var c := bone * (0.92 + r.randf() * 0.1)
+			if d > 12.8:
+				c = bone * 0.72
+			if _sigil_mark(at, false):
+				c = red * (0.9 + r.randf() * 0.2)
+			c.a = 1.0
+			img.set_pixel(x, y, c)
 	return img
 
 
@@ -1695,4 +1815,256 @@ static func _clock(r: RandomNumberGenerator) -> Image:
 		img.set_pixel(4, 4 - i, Color(0.1, 0.1, 0.1))
 	for i in 3:
 		img.set_pixel(5 + i, 5, Color(0.1, 0.1, 0.1))
+	return img
+
+
+# ================================================================ beyond the walls
+
+## The night sky seen side-on, 28 m wide and 18 m tall at 8 texels a metre: lighter at the
+## horizon so roofs and trees stand dark against it, banded cloud, a few small stars high up.
+static func _sky_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(224, 144, Color.BLACK)
+	var noise := FastNoiseLite.new()
+	noise.seed = 1911
+	noise.frequency = 0.035
+	for y in 144:
+		var t := float(y) / 143.0   # 0 at the top
+		var base := Color(0.03, 0.04, 0.08).lerp(Color(0.13, 0.17, 0.27), pow(t, 1.6))
+		for x in 224:
+			var cloud := noise.get_noise_2d(x * 0.45, y * 2.2)
+			var c := base
+			if cloud > 0.12:
+				c = base.lerp(Color(0.20, 0.23, 0.31), minf(0.55, (cloud - 0.12) * 1.6))
+			if (x + y) % 2 == 0:
+				c = c * 1.06   # dither the bands
+			img.set_pixel(x, y, c)
+	for i in 26:
+		var x := r.randi_range(0, 223)
+		var y := r.randi_range(0, 80)
+		if noise.get_noise_2d(x * 0.45, y * 2.2) < 0.05:
+			img.set_pixel(x, y, Color(0.50, 0.54, 0.62) if i % 3 == 0 else Color(0.32, 0.35, 0.44))
+	return img
+
+
+static func _sky_top(r: RandomNumberGenerator) -> Image:
+	var img := _new(64, 64, Color(0.03, 0.04, 0.08))
+	for i in 9:
+		img.set_pixel(r.randi_range(0, 63), r.randi_range(0, 63), Color(0.36, 0.40, 0.48))
+	return img
+
+
+## The house's brick at night, 4 m square: courses you can just make out, a stone band.
+static func _facade_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(64, 64, Color(0.115, 0.085, 0.08))
+	for y in 64:
+		for x in 64:
+			var row := y / 4
+			var mortar := y % 4 == 3 or (x + (row % 2) * 4) % 8 == 7
+			if mortar:
+				img.set_pixel(x, y, Color(0.075, 0.065, 0.065))
+			elif r.randf() < 0.22:
+				img.set_pixel(x, y, Color(0.14, 0.095, 0.085))
+	_rect(img, 0, 0, 64, 3, Color(0.15, 0.14, 0.14))
+	return img
+
+
+static func _roof_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(16, 16, Color(0.06, 0.07, 0.09))
+	for y in 16:
+		for x in 16:
+			if y % 4 == 3:
+				img.set_pixel(x, y, Color(0.035, 0.04, 0.055))
+			elif (x + (y / 4) * 3) % 6 == 5:
+				img.set_pixel(x, y, Color(0.045, 0.05, 0.07))
+	return img
+
+
+## A sash window in the dark, 1 m by 1.5 m: unlit glass with a cold glint, or a room with a
+## lamp on behind half-drawn curtains.
+static func _window_night(lit: bool, r: RandomNumberGenerator) -> Image:
+	var img := _new(16, 24, Color(0.20, 0.19, 0.18))
+	for y in range(2, 22):
+		for x in range(2, 14):
+			var c := Color(0.03, 0.04, 0.07)
+			if lit:
+				c = Color(0.80, 0.58, 0.26)
+				if x < 5 or x > 10:
+					c = Color(0.46, 0.27, 0.12)   # the curtains
+				elif y > 15:
+					c = Color(0.66, 0.44, 0.18)
+			elif absi((x - 2) - (y - 4)) <= 1 and y < 12:
+				c = Color(0.13, 0.17, 0.26)       # the moon on the glass
+			img.set_pixel(x, y, c)
+	var bar := Color(0.20, 0.19, 0.18) if not lit else Color(0.12, 0.09, 0.07)
+	_rect(img, 2, 11, 12, 1, bar)
+	_rect(img, 7, 2, 2, 20, bar)
+	_rect(img, 1, 22, 14, 2, Color(0.26, 0.25, 0.24))   # the sill
+	return img
+
+
+## A tree against the sky: a dark crown with a little moonlight down one side, bare at the
+## edges. `tall` is a cypress, the kind that lines a drive.
+static func _tree_night(tall: bool, r: RandomNumberGenerator) -> Image:
+	var w := 16 if tall else 40
+	var img := _new(w, 48, Color(0, 0, 0, 0))
+	var dark := Color(0.03, 0.05, 0.045)
+	var rim := Color(0.07, 0.10, 0.10)
+	if tall:
+		for y in range(0, 44):
+			var half := 1.0 + 5.5 * sin(PI * pow(float(y) / 44.0, 0.7)) + r.randf() * 1.2
+			for x in w:
+				if absf(x - 7.5) < half:
+					img.set_pixel(x, y, rim if x - 7.5 < -half + 1.6 and y % 3 != 0 else dark)
+		_rect(img, 7, 44, 2, 4, dark)
+		return img
+	var blobs := [Vector3(20, 14, 13), Vector3(11, 20, 9), Vector3(29, 21, 10), Vector3(19, 25, 11), Vector3(14, 10, 7), Vector3(27, 11, 7)]
+	for y in 40:
+		for x in w:
+			for b: Vector3 in blobs:
+				var d := Vector2(x - b.x, y - b.y).length()
+				if d < b.z - r.randf() * 1.6:
+					img.set_pixel(x, y, rim if x < b.x - b.z * 0.55 and (x + y) % 3 != 0 else dark)
+					break
+	for y in range(30, 48):
+		_rect(img, 18 + (1 if y < 36 else 0), y, 4 if y > 40 else 3, 1, dark)
+	for i in 5:   # bare boughs
+		var x := 19 + i * 2 - 4
+		for k in 7:
+			_px(img, x + (k if i > 2 else -k) / 2 + i, 34 - k, dark)
+	return img
+
+
+## Letters stencilled straight onto a wall, one word to a line, nothing behind them. Made to be
+## read through the room's cameras at 320x240: props.gd stencil() hangs it at a tenth of a metre
+## to the painted pixel, so a letter is 0.3 m by 0.5 m and its strokes stay about two screen
+## pixels thick from across the room, even seen at a slant.
+static func _stencil(lines: Array, fg: Color, r: RandomNumberGenerator) -> Image:
+	var w := 0
+	for s: String in lines:
+		w = maxi(w, _text_width(s))
+	var h := lines.size() * 6 - 1
+	var img := _new(w, h, Color(fg.r, fg.g, fg.b, 0.0))
+	var y := 0
+	for s: String in lines:
+		_text(img, s, (w - _text_width(s)) / 2, y, fg)
+		y += 6
+	for y2 in h:
+		for x in w:
+			_shade(img, x, y2, 1.0 - r.randf() * 0.12)   # paint gone thin in places
+	return img
+
+
+## The front of a loading dock: dark poured concrete, the board lines of its formwork, run-off.
+static func _dock_face(r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, Color(0.25, 0.24, 0.23))
+	_grain(img, r, 0.10)
+	for y in [10, 21]:
+		for x in 32:
+			_shade(img, x, y, 0.72)
+	for i in 5:
+		var x := r.randi_range(0, 31)
+		for y in r.randi_range(8, 30):
+			_shade(img, x, y, 0.80)
+	for x in 32:
+		_shade(img, x, 30, 0.75)
+		_shade(img, x, 31, 0.6)
+	return img
+
+
+## Yellow and black warning stripes (1 m by 0.5 m a copy).
+static func _hazard(r: RandomNumberGenerator) -> Image:
+	var img := _new(16, 8, Color(0.07, 0.07, 0.07))
+	for y in 8:
+		for x in 16:
+			if posmod(x + y / 2, 8) < 4:
+				img.set_pixel(x, y, Color(0.72, 0.58, 0.12))
+	_grain(img, r, 0.10)
+	return img
+
+
+## A roller shutter: painted steel slats, a quarter of a metre each.
+static func _shutter(r: RandomNumberGenerator) -> Image:
+	var img := _new(16, 16, Color(0.33, 0.38, 0.36))
+	for y in 16:
+		var f := [1.18, 1.0, 0.94, 0.66][y % 4] as float
+		for x in 16:
+			_shade(img, x, y, f)
+	_grain(img, r, 0.05)
+	for i in 3:
+		_stain(img, r.randi_range(0, 15), r.randi_range(0, 15), 2, 0.2)
+	return img
+
+
+## One pane of glass with the night behind it, painted into `img` at (x0, y0): its own depth of
+## blue, sometimes a slanting glint, dirt gathered along its bottom edge. `low` panes have the
+## dark of the garden's bushes standing up into them.
+static func _night_pane(img: Image, r: RandomNumberGenerator, x0: int, y0: int, w: int, h: int, low: bool) -> void:
+	var tone := 0.7 + r.randf() * 0.7
+	var glint := r.randi_range(-h, w + h) if r.randf() < 0.6 else -99
+	var bush := r.randi_range(h / 3, h * 2 / 3)
+	for y in h:
+		for x in w:
+			var c := Color(0.045, 0.07, 0.125) * tone * (1.25 - 0.5 * float(y) / h)   # a little sky glow high up
+			if absi(x + y - glint) <= 1:
+				c = c * 2.2 + Color(0.02, 0.03, 0.04)
+			if low and y > h - bush - int(2.0 * sin(x * 1.3 + tone * 9.0)):
+				c = Color(0.008, 0.012, 0.014)
+			if y >= h - 3 and r.randf() < 0.3 + 0.25 * (y - (h - 3)):
+				c = c.lerp(Color(0.10, 0.12, 0.07), 0.7)   # green dirt along the bottom of the pane
+			c.a = 1.0
+			img.set_pixel(x0 + x, y0 + y, c)
+	if r.randf() < 0.35:   # a run of old water down it
+		var dx := x0 + r.randi_range(1, w - 2)
+		for y in r.randi_range(h / 3, h):
+			_shade(img, dx, y0 + y, 1.6)
+
+
+## The Greenhouse's glazed walls: four panes across and two up (4 m by 2.85 m a copy), no two
+## alike, a white bar between the rows. The upright bars are real ones in the room.
+static func _glass_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(64, 48, Color(0.03, 0.05, 0.09))
+	for row in 2:
+		for i in 4:
+			_night_pane(img, r, i * 16, row * 24, 16, 24, row == 1)
+	_grain(img, r, 0.06)
+	for x in 64:
+		img.set_pixel(x, 24, Color(0.50, 0.47, 0.38))
+	return img
+
+
+## The Greenhouse's roof from below (2 m a copy): white glazing bars a metre apart, the night
+## through dirty glass, a star or two.
+static func _ceil_glass(r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, Color(0.03, 0.05, 0.09))
+	for py in 2:
+		for px in 2:
+			_night_pane(img, r, px * 16, py * 16, 16, 16, false)
+	_grain(img, r, 0.06)
+	for i in 3:
+		img.set_pixel(r.randi_range(2, 29), r.randi_range(2, 29), Color(0.55, 0.58, 0.62))
+	for i in 32:
+		for k: int in [0, 16]:
+			img.set_pixel(i, k, Color(0.42, 0.40, 0.33))
+			img.set_pixel(k, i, Color(0.42, 0.40, 0.33))
+	return img
+
+
+## A giver's brass plaque, big enough to see what it is from across the hall: a bevelled plate,
+## a screw in each corner, a name cut in one line and a smaller line under it.
+static func _plaque_big(r: RandomNumberGenerator) -> Image:
+	var img := _new(24, 14, Color(0.70, 0.54, 0.20))
+	_grain(img, r, 0.06)
+	_rect(img, 0, 0, 24, 1, Color(0.94, 0.80, 0.42))
+	_rect(img, 0, 0, 1, 14, Color(0.86, 0.70, 0.34))
+	_rect(img, 0, 13, 24, 1, Color(0.36, 0.26, 0.09))
+	_rect(img, 23, 0, 1, 14, Color(0.42, 0.31, 0.11))
+	for p: Vector2i in [Vector2i(2, 2), Vector2i(21, 2), Vector2i(2, 11), Vector2i(21, 11)]:
+		img.set_pixel(p.x, p.y, Color(0.30, 0.22, 0.08))
+	var cut := Color(0.24, 0.16, 0.05)
+	var x := 5
+	while x < 19:   # the name: a line of cut letters with gaps between the words
+		var w := r.randi_range(2, 4)
+		_rect(img, x, 5, mini(w, 19 - x), 2, cut)
+		x += w + 1
+	_rect(img, 8, 9, 8, 1, cut)
 	return img

@@ -39,7 +39,7 @@ const TEMPLATES := [
 		"variants": ["stacked", "spilled"], "build": "build_service_lane"},
 	# ------------------------------------------------------------ places
 	{"id": "greenhouse", "name": "Greenhouse", "region": "grounds", "tags": ["garden"],
-		"size": Vector2(8, 8), "floor": "floor_stone", "wall": "wall_brick", "ceil": "ceil_night", "fixture": "none",
+		"size": Vector2(8, 8), "floor": "floor_stone", "wall": "wall_brick", "ceil": "ceil_glass", "fixture": "none",
 		"sockets": [Vector3(0, 0, 3.94), Vector3(-3.94, 0, 0.5)],
 		"variants": ["tended", "gone_wild"], "build": "build_greenhouse"},
 	{"id": "herb_garden", "name": "Herb Garden", "region": "grounds", "tags": ["garden"],
@@ -386,8 +386,8 @@ static func build_footbridge(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 ## The back way in for deliveries: drums, empties, a lamp over a staff door.
 static func build_service_lane(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:
 	_moon(m, room, Vector3(0, 3.3, 0), 0.6, 10.0)
-	_wall_lantern(m, room, Vector3(-1.75, 2.4, 1.0), Vector3(1, 0, 0), 1.0, v == "spilled")
-	P.sign(room, Vector3(-1.97, 1.7, -0.6), "sign_staff", 0.3, Vector3(1, 0, 0))
+	_wall_lantern(m, room, Vector3(-1.75, 2.4, -0.9), Vector3(1, 0, 0), 1.0, v == "spilled")
+	P.stencil(room, Vector3(-1.85, 2.2, 0.9), "stencil_staff", Vector3(1, 0, 0))
 	D.box(room, Vector3(0.3, 0.02, 9.9), Vector3(1.75, 0.012, 0), D.mat("floor_stone", Vector2(0.3, 9.9)))
 	m._solid(room, Vector3(0.6, 0.9, 0.6), Vector3(-1.5, 0.45, -1.6))
 	D.cyl(room, 0.28, 0.9, Vector3(-1.5, 0.45, -1.6), D.mat("steel_dark"), 8)
@@ -419,16 +419,19 @@ static func build_service_lane(m: Node3D, room: Node3D, v: String, c: Dictionary
 static func build_greenhouse(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:
 	var cream := D.mat("painted_cream")
 	var wild := v == "gone_wild"
-	# Glazing on the two walls without doors, and bars across the sky
-	D.box(room, Vector3(7.9, 2.4, 0.02), Vector3(0, 2.3, -3.96), D.flat(GLASS, 0.35))
-	D.box(room, Vector3(0.02, 2.4, 7.9), Vector3(3.96, 2.3, 0), D.flat(GLASS, 0.35))
+	# A lean-to glasshouse in the corner of two brick walls: glazing on the two walls without
+	# doors, from a brick sill to the eaves, and a glass roof on rafters (the template's ceiling,
+	# "ceil_glass"). Every pane is its own bit of night; none of it is see-through.
+	var glass := D.self_lit("glass_night", Vector2(4.0, 2.85), 0.9)
+	D.box(room, Vector3(8.0, 2.85, 0.02), Vector3(0, 2.525, -3.96), glass)
+	D.box(room, Vector3(0.02, 2.85, 8.0), Vector3(3.96, 2.525, 0), glass)
 	for i in 9:
-		D.box(room, Vector3(0.06, 2.6, 0.06), Vector3(-4.0 + i, 2.3, -3.93), cream)
-		D.box(room, Vector3(0.06, 2.6, 0.06), Vector3(3.93, 2.3, -4.0 + i), cream)
-	D.box(room, Vector3(7.9, 0.08, 0.08), Vector3(0, 1.08, -3.92), cream)
-	D.box(room, Vector3(0.08, 0.08, 7.9), Vector3(3.92, 1.08, 0), cream)
-	for x: float in [-3.0, -1.5, 0.0, 1.5, 3.0]:
-		D.box(room, Vector3(0.06, 0.06, 7.9), Vector3(x, 3.55, 0), cream)
+		D.box(room, Vector3(0.06, 2.92, 0.06), Vector3(-4.0 + i, 2.51, -3.93), cream)
+		D.box(room, Vector3(0.06, 2.92, 0.06), Vector3(3.93, 2.51, -4.0 + i), cream)
+	D.box(room, Vector3(7.9, 0.08, 0.1), Vector3(0, 1.08, -3.91), cream)
+	D.box(room, Vector3(0.1, 0.08, 7.9), Vector3(3.91, 1.08, 0), cream)
+	for x: float in [-2.0, 0.0, 2.0]:
+		D.box(room, Vector3(0.06, 0.1, 7.9), Vector3(x, 3.95, 0), cream)
 	if wild:
 		for p: Vector3 in [Vector3(-1.5, 2.0, -3.93), Vector3(3.93, 2.4, 1.0)]:
 			D.box(room, Vector3(0.9, 1.0, 0.05) if p.z < -3.0 else Vector3(0.05, 1.0, 0.9), p, D.flat(Color(0.02, 0.02, 0.03)))
@@ -863,32 +866,67 @@ static func build_bottling_yard(m: Node3D, room: Node3D, v: String, c: Dictionar
 ## Where the vans back up to the plant. The dock platform, crates and the night's manifest.
 static func build_loading_dock(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:
 	var loaded := v == "loaded"
+	var steel := D.mat("steel_dark")
+	var yellow := D.flat(Color(0.62, 0.52, 0.18))
+	# The dock itself: a metre of poured concrete along the back wall, a paler top with a steel
+	# edge, warning stripes under the edge. Too high to step onto; lorries back up to it.
 	m._solid(room, Vector3(10.0, 1.0, 1.6), Vector3(0, 0.5, -2.2))
-	D.box(room, Vector3(10.0, 1.0, 1.6), Vector3(0, 0.5, -2.2), D.mat("floor_stone", Vector2(10.0, 1.0)))
-	D.box(room, Vector3(10.0, 0.04, 0.12), Vector3(0, 0.99, -1.44), D.flat(Color(0.62, 0.52, 0.18)))
-	for x: float in [-3.0, 0.0, 3.0]:
-		D.box(room, Vector3(0.3, 0.4, 0.08), Vector3(x, 0.6, -1.36), D.mat("plastic_black"))
-	P.sign(room, Vector3(2.5, 1.9, -2.97), "chart", 0.6, Vector3(0, 0, 1))
+	D.box(room, Vector3(10.0, 0.96, 1.6), Vector3(0, 0.48, -2.2), D.mat("dock_face", Vector2(2.0, 0.96)))
+	D.box(room, Vector3(10.0, 0.04, 1.63), Vector3(0, 0.98, -2.185), D.mat("dock_top", Vector2(2, 2)))
+	D.box(room, Vector3(10.0, 0.05, 0.05), Vector3(0, 0.985, -1.36), steel)
+	D.box(room, Vector3(10.0, 0.18, 0.02), Vector3(0, 0.86, -1.39), D.mat("hazard", Vector2(1.0, 0.5)))
+	# The bay: a roller shutter in the wall, rubber buffers either side of it on the dock's face,
+	# a steel plate on the lip and the lorry's lines painted out across the yard
+	var bay := 0.0
+	D.box(room, Vector3(3.2, 2.5, 0.06), Vector3(bay, 2.25, -2.95), D.mat("shutter"))
+	D.box(room, Vector3(3.2, 0.1, 0.1), Vector3(bay, 1.05, -2.93), D.mat("steel"))
+	D.box(room, Vector3(3.56, 0.32, 0.2), Vector3(bay, 3.64, -2.88), steel)
+	for s: float in [-1.0, 1.0]:
+		D.box(room, Vector3(0.14, 2.5, 0.12), Vector3(bay + s * 1.67, 2.25, -2.92), steel)
+		D.box(room, Vector3(0.44, 0.66, 0.03), Vector3(bay + s * 1.35, 0.58, -1.385), steel)
+		D.box(room, Vector3(0.32, 0.54, 0.14), Vector3(bay + s * 1.35, 0.58, -1.31), D.mat("plastic_black"))
+		D.box(room, Vector3(0.1, 0.012, 3.2), Vector3(bay + s * 1.55, 0.008, 0.26), yellow)
+	D.box(room, Vector3(2.0, 0.012, 0.8), Vector3(bay, 1.004, -1.82), steel)
+	P.stencil(room, Vector3(bay, 2.35, -2.915), "stencil_keep_clear", Vector3(0, 0, 1))
+	P.sign(room, Vector3(-2.0, 1.9, -2.97), "chart", 0.6, Vector3(0, 0, 1))
 	_moon(m, room, Vector3(0, 3.3, 0.5), 0.7, 12.0)
-	_wall_lantern(m, room, Vector3(0, 2.6, -2.75), Vector3(0, 0, 1), 1.0 if loaded else 0.7, not loaded)
+	_wall_lantern(m, room, Vector3(2.6, 2.6, -2.75), Vector3(0, 0, 1), 1.0 if loaded else 0.7, not loaded)
 	if loaded:
-		for x: float in [-3.6, -2.6, 0.8, 1.8]:
+		for x: float in [-3.9, -2.9, 2.6, 3.6]:
 			_tonic_crate(room, Vector3(x, 1.3, -2.3), Vector3(0.8, 0.6, 0.8))
-		_tonic_crate(room, Vector3(-3.1, 1.9, -2.3), Vector3(0.8, 0.6, 0.8), 0.2)
+		_tonic_crate(room, Vector3(-3.4, 1.9, -2.3), Vector3(0.8, 0.6, 0.8), 0.2)
 		m._solid(room, Vector3(0.8, 0.8, 0.8), Vector3(2.2, 0.4, 0.8))
 		_tonic_crate(room, Vector3(2.2, 0.4, 0.8), Vector3(0.8, 0.8, 0.8))
-		D.box(room, Vector3(0.05, 1.2, 0.05), Vector3(1.4, 0.6, 1.2), D.mat("steel"), Vector3(0.2, 0, 0))
-		m.tpl_mark(c, "platform", Vector3(-2.0, 1.03, -1.8))
+		# A sack truck leant on the crate: two rails, a toe plate, two wheels
+		var truck := Node3D.new()
+		room.add_child(truck)
+		truck.position = Vector3(2.2, 0.1, 1.46)
+		truck.rotation.x = -0.3
+		for s: float in [-1.0, 1.0]:
+			D.box(truck, Vector3(0.04, 1.2, 0.04), Vector3(s * 0.17, 0.6, 0), D.mat("steel"))
+			D.cyl(truck, 0.1, 0.05, Vector3(s * 0.23, 0.0, 0.06), D.mat("plastic_black"), 8, -1.0, Vector3(0, 0, PI / 2))
+		for y: float in [0.45, 0.85, 1.18]:
+			D.box(truck, Vector3(0.38, 0.04, 0.03), Vector3(0, y, 0), D.mat("steel"))
+		D.box(truck, Vector3(0.4, 0.02, 0.24), Vector3(0, 0.0, -0.13), D.mat("steel"))
+		m.tpl_mark(c, "platform", Vector3(-1.9, 1.03, -1.8))
 		m.tpl_mark(c, "crates", Vector3(2.2, 0.83, 0.8))
 		m.tpl_mark(c, "bay", Vector3(-3.0, 0.06, 0.2))
 	else:
-		# Gone out tonight. One crate dropped and split, a bare pallet
-		D.box(room, Vector3(0.8, 0.3, 0.8), Vector3(-1.0, 1.15, -2.2), D.mat("crate_tonic"), Vector3(0.15, 0.4, 0))
-		_spill(room, Vector3(-1.0, 0, -0.9), 0.4)
+		# Gone out tonight. One crate dropped on the dock and burst: tipped on a corner, a side
+		# off it, bottles rolled out, the tonic run down the dock's face to the yard
+		D.box(room, Vector3(0.8, 0.55, 0.8), Vector3(-2.6, 1.37, -2.25), D.mat("crate_tonic", Vector2(0.8, 0.55)), Vector3(0, 0.4, 0.24))
+		D.box(room, Vector3(0.78, 0.03, 0.52), Vector3(-1.8, 1.02, -1.95), D.mat("wood_light"), Vector3(0, -0.5, 0))
+		for i in 3:
+			D.cyl(room, 0.05, 0.26, Vector3(-2.35 + i * 0.22, 1.05, -1.62 - (i % 2) * 0.14), D.mat("tonic", Vector2.ONE, Color.WHITE, 0.5), 6, 0.03, Vector3(0, 0.6 * i, PI / 2))
+		D.box(room, Vector3(0.14, 0.9, 0.012), Vector3(-2.5, 0.5, -1.372), D.mat("tonic", Vector2.ONE, Color.WHITE, 0.4))
+		_spill(room, Vector3(-2.5, 0, -0.9), 0.4)
+		# A bare pallet left in the yard: three runners, four boards across them. Low enough to
+		# walk over (main.gd, _is_low_flat).
 		m._solid(room, Vector3(1.2, 0.15, 1.0), Vector3(2.2, 0.075, 0.8))
+		for x: float in [-0.52, 0.0, 0.52]:
+			D.box(room, Vector3(0.12, 0.1, 0.94), Vector3(2.2 + x, 0.05, 0.8), D.mat("wood_dark"))
 		for i in 4:
-			D.box(room, Vector3(1.2, 0.04, 0.18), Vector3(2.2, 0.13, 0.45 + i * 0.23), D.mat("wood_old"))
-		D.box(room, Vector3(1.2, 0.1, 0.9), Vector3(2.2, 0.05, 0.8), D.mat("wood_dark"))
+			D.box(room, Vector3(1.2, 0.04, 0.19), Vector3(2.2, 0.12, 0.43 + i * 0.247), D.mat("wood_light" if i != 2 else "wood_old"))
 		m.tpl_mark(c, "platform", Vector3(1.5, 1.03, -2.0))
 		m.tpl_mark(c, "pallet", Vector3(2.2, 0.18, 0.8))
 	m.tpl_stand(c, Vector3(0.0, 0, 0.3), 0.0)
