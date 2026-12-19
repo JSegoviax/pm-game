@@ -34,9 +34,8 @@ func _initialize() -> void:
 	for x in main.residents:
 		x.target = null
 	gs.hold_attacks(10000.0)
-	gs.add_item("shotgun")
-	gs.shells = 6
-	gs.reload("shotgun")
+	gs.add_item("shotgun"); gs.add_item("shells")
+	gs.set_loaded("shotgun", 2)
 	gs.equipped = "shotgun"
 	check(gs.finish_how() == "shotgun", "with the shotgun out, a body on the floor is finished with it (%s)" % gs.finish_how())
 
@@ -70,7 +69,7 @@ func _initialize() -> void:
 		await frames(8)
 		var flying := 0
 		for i in gore.pieces.size():
-			if gore.pieces[i].kind == "gib" and gore._mm.get_instance_transform(i).origin.y > r.global_position.y + 0.2:
+			if gore.pieces[i].kind == "gib" and gore.piece_at(i, gore._t).origin.y > r.global_position.y + 0.2:
 				flying += 1
 		check(flying >= 4, "a moment later chunks are in the air (%d)" % flying)
 		check(r._jolt > 0.0 and r._jolt < r.JOLT_TIME, "and the body kicks")
@@ -80,7 +79,7 @@ func _initialize() -> void:
 		var high := 0
 		var far := 0.0
 		for i in gore.pieces.size():
-			var at: Vector3 = gore._mm.get_instance_transform(i).origin
+			var at: Vector3 = gore.piece_at(i, gore._t).origin
 			if gore.pieces[i].kind == "mist":
 				continue
 			if at.x < b.position.x or at.x > b.end.x or at.z < b.position.z or at.z > b.end.z:
@@ -94,7 +93,7 @@ func _initialize() -> void:
 		var pool: Transform3D
 		for i in gore.pieces.size():
 			if gore.pieces[i].kind == "pool":
-				pool = gore._mm.get_instance_transform(i)
+				pool = gore.piece_at(i, gore._t)
 		check(pool.basis.get_scale().x > 0.6, "the pool has spread (%.2f m)" % pool.basis.get_scale().x)
 
 	# --- the same night throws it the same way; another night doesn't
@@ -120,7 +119,7 @@ func _initialize() -> void:
 	if other != null:
 		other.start_dead("headless")
 		check(other.is_dead() and not other._body.has_head(), "a night picked up again keeps a burst head gone")
-	check(root.get_node("Sfx").sounds.has("head_burst") if "sounds" in root.get_node("Sfx") else true, "it has its own sound")
+	check(root.get_node("Sfx")._sounds.has("head_burst"), "it has its own sound")
 	main.queue_free()
 	await process_frame
 	gs.reset_all()
@@ -138,6 +137,6 @@ func _lands(seed_: int) -> Array:
 	g.settle()
 	var out := []
 	for i in g.pieces.size():
-		out.append(g._mm.get_instance_transform(i).origin.snappedf(0.001))
+		out.append(g.piece_at(i, g.LIFE).origin.snappedf(0.001))
 	g.free()
 	return out
