@@ -4609,7 +4609,11 @@ func _head_explode(r: Node3D, at: Vector3) -> void:
 		floor_y = r.surface_at(at)
 	var gore: Node3D = HEAD_BURST.new()
 	add_child(gore)
-	gore.setup(at, away, floor_y, _bounds.get(_room_at(Vector3(at.x, r.global_position.y, at.z)), AABB()), GameState.rng("gore"))
+	# Inside the room the body is in (its own room if it has one, else the room under the head)
+	var room: AABB = _bounds.get(_room_at(Vector3(at.x, r.global_position.y, at.z)), AABB())
+	if r.get("bounds") is AABB and (r.bounds as AABB).size != Vector3.ZERO and (r.bounds as AABB).grow(0.3).has_point(Vector3(at.x, (r.bounds as AABB).get_center().y, at.z)):
+		room = r.bounds
+	gore.setup(at, away, floor_y, room, GameState.rng("gore"))
 	if r.has_method("jolt"):
 		r.jolt()
 	_hit_flash(r)

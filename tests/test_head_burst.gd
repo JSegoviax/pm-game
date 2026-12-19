@@ -74,7 +74,7 @@ func _initialize() -> void:
 		check(flying >= 4, "a moment later chunks are in the air (%d)" % flying)
 		check(r._jolt > 0.0 and r._jolt < r.JOLT_TIME, "and the body kicks")
 		await frames(220)
-		var b: AABB = main._bounds[main._room_at(home)]
+		var b: AABB = (r.bounds as AABB).grow(0.01)
 		var out := 0
 		var high := 0
 		var far := 0.0
