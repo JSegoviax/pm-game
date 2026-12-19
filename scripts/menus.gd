@@ -51,7 +51,8 @@ func pause() -> void:
 			"Play log":
 				await play_log()
 			"Debug":
-				await main._debug_menu(true)
+				if await main._debug_menu(true):
+					return   # Go to a room: you're already back in the game, somewhere else
 			"Suspend the night":
 				var c: int = await hud.choose("Suspend and return to the title?", ["Keep playing", "Suspend"], true,
 					"You can pick up from here once. The suspended night is gone as soon as you continue it.")

@@ -228,6 +228,21 @@ func _initialize() -> void:
 	await gone(main)
 
 	# 5. The Observer's spectacles, once you've met him, and what they show in the Sanctum
+	# v0.9.41: met for the first time tonight, they turn up tonight
+	gs.meta.world.erase("met_observer")
+	main = await night(7700)
+	var count_in := func(room: String) -> int:
+		return main.interactables.filter(func(it) -> bool: return str(it.prompt.call()) in ["Pick up", "Read"] and main._room_at(it.pos.call()) == room).size()
+	var lens_before: int = count_in.call("Monitor Room")
+	check(not main.eggs._lens_out, "before you've met the Observer, no spectacles")
+	var watcher = null
+	for r in main.residents:
+		if r.kind == "observer": watcher = r
+	if watcher:
+		main._resident_action(watcher)
+		await ticks(4)
+	check(gs.world("met_observer") and main.eggs._lens_out and count_in.call("Monitor Room") == lens_before + 1, "talk to him once and his spare spectacles turn up the same night")
+	await gone(main)
 	gs.remember("met_observer")
 	main = await night(7700)
 	check(pickup_in(main, "Monitor Room") != null, "the spare spectacles are in the Monitor Room")
@@ -392,8 +407,10 @@ func _initialize() -> void:
 	gs.meta.reporter = 3
 	gs.meta.world.erase("egg_drop_in")   # section 6 marked every egg found
 	var dropped := false
+	var drop_seed := 0
 	for i in 12:
-		main = await night(8600 + i)
+		drop_seed = 8600 + i
+		main = await night(drop_seed)
 		if main.eggs.drop_night:
 			break
 		await gone(main)
@@ -403,6 +420,8 @@ func _initialize() -> void:
 		await frames(40)
 		check(main._room_at(eg.drop_kept.global_position) == "Basement Stairs" and absf(wrapf(eg.drop_kept.rotation.y, -PI, PI)) < 0.2, "on the steps, with its back to the landing")
 		check(reachable(main, eg.entries.drop_in) or str(eg.entries.drop_in.prompt.call()) == "", "the landing's edge can be stood on")
+		check(eg.drop_kept.global_position.z - (main.STAIRS.z - 5.0) > 3.0, "it stands well up the steps, clear of the gate")
+		check(eg.drop_kept.lines.is_empty(), "it doesn't stop to talk")
 		main.player.global_position = eg.DROP_EDGE
 		main._room = "Basement Stairs"
 		await frames(1)
@@ -414,6 +433,38 @@ func _initialize() -> void:
 		check(pm2.contains("They jumped down onto a Kept on the Basement Stairs. Recommended."), "the post-mortem recommends it, the first time")
 		dropped = true
 	await gone(main)
+	# v0.9.41: come up through the gate and it turns and comes down the steps for you
+	if dropped:
+		# up on the landing behind it, it stays put for the drop (a fresh night: forget the last one's)
+		var was_awake: bool = gs.world("story_printed")
+		gs.meta.world.erase("story_printed")   # a calm compound, before the story ran
+		main = await night(drop_seed)
+		eg = main.eggs
+		main.player.global_position = eg.DROP_EDGE
+		main._room = "Basement Stairs"
+		await frames(60)
+		if main.awake():
+			check(eg.drop_kept.is_hostile(), "once the compound is awake, even from the landing it comes for you")
+		else:
+			check(eg.drop_kept.state_name() == "idle" and eg.can_drop(), "up on the landing behind it, it keeps its back to you (%s, alert %d)" % [eg.drop_kept.state_name(), gs.alert()])
+		await gone(main)
+		main = await night(drop_seed)
+		eg = main.eggs
+		var k: Node3D = eg.drop_kept
+		await frames(10)
+		var below: Vector3 = main.STAIRS + Vector3(0.5, -2.35, -4.6)
+		main.player.global_position = below
+		main._room = "Basement Stairs"
+		var d0 := Vector2(k.global_position.x - below.x, k.global_position.z - below.z).length()
+		var closest := d0
+		for t in 240:
+			await physics_frame
+			main.player.global_position = below
+			closest = minf(closest, Vector2(k.global_position.x - below.x, k.global_position.z - below.z).length())
+		check(k.is_hostile() and closest < d0 - 0.8, "seen from below the steps, the stair Kept comes for you (%.1f m to %.1f m)" % [d0, closest])
+		await gone(main)
+		if was_awake:
+			gs.remember("story_printed")
 	if dropped:
 		main = await night(8700)
 		var pm3: String = main._post_mortem_text({"reporter": 4, "time": 200, "cause": "caught in Foyer", "sent": [], "lost": [], "hits": 0, "opened": [], "night_seed": 1})
