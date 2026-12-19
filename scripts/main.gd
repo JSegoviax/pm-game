@@ -4705,7 +4705,9 @@ func _head_explode(r: Node3D, at: Vector3) -> void:
 	add_child(gore)
 	# Inside the room the body is in (its own room if it has one, else the room under the head)
 	var room: AABB = _bounds.get(_room_at(Vector3(at.x, r.global_position.y, at.z)), AABB())
-	if r.get("bounds") is AABB and (r.bounds as AABB).size != Vector3.ZERO and (r.bounds as AABB).grow(0.3).has_point(Vector3(at.x, (r.bounds as AABB).get_center().y, at.z)):
+	# A body knocked down by a side wall can fall with its head past it (the East Hallway is 4 m
+	# wide): the body's own room still holds what's thrown, or it all landed in the wall.
+	if r.get("bounds") is AABB and (r.bounds as AABB).size != Vector3.ZERO and (r.bounds as AABB).grow(1.8).has_point(Vector3(at.x, (r.bounds as AABB).get_center().y, at.z)):
 		room = r.bounds
 	gore.setup(at, away, floor_y, room, GameState.rng("gore"))
 	if r.has_method("jolt"):
