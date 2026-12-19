@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.40"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
+const VERSION := "0.9.41"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -326,8 +326,8 @@ const ITEMS := {
 	# the Night's inverted castle. One blow puts any of the Kept down for good.
 	"dracula_sword": {
 		"name": "Dracula's Sword",
-		"desc": "A cavalry sabre, black with age. DRACULA is stamped into the guard: a waxworks sold it to the Fellowship in 1931. One blow, and whatever it cuts stays down.",
-		"secret": "Wound round the grip under the wire, a waxworks ticket: ADMIT ONE. SEE THE BLADE THAT ENDED THE COUNT.",
+		"desc": "A cavalry sabre, black with age, DRACULA stamped into the guard. One blow, and whatever it cuts stays down. Something is wound round the grip, under the wire.",
+		"secret": "Wound round the grip under the wire, a waxworks ticket from 1931: ADMIT ONE. SEE THE BLADE THAT ENDED THE COUNT.",
 		"kind": "melee",
 		"damage": 99,
 		"uses": 1,
