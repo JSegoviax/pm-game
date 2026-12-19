@@ -528,11 +528,23 @@ func _night_intro() -> void:
 
 ## "Before you left": what the earlier reporters sent the office, and the board when it's known.
 func briefing_choice(button: String, board := "") -> void:
+	await hud.choose("Before you left", [button], false, briefing_text(board))
+
+
+## The words of "Before you left": one finding to a line, in plain sentences (the telegrams'
+## capitals and STOPs read as a wall). The latest eight, or as many of the latest as the screen
+## shows whole.
+func briefing_text(board := "") -> String:
 	var n: int = GameState.meta.reporter
-	var brief: Array = GameState.briefing()
 	var who := "The last reporter never came back." if n == 2 else "%d reporters have gone in. None came back." % (n - 1)
-	await hud.choose("Before you left", [button], false,
-		who + " The office has what they sent:\n\n" + "\n".join(brief.slice(-8)) + ("\n\n" + board if board != "" else ""))
+	var found := GameState.briefing_notes().slice(-8).map(func(t) -> String: return "- " + str(t))
+	var text := ""
+	while true:
+		text = who + " The office has what they sent:\n\n" + "\n".join(found) + ("\n\n" + board if board != "" else "")
+		if found.size() <= 1 or hud == null or hud.page_fits("Before you left", text, ["Go in"]):
+			break
+		found.pop_front()
+	return text
 
 
 ## Plays the intro (scripts/intro.gd): "full" or "short". It ends on a black screen.
@@ -5124,7 +5136,7 @@ func _debug_menu(from_pause := false) -> void:
 		shot_note = ""
 		if i == 0:
 			var shot: String = await DebugShot.take(self, _room)
-			shot_note = ("Saved %s in the PMLogs folder (Home > PMLogs on the Deck)." % shot) if shot != "" \
+			shot_note = "Screenshot saved in PMLogs (Home > PMLogs on the Deck)." if shot != "" \
 				else "Couldn't save a screenshot here."
 		elif i == 1:
 			GameState.debug.infinite_ammo = not on

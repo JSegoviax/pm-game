@@ -70,7 +70,7 @@ func _initialize() -> void:
 		var to_plain := diff(img, plain)
 		var to_menu := diff(img, with_menu)
 		check(to_plain < 3.0 and to_menu > to_plain * 3.0, "the picture is the game without the menu over it (%.1f from the game, %.1f from the menu)" % [to_plain, to_menu])
-		check(main.hud._choice_active and main.hud._menu_sub.text.contains(name), "the Debug menu comes back and says where it went")
+		check(main.hud._choice_active and main.hud._menu_sub.text.contains("PMLogs"), "the Debug menu comes back and says where it went (the PMLogs folder)")
 		var text: String = FileAccess.get_file_as_string(log.path())
 		check(text.contains("SHOT") and text.contains(name) and text.contains(" in " + room), "the play log has a SHOT line with the room")
 	main.hud._picked.emit(main.hud._options.find("Close"))   # Close
