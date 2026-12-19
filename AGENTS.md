@@ -25,6 +25,7 @@ P.M. (Postmortem) is a PS1-style survival horror game. It ships on Steam for Win
 - **Saving is only at a typewriter.** In Jaime's words: "Saving is only on type writer. Maybe end game can introduce saves but not before." Don't add autosaves, checkpoints or save menus.
 - Every night comes from its seed, so a paused night comes back the same. New randomness must draw from the night's seeded streams in `GameState`, not from `randi()`.
 - Keep the PS1 look: chunky flat-shaded meshes, low-res textures painted in code, fixed cameras.
+- People are built in `character_model.gd`: one skinned body and a head on a 13 bone rig, a 128x128 texture painted in code, 2 draw calls each. Pose them through the model's nodes (`hips`, `chest`, `arm_l`, `shin_r`, ...), not the bones. Things worn go on with `wear`/`wear_on_head` so they follow the body. Don't make standing people move every frame (see `idle_life`): it makes the room's shadows redraw.
 
 ## Tests
 

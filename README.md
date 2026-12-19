@@ -147,7 +147,7 @@ Plants, straw, roots, sacks and coal are built in code by `scripts/plants.gd`, P
 
 ## The people (v0.6.2)
 
-Everyone is built in code from chunky, flat-shaded blocks, like a PS1 model: a head with a face, a body, arms and legs that swing when they walk. Each person is five meshes with one shared material, about the same cost as the old capsules.
+Everyone is built in code, like a PS1 model: one low-poly body and a head bent by 13 bones, with a small texture painted in code (a face, cloth, buttons, shoes). Each person is two meshes on one material (v0.9.38; before that they were loose flat-shaded blocks, five or six meshes each).
 
 - **Reporters all look different.** The reporter's number decides the coat (eleven kinds, from a tan trench to a yellow rain slicker, never the same two nights running), colours, hair, hat, glasses, scarf, camera, bag and build. Every reporter carries a notebook held up in front, so you can tell which way they face.
 - **The reporter in Cold Storage is the one you played last night,** in the same clothes, soaked, with the smile.
@@ -411,6 +411,19 @@ Jaime's Deck run of v0.9.36 (18 Dec 2026): after an ending the title sat off to 
 - **Menus keep their size.** A menu that comes straight back (the Debug menu after a switch or a screenshot) keeps the size and place it had, and a switch is measured at its longer state, so ON and OFF are the same width. `hud._menu_hold`, `hud._longest_state`.
 - **The briefing reads as plain sentences.** Each finding the office has is a short sentence on its own line, the latest first to stay when space is short. The telegrams themselves are still kept (the Founder reads one out word for word). Every lead has a `said` line; older saves' telegrams are matched back to it. `GameState.briefing_notes`, `GameState.said_for`, `main.briefing_text`, test `test_deck_screens.gd`.
 
+## Characters with more detail and better movement (v0.9.38)
+
+Jaime's Deck run of v0.9.36 (18 Dec 2026): "These models are too blocky, low resolution. I like the 8bit style but these need improvement. All character models need more detail, better movement." Then: "These enemies still get up like Michael Jackson in moonwalker", "Bodies hover above ground", and "When you use the shotgun on a downed enemy to finish them off their head should explode. The animation should be gruesome and cool".
+
+- **One skinned body per person.** `character_model.gd` builds each person as a low-poly body and a head on a rig of 13 bones (hips, chest, head, upper and lower arms, thighs, shins, feet), about 1,000 triangles in 2 draw calls (it was 6). Shapes are lofted tubes, not boxes: shoulders, a waist, calves, a rounded head with a nose and ears. A 128x128 texture is painted in code for each person: eyes, brows, mouth, cloth weave, lapels and ties, folds in a skirt, shoes. Still flat lighting, hard pixels and the 320x240 screen.
+- **Movement.** Everyone bends at the knees and elbows. Walking rolls the foot, sways the hips and counter-turns the chest; the run is its own cycle; turning on the spot takes small steps. Only the reporter you play breathes and shifts their weight standing still (`idle_life`): a body that never stops moving makes its room's shadowed light redraw every frame (the Chapel went from 104 to 235 draw calls with one worshipper breathing). The costliest room is now 169 draw calls (204 before).
+- **Getting up in stages.** A body on the floor lies in a real face-down pose, and gets up one of three ways (`floor_pose`: push up and bring a foot under, hips first with the hands walking back, or onto the knees and then up; `resident.FLOOR_STYLE` says who does which, the Tireless goes hips first). Hands and feet are kept on the floor, not through it (`_clear_floor`). Falling is staged the same way.
+- **Bodies rest on the floor.** A lying body's lowest point sits on the floor (it used to be a stiff plank held 0.32 m up). On the Basement Stairs it follows the steps under its whole shape, tipped and rolled to fit (`resident.floor_fit`).
+- **The head burst.** Finishing a body on the floor with the shotgun always bursts the head (`main._head_explode`, `head_burst.gd`): skull and red thrown in a ring, blood sprayed across the floor away from the barrels, a pool that spreads, the body kicking once, a harder knock of the camera and a sound of its own. It is one MultiMesh (one draw call), and where it lands comes from the night's seed. The compound remembers the body as headless. The Keeper, the Founder and the Penitent keep their heads.
+- **The Tireless** is rebuilt the same way: ribs, the spine and its ports, green veins and its number painted on, long jointed arms. The Listener's blindfold, the Penitent's clock face and the Shepherd's lantern hang from the bones (`character_model.wear`), so they go down and come up with the body.
+
+Renders: `tests/render_character_sample.gd` (turnaround, walk, run, the get-ups) and `tests/render_head_burst.gd`. Tests: `test_characters`, `test_bodies`, `test_hit_weight`, `test_head_burst`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
@@ -479,6 +492,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The gold rings, redrawn (v0.9.29):** each ring is one round gold band with a hole and a shadowed inside, in place of eight glowing boxes that showed as a white lump on the item screen
 - [x] **Jaime's story decisions (v0.9.30):** Clara's letter unspoken, everything the last reporter carried comes back from Cold Storage, Lenore heard and glimpsed at the wellhead, and the tonic: a full heal that costs the reporter their name
 - [x] **More slots, packs of bandages and fair reloading (v0.9.31):** eight slots, a Canvas Satchel in the lab for two more (kept for good from v0.9.32 once saved at a typewriter), bandages in packs of three, guns that hold their own six or two so loading leaves the rest in the slot, and debug unlimited ammo for the shotgun too
+- [x] **Characters with more detail and better movement (v0.9.38):** skinned bodies with painted faces and clothes, knees and elbows, staged get-ups, bodies that rest on the floor and stairs, and a head burst for a shotgun finish on a downed enemy.
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

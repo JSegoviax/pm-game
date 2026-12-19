@@ -395,11 +395,22 @@ func build_kind(what: String, seed_text := "", she := false) -> void:
 			_swing = 0.35
 			_legs(robe.darkened(0.4), Color(0.05, 0.04, 0.04))
 			_torso(robe, robe)
+			# The white surplice over the robe: loose on the shoulders, its hem in points over the hips
+			var linen := Color(0.88, 0.86, 0.80)
+			_shell(linen, 0.014)
 			_skirt(robe, 0.03, 1.3)
-			# The white surplice over the robe
-			var top := _shoulder_y + 0.02
-			var low := _hip_y - 0.05
-			_box("body", Vector3(0, (top + low) * 0.5, 0), Vector3(0.36 * _w, top - low, 0.25), Color(0.88, 0.86, 0.80), Vector2(1.1, 1.0))
+			var waist := _torso_row(_hip_y + 0.08)
+			for y in range(waist, R_TORSO.size.y):
+				for x in R_TORSO.size.x:
+					_pp(R_TORSO, x, y, linen.darkened(0.05 if (x + y) % 2 == 0 else 0.0))
+			var hem := _skirt_row(_hip_y - 0.07)
+			for x in R_SKIRT.size.x:
+				var point := hem + (2 - absi(x % 8 - 4) / 2)
+				_pr(R_SKIRT, x, 0, x, point, linen.darkened(0.04 if x % 2 == 0 else 0.0))
+				_pp(R_SKIRT, x, point + 1, robe.darkened(0.45))
+				if x % 8 == 4:
+					_pp(R_SKIRT, x, point - 1, Color(0.62, 0.50, 0.26))   # a little gold at each point
+			_shade(R_TORSO, 27, 0, 36, 3, 0.16)   # the open neck
 			_arms(robe, skin, false, 1.35)
 			_head_and_face(skin, hair_c, turned, "none")
 			_hair(hair, hair_c)
