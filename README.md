@@ -451,7 +451,19 @@ Jaime's Deck run of v0.9.36 (18 Dec 2026): "These models are too blocky, low res
 
 Renders: `tests/render_character_sample.gd` (turnaround, walk, run, the get-ups) and `tests/render_head_burst.gd`. Tests: `test_characters`, `test_bodies`, `test_hit_weight`, `test_head_burst`.
 
-## The founder's voice, and something in every room (v0.9.41)
+## Rooms you can fight in and doors that fit outside (v0.9.41)
+
+Jaime's Deck run of v0.9.40 (19 Dec 2026): "the enemy in the room is agro and very close to the door. He doesn't move", "There needs to be more enemies in this room. The player needs to have enough weapons to take them all out", "the doors still look like inside doors", "I need the ability to teleport to rooms", and he met the Observer but couldn't find the spectacles.
+
+- **The Kept on the Basement Stairs** (the drop-in, `easter_eggs.gd`) stands 3.5 m up from the gate instead of beside it. It keeps its back to you while you're on the landing behind it, so you can still jump on it. Come down the steps, come up through the gate in front of it, hit it or raise the alarm, and it turns and comes for you (`_drop_watch`). A check of every other enemy (39, three nights) found they all chase once they've turned.
+- **The Choir Nave** holds five or six of the choir (it was two or three). Strike one and they all stop singing and turn at once (`main._choir_turns`), as they do when Father rings his bell. Past the crypt door, before the Nave, there's always a revolver (or its rounds, if you have one), a box of rounds, a box of shells and lamp oil (`main._spawn_crypt_cache`, its own random stream). Awake nights keep the endgame's own pack.
+- **Outside doors.** Every plain door in an open-air room is now a planked door with a brace and iron strap hinges and a ring latch, in stone piers under a lintel (yards and lanes) or rough timber posts under a little gable (hedges), with a stone step and a lantern on a bracket (`main._yard_door_look`, dressing `door_yard`).
+- **The Observer's spare spectacles** turn up in the Monitor Room the moment you first talk to him, the night he tells you he's lost them (before, they came on the next reporter's night).
+- **Debug > Go to a room:** pick a part of the compound, then a room, and you're put just inside one of its doors, locks or not.
+
+Renders: before and after pictures in the project's `pm-renders/v0.9.41`. Tests: `test_choir_nave`, `test_easter_eggs` (the stair Kept, the spectacles), `test_debug` (Go to a room).
+
+## The founder's voice, and something in every room (v0.9.42)
 
 Jaime's Deck run of v0.9.40 (19 Dec 2026): Father Ashgrove's line in the Boiler Room "reads very poorly, not what a person who leads a cult and is 100 years old would sound like", and the Burial Niche Gallery "required a key to get into but there is nothing here for the player to discover, experience, unlock, or push the game or story forward. Please audit the game and see how often this happens."
 
@@ -468,6 +480,7 @@ Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. O
 - **Save a screenshot (v0.9.17):** closes the menu, saves a picture of the game screen as you see it (the night stays paused), and opens the menu again with a short note that it was saved (v0.9.37: the menu keeps its size and place). It goes in the play log folder (**Home > PMLogs** on the Deck), named for the time and the room, like `PM-shot-2026-12-12_214503_Welcome-Hall.png`, scaled up 4x with sharp pixels. The play log gets a SHOT line with the room and your health. The newest 60 are kept. On the web build the picture downloads instead.
 - **Unlimited rounds and shells:** hands you the revolver, readied, and neither it nor the shotgun ever runs out or needs loading (v0.9.31; before, only the revolver did). It stays on for later reporters until you switch it off or quit the game.
 - **Hand me the shotgun:** puts the shotgun in your hands, loaded, with ten more shells.
+- **Go to a room (v0.9.41):** every room tonight's compound has, by part of the compound (the house, the grounds, the lab, the crypt). Pick one and you're put just inside one of its doors, whatever is locked, and the pause menu closes.
 - **Send the Keeper now:** opens one of his stretches and sends him after you, from wherever you are.
 - **Fire a scripted event:** plays any scripted event by its id where you are standing, whatever its trigger says (for checking a beat and taking clips).
 - **Play the demo's ending:** the interim report, the next press pass and the last card, as a demo build shows them at the gate.
@@ -530,7 +543,8 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Jaime's story decisions (v0.9.30):** Clara's letter unspoken, everything the last reporter carried comes back from Cold Storage, Lenore heard and glimpsed at the wellhead, and the tonic: a full heal that costs the reporter their name
 - [x] **More slots, packs of bandages and fair reloading (v0.9.31):** eight slots, a Canvas Satchel in the lab for two more (kept for good from v0.9.32 once saved at a typewriter), bandages in packs of three, guns that hold their own six or two so loading leaves the rest in the slot, and debug unlimited ammo for the shotgun too
 - [x] **Characters with more detail and better movement (v0.9.40):** skinned bodies with painted faces and clothes, knees and elbows, staged get-ups, bodies that rest on the floor and stairs, and a head burst for a shotgun finish on a downed enemy.
-- [x] **The founder's voice, and something in every room (v0.9.41):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
+- [x] **Rooms you can fight in and doors that fit outside (v0.9.41):** the stair Kept moves off the gate and comes for you, a fuller choir with a cache of weapons before it, outside doors for the yards and gardens, the spectacles on the night you meet the Observer, and Debug > Go to a room.
+- [x] **The founder's voice, and something in every room (v0.9.42):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

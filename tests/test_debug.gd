@@ -163,6 +163,37 @@ func _initialize() -> void:
 	main.hud._picked.emit(0)   # Resume
 	await frames(5)
 	check(not paused and not main._busy, "and the game carries on")
+	# Debug > Go to a room (v0.9.41): every room with a door, and you land just inside it
+	var spots: Dictionary = main.debug_room_spots()
+	var rooms_with_doors := {}
+	for e in main.doors:
+		var a: Vector3 = (e.pos as Vector3) + (e.inward as Vector3) * 1.0
+		if main._room_at(a + Vector3(0, 0.05, 0)) != "":
+			rooms_with_doors[main._room_at(a + Vector3(0, 0.05, 0))] = true
+	check(spots.size() == rooms_with_doors.size() and spots.size() > 30 and spots.has("Choir Nave") and spots.has("Monitor Room"),
+		"every room tonight can be gone to (%d rooms)" % spots.size())
+	main.menus.pause()
+	await frames(5)
+	main.hud._picked.emit(4)
+	await frames(5)
+	var go: int = main.hud._options.find("Go to a room")
+	check(go >= 0, "the debug menu has Go to a room")
+	main.hud._picked.emit(go)
+	await frames(5)
+	var crypt: int = -1
+	for k in main.hud._options.size():
+		if str(main.hud._options[k]).begins_with("The crypt"): crypt = k
+	check(main.hud._menu_title.text == "Go to a room" and crypt >= 0, "it lists the parts of the compound")
+	main.hud._picked.emit(crypt)
+	await frames(5)
+	var nave: int = main.hud._options.find("Choir Nave")
+	check(nave >= 0, "the crypt lists the Choir Nave")
+	main.hud._picked.emit(nave)
+	for k in 240:
+		await frames(1)
+		if not main._busy: break
+	await frames(10)
+	check(main._room_at(main.player.global_position) == "Choir Nave" and not main._busy and not paused, "and it takes you there (%s)" % main._room_at(main.player.global_position))
 	gs.debug.infinite_ammo = false
 	gs.reset_all()
 	print("FAILS: %d" % fails)
