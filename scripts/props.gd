@@ -288,10 +288,13 @@ static func picture(p: Node3D, pos: Vector3, size: Vector2, key: String, front: 
 ## A brass wall light with a frosted candle bulb. Looks only: it doesn't light anything.
 static func sconce(p: Node3D, pos: Vector3, front: Vector3) -> void:
 	var rot := Vector3(0, _yaw(front), 0)
-	D.box(p, Vector3(0.12, 0.2, 0.03), pos, _m("brass"), rot)
-	D.box(p, Vector3(0.04, 0.04, 0.16), pos + front * 0.08 - Vector3(0, 0.06, 0), _m("brass"), rot)
-	D.cyl(p, 0.035, 0.12, pos + front * 0.15 + Vector3(0, 0.02, 0), D.flat(Color(1.0, 0.86, 0.62), 1.4), 6)
-	D.cyl(p, 0.1, 0.12, pos + front * 0.15 + Vector3(0, 0.1, 0), D.mat("shade", Vector2(0.6, 0.12), Color.WHITE, 0.5), 6, 0.06)
+	# Big enough to read as a lamp from across a room: a tall backplate, an arm, a cup and a cloth
+	# shade. The first one was a 12 cm plate under a 20 cm shade and showed as a pale dot on the wall.
+	D.box(p, Vector3(0.16, 0.38, 0.03), pos, _m("brass"), rot)
+	D.box(p, Vector3(0.045, 0.045, 0.22), pos + front * 0.11 - Vector3(0, 0.12, 0), _m("brass"), rot)
+	D.cyl(p, 0.065, 0.05, pos + front * 0.2 - Vector3(0, 0.08, 0), _m("brass"), 6)
+	D.cyl(p, 0.03, 0.1, pos + front * 0.2 - Vector3(0, 0.0, 0), D.flat(Color(1.0, 0.86, 0.62), 1.4), 6)
+	D.cyl(p, 0.14, 0.2, pos + front * 0.2 + Vector3(0, 0.08, 0), D.mat("shade", Vector2(0.88, 0.2), Color(0.95, 0.80, 0.56), 0.3), 8, 0.075)
 
 
 ## A column: plinth, eight-sided shaft, capital. size is its collision box.
@@ -319,15 +322,19 @@ static func sigil(p: Node3D, pos: Vector3, radius: float, front: Vector3) -> voi
 	p.add_child(ring)
 	ring.position = pos
 	ring.rotation = Vector3(PI / 2, 0, 0) if absf(front.z) > 0.5 else Vector3(0, 0, PI / 2)
-	D.decal(p, Vector2(radius * 1.9, radius * 1.9), pos - front * 0.02, D.cutout("sigil"), Vector3(0, _yaw(front), 0))
+	# No shadow: several lamps threw several hoop shadows across the mark and made a scribble of it.
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var plate := D.decal(p, Vector2(radius * 1.9, radius * 1.9), pos - front * 0.02, D.cutout("sigil_plate"), Vector3(0, _yaw(front), 0))
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A candle, with a flame that glows. pos is its foot.
 static func candle(p: Node3D, pos: Vector3, height := 0.3, wax := "wax_white") -> void:
-	D.cyl(p, 0.035, height, pos + Vector3(0, height / 2, 0), _m(wax), 6)
+	D.cyl(p, 0.035, height, pos + Vector3(0, height / 2, 0), _m(wax), 6).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var f := D.cutout("flame", 2.5)
 	for yaw in [0.0, PI / 2]:
-		D.decal(p, Vector2(0.05, 0.1), pos + Vector3(0, height + 0.05, 0), f, Vector3(0, yaw, 0))
+		# A flame is light: it casts no shadow (and each shadow-casting lamp drew it again)
+		D.decal(p, Vector2(0.05, 0.1), pos + Vector3(0, height + 0.05, 0), f, Vector3(0, yaw, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A wall-mounted loudspeaker.
@@ -467,7 +474,9 @@ static func niche(p: Node3D, pos: Vector3, size: Vector3, front: Vector3) -> voi
 	D.box(p, size, pos, _m("stone_dark"))
 	var w := size.z if absf(front.x) > 0.5 else size.x
 	var depth := size.x if absf(front.x) > 0.5 else size.z
-	D.decal(p, Vector2(w * 0.85, size.y * 0.7), pos + front * (depth / 2 + 0.005), D.mat("skulls", Vector2(w * 0.85, size.y * 0.7)), Vector3(0, _yaw(front), 0))
+	# The skulls are a picture lying on the niche's own face: nothing for it to shadow, so it
+	# stays out of every lamp's shadow pass (the Ossuary has eight and sat at its draw-call budget)
+	D.decal(p, Vector2(w * 0.85, size.y * 0.7), pos + front * (depth / 2 + 0.005), D.mat("skulls", Vector2(w * 0.85, size.y * 0.7)), Vector3(0, _yaw(front), 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func tomb(p: Node3D, pos: Vector3, size: Vector3) -> void:
@@ -551,8 +560,34 @@ static func autopsy(p: Node3D, pos: Vector3, size: Vector3) -> void:
 		D.box(p, Vector3(0.02, 0.01, 0.15), pos + Vector3(size.x / 2 - 0.03 + i * 0.06, size.y + 0.115, -size.z / 2 + 0.3), _m("steel_dark"))
 
 
+## Words stencilled on a wall, big enough to read through the room's cameras: sized by the
+## painted pixel (0.1 m), not by a height, so each letter is 0.3 m by 0.5 m. `pos` is the middle,
+## `front` into the room. Texture keys: dressing.gd "stencil_*".
+const STENCIL_TEXEL := 0.1
+static func stencil(p: Node3D, pos: Vector3, key: String, front: Vector3, texel := STENCIL_TEXEL) -> void:
+	var t := D.tex(key)
+	var size := Vector2(t.get_width(), t.get_height()) * texel
+	D.decal(p, size, pos + front * 0.006, D.painted_on(key, size), Vector3(0, _yaw(front), 0))
+
+
 ## A sign on the wall. `front` into the room.
+## Word signs are stencilled on the wall in letters half a metre tall (see stencil): a small
+## enamel plate can't be read at 320x240, whatever is written on it.
+const SIGN_STENCILS := {"sign_staff": "stencil_staff", "sign_cold": "stencil_cold", "sign_trial": "stencil_trial"}
+
 static func sign(p: Node3D, pos: Vector3, key: String, height: float, front: Vector3) -> void:
+	if SIGN_STENCILS.has(key):
+		var st: String = SIGN_STENCILS[key]
+		var half := D.tex(st).get_height() * STENCIL_TEXEL / 2.0
+		stencil(p, Vector3(pos.x, clampf(pos.y, 0.9 + half, 3.85 - half), pos.z), st, front)
+		return
+	if key == "plaque":
+		# A brass plate you can tell is a brass plate: bevelled, screwed on at the corners, standing
+		# off the wall, and never smaller than 44 cm tall.
+		var ph := maxf(height, 0.44)
+		var psize := Vector2(ph * 24.0 / 14.0, ph)
+		D.box(p, Vector3(psize.x, psize.y, 0.04), pos, D.self_lit("plaque_big", psize, 0.25), Vector3(0, _yaw(front), 0))
+		return
 	var t := D.tex(key)
 	var size := Vector2(height * t.get_width() / t.get_height(), height)
 	D.decal(p, size, pos, D.mat(key, size), Vector3(0, _yaw(front), 0))
