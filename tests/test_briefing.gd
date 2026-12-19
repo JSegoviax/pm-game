@@ -17,7 +17,9 @@ func frames(n: int) -> void:
 	for i in n: await physics_frame
 
 ## The spec's 28 seed lines, as written there (placeholders as the table fills them), less the
-## founder's line on Clara's letter: Jaime chose to leave it unspoken (12 Dec).
+## founder's line on Clara's letter: Jaime chose to leave it unspoken (12 Dec). The founder's
+## lines are in his own voice since Dec 19 (Jaime: the old wording didn't sound like a man of a
+## hundred who leads a church), so his four are as rewritten, with the same facts.
 const SEED := [
 	"Have you had your cup? There's plenty.",
 	"You'll stay for the morning. Everyone says they won't.",
@@ -34,10 +36,10 @@ const SEED := [
 	"You're not on the rota.",
 	"That's mine. I'll want it back before the morning.",
 	"I gave a great deal for my seat. I'd keep yours near the door.",
-	"wrote clearly and stopped at the {last_room}. You may go further. I'd like you to.",
-	"You have the forms. Forms are paper. Come and see who signed them.",
-	"Someone has opened my gate. That's all right. A house should have a way back up.",
-	"You've been talking to Thirteen. She's nearly ready. Don't tire her.",
+	"wrote a clean hand and went no further than the {last_room}. You may go further. I should like you to.",
+	"You have found the forms. Paper, child. Ink upon paper. Come down, and look upon the hand that signed them.",
+	"Someone has lifted the chain from my gate. Let it stand open. A house ought to keep a way back up",
+	"You have been talking with Thirteen. Let her be. She is very nearly ready, and you will tire her.",
 	"RECEIVED. FIRST COPY OUT OF THAT PLACE SINCE 1964. KEEP TYPING. F.D.",
 	"RECEIVED LEDGER. FOLLOW THE MONEY DOWNSTAIRS. F.D.",
 	"GOT LESS THAN THIS OUT. GO FURTHER. F.D.",
@@ -212,7 +214,7 @@ func _initialize() -> void:
 		await physics_frame
 		if main.hud.talking and i % 6 == 0:
 			Input.action_press("interact"); await physics_frame; Input.action_release("interact")
-		if said("Someone has opened my gate"):
+		if said("Someone has lifted the chain from my gate"):
 			heard_gate = true
 			break
 	check(gs.world("gate_open") and heard_gate and s.fired_ever("Y01_my_gate"),

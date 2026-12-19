@@ -132,7 +132,7 @@ func _initialize() -> void:
 		# R09: the Infirmary rouses the compound; the founder speaks
 		go(main, main.INFIRMARY + Vector3(0, 0.05, 0))
 		await until(main, func() -> bool: return s.fired_tonight("R09_the_founder_speaks") and s._running == "", 2400)
-		marks["R09_the_founder_speaks"] = said(gs, "found the kitchen") and said(gs, "always awake")
+		marks["R09_the_founder_speaks"] = said(gs, "found our kitchen") and said(gs, "always awake")
 		# R10: down the Basement Stairs to the chained gate
 		go(main, main.STAIRS + Vector3(0, -2.35, -4.6))
 		await until(main, func() -> bool: return s.fired_tonight("R10_the_gate") and s._running == "", 2400)

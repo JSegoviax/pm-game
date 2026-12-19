@@ -9,6 +9,7 @@ extends SceneTree
 ## player to discover, experience, unlock, or push the game or story forward."
 
 const HourKeys := preload("res://scripts/hour_keys.gd")
+const Regions := preload("res://scripts/regions.gd")
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -25,22 +26,29 @@ func _initialize() -> void:
 		gs.force_seed = 1000 + n * 7919
 		var main = load("res://scenes/main.tscn").instantiate()
 		root.add_child(main)
+		for i in 600:
+			if main._started: break
+			await process_frame
 		for i in 6: await physics_frame
 		print("night %d: %d rooms" % [n, main._bounds.size()])
 		await process_frame
 		var door_pos := []
 		for d in main.doors:
 			door_pos.append(d.pos)
-		# Which hour key a random room sits behind tonight
+		# Which hour key's side door a random room sits behind tonight (the regions' own locks:
+		# every grounds room needs Vespers, the way in, and that one isn't counted)
 		var keyed := {}
 		for region in main.room_graph:
+			var side := {}
+			for lock in Regions.REGIONS[region].get("locks", []):
+				side[Regions.door_flag(lock)] = true
 			for r in main.room_graph[region].rooms:
 				for f in r.needs:
-					if key_flags.has(f):
+					if key_flags.has(f) and side.has(f):
 						keyed[r.name] = key_flags[f]
 		for room in main._bounds:
 			var box: AABB = main._bounds[room]
-			var s: Dictionary = stats.get(room, {"drawn": 0, "empty": 0, "keyed": {}, "region": "", "what": {}})
+			var s: Dictionary = stats.get(room, {"drawn": 0, "empty": 0, "keyed_n": 0, "keyed_empty": 0, "keyed": {}, "region": "", "what": {}})
 			s.drawn += 1
 			if main.random_rooms.has(room):
 				s.region = main.random_rooms[room].region
@@ -48,6 +56,7 @@ func _initialize() -> void:
 				s.region = "story"
 			if keyed.has(room):
 				s.keyed[keyed[room]] = true
+				s.keyed_n += 1
 			var found := 0
 			for e in main.interactables:
 				var p: Vector3 = e.pos.call()
@@ -73,11 +82,13 @@ func _initialize() -> void:
 					s.what[k] = int(s.what.get(k, 0)) + 1
 			if found == 0:
 				s.empty += 1
+				if keyed.has(room):
+					s.keyed_empty += 1
 			stats[room] = s
 		main.queue_free()
 		await process_frame
 		await process_frame
-	var lines := ["room,region,keyed_by,nights_drawn,nights_empty,what"]
+	var lines := ["room,region,keyed_by,nights_drawn,nights_empty,nights_keyed,nights_keyed_empty,what"]
 	var rows := stats.keys()
 	rows.sort_custom(func(a, b) -> bool:
 		return [stats[a].region, a] < [stats[b].region, b])
@@ -86,7 +97,7 @@ func _initialize() -> void:
 		var what := []
 		for k in s.what:
 			what.append("%s x%d" % [k, s.what[k]])
-		lines.append("%s,%s,%s,%d,%d,\"%s\"" % [room, s.region, "/".join(s.keyed.keys()), s.drawn, s.empty, "; ".join(what)])
+		lines.append("%s,%s,%s,%d,%d,%d,%d,\"%s\"" % [room, s.region, "/".join(s.keyed.keys()), s.drawn, s.empty, s.keyed_n, s.keyed_empty, "; ".join(what)])
 	var text := "\n".join(lines)
 	print(text)
 	if out_path != "":

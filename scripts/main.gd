@@ -35,6 +35,7 @@ const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
 const EGGS_SCRIPT := preload("res://scripts/easter_eggs.gd")   # nods to the games that made P.M.
+const FINDS_SCRIPT := preload("res://scripts/room_finds.gd")
 const STORY_SCRIPT := preload("res://scripts/story_events.gd")   # the scripted events and their lines
 const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
@@ -124,6 +125,7 @@ var inventory_ui: Control
 var box_ui: Control          # the item box screen: the box on the left, what you carry on the right
 var puzzles: Node              # the hymn board, the donor wall, the coolant, the niches and the seals
 var eggs: Node                 # the Easter eggs (scripts/easter_eggs.gd)
+var finds: Node                # something to find in every random room (scripts/room_finds.gd)
 var story: Node                # the scripted events and the lines (scripts/story_events.gd)
 var menus: Node   # pause menu, settings, controls
 var endings: CanvasLayer   # the front page and the credits
@@ -382,6 +384,15 @@ func _start(mode: String) -> void:
 	eggs.build()
 	if last:
 		eggs.build_last_edition()
+	if finds:
+		finds.queue_free()
+		finds = null
+	if not last:
+		finds = FINDS_SCRIPT.new()
+		finds.name = "Finds"
+		finds.main = self
+		add_child(finds)
+		finds.build()   # before the pickups, so nothing lands on a find; before the survey, for its pages
 	lore.survey()   # where the dressing stands, for the files' places, before it's merged
 	_lens_index()   # and for the cameras, so none ends up with a pipe or a beam over its lens
 	# Each room's looks become a few big meshes, so the game draws them in few calls
@@ -420,9 +431,11 @@ func _start(mode: String) -> void:
 		_spawn_combine_parts()
 		_spawn_shotgun()
 		_spawn_satchel()
+		finds.spawn()   # the caches behind the hour keys' doors, on spots nothing took
 	_spawn_wanderers()
 	if not last:
 		await lore.spawn()   # after the residents, so no file lies where someone stands
+		finds.after_files()
 	var danger := DANGER_SCRIPT.new()
 	danger.name = "Danger"
 	danger.main = self
@@ -5961,13 +5974,13 @@ func _founder_talk(r: Node3D) -> void:
 	var title := "Father Silas Ashgrove"
 	if not GameState.flags.get("met_founder", false):
 		GameState.flags["met_founder"] = true
-		var open := "An old man in a black cassock is reading the Courier at his desk. He folds it neatly when he sees you.\n\n\"Reporter number %d. Sit, please. I've read everything your colleagues sent home.\"" % int(GameState.meta.reporter)
+		var open := "An old man in a black cassock is reading the Courier at his desk, close to the candle, one finger moving under the lines. His hands are spotted and perfectly steady. He folds the paper in half, and in half again, before he looks up.\n\n\"Number %d. Sit down, child. I have read every word your colleagues sent home.\"" % int(GameState.meta.reporter)
 		var said: Array = GameState.briefing()
 		if not said.is_empty():
-			open += "\n\nHe reads one out, word for word: \"%s\"" % said[-1]
+			open += "\n\nHe recites one from memory, word for word: \"%s\"" % said[-1]
 		await hud.choose(title, ["Go on"], false, open)
 		await hud.choose(title, ["Go on"], false,
-			"\"I want you to print it. All of it. A man who laid that cornerstone in 1931, still preaching. Do you know how many bottles that headline sells?\"")
+			"\"I want it printed. All of it. A man who laid that cornerstone in 1931, and still in his pulpit. Have you any notion, child, how many bottles of tonic such a headline will sell?\"")
 	await eggs.founder_lenses(title)
 	# Clara's last letter stays unspoken: he slit it open this autumn, and never says so (Jaime, 12 Dec).
 	var outcome := ""
@@ -5977,11 +5990,11 @@ func _founder_talk(r: Node3D) -> void:
 		match i:
 			0:
 				await hud.choose(title, ["Go on"], false,
-					"\"People don't believe advertisements. They believe the newspaper. Your editor will run it on the front page, and on Monday there will be a line around the block.\"")
+					"\"Nobody believes an advertisement. I learned that selling this tonic by post before you were born. But they believe the newspaper. Your editor will put it on the front page, and come Monday there will be a line around the block.\"")
 			1:
 				outcome = await _founder_challenge(title)
 			_:
-				await hud.choose(title, ["Leave"], false, "\"The lift is where you left it. Write well.\"")
+				await hud.choose(title, ["Leave"], false, "\"The lift is where you left it. Go carefully, and write well.\"")
 				outcome = "leave"
 	get_tree().paused = false
 	_busy = false
@@ -6002,17 +6015,17 @@ func _founder_challenge(title: String) -> String:
 	if verdict == "expose":
 		await hud.choose(title, ["Go on"], false,
 			"You tell him what the office has: the consent forms, the tapes, the subjects who answer to \"Father\" and nothing else, and his own voice on a reel dated last month.\n\nHe reads it all again, slowly. For the first time, he looks his age.")
-		await hud.choose(title, ["Go on"], false, "\"Nobody will want to live forever,\" he says, \"if forever looks like that.\"\n\nBehind you, the singing stops.")
+		await hud.choose(title, ["Go on"], false, "\"Sixty-two years,\" he says at last. \"And nobody will wish to live forever, will they, if forever looks like that.\"\n\nBehind you, the singing stops.")
 		return "expose"
 	if verdict == "choir":
 		await hud.choose(title, ["Go on"], false,
-			"He smiles less. \"One piece of a trial proves nothing. Trials go wrong. And it doesn't say who I am.\"\n\nHe rings a small bell on the desk. Behind you, the singing stops.")
+			"He smiles less. \"A piece of a trial proves nothing, child. Trials go wrong. Any man of science will tell you so. And none of it says who I am.\"\n\nHe rings a small bell on the desk. Behind you, the singing stops.")
 		return "choir"
 	var i: int = await hud.choose(title, ["Write the story he wants", "Say nothing"], false,
-		"\"It's about whatever your office receives, and they've only received what I let you find.\" He slides a typed page across the desk. A headline is already on it.")
+		"\"Your story is about whatever your office receives. And your office has received only what I let you find.\" He slides a typed page across the desk. A headline is already on it.")
 	if i == 0:
 		return "his_story"
-	await hud.choose(title, ["Go on"], false, "\"Then the next one will.\" He rings a small bell on the desk. Behind you, the singing stops.")
+	await hud.choose(title, ["Go on"], false, "\"Then the next one will. There is always a next one. The Courier has never once failed to send me another.\" He rings a small bell on the desk. Behind you, the singing stops.")
 	return "choir"
 
 
@@ -6082,7 +6095,7 @@ func _ending_his_story() -> void:
 	await hud.fade(1.0, 1.6).finished
 	await endings.front_page("FOUNDER OF 1931 ALIVE AND WELL",
 		"The tonic that stops the clock",
-		"Father Silas Ashgrove laid the cornerstone of his compound in 1931, and on Sunday he showed this reporter around it himself. He credits Perennial's tonic, which he takes daily. \"People don't believe advertisements,\" he said. \"They believe the newspaper.\" The tonic is sold at the compound gate and by mail. On Monday there was a line around the block.",
+		"Father Silas Ashgrove laid the cornerstone of his compound in 1931, and on Sunday he showed this reporter around it himself. He credits Perennial's tonic, which he takes daily. \"Nobody believes an advertisement,\" he said. \"But they believe the newspaper.\" The tonic is sold at the compound gate and by mail. On Monday there was a line around the block.",
 		int(summary.reporter))
 	get_tree().paused = false
 	if first:

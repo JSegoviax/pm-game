@@ -122,7 +122,7 @@ func _initialize() -> void:
 		check(K.where == K.Where.WAITING, "he won't follow into %s" % extra[0])
 	else:
 		print("SKIP no random typewriter room tonight")
-	check(story.line("ashgrove.below.first").contains("You know his rule"), "a reporter who's been told before hears the short line (%s)" % story.line("ashgrove.below.first"))
+	check(story.line("ashgrove.below.first").contains("You know his law"), "a reporter who's been told before hears the short line (%s)" % story.line("ashgrove.below.first"))
 
 	# ------------------------------------------------------------ the ripple
 	main._start_ripple("Infirmary")
