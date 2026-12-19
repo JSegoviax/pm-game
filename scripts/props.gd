@@ -333,7 +333,8 @@ static func candle(p: Node3D, pos: Vector3, height := 0.3, wax := "wax_white") -
 	D.cyl(p, 0.035, height, pos + Vector3(0, height / 2, 0), _m(wax), 6)
 	var f := D.cutout("flame", 2.5)
 	for yaw in [0.0, PI / 2]:
-		D.decal(p, Vector2(0.05, 0.1), pos + Vector3(0, height + 0.05, 0), f, Vector3(0, yaw, 0))
+		# A flame is light: it casts no shadow (and each shadow-casting lamp drew it again)
+		D.decal(p, Vector2(0.05, 0.1), pos + Vector3(0, height + 0.05, 0), f, Vector3(0, yaw, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A wall-mounted loudspeaker.
