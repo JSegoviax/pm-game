@@ -27,11 +27,14 @@ func _ready() -> void:
 	_lantern.light_color = Color(0.55, 1.0, 0.45)
 	_lantern.light_energy = 1.2
 	_lantern.omni_range = LIGHT_RANGE
-	_lantern.position = Vector3(0.35, 1.1, -0.2)
-	_body.add_child(_lantern)
+	# The lantern hangs from her, so it goes down with her and comes up with her
+	var hold := Node3D.new()
+	hold.name = "Lantern"
+	_body.wear(hold, Vector3(0.35, 1.1, -0.2))
+	hold.add_child(_lantern)
 	var glass := D.flat(Color(0.5, 1.0, 0.4), 1.5)
-	D.box(_body, Vector3(0.12, 0.16, 0.12), Vector3(0.35, 1.0, -0.2), glass)
-	D.box(_body, Vector3(0.14, 0.02, 0.14), Vector3(0.35, 1.09, -0.2), D.flat(Color(0.2, 0.18, 0.15)))
+	D.box(hold, Vector3(0.12, 0.16, 0.12), Vector3(0, -0.1, 0), glass)
+	D.box(hold, Vector3(0.14, 0.02, 0.14), Vector3(0, -0.01, 0), D.flat(Color(0.2, 0.18, 0.15)))
 	went_down.connect(_lights_out)
 
 

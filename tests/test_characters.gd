@@ -137,6 +137,42 @@ func _initialize() -> void:
 	check(moved > 30, "the reporter you play breathes and shifts their weight (%d sent in a second)" % moved)
 	gm.queue_free()
 
+	# The Tireless and the Keeper are built the same way as everyone else
+	const CREATURE := preload("res://scripts/creature_model.gd")
+	var tl: Node3D = CREATURE.new()
+	tl.build_tireless("test")
+	root.add_child(tl)
+	await process_frame
+	var tm := tl.find_children("*", "MeshInstance3D", true, false).size()
+	check(tm == 2 and tl.has_node("Rig") and tl.triangle_count() <= MAX_TRIS, "the Tireless is one skinned body and a head (%d meshes, %d triangles)" % [tm, tl.triangle_count()])
+	var reach: float = tl.posed_aabb().position.y
+	var hands: float = INF
+	for pt in tl.posed_points():
+		if absf(pt.x) > 0.2:
+			hands = minf(hands, pt.y)
+	check(hands < tl._hip_y * 0.55, "its hands hang past its knees (%.2f m up, hips at %.2f)" % [hands, tl._hip_y])
+	tl.floor_pose(0.0, "pike")
+	var tflat: AABB = tl.posed_aabb()
+	check(tflat.position.y > -0.01 and tflat.position.y < 0.03 and tflat.end.y < 0.5, "down, it lies flat on the floor (%.3f to %.2f m)" % [tflat.position.y, tflat.end.y])
+	var tsunk := 0.0
+	for i in 41:
+		tl.floor_pose(float(i) / 40.0, "pike")
+		tsunk = minf(tsunk, tl.posed_aabb().position.y)
+	check(tsunk > -0.06, "and gets up hips first without its long arms going through the floor (%.2f m)" % tsunk)
+	tl.queue_free()
+	var kp: Node3D = CREATURE.new()
+	kp.build_keeper()
+	root.add_child(kp)
+	await process_frame
+	check(kp.find_children("*", "MeshInstance3D", true, false).size() == 2 and kp.triangle_count() <= MAX_TRIS, "the Keeper is one skinned body and a head (%d triangles)" % kp.triangle_count())
+	# What is worn on the head goes where the head goes (the Listener's blindfold)
+	var band := Node3D.new()
+	kp.wear_on_head(band, kp._head)
+	var before_at: Vector3 = band.global_position
+	kp.floor_pose(0.0, "push")
+	check(band.global_position.distance_to(before_at) > 1.0 and band.global_position.y < 0.5, "something worn on the head goes down with the head")
+	kp.queue_free()
+
 	var seen := {}
 	var same := []
 	var coat_repeat := []

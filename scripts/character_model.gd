@@ -958,10 +958,17 @@ func sync() -> int:
 ## Hangs something (a blindfold, a lantern) on the head, so it follows when the head moves. `at`
 ## is where it sits in the model's own space, standing.
 func wear_on_head(thing: Node3D, at: Vector3) -> void:
+	wear(thing, at, "head")
+
+
+## The same for something worn on the chest (a clock face, a lantern at the belt), so it bends
+## with the body when it falls and gets up. `part`: "head" or "chest".
+func wear(thing: Node3D, at: Vector3, part := "chest") -> void:
 	if thing.get_parent() != null:
 		thing.get_parent().remove_child(thing)
-	head_node.add_child(thing)
-	thing.position = at - _rest[B_HEAD]
+	var on: Node3D = head_node if part == "head" else chest
+	on.add_child(thing)
+	thing.position = at - _rest[B_HEAD if part == "head" else B_CHEST]
 
 
 ## Where the knee sits below the hip, the ankle below that, and the elbow below the shoulder pivot.

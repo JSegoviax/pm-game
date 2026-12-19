@@ -66,8 +66,7 @@ func _dress() -> void:
 	var dark := D.flat(Color(0.08, 0.07, 0.06))
 	_face_disc = Node3D.new()
 	_face_disc.name = "ClockFace"
-	_face_disc.position = Vector3(0, 1.32, -0.2)
-	_body.add_child(_face_disc)
+	_body.wear(_face_disc, Vector3(0, 1.32, -0.2))   # bolted to his chest: it bends with him
 	D.cyl(_face_disc, 0.36, 0.06, Vector3.ZERO, iron, 12, -1.0, Vector3(PI / 2, 0, 0))
 	D.cyl(_face_disc, 0.3, 0.02, Vector3(0, 0, -0.035), face, 12, -1.0, Vector3(PI / 2, 0, 0))
 	for i in 12:

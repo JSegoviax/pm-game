@@ -53,6 +53,7 @@ func _ready() -> void:
 	_body.name = "Model"
 	add_child(_body)
 	_body.build_tireless(resident_id)
+	_floor_style = "pike"   # it gets up hips first, the long arms walking back to its feet
 	if hp == MAX_HP:
 		hp = T_HP
 	if fury > 1.0:

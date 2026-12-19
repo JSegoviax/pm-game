@@ -33,16 +33,14 @@ func _ready() -> void:
 	m.albedo_color = Color(0.78, 0.74, 0.64)
 	m.roughness = 1.0
 	band.material_override = m
-	band.position = _body._head + Vector3(0, 0.018, 0.0)   # over the eyes
-	_body.add_child(band)
+	_body.wear_on_head(band, _body._head + Vector3(0, 0.018, 0.0))   # over the eyes, wherever the head goes
 	var tail := MeshInstance3D.new()
 	var tb := BoxMesh.new()
 	tb.size = Vector3(0.04, 0.12, 0.02)
 	tail.mesh = tb
 	tail.material_override = m
-	tail.position = _body._head + Vector3(0.03, -0.035, 0.125)
 	tail.rotation.z = 0.2
-	_body.add_child(tail)
+	_body.wear_on_head(tail, _body._head + Vector3(0.03, -0.035, 0.125))
 	_home = global_position
 	_home_yaw = rotation.y
 

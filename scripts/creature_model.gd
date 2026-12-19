@@ -1,6 +1,6 @@
 extends "res://scripts/character_model.gd"
 ## The two things in P.M. that were never quite people, built the same PS1 way as everyone
-## else: flat-shaded, vertex-coloured blocks merged into five meshes on one material.
+## else: a skinned body and a head on one rig, with a texture painted in code.
 ##
 ## The Tireless: what Perennial's endurance trial made. Bone-white, long-limbed, it runs on all
 ## fours and never gets tired. Its arms hang to the floor; three long nails on each hand.
@@ -19,6 +19,11 @@ var crouch := 0.0     # how far the Tireless is leaning over: 0 upright, 1 on al
 var _arm_len := 0.0
 
 
+## The Tireless's elbows are far down its long arms.
+func _elbow() -> float:
+	return -0.40 * _h if kind == "tireless" else super._elbow()
+
+
 ## The Tireless. `seed_text` varies it a little, so two never look exactly alike.
 func build_tireless(seed_text := "") -> void:
 	kind = "tireless"
@@ -30,62 +35,108 @@ func build_tireless(seed_text := "") -> void:
 	look = {"skin": skin, "hair": "bald", "turned": true}
 	_begin(h, w)
 	_swing = 1.1
-	# Bare, wasted legs, feet black from running on the tile
+	# Bare, wasted legs, feet black from running on the tile, the tonic showing green in the veins
 	_legs(skin.darkened(0.08), Color(0.12, 0.10, 0.08), true)
-	for side in [-1, 1]:
-		var g := "leg_l" if side < 0 else "leg_r"
-		_box(g, Vector3(0.03 * side, -0.30 * _h, -0.072), Vector3(0.008, 0.30 * _h, 0.006), VEIN)
+	for y in range(3, R_LEG.size.y - 9):
+		_pp(R_LEG, 15 + (1 if y % 7 > 3 else 0), y, VEIN, 0.75)
+	_shade(R_LEG, 10, 20, 21, 23, 0.14)   # knees like knots
 	# Ribs you can count, under skin stretched thin. Only the trial shorts left of what they wore.
-	_box("body", Vector3(0, _hip_y + 0.01, 0), Vector3(0.24 * _w, 0.16, 0.16), Color(0.52, 0.56, 0.54))
-	var bottom := _hip_y + 0.08
-	_box("body", Vector3(0, (bottom + _shoulder_y) * 0.5, 0), Vector3(0.22 * _w, _shoulder_y - bottom, 0.15), skin, Vector2(1.5, 1.2))
-	_box("body", Vector3(0, _shoulder_y + 0.01, 0), Vector3(0.36 * _w, 0.05, 0.16), skin, Vector2(0.7, 0.85))
-	for i in 5:
-		var y := _shoulder_y - 0.09 - i * 0.065
-		_box("body", Vector3(0, y, -0.078), Vector3(0.18 * _w, 0.014, 0.008), skin.darkened(0.28))
-	# The spine shows, and the ports where the trial fed it, all the way down
+	_torso(skin, Color(0.52, 0.56, 0.54))
+	var R := R_TORSO
 	for i in 6:
-		var y := _shoulder_y - 0.03 - i * 0.075
-		_box("body", Vector3(0, y, 0.078), Vector3(0.03, 0.03, 0.012), skin.darkened(0.2) if i % 2 == 0 else Color(0.55, 0.58, 0.60))
+		var row := _torso_row(_shoulder_y - 0.085 - i * 0.055)
+		var half := 9 - i / 2
+		_pr(R, 32 - half, row, 31 + half, row, skin.darkened(0.30))
+		_shade(R, 32 - half, row - 1, 31 + half, row - 1, -0.07)
+		_pr(R, 31, row, 32, row, skin.darkened(0.12))   # the breastbone
+	var belly := _torso_row(_shoulder_y - 0.44)
+	_shade(R, 25, belly, 38, belly + 3, 0.16)           # hollow under the ribs
 	# Green veins up the chest: the tonic, still running
-	for x in [-0.06, 0.05]:
-		_box("body", Vector3(x, _shoulder_y - 0.18, -0.079), Vector3(0.01, 0.26, 0.006), VEIN, Vector2.ONE, Vector2.ZERO, Vector3(0, 0, x * 2.0))
-	# Its trial number, stencilled on the back: 7
-	_box("body", Vector3(0, _shoulder_y - 0.14, 0.079), Vector3(0.08, 0.016, 0.006), Color(0.10, 0.10, 0.10))
-	_box("body", Vector3(0.022, _shoulder_y - 0.20, 0.079), Vector3(0.016, 0.11, 0.006), Color(0.10, 0.10, 0.10), Vector2.ONE, Vector2.ZERO, Vector3(0, 0, -0.35))
+	for x0 in [26, 37]:
+		for y in range(_torso_row(_shoulder_y - 0.05), _torso_row(_shoulder_y - 0.32)):
+			_pp(R, x0 + (1 if y % 5 > 2 else 0), y, VEIN, 0.8)
+	# The back (the texture's two edges): the spine showing, the ports where the trial fed it
+	var top := _torso_row(_shoulder_y - 0.02)
+	var low := _torso_row(_hip_y + 0.12)
+	for y in range(top, low):
+		var knob := (y - top) % 4 < 2
+		_pp(R, 0, y, skin.darkened(0.25) if knob else skin.lightened(0.08))
+		_pp(R, 63, y, skin.darkened(0.25) if knob else skin.lightened(0.08))
+		if (y - top) % 8 == 5:
+			_pr(R, 1, y, 2, y, Color(0.55, 0.58, 0.60))
+			_pr(R, 61, y, 62, y, Color(0.55, 0.58, 0.60))
+	# Its trial number, stencilled across the shoulder blades: 7
+	var n := _torso_row(_shoulder_y - 0.12)
+	var ink := Color(0.10, 0.10, 0.10)
+	_pr(R, 54, n, 59, n, ink)
+	for k in 7:
+		_pp(R, 59 - (k + 1) / 2, n + 1 + k, ink)
 	# Arms far too long: the hands hang past the knees, and drag on the floor when it runs
 	_arm_len = 0.86 * _h
+	_cloth(R_ARM, skin, 51, 0.03)
+	_shade(R_ARM, 0, 0, 2, 47, 0.14)
+	_shade(R_ARM, 29, 0, 31, 47, 0.14)
+	for y in range(4, 44):
+		_pp(R_ARM, 16 + (1 if y % 6 > 2 else 0), y, VEIN, 0.8)
+	_shade(R_ARM, 6, 22, 25, 25, 0.16)   # the elbow, a knot of bone
+	_cloth(R_HAND, skin.darkened(0.06), 53, 0.025)
+	for x in [3, 7, 11]:
+		_shade(R_HAND, x, 8, x, 15, 0.25)
+	var el := _elbow()
+	var wrist := -0.76 * _h
 	for side in ["left", "right"]:
-		var g := "arm_l" if side == "left" else "arm_r"
-		_box(g, Vector3(0, -0.20 * _h, 0), Vector3(0.075, 0.40 * _h, 0.08), skin, Vector2(1.1, 1.1))
-		_box(g, Vector3(0, -0.40 * _h, -0.005), Vector3(0.07, 0.06, 0.075), skin.darkened(0.12))
-		_box(g, Vector3(0, -0.60 * _h, -0.01), Vector3(0.062, 0.38 * _h, 0.068), skin, Vector2(0.85, 0.85))
-		_box(g, Vector3(0, -0.60 * _h, -0.045), Vector3(0.008, 0.30 * _h, 0.006), VEIN)
-		_box(g, Vector3(0, -0.80 * _h, -0.015), Vector3(0.08, 0.07, 0.07), skin.darkened(0.05))
+		var left: bool = side == "left"
+		var g := "arm_l" if left else "arm_r"
+		var o: Vector3 = _pivot(g)
+		var b0 := B_ARM_L if left else B_ARM_R
+		var b1 := b0 + 1
+		var rings := [
+			_ring(0.022, 0.014, 0.020, 0.022, 0.0, [b0, 1.0], 0.0),
+			_ring(-0.02, 0.040, 0.042, 0.044, 0.0, [b0, 1.0]),
+			_ring(el * 0.5, 0.032, 0.034, 0.036, 0.0, [b0, 1.0]),
+			_ring(el + 0.045, 0.029, 0.030, 0.032, 0.0, [b0, 0.85, b1, 0.15]),
+			_ring(el, 0.036, 0.037, 0.043, 0.002, [b0, 0.5, b1, 0.5]),
+			_ring(el - 0.045, 0.029, 0.030, 0.032, 0.0, [b0, 0.15, b1, 0.85]),
+			_ring((el + wrist) * 0.5, 0.027, 0.029, 0.030, -0.002, [b1, 1.0]),
+			_ring(wrist, 0.024, 0.026, 0.028, -0.004, [b1, 1.0], 1.0),
+		]
+		rings[0]["x"] = 0.022 if left else -0.022
+		_set_v(rings)
+		_tube(g, o, rings, 7, R_ARM, Color.WHITE, 3, 0.88)
+		_force_bone = b1
+		_box_rect = R_HAND
+		_box(g, Vector3(0, -0.80 * _h, -0.012), Vector3(0.066, 0.085, 0.058), Color.WHITE, Vector2(1.2, 0.85))
+		_box_rect = R_WHITE
 		# Three nails, long and yellow, like surgical hooks
 		for k in [-1, 0, 1]:
-			_box(g, Vector3(k * 0.025, -0.80 * _h - 0.09, -0.03), Vector3(0.012, 0.13, 0.012), Color(0.80, 0.72, 0.42), Vector2(0.4, 0.4), Vector2(0, -0.03))
-	# The trial wristband, still on
-	_box("arm_l", Vector3(0, -0.74 * _h, -0.015), Vector3(0.075, 0.03, 0.08), Color(0.95, 0.90, 0.35))
+			_box(g, Vector3(k * 0.022, -0.80 * _h - 0.09, -0.03), Vector3(0.012, 0.13, 0.012), Color(0.80, 0.72, 0.42), Vector2(0.4, 0.4), Vector2(0, -0.03))
+		if left:
+			# The trial wristband, still on
+			_box(g, Vector3(0, -0.735 * _h, -0.004), Vector3(0.062, 0.03, 0.066), Color(0.95, 0.90, 0.35))
+		_force_bone = -1
 	# The head: hairless, the skull too long, the jaw hanging open on too many teeth
 	_head += Vector3(0, -0.03, -0.06)
+	_head_and_face(skin, skin.darkened(0.35), false, "none", 0.0, true)
 	var hc := _head
-	_box("body", Vector3(0, _shoulder_y + 0.05, -0.03), Vector3(0.08, 0.10, 0.09), skin, Vector2.ONE, Vector2.ZERO, Vector3(-0.5, 0, 0))
-	_box("body", hc + Vector3(0, 0.05, 0.03), Vector3(0.16, 0.14, 0.24), skin, Vector2(0.85, 0.8))
-	_box("body", hc + Vector3(0, -0.05, -0.03), Vector3(0.13, 0.06, 0.16), skin.darkened(0.04))
-	_box("body", hc + Vector3(0, -0.11, -0.05), Vector3(0.11, 0.035, 0.13), skin.darkened(0.08), Vector2(1.2, 1.1), Vector2.ZERO, Vector3(0.35, 0, 0))
-	var fz := -0.105
-	# The mouth, wide open, dark red inside, rows of small teeth
-	_box("body", hc + Vector3(0, -0.075, fz - 0.005), Vector3(0.10, 0.05, 0.01), Color(0.30, 0.03, 0.04))
-	for row in [-0.056, -0.094]:
-		_box("body", hc + Vector3(0, row, fz - 0.010), Vector3(0.09, 0.009, 0.006), Color(0.92, 0.90, 0.78))
-	_box("body", hc + Vector3(0.03, -0.12, fz - 0.006), Vector3(0.014, 0.04, 0.006), TONIC)
+	var H := R_HEAD
 	# No lids: small round eyes, pale, that never close
-	for x in [-0.04, 0.04]:
-		_box("body", hc + Vector3(x, 0.025, fz - 0.004), Vector3(0.05, 0.034, 0.01), skin.darkened(0.45))
-		_box("body", hc + Vector3(x, 0.025, fz - 0.009), Vector3(0.026, 0.026, 0.008), Color(0.92, 0.95, 0.80))
-		_box("body", hc + Vector3(x, 0.025, fz - 0.013), Vector3(0.008, 0.008, 0.004), Color(0.05, 0.05, 0.05))
-	_box("body", hc + Vector3(0, -0.01, fz - 0.010), Vector3(0.03, 0.03, 0.02), skin.darkened(0.3))
+	for x0 in [26, 34]:
+		_pr(H, x0 - 1, 13, x0 + 4, 18, skin.darkened(0.48))
+		_pr(H, x0, 14, x0 + 3, 17, Color(0.92, 0.95, 0.80))
+		_pr(H, x0 + 1, 15, x0 + 2, 16, Color(0.05, 0.05, 0.05))
+		_pr(H, x0 - 1, 11, x0 + 4, 12, skin)   # and no brows
+	# The mouth, wide open, dark red inside, rows of small teeth
+	_pr(H, 25, 26, 38, 35, Color(0.30, 0.03, 0.04))
+	_pr(H, 27, 29, 36, 33, Color(0.16, 0.01, 0.02))
+	for x in range(26, 38):
+		_pp(H, x, 27, Color(0.92, 0.90, 0.78) if x % 2 == 0 else Color(0.70, 0.66, 0.54))
+		_pp(H, x, 34, Color(0.92, 0.90, 0.78) if x % 2 == 1 else Color(0.70, 0.66, 0.54))
+	_pr(H, 37, 35, 37, 39, TONIC)
+	# The long skull, and the jaw hanging off its hinges
+	_blob("head", hc + Vector3(0, 0.045, 0.085), Vector3(0.078, 0.082, 0.105), R_WHITE, skin.darkened(0.04), B_HEAD)
+	_force_bone = B_HEAD
+	_box("body", hc + Vector3(0, -0.135, -0.045), Vector3(0.10, 0.03, 0.12), skin.darkened(0.10), Vector2(0.85, 0.9), Vector2.ZERO, Vector3(0.38, 0, 0))
+	_force_bone = -1
 	_head_skin = skin
 	_finish()
 
