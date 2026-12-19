@@ -1173,6 +1173,7 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 		func() -> String: return "Read" if is_lead else "Pick up",
 		Callable())
 	entry.map = "item"
+	entry.item = item   # what lies here (the map, and tools/audit_rooms.gd)
 	if kind == "key":
 		entry.key = item   # the map marks a room with a key still lying in it
 	if is_lead:
