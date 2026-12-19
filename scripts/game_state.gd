@@ -326,8 +326,8 @@ const ITEMS := {
 	# the Night's inverted castle. One blow puts any of the Kept down for good.
 	"dracula_sword": {
 		"name": "Dracula's Sword",
-		"desc": "A cavalry sabre, black with age, from the wall behind Father Ashgrove's desk. DRACULA is stamped into the guard: the Fellowship bought it off a travelling waxworks in 1931, sure it had put the undying to rest before. One blow, and whatever it cuts stays down. Hold [{aim}] to ready it, [{fire}] to swing.",
-		"secret": "Pasted inside the scabbard, a waxworks ticket: ADMIT ONE. SEE THE BLADE THAT ENDED THE COUNT.",
+		"desc": "A cavalry sabre, black with age. DRACULA is stamped into the guard: a waxworks sold it to the Fellowship in 1931. One blow, and whatever it cuts stays down.",
+		"secret": "Wound round the grip under the wire, a waxworks ticket: ADMIT ONE. SEE THE BLADE THAT ENDED THE COUNT.",
 		"kind": "melee",
 		"damage": 99,
 		"uses": 1,

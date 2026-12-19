@@ -178,8 +178,8 @@ func _opening() -> void:
 	if not is_inside_tree() or main._dead:
 		return
 	var n := left()
-	var first := "Everything hangs from the floor now, and the floor is over your head. In your hand is the sabre from the wall behind Father Ashgrove's desk."
-	if int(GameState.meta.reporter) > 1 or cut() > 0:
+	var first := "Everything hangs from the floor now, and the floor is over your head. In your hand is a sabre you've never seen before, DRACULA stamped into its guard."
+	if not (GameState.meta.get("history", []) as Array).is_empty() or cut() > 0:
 		first = "The compound is still upside down, and the sabre is in your hand again, as if it had been waiting."
 	main.hud.show_message(first, 6.0)
 	await get_tree().create_timer(6.4, false).timeout
@@ -240,8 +240,8 @@ func _mark(r: Node3D) -> void:
 	orb.name = "ZeroLight"
 	var ball := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
-	mesh.radius = 0.09
-	mesh.height = 0.18
+	mesh.radius = 0.13
+	mesh.height = 0.26
 	mesh.radial_segments = 8
 	mesh.rings = 4
 	ball.mesh = mesh
@@ -253,10 +253,25 @@ func _mark(r: Node3D) -> void:
 	ball.material_override = mat
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	orb.add_child(ball)
+	# A soft halo round it, so it reads at 320x240 across a room
+	var halo := MeshInstance3D.new()
+	var hm := SphereMesh.new()
+	hm.radius = 0.26
+	hm.height = 0.52
+	hm.radial_segments = 8
+	hm.rings = 4
+	halo.mesh = hm
+	var hmat := StandardMaterial3D.new()
+	hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hmat.albedo_color = Color(GREEN, 0.28)
+	halo.material_override = hmat
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	orb.add_child(halo)
 	var light := OmniLight3D.new()
 	light.light_color = GREEN
-	light.light_energy = 0.9
-	light.omni_range = 2.4
+	light.light_energy = 1.4
+	light.omni_range = 2.6
 	light.shadow_enabled = false
 	orb.add_child(light)
 	r.add_child(orb)
@@ -360,7 +375,7 @@ func _release(r: Node) -> void:
 
 const HEADLINE := "THE QUIET HOUR IS OVER"
 const SUBHEAD := "Founder of 1931 laid to rest; compound found the right way up"
-const STORY := "Our reporter went into the Ashgrove compound and found it standing on its head: the pews hung from the floor, the lamps burned upward and the Kept walked the ceilings. Something the Fellowship kept in a jar in its cold room had been living in them since 1931, one body after another, and last of all in Father Silas Ashgrove. Our reporter cut it out of five of them with a sabre from his own wall, and then out of him. By morning the compound was the right way up. Father Ashgrove was buried on Tuesday, a long time late. Nobody has asked for the tonic since."
+const STORY := "Our reporter went into the Ashgrove compound and found it standing on its head: the pews hung from the floor, the lamps burned upward and the Kept walked the ceilings. Something the Fellowship kept in a jar in its cold room had been living in them since 1931, one body after another, and last of all in Father Silas Ashgrove. Our reporter cut it out of five of them with an old sabre the Fellowship had kept since 1931, and then out of him. By morning the compound was the right way up. Father Ashgrove was buried on Tuesday, a long time late. Nobody has asked for the tonic since."
 
 
 func _ending() -> void:
