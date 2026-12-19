@@ -3,12 +3,13 @@ extends SceneTree
 ## corners, 3.3 m up), at the game's 320x240 shown three times as big. Needs a screen:
 ##   godot --path . --rendering-driver opengl3 -s tests/render_template.gd -- <out folder> <template id> [variant] [tag]
 ## Saves <id>_<variant>_<tag>_a.png and _b.png. Erases the save, like the other tests.
+## With no template id it draws the Loading Dock, so the run of every picture set gets pictures.
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0] if args.size() > 0 else "user://renders"
-	var want := args[1] if args.size() > 1 else ""
+	var want := args[1] if args.size() > 1 else "loading_dock"
 	var variant := args[2] if args.size() > 2 else ""
 	var tag := args[3] if args.size() > 3 else "shot"
 	DirAccess.make_dir_recursive_absolute(out)
