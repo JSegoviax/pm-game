@@ -27,12 +27,17 @@ func before_test() -> void:
 	gs.reset_all()
 	gs.pending = "night"
 	gs.tutorial_seen = true
+	# Every run walks a different night. PM_TEST_SEED=<seed> walks one night again (the seed of a
+	# run is printed below, so a door that fails on one night in a few can be pinned)
+	if OS.get_environment("PM_TEST_SEED") != "":
+		gs.force_seed = int(OS.get_environment("PM_TEST_SEED"))
 	# The scripted events take the stick (R01 at the door) and hold residents: this suite checks
 	# the reporter can get around, and test_story_slice.gd covers the events
 	load("res://scripts/story_events.gd").muted = true
 	runner = scene_runner(MAIN_SCENE)
 	main = runner.scene()
 	await frames(40)
+	print("night seed %d" % gs.night_seed)
 	Engine.time_scale = SPEED_UP
 	# Hold everyone still and out of the way: this suite checks the reporter can get around.
 	# (test_buildup and test_enemies cover talking and fighting.)
