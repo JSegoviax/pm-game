@@ -33,6 +33,9 @@ func _initialize() -> void:
 	for r in main.residents:
 		r.set_physics_process(false)
 		r.global_position += Vector3(0, -50, 0)
+	# Let the physics world hear that they've gone: until it steps, a ray still hits them where
+	# they stood, and on some nights the East Hallway's member stood between a camera and a door
+	for i in 2: await physics_frame
 	for d in main.doors:
 		if d.hidden:
 			continue
