@@ -355,12 +355,32 @@ func _spawn_letter_opener() -> void:
 # ---------------------------------------------------------------- Symphony of the Night
 
 ## Once you've met the Observer, his spare spectacles are somewhere in the Monitor Room.
+## v0.9.41 (Jaime met him and found nothing: they only came on the next night): their spot is
+## kept for them every night, and they turn up the moment you first talk to him, the same
+## night he tells you he's lost them. A night resumed from a save puts them back on that spot.
+var _lens_at := Vector3.INF
+var _lens_out := false
+
 func _spawn_lenses() -> void:
-	if not GameState.world("met_observer") or found("lenses"):
+	_lens_out = false
+	if found("lenses"):
 		return
 	var m = _free_spot(["monitor_"], GameState.rng("eggs_spots"))
-	var at: Vector3 = m.pos if m != null else main.MONITOR + Vector3(2.2, 0.06, 1.8)
-	main._pickup("observer_lenses", at)
+	_lens_at = m.pos if m != null else main.MONITOR + Vector3(2.2, 0.06, 1.8)
+	if GameState.world("met_observer"):
+		_put_lenses()
+
+
+func _put_lenses() -> void:
+	if _lens_out or _lens_at == Vector3.INF or found("lenses") or GameState.has_item("observer_lenses"):
+		return
+	_lens_out = true
+	main._pickup("observer_lenses", _lens_at)
+
+
+## Called as you start talking to him (main.gd, _resident_action): he's about to say he's lost them.
+func observer_met() -> void:
+	_put_lenses()
 
 
 func _observer_aside() -> void:
@@ -826,6 +846,7 @@ func _turn_crank() -> void:
 
 
 func _process(delta: float) -> void:
+	_drop_watch()
 	if press_state == "falling":
 		_press_t += delta
 		_slab.global_position.y = _floor_of(press_room).y + lerpf(PRESS_TOP, PRESS_LOW, minf(1.0, _press_t / PRESS_TIME))
@@ -1105,11 +1126,14 @@ func last_edition_lost() -> void:
 
 # ---------------------------------------------------------------- Drop-in
 
-## Some nights a Kept stands halfway down the Basement Stairs with its back to the landing. Jump
-## onto it from the top and it folds onto the steps, a free hit. The first time, the post-mortem
-## says so.
+## Some nights a Kept stands on the Basement Stairs with its back to the landing. Jump onto it
+## from the top and it folds onto the steps, a free hit. The first time, the post-mortem says so.
+## v0.9.41 (Jaime: "the enemy in the room is agro and very close to the door. He doesn't move"):
+## it stands higher up the steps, well clear of the gate, and it only keeps still while you're
+## up on the landing behind it. Come down onto the steps, come up through the gate, hit it or
+## raise the alarm, and it turns and comes for you (_drop_watch).
 const DROP_CHANCE := 0.4
-const DROP_AT := Vector3(120.3, -1.25, -2.4)    # on the steps (main.STAIRS + (0.3, -1.25, -2.4))
+const DROP_AT := Vector3(120.3, -0.85, -1.5)    # on the steps (main.STAIRS + (0.3, -0.85, -1.5)), 3.5 m up from the gate
 const DROP_EDGE := Vector3(120, 0.05, 0.5)     # the top landing's edge (main.STAIRS + (0, 0.05, 0.5))
 const DROP_HURT := 2
 
@@ -1123,6 +1147,7 @@ func _spawn_drop() -> void:
 	main._spawn_resident({"id": "stair_kept", "kind": "member", "room": "Basement Stairs", "threshold": 3,
 		"turn": "It turns on the step, slowly.", "she": false}, DROP_AT, 0.0)   # facing down the stairs
 	drop_kept = main.residents[-1]
+	drop_kept.lines = PackedStringArray()   # a sentry, not a greeter: it never stops to talk
 	_add("drop_in", DROP_EDGE, 1.4,
 		func() -> String: return "Jump down onto it" if can_drop() else "",
 		func() -> void: await drop_in())
@@ -1135,6 +1160,22 @@ func can_drop() -> bool:
 	var k := drop_kept.global_position
 	var p: Vector3 = main.player.global_position
 	return p.y > DROP_EDGE.y - 0.3 and k.y < p.y - 0.6 and k.z < p.z - 1.0 and absf(k.x - p.x) < 2.0
+
+
+## While you're up on the landing behind it, the stair Kept keeps its back to you (that's the
+## drop-in). Anywhere else on the stairs it has seen you, and it comes for you like any other.
+func _drop_watch() -> void:
+	if drop_kept == null or not is_instance_valid(drop_kept) or drop_kept.state_name() != "idle":
+		return
+	if main._room != "Basement Stairs":
+		return
+	var p: Vector3 = main.player.global_position
+	if p.y > DROP_EDGE.y - 0.3 and p.z > drop_kept.global_position.z + 1.0:
+		return   # up on the landing, behind it
+	drop_kept.provoked = true
+	drop_kept.spoke.emit(drop_kept._turn_words(), 2.5)
+	drop_kept._turn()
+	GameState.log_event("stair_kept_turned", {"at": "%.1f, %.1f, %.1f" % [p.x, p.y, p.z]})
 
 
 func drop_in() -> void:

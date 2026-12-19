@@ -600,6 +600,7 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"door_steel": return _door_steel(r)
 		"door_lift": return _door_lift(r)
 		"door_crypt": return _door_crypt(r)
+		"door_yard": return _door_yard(r)
 		"door_sealed": return _door_sealed(r)
 		"sigil": return _sigil(r)
 		"sigil_plate": return _sigil_plate(r)
@@ -1554,6 +1555,52 @@ static func _door_crypt(r: RandomNumberGenerator) -> Image:
 		_rect(img, 0, y0, 26, 3, Color(0.14, 0.13, 0.13))
 		for x in range(2, 26, 5):
 			img.set_pixel(x, y0 + 1, Color(0.34, 0.30, 0.26))
+	return img
+
+
+## An outside door (v0.9.41, Jaime: "the doors still look like inside doors"): grey, rain-worn
+## boards up and down, two ledges and a brace across the back of them, iron strap hinges and a
+## latch. No panels, no paint: the yard and garden doors of a place nobody keeps up.
+static func _door_yard(r: RandomNumberGenerator) -> Image:
+	var wood := Color(0.36, 0.31, 0.25)
+	var img := _new(26, 50, wood)
+	for y in 50:
+		for x in 26:
+			var board := int(x / 5)
+			var c := wood * (0.86 + float((board * 37) % 5) * 0.04 + r.randf() * 0.1)
+			if x % 5 == 0:
+				c = wood * 0.42   # the gap between two boards
+			c.a = 1.0
+			img.set_pixel(x, y, c)
+	# Ledges top and bottom, and the brace climbing from the hinge side
+	var ledge := wood * 1.12
+	for y0: int in [7, 39]:
+		_rect(img, 1, y0, 24, 4, ledge)
+		_rect(img, 1, y0 + 4, 24, 1, wood * 0.5)
+	for i in 28:
+		var x := 2 + int(i * 21 / 28.0)
+		var y := 38 - i
+		_rect(img, x, y, 3, 1, ledge)
+		_px(img, x, y + 1, wood * 0.55)
+	# Strap hinges, black iron, nailed across the ledges from the left edge
+	var iron := Color(0.10, 0.10, 0.10)
+	for y0: int in [8, 40]:
+		_rect(img, 0, y0, 15, 2, iron)
+		_rect(img, 14, y0, 2, 2, iron * 1.6)
+		for x in [3, 7, 11]:
+			_px(img, x, y0, Color(0.30, 0.28, 0.25))
+	# The latch: a thumb plate and a bar
+	_rect(img, 21, 23, 2, 5, iron)
+	_rect(img, 17, 24, 5, 1, iron * 1.8)
+	# Weather: damp up from the ground, streaks from the top, moss in the gaps low down
+	for x in 26:
+		for y in range(40, 50):
+			_shade(img, x, y, 0.75 + (50 - y) * 0.02)
+	_drips(img, r, 5, 14, 0.18)
+	for i in 7:
+		var x := r.randi_range(0, 5) * 5
+		_px(img, x, r.randi_range(41, 49), Color(0.22, 0.30, 0.14))
+	_grain(img, r, 0.06)
 	return img
 
 

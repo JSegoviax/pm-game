@@ -420,6 +420,7 @@ func _start(mode: String) -> void:
 		_spawn_combine_parts()
 		_spawn_shotgun()
 		_spawn_satchel()
+		_spawn_crypt_cache()
 	_spawn_wanderers()
 	if not last:
 		await lore.spawn()   # after the residents, so no file lies where someone stands
@@ -686,6 +687,7 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	_box(room, Vector3(0.05, 0.22, size_z), Vector3(bx, 0.11, 0), base, false)
 	if ceil_key == "ceil_night":
 		room.set_meta("open_air", true)
+		room.set_meta("open_air_wall", wall_key)   # what its doors stand in (_door_look, "yard")
 		OUTDOORS.build(room, size_x, size_z, wall_key)   # the yards and gardens: no ceiling
 	else:
 		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false).set_meta("lens_shell", true)
@@ -844,13 +846,33 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 	var style: String = lock.get("style", "")
 	if lock.get("flag", "") == "never_open":
 		style = "sealed"
+	elif style == "" and room.get_meta("open_air", false):
+		style = "yard"   # an outside door: boards, strap hinges, a stone or timber surround
+	if style == "yard":
+		door.set_meta("open_air_wall", str(room.get_meta("open_air_wall", "")))
 	_door_look(door, style, local_in)
-	# A small lamp above every door, so exits can always be found
+	# A small lamp above every door, so exits can always be found. Outside, a lantern on a bracket.
 	var lamp_pos := Vector3(0, 2.95, 0) + local_in * 0.15
 	var bulb := _mat(Color(1.0, 0.85, 0.6))
 	bulb.emission_enabled = true
 	bulb.emission = Color(1.0, 0.75, 0.45)
-	_box(door, Vector3(0.22, 0.12, 0.12), lamp_pos, bulb, false)
+	if style == "yard":
+		lamp_pos = Vector3(0.95, 2.35, 0) + local_in * 0.28
+		var iron := D.mat("iron")
+		# The lantern's own light is just in front of it: none of it casts a shadow, or the
+		# lantern throws a dark lantern-shaped patch on the wall behind
+		var parts: Array = [
+			D.box(door, Vector3(0.04, 0.04, 0.3), Vector3(0.95, 2.62, 0) + local_in * 0.14, iron),   # the bracket, out from the wall
+			D.box(door, Vector3(0.02, 0.16, 0.02), lamp_pos + Vector3(0, 0.2, 0), iron),
+			D.box(door, Vector3(0.18, 0.04, 0.18), lamp_pos + Vector3(0, 0.15, 0), iron),
+			D.box(door, Vector3(0.16, 0.04, 0.16), lamp_pos + Vector3(0, -0.13, 0), iron),
+			_box(door, Vector3(0.11, 0.22, 0.11), lamp_pos, bulb, false)]
+		for part: Node in parts:
+			for g in [part] + part.get_children():
+				if g is GeometryInstance3D:
+					(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		_box(door, Vector3(0.22, 0.12, 0.12), lamp_pos, bulb, false)
 	var l := OmniLight3D.new()
 	l.position = lamp_pos + local_in * 0.3 - Vector3(0, 0.2, 0)
 	l.light_color = Color(1.0, 0.8, 0.55)
@@ -1081,6 +1103,9 @@ func _door_look(door: Node3D, style: String, local_in: Vector3) -> void:
 		D.box(door, Vector3(1.1, 0.16, 0.26), Vector3(0, 2.78, 0), trim)
 		D.box(door, Vector3(0.6, 0.16, 0.26), Vector3(0, 2.94, 0), trim)
 		D.box(door, Vector3(1.6, 0.06, 0.5), Vector3(0, 0.03, 0), trim)
+	if style == "yard":
+		_yard_door_look(door, local_in)
+		return
 	if style == "gate":
 		# Iron bars, cross rails, and a chain and padlock on the near side
 		var iron := D.mat("iron")
@@ -1120,6 +1145,39 @@ func _door_look(door: Node3D, style: String, local_in: Vector3) -> void:
 			# A brass knob on a back plate, a keyhole under it
 			D.box(door, Vector3(0.07, 0.22, 0.02), Vector3(0.45, 1.05, 0) + local_in * 0.05, D.mat("brass"))
 			D.cyl(door, 0.04, 0.06, Vector3(0.45, 1.08, 0) + local_in * 0.08, D.mat("brass"), 6, -1.0, Vector3(PI / 2, 0, 0))
+
+
+## An outside door (v0.9.41): a planked leaf with strap hinges and a ring latch, set in heavy
+## stone piers and a lintel where the yard has walls, or in rough timber posts under a little
+## pitched cap where it's a hedge. A worn stone step in front. The door's own node is turned
+## so its x runs along the wall; `local_in` is the way into the room.
+func _yard_door_look(door: Node3D, local_in: Vector3) -> void:
+	var hedge := str(door.get_meta("open_air_wall", "")) == "wall_hedge"
+	var out := local_in * 0.12
+	if hedge:
+		var post := D.mat("wood_old")
+		for x in [-0.78, 0.78]:
+			D.box(door, Vector3(0.2, 2.9, 0.34), Vector3(x, 1.45, 0), post)
+		# A little gabled cap over the gate, two boards meeting in a ridge
+		for side in [-1.0, 1.0]:
+			D.box(door, Vector3(1.0, 0.06, 0.5), Vector3(side * 0.42, 2.98, 0) + out * 0.5, post, Vector3(0, 0, side * -0.42))
+		D.box(door, Vector3(1.8, 0.12, 0.3), Vector3(0, 2.76, 0), post)
+	else:
+		var stone := D.mat("stone")
+		for x in [-0.82, 0.82]:
+			D.box(door, Vector3(0.32, 2.8, 0.4), Vector3(x, 1.4, 0), stone)
+			D.box(door, Vector3(0.4, 0.14, 0.46), Vector3(x, 2.87, 0), D.mat("stone_dark"))
+		D.box(door, Vector3(1.96, 0.3, 0.42), Vector3(0, 2.75, 0), stone)
+		D.box(door, Vector3(0.34, 0.36, 0.44), Vector3(0, 2.76, 0), D.mat("stone_dark"))   # the keystone
+	D.box(door, Vector3(1.7, 0.08, 0.6), Vector3(0, 0.04, 0) + out, D.mat("stone_dark"))
+	var leaf_size := Vector3(1.3, 2.5, 0.1)
+	D.box(door, leaf_size, Vector3(0, 1.25, 0), D.mat("door_yard", Vector2(leaf_size.x, leaf_size.y)))
+	# Iron: the hinge straps stand proud of the boards, and a ring latch on the open side
+	var iron := D.mat("iron")
+	for y in [0.48, 2.02]:
+		D.box(door, Vector3(0.75, 0.07, 0.03), Vector3(-0.27, y, 0) + local_in * 0.065, iron)
+	D.cyl(door, 0.08, 0.025, Vector3(0.46, 1.08, 0) + local_in * 0.07, iron, 6, -1.0, Vector3(PI / 2, 0, 0))
+	D.box(door, Vector3(0.05, 0.14, 0.03), Vector3(0.46, 1.2, 0) + local_in * 0.06, iron)
 
 
 ## `turn`: how the item's model is turned where it lies (the shotgun stands on its rack).
@@ -2551,7 +2609,8 @@ func _build_choir() -> void:
 				P.stalls(room, Vector3(x, 0.45, -0.5), Vector3(0.8, 0.9, 9.0), Vector3(-signf(x), 0, 0))
 			_lectern(room, Vector3(-4.2, 0, -6.0), Vector3(0.6, 1.1, 0.5), Vector3(1, 0, 0))
 			_floor_decal(room, Vector2(1.6, 9.0), Vector3(0, 0, -0.5), "runner")
-			spots = [[CHOIR + Vector3(-3.3, 0.05, -3.0), -PI / 2], [CHOIR + Vector3(3.3, 0.05, 0.0), PI / 2], [CHOIR + Vector3(-3.3, 0.05, 3.0), -PI / 2]]
+			spots = [[CHOIR + Vector3(-3.3, 0.05, -3.0), -PI / 2], [CHOIR + Vector3(3.3, 0.05, 0.0), PI / 2], [CHOIR + Vector3(-3.3, 0.05, 3.0), -PI / 2],
+				[CHOIR + Vector3(3.3, 0.05, -3.0), PI / 2], [CHOIR + Vector3(-3.3, 0.05, 0.0), -PI / 2], [CHOIR + Vector3(3.3, 0.05, 3.0), PI / 2]]
 			_mark("choir_a", CHOIR + Vector3(-4.2, 1.13, -6.0), LAB_CRYPT)
 			_mark("choir_b", CHOIR + Vector3(4.2, 0.06, 5.8), LAB_CRYPT)
 		"ring":
@@ -2562,7 +2621,7 @@ func _build_choir() -> void:
 				for z in [-3.6, 3.6]:
 					_solid(room, Vector3(0.7, WALL_H, 0.7), Vector3(x, WALL_H / 2, z))
 					P.column(room, Vector3(x, WALL_H / 2, z), Vector3(0.7, WALL_H, 0.7))
-			for p in [Vector3(0, 0, -2.2), Vector3(1.9, 0, 1.1), Vector3(-1.9, 0, 1.1)]:
+			for p in [Vector3(0, 0, -2.2), Vector3(1.9, 0, 1.1), Vector3(-1.9, 0, 1.1), Vector3(0, 0, 2.2), Vector3(1.9, 0, -1.1), Vector3(-1.9, 0, -1.1)]:
 				spots.append([CHOIR + p + Vector3(0, 0.05, 0), atan2(p.x, p.z)])
 			_mark("choir_a", CHOIR + Vector3(0.5, 1.03, 0.5), LAB_CRYPT)
 			_mark("choir_b", CHOIR + Vector3(-4.3, 0.06, -5.8), LAB_CRYPT)
@@ -3324,6 +3383,30 @@ func _spawn_satchel() -> void:
 	Recorder.placed["satchel"] = m.id
 
 
+## Down past the gate, before the Choir Nave: a revolver (its rounds, if you have one already),
+## a box of rounds, a box of shells and a can of lamp oil, so whoever reaches the choir has
+## enough to put them all down and keep them down (v0.9.41, Jaime: "There needs to be more
+## enemies in this room. The player needs to have enough weapons to take them all out").
+## On spots nothing took tonight in the rooms behind the crypt door, from a stream of its own,
+## so nothing placed before it moves. Not in the Randomizer, which places everything anywhere.
+const CRYPT_CACHE := ["revolver#crypt", "rounds_box#crypt", "shells_box#crypt", "lamp_oil#crypt"]
+func _spawn_crypt_cache() -> void:
+	if GameState.mode == "randomizer":
+		return
+	var r := GameState.rng("crypt_cache")
+	var taken: Array = eggs._used if eggs else []
+	var pool := _free_markers.filter(func(m) -> bool:
+		return not taken.has(m) and not (m.id as String).ends_with("_key") and (m.needs as Array).has(LOCK_CRYPT))
+	for id: String in CRYPT_CACHE:
+		if pool.is_empty():
+			return   # no crypt tonight (the demo)
+		var m = pool[r.randi_range(0, pool.size() - 1)]
+		pool.erase(m)
+		_free_markers.erase(m)
+		_pickup(id, m.pos)
+		Recorder.placed[id] = m.id
+
+
 ## A gun rack on a wall of a random room (the Grounds' safe rooms put one up). `local_pos` is
 ## where the gun hangs, `turn` how its model is turned to stand in the pegs.
 func add_gun_rack(c: Dictionary, local_pos: Vector3, turn: Vector3) -> void:
@@ -3402,7 +3485,7 @@ const CAST := [
 		[OSSUARY + Vector3(-2.6, 0.05, -0.8), PI / 2], [OSSUARY + Vector3(2.6, 0.05, 3.2), -PI / 2]]},
 	{"id": "choir_a", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave"},
 	{"id": "choir_b", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "spots": "Choir Nave"},
-	{"id": "choir_c", "kind": "choir", "room": "Choir Nave", "chance": 0.6, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave"},
+	{"id": "choir_c", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave"},
 	{"id": "founder", "kind": "founder", "room": "Ashgrove's Sanctum", "chance": 1.0, "threshold": 99, "turn": "", "spots": [
 		[SANCTUM + Vector3(0, 0.05, -3.9), PI]], "when": "unprinted"},
 	# The Tireless, from Perennial's endurance trial. Its lair is Cold Storage. Once the gate is
@@ -3418,6 +3501,11 @@ const CAST := [
 	{"id": "nurse_b", "kind": "nurse", "room": "Infirmary", "chance": 1.0, "threshold": 0, "turn": "\"Sleeve up.\"", "spots": "Infirmary", "when": "printed"},
 	{"id": "tireless_c", "kind": "tireless", "room": "Lab Corridor", "chance": 1.0, "threshold": 0, "turn": "", "spots": [
 		[LAB_HALL + Vector3(0, 0.05, 6.5), PI], [LAB_HALL + Vector3(0, 0.05, -6.5), 0.0]], "when": "printed"},
+	# v0.9.41: a fuller choir before the Sanctum, five or six of them (the awake nights' pack
+	# brings its own, endgame.gd). Last in the list, so every draw above stays what it was.
+	{"id": "choir_f", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "spots": "Choir Nave", "when": "calm"},
+	{"id": "choir_g", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave", "when": "calm"},
+	{"id": "choir_h", "kind": "choir", "room": "Choir Nave", "chance": 0.6, "threshold": 99, "turn": "The singing stops.", "spots": "Choir Nave", "when": "calm"},
 ]
 
 const TALK := {
@@ -3468,6 +3556,7 @@ func _spawn_residents() -> void:
 			"unprinted": here = here and not GameState.world("story_printed")
 			"printed": here = here and awake()
 			"gate": here = here and GameState.world(LOCK_GATE)
+			"calm": here = here and not awake()
 		if not here or spot == null:
 			continue
 		taken.append(spot)
@@ -4241,6 +4330,8 @@ func _resident_action(r: Node3D) -> void:
 		return
 	if r.kind == "observer" and r.can_talk():
 		GameState.remember("met_observer")
+		if eggs:
+			eggs.observer_met()   # his spare spectacles turn up tonight, not on the next night
 	if r.is_down():
 		_finish_body(r)
 	elif r.can_talk():
@@ -4467,6 +4558,8 @@ func _check_room_cleared(r: Node3D) -> void:
 func _on_resident_hostile(r: Node3D) -> void:
 	GameState.flags["met_" + r.resident_id] = true
 	GameState.log_event("resident_hostile", {"who": r.resident_id})
+	if r.kind == "choir":
+		_choir_turns(r)
 	if not GameState.flags.get("hint_shove", false):
 		GameState.flags["hint_shove"] = true
 		var how := "[{interact}] Shove to break free"
@@ -5189,13 +5282,15 @@ func _speed_test() -> void:
 	await hud.choose("Speed test", ["Back"], true, page)
 
 
-func _debug_menu(from_pause := false) -> void:
+## Returns true when it has already taken you back to the game (Go to a room), so the pause menu
+## it was opened from closes too.
+func _debug_menu(from_pause := false) -> bool:
 	_busy = true
 	get_tree().paused = true
 	var shot_note := ""
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Keys on the map: " + ("ON" if GameState.debug.keys_on_map else "OFF"), "Close"]
+		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Keys on the map: " + ("ON" if GameState.debug.keys_on_map else "OFF"), "Go to a room", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -5227,7 +5322,7 @@ func _debug_menu(from_pause := false) -> void:
 			_busy = false
 			if story and story.beats:
 				await story.beats.demo_end()
-			return
+			return false
 		elif i == 5:
 			await _speed_test()
 		elif i == 6:
@@ -5242,13 +5337,65 @@ func _debug_menu(from_pause := false) -> void:
 		elif i == 9:
 			GameState.debug.keys_on_map = not GameState.debug.keys_on_map
 			GameState.log_event("debug", {"keys_on_map": GameState.debug.keys_on_map})
+		elif i == 10:
+			var spot: Dictionary = await _debug_pick_room()
+			if not spot.is_empty():
+				get_tree().paused = false
+				_busy = false
+				GameState.log_event("debug", {"teleport": spot.room})
+				await _travel(spot.pos, spot.yaw, spot.room)
+				_ui_cd = 0.3
+				return true
 		else:
 			break
 	if from_pause:
-		return  # back to the pause menu, still paused
+		return false  # back to the pause menu, still paused
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
+	return false
+
+
+## Debug > Go to a room (v0.9.41, Jaime: "I need the ability to teleport to rooms. It would make
+## my testing much faster"): every room tonight's compound has, by part of the compound, and
+## where you'd stand just inside one of its doors. Locks don't matter: it's for testing.
+func debug_room_spots() -> Dictionary:
+	var spots := {}
+	for e in doors:
+		var inward: Vector3 = e.inward
+		var at: Vector3 = (e.pos as Vector3) + inward * 1.0 + Vector3(0, 0.05, 0)
+		var room := _room_at(at)
+		if room == "" or spots.has(room):
+			continue
+		spots[room] = {"room": room, "pos": at, "yaw": atan2(-inward.x, -inward.z)}
+	return spots
+
+
+func _debug_pick_room() -> Dictionary:
+	var spots := debug_room_spots()
+	var parts := {"residence": "The house", "grounds": "The grounds", "lab": "The lab", "crypt": "The crypt"}
+	var by_part := {}
+	for room: String in spots:
+		var part: String = str(random_rooms[room].region) if random_rooms.has(room) else str(story.STORY_REGIONS.get(room, "residence")) if story else "residence"
+		if not by_part.has(part):
+			by_part[part] = []
+		(by_part[part] as Array).append(room)
+	var names: Array = []
+	var keys: Array = []
+	for k in ["residence", "grounds", "lab", "crypt"]:
+		if by_part.has(k):
+			keys.append(k)
+			names.append("%s (%d rooms)" % [parts[k], (by_part[k] as Array).size()])
+	while true:
+		var i: int = await hud.choose("Go to a room", names + ["Back"], true, "You're in: %s. Locks are ignored." % (_room if _room != "" else "nowhere"))
+		if i < 0 or i >= keys.size():
+			return {}
+		var rooms: Array = by_part[keys[i]]
+		rooms.sort()
+		var j: int = await hud.choose(parts[keys[i]], rooms + ["Back"], true, "Pick a room to go to.")
+		if j >= 0 and j < rooms.size():
+			return spots[rooms[j]]
+	return {}
 
 
 ## Debug > Sound check: shows everything about the way to the speakers, plays a test tone and
@@ -6025,6 +6172,18 @@ func _founder_verdict() -> String:
 	if harm > 0:
 		return "choir"
 	return "offer"
+
+
+## One of the choir turns on you (you struck one, or Father rang his bell): they all do. The
+## singing stops all at once, and the whole Nave comes for you.
+func _choir_turns(first: Node3D) -> void:
+	var turned := false
+	for c in residents:
+		if is_instance_valid(c) and c != first and c.kind == "choir" and c.bounds == first.bounds and c.state_name() == "idle":
+			c.start_hostile()
+			turned = true
+	if turned:
+		hud.show_message("The singing stops. All of them turn at once.", 2.5)
 
 
 ## He has told the choir to see you out.
