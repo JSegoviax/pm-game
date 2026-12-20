@@ -15,6 +15,10 @@ extends Node
 ##   sting  a sound and a fright, and nothing after
 ## And a room behind an hour key's door always pays for the key: a cache of supplies, and the first
 ## such room for each hour holds that hour's page of Father Ashgrove's Book of Hours (lore.gd).
+## Jaime, Dec 20: "not every empty room. but every room that requires a key should have something in
+## it that expands the story, contains an important item or piece of evidence or at the very least
+## a new peice of lore". So every find is a piece of the story (no find is a fright alone), and every
+## room a key can lock has a find or a story of its own (tests/test_room_finds.gd checks).
 ##
 ## Data first. Each find:
 ##   at     the room's item spots (main.tpl_mark suffixes) the find may sit on, first one built
@@ -112,10 +116,9 @@ const FINDS := {
 	"shipping_office": {"at": ["desk", "floor"], "prompt": "Open the desk drawer",
 		"pages": ["Postal receipts, tonic to forty states. A ribbon of telex to the benefactors. At the back of the drawer, the van's first-aid tin, never opened."],
 		"then": {"item": "bandages"}},
-	"freight_lift_lobby": {"at": ["lift", "bench", "crate"], "prompt": "Press the call button",
-		"pages": ["Nothing. Then, far below, the lift starts up on its own. It stops one floor down and doesn't come further. The doors stay shut.",
-			"Through the gap in the doors you can hear breathing in the shaft. Slow. Patient."],
-		"then": {"sting": "The cable creaks, once, as if something below let go of it."}},
+	"freight_lift_lobby": {"at": ["lift", "bench", "crate"], "prompt": "Read the lift log",
+		"pages": ["The lift log hangs by the call button, every trip this year signed by the night staff. Trip after trip, the same three words: SUBJECT. ONE. DOWN.",
+			"You turn back through the pages, then the years. Not one line in it says UP."]},
 	"service_tunnel": {"at": ["cart", "puddle", "floor"], "prompt": "Look in the cart",
 		"pages": ["A laundry cart of grey sheets, a number stencilled in the corner of every one. Under them, a guard's lunch tin with shotgun shells in it instead of lunch."],
 		"then": {"item": "shells"}},
@@ -179,9 +182,8 @@ const FINDS := {
 		"pages": ["Tins of soup, all alike, all dated 1958. Behind them, a tobacco tin of revolver rounds and a warden's chit: TAKEN OFF THE REPORTER, APRIL 1964. KEEP FOR THE NEXT ONE."],
 		"then": {"item": "rounds"}},
 	"linen_closet": {"at": ["corner", "shelf"], "prompt": "Look behind the sheets",
-		"pages": ["Someone is standing behind the hanging sheets. You can see the shape of the feet under the hem.",
-			"You pull the sheet aside. A dressmaker's form in a member's robe, with a card pinned to its chest: QUIET."],
-		"then": {"sting": "Out in the hall, someone laughs, very softly."}},
+		"pages": ["Behind the hanging sheets, pushed into the corner, a shoebox with a dormitory number on the lid. Inside: a girl's school photograph, a hair ribbon, and a card from a hospital in Carrow: BORN, JUNE HADLEY, 1961.",
+			"A note under the ribbon, in June's handwriting: IF I FORGET WHO I WAS, THIS IS WHO I WAS. JUNE HADLEY. DON'T LET THEM CALL ME A NUMBER."]},
 	"upstairs_landing": {"at": ["table", "floor"], "prompt": "Read the papers",
 		"pages": ["Visitors' passes for tonight's open evening, stamped and numbered, fallen off the table. Yours is on the top of the pile, already filled in.\n\nNUMBER {n}. TIME OF ARRIVAL: 11:52.\n\nThe line for TIME OF LEAVING has been ruled through."]},
 	"back_stairs": {"at": ["step", "floor"], "prompt": "Look at the crates",
@@ -229,10 +231,9 @@ const FINDS := {
 		"then": {"item": "lamp_oil"}},
 	"hedge_walk": {"at": ["bench", "hedge", "roots"], "prompt": "Read the bench plate",
 		"pages": ["A brass plate on the back of the bench:\n\nIN MEMORY OF L.A., WHO RAN HERE.\n\nSomeone has scratched out IN MEMORY OF, a long time ago, and polished the rest."]},
-	"covered_walkway": {"at": ["lantern", "bench", "boards"], "prompt": "Look at the lantern",
-		"pages": ["The lantern swings on its chain, though there's no wind. Under the walkway, down in the black water, a second lantern swings in time with it.",
-			"Nobody is holding it."],
-		"then": {"sting": "The light under the water goes out."}},
+	"covered_walkway": {"at": ["lantern", "bench", "boards"], "prompt": "Read the lantern's plate",
+		"pages": ["A small brass plate is riveted to the lantern's frame:\n\nLIT FOR WALTER PENN, LISLE COURIER. APRIL 1964. IT IS NOT TO GO OUT.",
+			"The wick is new and the oil is topped up. Someone has kept a light for the last reporter the Courier sent, every night for twenty-nine years."]},
 	"footbridge": {"at": ["boards", "bank"], "prompt": "Look over the rail",
 		"pages": ["The water under the bridge is not as still as it looks. A hand comes up out of it, white and very slow, and takes hold of the boards."],
 		"then": {"scare": "Someone hauls themself up onto the bridge."}},
@@ -245,6 +246,8 @@ const FINDS := {
 	"kennel": {"at": ["bowl", "bin", "straw"], "prompt": "Look at the bowls",
 		"pages": ["The water in the bowls is fresh. Somebody still fills them every night, for dogs that were put down in 1958.",
 			"On the last pen a collar hangs from the bars, with a brass tag: GOOD DOG. HE KEPT THE GATE."]},
+	"orchard": {"at": ["garden_basket", "garden_tree", "garden_log"], "prompt": "Look at the basket",
+		"pages": ["A child's picking basket under the trees, a name stitched into the band: LENORE. It is full of small shrivelled apples, picked this autumn and set down here for her, the way they are every autumn."]},
 	"gardeners_shed": {"at": ["shelf", "bench", "sacks", "floor"], "prompt": "Look at the tool board",
 		"pages": ["The outline of every tool is painted on the wall, each tool in its place but one. A spade is missing. Under its outline, in the Founder's hand: GRAVEYARD. NOT TO BE USED.",
 			"On the shelf below, a bottle of iodine for blisters."],

@@ -93,6 +93,7 @@ func _initialize() -> void:
 	var unplaced := []
 	var no_cache := []
 	var no_page := []
+	var no_story := []
 	var keyed_seen := 0
 	var rooms_seen := 0
 	var finds_seen := 0
@@ -117,6 +118,12 @@ func _initialize() -> void:
 			var cached: bool = things_in(main, name_).any(func(e) -> bool: return e.has("item"))
 			if not cached:
 				no_cache.append("%s (night %d)" % [name_, n])
+			# Jaime: every room behind a key holds story, evidence, an important item or new lore,
+			# not only supplies
+			var story: bool = things_in(main, name_).any(func(e) -> bool:
+				return not e.has("item") or not ["rounds", "shells", "bandages", "lamp_oil", "iodine", "friction_tape"].has(e.item))
+			if not story:
+				no_story.append("%s (night %d)" % [name_, n])
 		for hour in hours:
 			var id: String = FINDS.PAGES[hour]
 			var room: String = main.lore.info(id).get("room", "")
@@ -127,6 +134,7 @@ func _initialize() -> void:
 	check(empty.is_empty(), "%d random rooms over %d nights: every one holds something besides its doors %s" % [rooms_seen, NIGHTS, empty.slice(0, 8)])
 	check(unplaced.is_empty() and finds_seen > NIGHTS * 10, "every room with a find has it placed (%d placed) %s" % [finds_seen, unplaced.slice(0, 8)])
 	check(no_cache.is_empty() and keyed_seen > NIGHTS, "every room behind an hour key's side door has something to pick up (%d rooms) %s" % [keyed_seen, no_cache.slice(0, 8)])
+	check(no_story.is_empty(), "every room behind a key holds a piece of the story, not only supplies %s" % [no_story.slice(0, 8)])
 	check(no_page.is_empty(), "each hour's Book of Hours page lies in a room behind that hour's door %s" % [no_page.slice(0, 8)])
 
 	# 4. Reading finds: an item, a scare, a clue
