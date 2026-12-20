@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.42"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
+const VERSION := "0.9.43"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -322,6 +322,19 @@ const ITEMS := {
 		"secret": "Inside the matchbook cover, in a careful hand: THEY RENUMBER THE HYMNAL EVERY NIGHT. READ THE ONE BY THE BOARD, NOT THE ONE YOU REMEMBER.",
 		"kind": "finisher",
 	},
+	# The compound turned over (scripts/overturned.gd): Jaime's "Dracula" sword, after Symphony of
+	# the Night's inverted castle. One blow puts any of the Kept down for good.
+	"dracula_sword": {
+		"name": "Dracula's Sword",
+		"desc": "A cavalry sabre, black with age, DRACULA stamped into the guard. One blow, and whatever it cuts stays down. Something is wound round the grip, under the wire.",
+		"secret": "Wound round the grip under the wire, a waxworks ticket from 1931: ADMIT ONE. SEE THE BLADE THAT ENDED THE COUNT.",
+		"kind": "melee",
+		"damage": 99,
+		"uses": 1,
+		"reach": 2.3,
+		"unbreakable": true,
+		"one_blow": true,
+	},
 	# Easter eggs (scripts/easter_eggs.gd)
 	"letter_opener": {
 		"name": "Courier Letter Opener",
@@ -520,7 +533,7 @@ var mode := "story"
 ## Whose compound the night is in. "main" is the story's. Each endgame mode has its own, so a
 ## Long Night or an Unbroken run never touches the reporters and evidence of the story.
 var profile := "main"
-const MODES := ["story", "long_night", "unbroken", "hardcore", "randomizer"]
+const MODES := ["story", "long_night", "unbroken", "hardcore", "randomizer", "overturned"]
 ## Modes whose saves are put aside with Suspend and are gone once you pick them up again.
 const SUSPEND_MODES := ["long_night", "unbroken"]
 
@@ -731,6 +744,8 @@ func back_to_story() -> void:
 ## the story opened; Unbroken starts from nothing; Hardcore carries on from its last reporter.
 func begin_mode(m: String) -> void:
 	var story_world: Dictionary = meta.get("world", {}).duplicate() if profile == "main" else {}
+	var story_names: Dictionary = (story_meta().get("names", {}) as Dictionary).duplicate()
+	var story_reporter := int(story_meta().get("reporter", 0))
 	mode = m
 	profile = "main" if m == "story" else m
 	load_meta()
@@ -746,6 +761,18 @@ func begin_mode(m: String) -> void:
 		"hardcore", "randomizer":
 			if int(meta.get("reporter", 0)) <= 1:
 				meta.tutorial_done = true   # a compound of its own, but you've played the story
+		"overturned":
+			# The compound turned over (scripts/overturned.gd): the story's compound, every door it
+			# opened, awake. It's begun once, by the reporter who looked through the spectacles, and
+			# keeps its reporters and what they cut down until the night is put the right way up.
+			if int(meta.get("reporter", 0)) <= 0:
+				var names: Dictionary = story_names
+				meta = _blank_meta()
+				meta.world = story_world
+				meta.world["story_printed"] = true
+				meta.tutorial_done = true
+				meta.names = names
+				meta.reporter = maxi(0, story_reporter - 1)   # the same reporter goes on, under the same name
 	save_meta()
 
 
@@ -1076,6 +1103,8 @@ static func ammo_words(slot: String, n: int) -> String:
 ## always was. Then a gun in your hand, so holding the revolver over a body spends a round, not a
 ## swing of the axe; then the axe, the shotgun and the revolver.
 func finish_how() -> String:
+	if has_item("dracula_sword"):
+		return "sword"
 	if has_item("lamp_oil"):
 		return "burned"
 	var gun := has_item("revolver") and can_fire("revolver")

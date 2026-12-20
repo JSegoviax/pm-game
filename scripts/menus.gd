@@ -86,6 +86,8 @@ func _status() -> String:
 		lines.append("The Long Night: it's %s. Dawn in about %d minutes." % [main.endgame.hour_name(), ceili(maxf(0.0, 960.0 - GameState.night_time) / 60.0)])
 	elif GameState.mode == "hardcore":
 		lines.append("Ink ribbons: %d" % GameState.ribbons)
+	elif GameState.mode == "overturned":
+		lines.append(main.overturned.status_line())
 	var carried: int = GameState.leads.size()
 	if carried > 0:
 		lines.append("%d %s in your notebook, not sent yet." % [carried, "lead" if carried == 1 else "leads"])

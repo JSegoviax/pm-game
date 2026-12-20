@@ -13,6 +13,7 @@ const FADED := Color(0.32, 0.29, 0.25)
 const ENDINGS := {
 	"his_story": "The story he wanted",
 	"expose": "The story that ran",
+	"overturned": "The right way up",
 }
 
 ## Who made the game. Change these lines to change the credits.

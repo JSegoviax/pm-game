@@ -44,7 +44,7 @@ func setup(at: Vector3, away: Vector3, floor_y: float, bounds: AABB, r: RandomNu
 		var dir := Vector3(sin(yaw), 0, cos(yaw))
 		var length := r.randf_range(0.45, 1.35) * (1.0 - 0.35 * absf(float(i) / float(STREAKS - 1) - 0.5) * 2.0)
 		var far := _inside(at + dir * (0.15 + length), bounds)
-		var near := Vector3(at.x, floor_y, at.z) + dir * 0.12
+		var near := _inside(Vector3(at.x, floor_y, at.z) + dir * 0.12, bounds)   # a head past the wall: the splash starts at it
 		far.y = floor_y
 		length = maxf(0.1, near.distance_to(far))
 		pieces.append({"kind": "streak", "from": near, "peak": near, "land": (near + far) * 0.5 + Vector3(0, 0.006 + 0.0004 * i, 0),

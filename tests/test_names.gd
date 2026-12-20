@@ -26,6 +26,7 @@ const NAME_OK := {
 	"lore.gd": ["text", "_last_by", "_notebook", "_gate", "_roll"],
 	"easter_eggs.gd": ["filed_page", "_open_satchel"],
 	"story_events.gd": ["_fill"],
+	"overturned.gd": ["_ending"],   # the Courier's front page and the post-mortem of the upside-down ending
 }
 ## Who speaks for the Fellowship in the scripts: these never name a reporter.
 const FELLOWSHIP := {

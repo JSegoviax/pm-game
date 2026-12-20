@@ -463,7 +463,21 @@ Jaime's Deck run of v0.9.40 (19 Dec 2026): "the enemy in the room is agro and ve
 
 Renders: before and after pictures in the project's `pm-renders/v0.9.41`. Tests: `test_choir_nave`, `test_easter_eggs` (the stair Kept, the spectacles), `test_debug` (Go to a room).
 
-## The founder's voice, and something in every room (v0.9.42)
+## The compound, upside down (v0.9.42, spoilers)
+
+Jaime, 19 Dec 2026: "We should have an ending. The whole game should be upside down. Tougher enemies. But with a "Dracula" sword that one shots all enemies." An homage to Symphony of the Night's inverted castle, told P.M.'s way (`scripts/overturned.gd`; nothing is taken from that game but the shape of it).
+
+- **The way in.** Carry the Observer's spare spectacles to Father Ashgrove: his conversation gets **Look at him through the spectacles**. Through the amber glass a small green light hangs over his head, holding him up: Subject Zero, from the jar in Cold Storage (WILL TRY ANY BODY). **Keep looking** and the camera rolls the whole way round as the compound turns over. After the story has run he's gone, so his photograph on the Sanctum's newspaper does the same. Taking the spectacles off leaves everything as it was.
+- **A compound of its own** (`overturned`, `user://meta_overturned.json`), like the Long Night: the story's compound with every door the story opened, awake. The same reporter goes on, by the same number and name. The title screen offers **The compound, upside down** until it's put right. Saving is still only at a typewriter.
+- **Upside down.** Every camera is rolled 180 degrees (the 1997 castle is its first castle rotated), the story's camera cuts too, and the light goes amber with a green dark. Direct movement follows the screen: pushing up walks toward the camera, which is now at the top.
+- **Tougher Kept:** quicker (1.75 against the awake compound's 1.4), 12 health, back up in 14 s, and every blow takes two of your five.
+- **Dracula's Sword** is in every reporter's hand: one blow puts any of the Kept down and finishes the body for good (the Keeper only goes down on one knee). It never breaks, and a body on the floor is finished with it too.
+- **Five and then him.** The green light is in five of the Kept, each in a room of its own, a green orb over the head. Cut one down and the light leaves; the compound remembers how many are down across every reporter. Once all five are, Father Ashgrove gets up from his desk with the light over him and comes for you. Cut him down for the ending, **The right way up**: the Courier's front page, the credits, and the compound put right (the mode is erased, the story remembers it).
+- **Debug > Turn the compound over** goes straight in from wherever you stand.
+
+Renders: `tests/render_overturned.gd`. Test: `test_overturned`.
+
+## The founder's voice, and something in every room (v0.9.43)
 
 Jaime's Deck run of v0.9.40 (19 Dec 2026): Father Ashgrove's line in the Boiler Room "reads very poorly, not what a person who leads a cult and is 100 years old would sound like", and the Burial Niche Gallery "required a key to get into but there is nothing here for the player to discover, experience, unlock, or push the game or story forward. Please audit the game and see how often this happens."
 
@@ -544,7 +558,8 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **More slots, packs of bandages and fair reloading (v0.9.31):** eight slots, a Canvas Satchel in the lab for two more (kept for good from v0.9.32 once saved at a typewriter), bandages in packs of three, guns that hold their own six or two so loading leaves the rest in the slot, and debug unlimited ammo for the shotgun too
 - [x] **Characters with more detail and better movement (v0.9.40):** skinned bodies with painted faces and clothes, knees and elbows, staged get-ups, bodies that rest on the floor and stairs, and a head burst for a shotgun finish on a downed enemy.
 - [x] **Rooms you can fight in and doors that fit outside (v0.9.41):** the stair Kept moves off the gate and comes for you, a fuller choir with a cache of weapons before it, outside doors for the yards and gardens, the spectacles on the night you meet the Observer, and Debug > Go to a room.
-- [x] **The founder's voice, and something in every room (v0.9.42):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
+- [x] **The compound, upside down (v0.9.42):** the spectacles' ending: look at Father Ashgrove through them and the compound turns over, with tougher Kept, Dracula's Sword that cuts any of them down in one blow, five hosts of the green light and then him
+- [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

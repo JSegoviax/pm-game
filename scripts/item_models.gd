@@ -40,6 +40,7 @@ static func _build(n: Node3D, item: String, kind: String, count: int) -> bool:
 				"letter_opener": _letter_opener(n)
 				"fire_axe": _fire_axe(n)
 				"clock_hand": _clock_hand(n)
+				"dracula_sword": _sabre(n)
 				_: return false
 		"gun":
 			match item:
@@ -630,6 +631,27 @@ static func _fire_axe(n: Node3D) -> void:
 	prism(n, _poly([Vector2(0.23, 0.150), Vector2(0.43, 0.150), Vector2(0.445, 0.186), Vector2(0.215, 0.186)]), 0.034, Vector3(0, y, 0), _c(Color(0.80, 0.83, 0.88)))
 	prism(n, _poly([Vector2(0.30, -0.034), Vector2(0.36, -0.034), Vector2(0.345, -0.100), Vector2(0.315, -0.100)]), 0.034, Vector3(0, y, 0), _c(Color(0.46, 0.48, 0.53)))
 	D.box(n, Vector3(0.10, 0.002, 0.012), Vector3(0.33, y + 0.021, 0.06), _c(Color(0.90, 0.30, 0.22)))
+
+
+## Dracula's Sword: a cavalry sabre, the blade curving a little toward the point and blackened
+## with age but for its edge, a brass knuckle-bow, a black grip bound in wire, a round pommel.
+static func _sabre(n: Node3D) -> void:
+	var y := 0.012
+	var black := _c(Color(0.14, 0.14, 0.16))
+	prism(n, _poly([Vector2(-0.12, -0.016), Vector2(0.20, -0.016), Vector2(0.40, -0.006), Vector2(0.50, 0.018),
+		Vector2(0.38, 0.008), Vector2(0.18, 0.010), Vector2(-0.12, 0.010)]), 0.008, Vector3(0, y, 0), black)
+	# The ground edge catches the light all the way to the point
+	prism(n, _poly([Vector2(-0.10, -0.018), Vector2(0.20, -0.018), Vector2(0.40, -0.008), Vector2(0.50, 0.018),
+		Vector2(0.40, -0.002), Vector2(0.20, -0.010), Vector2(-0.10, -0.010)]), 0.004, Vector3(0, y + 0.004, 0), _c(Color(0.82, 0.84, 0.88)))
+	# A fuller down the flat, and the stamp on the guard
+	D.box(n, Vector3(0.26, 0.002, 0.004), Vector3(0.05, y + 0.005, 0.0), _c(Color(0.30, 0.30, 0.34)))
+	D.box(n, Vector3(0.016, 0.016, 0.075), Vector3(-0.128, y, -0.004), _c(BRASS))
+	prism(n, _poly([Vector2(-0.136, 0.030), Vector2(-0.250, 0.040), Vector2(-0.262, 0.030), Vector2(-0.144, 0.020)]), 0.010, Vector3(0, y, 0), _c(BRASS_DARK))
+	D.box(n, Vector3(0.006, 0.010, 0.020), Vector3(-0.128, y + 0.009, -0.016), _c(BRASS_LIGHT))
+	D.cyl(n, 0.012, 0.11, Vector3(-0.190, y, 0), _c(Color(0.08, 0.07, 0.07)), 6, 0.010, Vector3(0, 0, PI / 2))
+	for x in [-0.165, -0.19, -0.215]:
+		D.cyl(n, 0.0125, 0.004, Vector3(x, y, 0), _c(BRASS_DARK), 6, -1.0, Vector3(0, 0, PI / 2))
+	D.cyl(n, 0.016, 0.018, Vector3(-0.252, y, 0), _c(BRASS), 8, 0.012, Vector3(0, 0, PI / 2))
 
 
 ## The tower clock's minute hand: black iron longer than your arm, a pierced lozenge before
