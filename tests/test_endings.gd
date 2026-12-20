@@ -63,7 +63,7 @@ func _initialize() -> void:
 	check(await wait_for(main.endings, "THE COURIER"), "his ending shows the Courier's front page")
 	check("FOUNDER OF 1931 ALIVE AND WELL" in texts(main.endings), "with his headline")
 	check(gs.meta.endings.has("his_story"), "his ending is recorded as found")
-	check(E.title_line() == "Endings found: 1 of 2", "title counts it: %s" % E.title_line())
+	check(E.title_line() == "Endings found: 1 of %d" % E.ENDINGS.size(), "title counts it: %s" % E.title_line())
 	await create_timer(3.0).timeout
 	await press_key()
 	check(await wait_for(main.hud, "POST-MORTEM", 600), "after his front page, the post-mortem")
@@ -76,7 +76,7 @@ func _initialize() -> void:
 	main._ending_expose()
 	check(await wait_for(main.endings, "TONIC TRIAL"), "the true ending shows its front page")
 	check(gs.world("story_printed"), "the compound remembers the story ran")
-	check(E.title_line() == "Endings found: 2 of 2", "title counts both endings")
+	check(E.title_line() == "Endings found: 2 of %d" % E.ENDINGS.size(), "title counts both endings")
 	await create_timer(3.0).timeout
 	await press_key()
 	check(await wait_for(main.endings, "THE REPORTERS", 900), "the credits roll after the front page")

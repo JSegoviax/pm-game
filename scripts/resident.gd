@@ -232,7 +232,27 @@ func is_hostile() -> bool:
 
 ## Can be hit: awake, standing, and not already on the floor.
 func is_target() -> bool:
-	return kind != "founder" and state not in [State.DOWN, State.RISING, State.DEAD]
+	return (kind != "founder" or takeable) and state not in [State.DOWN, State.RISING, State.DEAD]
+
+
+## The founder can be struck only in the compound turned over, once he is the last body Subject
+## Zero has (scripts/overturned.gd).
+var takeable := false
+
+
+## Dracula's Sword (the compound turned over): one blow and the body goes down, however much it had
+## left. main.gd finishes it once it has fallen. Returns true if it went down.
+func cut_down(from: Vector3) -> bool:
+	if not is_target():
+		return false
+	provoked = true
+	hp = 0
+	_go_down()
+	if state == State.DOWN and _fall > 0.0:
+		var away := global_position - from
+		away.y = 0.0
+		_knock = away.normalized() * 2.6 if away.length() > 0.01 else Vector3.ZERO
+	return is_down()
 
 
 func is_down() -> bool:
@@ -276,7 +296,7 @@ func damage(amount: int, from: Vector3) -> bool:
 ## Each weapon throws a body its own way (main.gd calls this after a hit that didn't drop it):
 ## a pipe or a bat snaps the head and shoulders sideways, the axe doubles them over, a round
 ## spins them at the shoulder, and the shotgun bends them back and throws them furthest.
-const POSES := {"pipe": "blunt", "clock_hand": "blunt", "fire_axe": "blade", "letter_opener": "blade",
+const POSES := {"pipe": "blunt", "clock_hand": "blunt", "fire_axe": "blade", "letter_opener": "blade", "dracula_sword": "blade",
 	"revolver": "shot", "shotgun": "blast"}
 const POSE_KNOCK := {"blunt": 0.7, "blade": 0.3, "shot": 0.85, "blast": 1.0}
 
