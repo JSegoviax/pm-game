@@ -132,7 +132,7 @@ func _initialize() -> void:
 		# R09: the Infirmary rouses the compound; the founder speaks
 		go(main, main.INFIRMARY + Vector3(0, 0.05, 0))
 		await until(main, func() -> bool: return s.fired_tonight("R09_the_founder_speaks") and s._running == "", 2400)
-		marks["R09_the_founder_speaks"] = said(gs, "found the kitchen") and said(gs, "always awake")
+		marks["R09_the_founder_speaks"] = said(gs, "found our kitchen") and said(gs, "always awake")
 		# R10: down the Basement Stairs to the chained gate
 		go(main, main.STAIRS + Vector3(0, -2.35, -4.6))
 		await until(main, func() -> bool: return s.fired_tonight("R10_the_gate") and s._running == "", 2400)
@@ -165,7 +165,7 @@ func _initialize() -> void:
 	await frames(6)
 	var s2 = main2.story
 	check(s2.beats.coat != null and gs.flags.get("coat_placed", false), "from reporter two, the last reporter's coat hangs in the Dormitory")
-	check(s2.line("ashgrove.speakers.guest").contains("Reporter number 2. Number 1 wrote clearly and stopped at the Chapel"),
+	check(s2.line("ashgrove.speakers.guest").contains("Number 2. Your colleague, number 1, wrote a clean hand and went no further than the Chapel"),
 		"the founder says the number and where the last one stopped (%s)" % s2.line("ashgrove.speakers.guest"))
 	gs.meta.dispatches = [{"reporter": 1, "header": "", "lines": []}, {"reporter": 2, "header": "", "lines": []}]
 	var surname: String = gs.reporter_name(1).split(" ")[-1].to_upper()
