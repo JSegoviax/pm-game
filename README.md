@@ -487,6 +487,17 @@ Jaime's Deck run of v0.9.40 (19 Dec 2026): Father Ashgrove's line in the Boiler 
 - **A key pays for itself.** Jaime's rule (20 Dec): "every room that requires a key should have something in it that expands the story, contains an important item or piece of evidence or at the very least a new peice of lore". Every room a key can lock has a find or a file of its own, so no keyed room is only supplies, and every find tells part of the story (none is a fright alone). On top of that, a room behind an hour key's side door always holds a cache (rounds, shells, bandages or lamp oil, never a weapon), and the roomiest one behind each hour holds that hour's page of **Father Ashgrove's Book of Hours**: Vespers (the Circle is seated by its gift), Compline (don't wake the sleepers), Matins (the three seals) and Lauds (the bell nobody rings). Four new files, each with its own drawing.
 - Tests: `tests/test_room_finds.gd` checks every find's data, that no random room is empty on 16 nights, that every keyed room has its cache and each hour its page, and that reading a find leaves its item, brings out its resident or fills in tonight's answer.
 
+## Outdoor rooms are outdoors (v0.9.44)
+
+Jaime, 20 Dec 2026, on the Pier: "It's within a building, there are walls. This should be an open area. You need to review our rooms and make sure the area makes sense. If it's an outdoor space there can be no walls".
+
+- **Every side says what's there.** An open-air template's `edges` names each side (`-z`, `+z`, `-x`, `+x`): `hedge`, `building` (the side of a house you're standing outside, its upper floors above), `fence` (iron railings on a brick plinth, the ground running on into the dark) or `water` (open water to a far bank). Sides it leaves out are hedges in a garden and walls elsewhere; every outdoor room now names its open sides (`scripts/outdoors.gd`).
+- **Railings and water draw no wall.** An invisible wall on those sides keeps the reporter and the residents in. A door on a railing side stands between stone gate piers with an arched iron gate.
+- **The Pier** is a boardwalk out over the water, water on three sides and the boathouse behind. The Footbridge has water on both sides; the Service Lane runs between two buildings and opens on railings at both ends; the Graveyard, Kennel, Well Yard, Water Tower Base, Bottling Yard and Loading Dock have railings where they had brick.
+- **Cameras in an open-air room see out to the sky**, so nothing cuts across it now that the walls are gone.
+
+Test: `test_open_air`. Pictures: `pm-renders/outdoor-rooms/`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
@@ -560,6 +571,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Rooms you can fight in and doors that fit outside (v0.9.41):** the stair Kept moves off the gate and comes for you, a fuller choir with a cache of weapons before it, outside doors for the yards and gardens, the spectacles on the night you meet the Observer, and Debug > Go to a room.
 - [x] **The compound, upside down (v0.9.42):** the spectacles' ending: look at Father Ashgrove through them and the compound turns over, with tougher Kept, Dracula's Sword that cuts any of them down in one blow, five hosts of the green light and then him
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
+- [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
