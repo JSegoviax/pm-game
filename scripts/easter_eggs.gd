@@ -400,7 +400,7 @@ func founder_lenses(title: String) -> void:
 	GameState.flags["egg_lenses_seen"] = true
 	find("lenses")
 	await main.hud.choose(title, ["Go on"], false,
-		"You put on the Observer's spare spectacles. The room turns faintly amber, and so do his eyes: the same amber as the tonic, all the way through.\n\n\"You've been talking to my scientist.\" He smiles. \"He'll have told you he can't sleep. Neither can I. Not since 1931.\"")
+		"You put on the Observer's spare spectacles. The room turns faintly amber, and so do his eyes: the same amber as the tonic, all the way through.\n\n\"You have been talking with my scientist.\" He smiles. \"He will have told you he cannot sleep. Nor can I, child. Not since 1931.\"")
 	GameState.add_lead("lead_sleepless")
 
 
@@ -422,7 +422,7 @@ func paper_lenses() -> void:
 	await main.hud.choose("The Courier", ["Go on"], false,
 		"You put on the Observer's spare spectacles and look at the front page. In the photograph Father Ashgrove is smiling at the camera, and through the amber glass his eyes are the colour of the tonic, all the way through.")
 	await main.hud.choose("The Courier", ["Done"], false,
-		"Under the photograph, the line the Courier printed, circled in green ink:\n\n\"I haven't slept,\" Father Ashgrove told our reporter, \"since 1931.\"")
+		"Under the photograph, the line the Courier printed, circled in green ink:\n\n\"I have not slept,\" Father Ashgrove told our reporter, \"since 1931.\"")
 	get_tree().paused = false
 	main._busy = false
 	main._ui_cd = 0.3

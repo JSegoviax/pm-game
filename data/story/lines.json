@@ -14,7 +14,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The speakers crackle. An old man's voice, very calm: \"We have a guest. Please make our guest welcome.\""
+      "text": "The speakers crackle. An old man's voice, slow and very calm, as if he were reading a lesson: \"Children. We have a guest in the house tonight. Make our guest welcome, as you were made welcome.\""
     },
     {
       "id": "member.calm.passing.cup",
@@ -62,7 +62,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"And one guest.\""
+      "text": "\"And one guest. I count the guest also.\""
     },
     {
       "id": "member.count.after",
@@ -148,7 +148,7 @@
       },
       "priority": 1,
       "once": false,
-      "text": "The speakers crackle. An old man's voice, very calm: \"Reporter. You've found the kitchen. Good. Look at all of it.\""
+      "text": "The speakers crackle. An old man's voice, very calm: \"So. The press has found our kitchen. Look your fill, child. We have never been ashamed of how we feed our own.\""
     },
     {
       "id": "ashgrove.speakers.guest.number",
@@ -158,7 +158,7 @@
       },
       "priority": 1,
       "once": false,
-      "text": "The speakers crackle: \"Reporter number {n}. Number {n_prev} wrote clearly and stopped at the {last_room}. You may go further. I'd like you to.\""
+      "text": "The speakers crackle: \"Number {n}. Your colleague, number {n_prev}, wrote a clean hand and went no further than the {last_room}. You may go further. I should like you to.\""
     },
     {
       "id": "ashgrove.speakers.guest.forms",
@@ -168,7 +168,7 @@
       },
       "priority": 2,
       "once": false,
-      "text": "The speakers crackle: \"You have the forms. Forms are paper. Come and see who signed them.\""
+      "text": "The speakers crackle: \"You have found the forms. Paper, child. Ink upon paper. Come down, and look upon the hand that signed them.\""
     },
     {
       "id": "ashgrove.speakers.then.line",
@@ -179,7 +179,7 @@
       },
       "priority": 0,
       "once": false,
-      "text": "\"There is a machine in the records room that will carry your words home. I had the line put in myself.\""
+      "text": "\"In the records room there stands a machine that will carry your words home to your editor. I had the wire run up this hill myself, in nineteen fifty-two.\""
     },
     {
       "id": "ashgrove.speakers.last.awake",
@@ -190,7 +190,7 @@
       },
       "priority": 0,
       "once": false,
-      "text": "\"When you've seen enough, come down. I'm awake. I'm always awake.\""
+      "text": "\"And when you have seen enough, come down to me. I am awake. I am always awake.\""
     },
     {
       "id": "telex.reply.first",
@@ -428,7 +428,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The speakers crackle: \"Someone has opened my gate. That's all right. A house should have a way back up.\""
+      "text": "The speakers crackle: \"Someone has lifted the chain from my gate. Let it stand open. A house ought to keep a way back up, though few who go down have any use for it.\""
     },
     {
       "id": "ashgrove.below.first",
@@ -438,7 +438,7 @@
       },
       "priority": 0,
       "once": false,
-      "text": "The speakers crackle. The old man's voice, very calm: \"You've been downstairs. Good. But our doorkeeper was keeping these doors long before I had a lab, and his rule is older than mine.\""
+      "text": "The speakers crackle. The old man's voice, very calm: \"You have been below, then. Good. But mark me, child. Our doorkeeper kept these doors long before there was ever a laboratory under my house, and his law is older than mine.\""
     },
     {
       "id": "ashgrove.below.first.again",
@@ -448,7 +448,7 @@
       },
       "priority": 1,
       "once": false,
-      "text": "The speakers crackle: \"Reporter {n}. You've been downstairs, and our doorkeeper heard you come back up. You know his rule.\""
+      "text": "The speakers crackle: \"Number {n}. You went below, and our doorkeeper heard you climb back up. You know his law.\""
     },
     {
       "id": "ashgrove.below.rule",
@@ -456,7 +456,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"Nothing that has been below comes back up. I can't call him off. The house is his now, but he won't step into a room where you can send your words home, and he won't follow you down the lift. Come back down to me.\""
+      "text": "\"What goes below does not come up again. That is his law, and I cannot call him off you now. The house above is his tonight. Only this: he will not cross into a room where a typewriter carries your words home, and he will not follow you down in the lift. Come back down to me, child.\""
     },
     {
       "id": "ashgrove.speakers.guest.june",
@@ -466,7 +466,7 @@
       },
       "priority": 3,
       "once": false,
-      "text": "The speakers crackle: \"You've been talking to Thirteen. She's nearly ready. Don't tire her.\"",
+      "text": "The speakers crackle: \"You have been talking with Thirteen. Let her be. She is very nearly ready, and you will tire her.\"",
       "note": "Waits for package 6: nothing sets june_named until June can be called by name"
     },
     {

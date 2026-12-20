@@ -85,7 +85,7 @@ const FILES := {
 	},
 	"warden_rule": {
 		"title": "The warden's rule", "by": "Silas Ashgrove", "date": "1936", "room": "Records Room",
-		"text": "To Absalom, who keeps my house:\n\nYou may go where you like in it but three kinds of rooms. You will not go where I keep my Word: the rooms with the writing machines, where my sermons go out to the world. You will not go into the Sanctum unless I call you. You will not go down into the water.\n\nAnyone who reaches a room where the Word is written is my guest until they leave it. Wait outside. You are good at waiting.\n\nS.A.",
+		"text": "To Absalom, who keeps my house:\n\nYou may go where you please in it, save three kinds of room. You shall not go where I keep my Word: the rooms with the writing machines, from which my sermons go out into the world. You shall not come into the Sanctum unless I call for you. You shall not go down into the water.\n\nWhoever reaches a room where the Word is written is my guest for as long as they stay in it. Wait outside. You were always good at waiting.\n\nS.A.",
 	},
 
 	# ------------------------------------------------------------ Records Room (more)
@@ -111,7 +111,7 @@ const FILES := {
 	# ------------------------------------------------------------ Chapel
 	"first_sermon": {
 		"title": "The first Quiet Hour", "by": "Silas Ashgrove", "date": "November 1931", "room": "Chapel",
-		"text": "My daughter died at eight minutes to midnight, one year ago tonight. I stopped every clock in this house at that minute, and I have not started them again.\n\nI tell you this so you understand what we keep here. Not a church. A minute. The minute before the worst thing. As long as we hold it, the worst thing has not finished happening, and there is still time.\n\nThe water under this chapel kept me through that year when I wanted to die. It will keep you. Drink, and sleep, and wake, and stay.\n\nWe are eight tonight. We will be more.",
+		"text": "My daughter died at eight minutes to midnight, one year ago tonight. I stopped every clock in this house at that minute, and I have not suffered one of them to start again.\n\nI tell you this so that you may understand what it is we keep here. Not a church. A minute. The minute before the worst thing. So long as we hold it, the worst thing has not finished happening, and there is time yet.\n\nThe water under this chapel kept me through a year in which I wished to die. It will keep you. Drink, and sleep, and wake, and stay.\n\nWe are eight tonight. We shall be more.",
 	},
 	"choir_note": {
 		"title": "Note to the hymn board steward", "by": "Brother Edmund Sayle, cantor", "date": "This week", "room": "Chapel",
@@ -259,6 +259,25 @@ const FILES := {
 	"ashgrove_1930": {
 		"title": "Journal, November 1930", "by": "Silas Ashgrove", "date": "November 1930", "room": "Ashgrove's Sanctum",
 		"text": "Lenore died tonight at eight minutes to midnight. Diphtheria. Dr. Moss came too late, and then could do nothing. She was nine.\n\nClara is asleep with the drops the doctor left. I am not.\n\nI have stopped the clocks. Every one. I went through the old sanatorium with a stepladder and stopped them all at 11:52, and when I had done the last one I went down to the spring and drank from it with my hands, the way the patients used to.\n\nI will not let this minute finish. I will not.",
+	},
+	# The Book of Hours: four pages in the Founder's hand, one for each hour key. Each lies in the
+	# first room behind its hour's door tonight (room_finds.gd moves it there); "Book of Hours" is
+	# no room, so a page waits until a night has a room behind that door.
+	"hours_vespers": {
+		"title": "Book of Hours: Vespers", "by": "Silas Ashgrove", "date": "1931", "room": "Book of Hours",
+		"text": "VESPERS. The evening office, when the lamps are lit.\n\nAt Vespers we open the door. Let the guest come in and walk where they will, and see how we live. A house that hides nothing need fear no visitor. A house that hides one thing well need fear none either.\n\nThe Diamond Circle dines with me at Vespers, and the Circle is seated by its gift, the largest at my right hand. Remember who gave most. I always do.\n\nS.A.",
+	},
+	"hours_compline": {
+		"title": "Book of Hours: Compline", "by": "Silas Ashgrove", "date": "1931", "room": "Book of Hours",
+		"text": "COMPLINE. The last office before sleep.\n\nAt Compline the Kept confess, and take their spoonful, and lie down. Let them. I have not lain down since the eleventh of November, 1930. Sleep is a door, and I have kept mine shut.\n\nOur sleepers are not to be woken. Walk softly among them. A sleeper woken in this house does not know who you are, and will not stop to ask.\n\nS.A.",
+	},
+	"hours_matins": {
+		"title": "Book of Hours: Matins", "by": "Silas Ashgrove", "date": "1931", "room": "Book of Hours",
+		"text": "MATINS. The office of the night, said at the hour she left us.\n\nAt eight minutes to midnight we stand, every one of us, wherever we are, and are still. So the minute does not end.\n\nAt Matins I go down to the water, as I went down that first night, and I set out her cup. Absalom keeps the doors while I am below. My Sanctum is shut by three seals, the Word, the Blood and the Bone, and he alone knows where each one lies.\n\nS.A.",
+	},
+	"hours_lauds": {
+		"title": "Book of Hours: Lauds", "by": "Silas Ashgrove", "date": "1931", "room": "Book of Hours",
+		"text": "LAUDS. The office of the morning.\n\nWe do not sing Lauds in this house. The bell was last rung for it on the morning of the tenth of November, 1930, and I have forbidden it since. The bell is for the morning, and the morning is the one thing in this house I cannot keep.\n\nShould it ever be rung, the clocks will start again. I should not care to be here to hear what they strike.\n\nS.A.",
 	},
 	"clara_letters": {
 		"title": "Clara's letters, unopened", "by": "Clara Ashgrove", "date": "1932 to 1961", "room": "Ashgrove's Sanctum",

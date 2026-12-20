@@ -40,13 +40,14 @@ const KIND := {
 	"egg_ticket_1152": "Notebook", "egg_sticky_note": "Sticky note",
 	"egg_stringer": "Press badge", "egg_subject_zero": "Specimen jar", "egg_roadmap": "Whiteboard",
 	"egg_clock": "Tall clock", "egg_figurine": "Figurine",
+	"hours_vespers": "Book page", "hours_compline": "Book page", "hours_matins": "Book page", "hours_lauds": "Book page",
 }
 
 ## The small mark beside a file in the list: letter, book, notice, card, plaque, stone, music or sheet.
 const FAMILY := {
 	"Letter": "letter", "Letters": "letter", "Log book": "book", "Diary": "book", "Lab book": "book",
 	"Journal": "book", "Ledger": "book", "Gate book": "book", "Roll": "book", "Door book": "book",
-	"Notebook": "book", "Music book": "music", "Hymn sheet": "music", "Scrapbook": "book",
+	"Notebook": "book", "Book page": "book", "Music book": "music", "Hymn sheet": "music", "Scrapbook": "book",
 	"Printed notice": "notice", "Notice": "notice", "Sign": "notice", "Placard": "notice",
 	"Roster": "notice", "Chart": "notice", "Index": "notice", "Framed rule": "notice", "Rota": "notice",
 	"Whiteboard": "notice", "Corkboard": "notice",
@@ -961,6 +962,45 @@ class Picture extends Control:
 			y = hand(30, y, 52, n, 5, SEPIA, 0.6) + 4
 		autograph(60, 93, 20, SEPIA)
 		blot(36, 90, Color(SEPIA, 0.7))
+
+	## A page of the Founder's Book of Hours: the hour's red initial, its name, his hand, and the
+	## hour's own mark in the corner (the evening lamp, the moon, the stopped clock, the bell).
+	func _hours_page(word: String) -> void:
+		_founder_paper(20, 8, 72, 94)
+		frame(23, 11, 66, 88, Color(RED, 0.35))
+		box(27, 16, 13, 13, RED)
+		text_c(word.substr(0, 1), 34, 19, CREAM)
+		tiny_c(word.to_upper(), 58, 20, RED)
+		var y := 36
+		for n in [3, 3, 2]:
+			y = hand(27, y, 58, n, 5, SEPIA, 0.6) + 3
+		autograph(62, 92, 18, SEPIA)
+
+	func _f_hours_vespers() -> void:
+		_hours_page("Vespers")
+		# the evening lamp
+		box(78, 24, 6, 5, Color(SEPIA, 0.8))
+		box(80, 19, 2, 5, GOLD)
+		box(80, 18, 2, 1, Color(1.0, 0.85, 0.4))
+
+	func _f_hours_compline() -> void:
+		_hours_page("Compline")
+		# the moon, before sleep
+		ring(81, 22, 5, Color(SEPIA, 0.8))
+		box(81, 17, 5, 10, Color(AGED, 1.0))
+
+	func _f_hours_matins() -> void:
+		_hours_page("Matins")
+		clock(81, 22, 5, SEPIA, Color(0.80, 0.73, 0.56))
+
+	func _f_hours_lauds() -> void:
+		_hours_page("Lauds")
+		# the bell, never rung for it
+		box(78, 18, 6, 2, Color(SEPIA, 0.8))
+		box(77, 20, 8, 6, Color(SEPIA, 0.8))
+		box(75, 26, 12, 2, Color(SEPIA, 0.8))
+		box(80, 28, 2, 2, GOLD)
+		line(74, 16, 88, 30, RED)
 
 	## The cantor's note about the hymn board: three numbers that change every night.
 	func _f_choir_note() -> void:

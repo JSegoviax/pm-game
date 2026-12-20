@@ -69,7 +69,7 @@ func founder_reveal(title: String) -> bool:
 	var hud: CanvasLayer = main.hud
 	GameState.log_event("overturned_look", {"where": "founder"})
 	await hud.choose(title, ["Go on"], false,
-		"You look at him through the amber glass. Above his head, close enough to touch, a small green light hangs in the air, the green of the tonic. It is holding him up the way a hand holds up a glove.\n\nHe stops smiling. \"Take those off.\"")
+		"You look at him through the amber glass. Above his head, close enough to touch, a small green light hangs in the air, the green of the tonic. It is holding him up the way a hand holds up a glove.\n\nHe stops smiling. \"Take those off, child.\"")
 	await hud.choose(title, ["Go on"], false,
 		"It isn't his voice. The light swells with every word. Down in Cold Storage there's a jar with its lid pushed off from the inside: SUBJECT 0. WILL NOT STAY DEAD. WILL TRY ANY BODY.")
 	return await _keep_looking(title, "He's only an old man again, smiling at you over the newspaper.")
@@ -313,7 +313,7 @@ func status_line() -> String:
 func founder_talk(r: Node3D) -> void:
 	main.player.face_point(r.global_position)
 	var n := left()
-	main._say("\"%s more,\" he says, without looking up. The green light over his head drifts toward the door and back. \"Then there's only me.\"" % WORDS[n].capitalize())
+	main._say("\"%s more,\" he says, without looking up. The green light over his head drifts toward the door and back. \"Then there is only me.\"" % WORDS[n].capitalize())
 
 
 ## Subject Zero has nobody left: it fills him up, and he comes for you.
@@ -324,7 +324,7 @@ func _wake_founder(f: Node, quiet := false) -> void:
 	f.fury = FURY
 	f.hp = HP
 	f.blow = BLOW
-	f.turn_line = "\"I've worn him since 1931,\" he says, standing. \"I'm not giving him back.\""
+	f.turn_line = "\"I have worn him since 1931,\" he says, standing. \"I shall not give him back.\""
 	if not is_host(f):
 		_mark(f)
 	if not quiet:

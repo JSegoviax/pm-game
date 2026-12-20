@@ -168,12 +168,12 @@ func _initialize() -> void:
 		# Leaving the Records Room Uneasy also sets off R06 (package 4), and R09 waits its turn
 		# behind it: up to 20 seconds
 		for w in 1200:
-			if gs.events.any(func(e) -> bool: return e.type == "message" and str(e.text).contains("found the kitchen")):
+			if gs.events.any(func(e) -> bool: return e.type == "message" and str(e.text).contains("found our kitchen")):
 				break
 			await frames_talking(main, 1)
 		if main.story.fired_tonight("R09_the_founder_speaks"):
 			r09 += 1
-		if gs.events.any(func(e) -> bool: return e.type == "message" and str(e.text).contains("found the kitchen")):
+		if gs.events.any(func(e) -> bool: return e.type == "message" and str(e.text).contains("found our kitchen")):
 			guest_seen += 1
 		main.queue_free(); await frames(2)
 	load("res://scripts/main.gd").bark_pace = 1.0
