@@ -540,6 +540,8 @@ static func _paint(key: String, r: RandomNumberGenerator) -> Image:
 		"window_lit": return _window_night(true, r)
 		"tree_night": return _tree_night(false, r)
 		"cypress_night": return _tree_night(true, r)
+		"water_night": return _water_night(r)
+		"ground_night": return _ground_night(r)
 		"ceil_beams": return _planks(Color(0.18, 0.12, 0.08), r)
 		# ---- materials for props (tile per metre unless the name says otherwise)
 		"wood": return _wood(Color(0.34, 0.21, 0.12), r)
@@ -1890,6 +1892,39 @@ static func _sky_night(r: RandomNumberGenerator) -> Image:
 		var y := r.randi_range(0, 80)
 		if noise.get_noise_2d(x * 0.45, y * 2.2) < 0.05:
 			img.set_pixel(x, y, Color(0.50, 0.54, 0.62) if i % 3 == 0 else Color(0.32, 0.35, 0.44))
+	return img
+
+
+## Open water at night, seen from a pier or a bridge (v0.9.43): near black, a green-grey cast,
+## long low ripples across it and a few points of light off them.
+static func _water_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(64, 64, Color(0.03, 0.05, 0.06))
+	var noise := FastNoiseLite.new()
+	noise.seed = 4471
+	noise.frequency = 0.09
+	for y in 64:
+		for x in 64:
+			var w := noise.get_noise_2d(x * 0.5, y * 2.4)
+			var c := Color(0.03, 0.05, 0.06).lerp(Color(0.09, 0.13, 0.14), clampf(w * 1.4 + 0.35, 0.0, 1.0))
+			img.set_pixel(x, y, c)
+	for i in 14:
+		var x := r.randi_range(0, 60)
+		var y := r.randi_range(0, 63)
+		for k in r.randi_range(2, 4):
+			_px(img, x + k, y, Color(0.30, 0.34, 0.36))
+	return img
+
+
+## Ground beyond a fence at night: dark grass and earth, a little stony.
+static func _ground_night(r: RandomNumberGenerator) -> Image:
+	var img := _new(32, 32, Color(0.05, 0.07, 0.04))
+	for y in 32:
+		for x in 32:
+			var c := Color(0.05, 0.07, 0.04) * (0.8 + r.randf() * 0.45)
+			if r.randf() < 0.08:
+				c = Color(0.09, 0.09, 0.08)
+			c.a = 1.0
+			img.set_pixel(x, y, c)
 	return img
 
 

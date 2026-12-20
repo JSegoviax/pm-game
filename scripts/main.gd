@@ -698,7 +698,9 @@ func _solid(parent: Node3D, size: Vector3, pos: Vector3, yaw := 0.0) -> StaticBo
 ## A room: floor, walls, ceiling and a baseboard. The keys name dressing.gd textures; a wall
 ## texture covers 2 m across and the full 4 m height, a floor texture 2 m square.
 ## `fixture` is what hangs over the room's ceiling lights: "pendant", "fluoro" or "none".
-func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, floor_key: String, wall_key: String, ceil_key := "ceil_plaster", fixture := "pendant") -> Node3D:
+## `edges` (open-air rooms only, outdoors.gd): what stands at each side, "-z", "+z", "-x", "+x".
+## A "fence" or "water" side has no wall, only an invisible one that holds the player in.
+func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, floor_key: String, wall_key: String, ceil_key := "ceil_plaster", fixture := "pendant", edges := {}) -> Node3D:
 	var room := Node3D.new()
 	room.name = name_
 	room.position = center
@@ -712,22 +714,36 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	var base := D.flat((wall_mat.get_meta("base_color") as Color) * 0.35)
 	var bx := size_x / 2.0 - 0.02
 	var bz := size_z / 2.0 - 0.02
-	_box(room, Vector3(size_x, 0.22, 0.05), Vector3(0, 0.11, -bz), base, false)
-	_box(room, Vector3(size_x, 0.22, 0.05), Vector3(0, 0.11, bz), base, false)
-	_box(room, Vector3(0.05, 0.22, size_z), Vector3(-bx, 0.11, 0), base, false)
-	_box(room, Vector3(0.05, 0.22, size_z), Vector3(bx, 0.11, 0), base, false)
+	var kind := OUTDOORS.kinds(wall_key, edges if ceil_key == "ceil_night" else {})
+	var hx := size_x / 2.0
+	var hz := size_z / 2.0
+	# Each side: [key, wall size, wall centre, baseboard size, baseboard centre]
+	var sides := [
+		["-z", Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, -hz - WALL_T / 2), Vector3(size_x, 0.22, 0.05), Vector3(0, 0.11, -bz)],
+		["+z", Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, hz + WALL_T / 2), Vector3(size_x, 0.22, 0.05), Vector3(0, 0.11, bz)],
+		["-x", Vector3(WALL_T, WALL_H, size_z), Vector3(-hx - WALL_T / 2, WALL_H / 2, 0), Vector3(0.05, 0.22, size_z), Vector3(-bx, 0.11, 0)],
+		["+x", Vector3(WALL_T, WALL_H, size_z), Vector3(hx + WALL_T / 2, WALL_H / 2, 0), Vector3(0.05, 0.22, size_z), Vector3(bx, 0.11, 0)]]
 	if ceil_key == "ceil_night":
 		room.set_meta("open_air", true)
 		room.set_meta("open_air_wall", wall_key)   # what its doors stand in (_door_look, "yard")
-		OUTDOORS.build(room, size_x, size_z, wall_key)   # the yards and gardens: no ceiling
+		room.set_meta("open_air_edges", kind)
+		OUTDOORS.build(room, size_x, size_z, wall_key, edges)   # the yards and gardens: no ceiling
 	else:
 		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false).set_meta("lens_shell", true)
-	var hx := size_x / 2.0
-	var hz := size_z / 2.0
-	_box(room, Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, -hz - WALL_T / 2), wall_mat).set_meta("lens_shell", true)
-	_box(room, Vector3(size_x + WALL_T * 2, WALL_H, WALL_T), Vector3(0, WALL_H / 2, hz + WALL_T / 2), wall_mat).set_meta("lens_shell", true)
-	_box(room, Vector3(WALL_T, WALL_H, size_z), Vector3(-hx - WALL_T / 2, WALL_H / 2, 0), wall_mat).set_meta("lens_shell", true)
-	_box(room, Vector3(WALL_T, WALL_H, size_z), Vector3(hx + WALL_T / 2, WALL_H / 2, 0), wall_mat).set_meta("lens_shell", true)
+	var building_mat := D.mat(str(edges.get("building_wall", wall_key)), Vector2(2, WALL_H))
+	for sd: Array in sides:
+		var k: String = kind[sd[0]]
+		if OUTDOORS.is_open(k):
+			# Nothing to see, but the edge of the world all the same
+			_solid(room, sd[1] + Vector3(0, 2.0, 0), sd[2] + Vector3(0, 1.0, 0))
+			continue
+		var m: Material = wall_mat
+		if k == "hedge" and wall_key != "wall_hedge":
+			m = D.mat("wall_hedge", Vector2(2, WALL_H))
+		elif k == "building":
+			m = building_mat
+		_box(room, sd[3], sd[4], D.flat((m.get_meta("base_color") as Color) * 0.35) if m != wall_mat else base, false)
+		_box(room, sd[1], sd[2], m).set_meta("lens_shell", true)
 	return room
 
 
@@ -881,6 +897,8 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 		style = "yard"   # an outside door: boards, strap hinges, a stone or timber surround
 	if style == "yard":
 		door.set_meta("open_air_wall", str(room.get_meta("open_air_wall", "")))
+		var edge_key := (("+x" if local_pos.x > 0 else "-x") if side_wall else ("+z" if local_pos.z > 0 else "-z"))
+		door.set_meta("edge", str((room.get_meta("open_air_edges", {}) as Dictionary).get(edge_key, "")))
 	_door_look(door, style, local_in)
 	# A small lamp above every door, so exits can always be found. Outside, a lantern on a bracket.
 	var lamp_pos := Vector3(0, 2.95, 0) + local_in * 0.15
@@ -978,7 +996,7 @@ func _build_random_rooms(region: String) -> void:
 		var r: Dictionary = plan.rooms[i]
 		var t: Dictionary = r.tpl
 		var size: Vector2 = t.size
-		var room := _room_shell(str(t.id).to_pascal_case(), r.center, size.x, size.y, t.floor, t.wall, t.get("ceil", "ceil_plaster"), t.get("fixture", "pendant"))
+		var room := _room_shell(str(t.id).to_pascal_case(), r.center, size.x, size.y, t.floor, t.wall, t.get("ceil", "ceil_plaster"), t.get("fixture", "pendant"), t.get("edges", {}))
 		var name_: String = r.name
 		random_rooms[name_] = {"region": region, "tags": t.tags, "id": t.id, "index": i}
 		_spots[name_] = []
@@ -1011,6 +1029,9 @@ func _build_random_rooms(region: String) -> void:
 			var d := _door(room, t.sockets[k], Vector3.ZERO, 0.0, "", lock)
 			d["_from"] = name_
 			socket_doors["%d:%d" % [i, k]] = d
+		if room.get_meta("open_air", false):
+			# Railings along the open sides, with a gap for each gate (outdoors.gd)
+			OUTDOORS.fences(room, size.x, size.y, room.get_meta("open_air_edges"), r.used.keys().map(func(k) -> Vector3: return t.sockets[k]))
 	var door_of := func(e: Dictionary) -> Dictionary:
 		if e.has("link"):
 			return _link_doors[e.link][e.side]
@@ -1183,8 +1204,27 @@ func _door_look(door: Node3D, style: String, local_in: Vector3) -> void:
 ## pitched cap where it's a hedge. A worn stone step in front. The door's own node is turned
 ## so its x runs along the wall; `local_in` is the way into the room.
 func _yard_door_look(door: Node3D, local_in: Vector3) -> void:
-	var hedge := str(door.get_meta("open_air_wall", "")) == "wall_hedge"
+	var edge := str(door.get_meta("edge", ""))
+	var hedge := edge == "hedge" if edge != "" else str(door.get_meta("open_air_wall", "")) == "wall_hedge"
 	var out := local_in * 0.12
+	if edge == "fence":
+		# A gate in the railings (v0.9.43): stone gate piers with caps and an iron gate between
+		var stone := D.mat("stone")
+		var iron := D.mat("iron")
+		for x in [-0.82, 0.82]:
+			D.box(door, Vector3(0.36, 2.3, 0.36), Vector3(x, 1.15, 0), stone)
+			D.box(door, Vector3(0.44, 0.12, 0.44), Vector3(x, 2.36, 0), D.mat("stone_dark"))
+			D.cyl(door, 0.13, 0.22, Vector3(x, 2.53, 0), stone, 8)
+		for i in 9:
+			var bx := -0.56 + i * 0.14
+			var top := 2.0 + 0.12 * cos((bx / 0.62) * PI / 2.0)   # the top rises in a shallow arch
+			D.box(door, Vector3(0.04, top - 0.1, 0.04), Vector3(bx, 0.05 + (top - 0.1) / 2.0, 0), iron)
+			D.box(door, Vector3(0.07, 0.1, 0.07), Vector3(bx, top, 0), iron)
+		for y in [0.25, 1.0, 1.85]:
+			D.box(door, Vector3(1.24, 0.05, 0.06), Vector3(0, y, 0), iron)
+		D.cyl(door, 0.07, 0.025, Vector3(0.48, 1.1, 0) + local_in * 0.05, iron, 6, -1.0, Vector3(PI / 2, 0, 0))
+		D.box(door, Vector3(1.7, 0.08, 0.6), Vector3(0, 0.04, 0) + out, D.mat("stone_dark"))
+		return
 	if hedge:
 		var post := D.mat("wood_old")
 		for x in [-0.78, 0.78]:
@@ -3874,6 +3914,13 @@ func _layer_rooms() -> void:
 		var hits := names.filter(func(n) -> bool: return (boxes[n] as AABB).intersects(box) or (boxes[n] as AABB).has_point(v.global_position))
 		if hits.size() == 1:
 			v.layers = 1 << layer_of.call(hits[0])
+	# An open-air room's sky stands OUTDOORS.REACH out from its middle: its cameras look that far.
+	var skies := {}
+	for node in find_children("*", "Node3D", true, false):
+		if node.get_meta("open_air", false):
+			for n in names:
+				if (_bounds[n] as AABB).has_point(node.global_position):
+					skies[n] = AABB(node.global_position + Vector3(-OUTDOORS.REACH, -1.0, -OUTDOORS.REACH), Vector3(OUTDOORS.REACH * 2.0, OUTDOORS.SKY_H + 1.0, OUTDOORS.REACH * 2.0))
 	for z in zones:
 		if names.has(z.room):
 			var cam := z.camera as Camera3D
@@ -3881,8 +3928,9 @@ func _layer_rooms() -> void:
 			# And no further than its own room: rooms that share a layer, and everything on the
 			# shared one, stop being drawn from across the compound.
 			var reach := 0.0
+			var box: AABB = skies.get(z.room, _bounds[z.room])
 			for i in 8:
-				reach = maxf(reach, cam.global_position.distance_to((_bounds[z.room] as AABB).get_endpoint(i)))
+				reach = maxf(reach, cam.global_position.distance_to(box.get_endpoint(i)))
 			cam.far = reach + CAMERA_PAST_ROOM
 
 
