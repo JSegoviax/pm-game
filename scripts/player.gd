@@ -18,6 +18,22 @@ const MAX_HEALTH := 5
 const SHOVE_COOLDOWN := 4.0
 
 const MODEL := preload("res://scripts/character_model.gd")
+const ITEM_MODELS := preload("res://scripts/item_models.gd")
+
+## How the reporter holds and uses each weapon. `ready`: the pose with it raised (Aim held).
+## `use`: the clip of a swing or a shot, and `speed` how fast its follow-through plays.
+## `load`: the clip of loading it. `grip`: where on the item's model the hand closes (item
+## models lie along x, the end you hold at -x), and `angle` how far it stands off the line of
+## the forearm, in degrees: a pistol nearly along it, a club nearly square to it.
+const ARMS := {
+	"revolver": {"ready": "pistol_aim", "use": "pistol_shoot", "speed": 1.2, "load": "pistol_reload", "grip": Vector3(-0.066, 0.016, 0.055), "angle": 2.0},
+	"shotgun": {"ready": "rifle_aim", "use": "rifle_fire", "speed": 1.2, "load": "rifle_reload", "grip": Vector3(-0.15, 0.03, 0.045), "angle": 2.0},
+	"pipe": {"ready": "melee_idle", "use": "swing_a", "speed": 1.0, "grip": Vector3(-0.22, 0.027, 0.0), "angle": 78.0},
+	"letter_opener": {"ready": "melee_idle", "use": "stab", "speed": 1.6, "grip": Vector3(-0.06, 0.008, 0.0), "angle": 78.0},
+	"fire_axe": {"ready": "polearm_idle", "use": "swing_two", "speed": 1.7, "grip": Vector3(-0.28, 0.02, 0.0), "angle": 78.0},
+	"clock_hand": {"ready": "polearm_idle", "use": "swing_two", "speed": 1.7, "grip": Vector3(-0.30, 0.012, 0.0), "angle": 78.0},
+	"dracula_sword": {"ready": "sword_idle", "use": "sword_attack", "speed": 1.6, "grip": Vector3(-0.19, 0.012, 0.0), "angle": 78.0},
+}
 
 const AIM_TURN_SPEED := 1.9
 const SWING_TIME := 0.45
@@ -26,10 +42,6 @@ const SWING_HIT := 0.16
 ## After a blow lands on the reporter, nothing else can for this long: one mistake costs one
 ## piece of health, not three.
 const MERCY_TIME := 1.0
-## Stride: how far the limbs' cycle turns per metre. Running takes longer strides, so its cycle turns
-## less per metre (about three strides a second at full run, which matches the run footsteps).
-const WALK_STRIDE := 4.2
-const RUN_STRIDE := 3.3
 const RUN_BLEND_TIME := 0.25   # seconds to go from a walk into a full run, or back
 ## Direct movement: how fast the reporter turns to face where you push, and how far the stick may
 ## swing after a camera cut before the new camera's view takes over.
@@ -49,12 +61,13 @@ var _quick_turning := false
 var _body: Node3D
 var _walk := 0.0
 var _run := 0.0     # 0 walking, 1 running: eases between the two so the change isn't a snap
-var _brace := 0.0   # forward tilt while aiming
 ## Direct movement keeps using the view of the camera you started walking in until you change
 ## direction or let go, so a camera cut doesn't send you back the way you came.
 var _held_cam: Camera3D = null
 var _held_basis := Basis()
 var _held_stick := Vector2.ZERO
+var _shown := "?"       # the weapon in the hand just now ("" for the notebook)
+var _fallen := false    # the last blow landed: the body is on the floor
 
 
 func _ready() -> void:
@@ -80,14 +93,71 @@ func dress(n: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _shown != GameState.equipped:
+		_show_weapon(GameState.equipped)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var moving := speed > 0.2 and _stagger <= 0.0
 	_run = move_toward(_run, 1.0 if running and moving else 0.0, delta / RUN_BLEND_TIME)
-	_walk += delta * speed * lerpf(WALK_STRIDE, RUN_STRIDE, _run)
-	_body.animate(_walk, moving, aiming, delta, _run)
-	# Bounce with the stride, and lean into a run
-	_body.position.y = _body.stride_bob(_walk, _run) if moving else 0.0
-	_body.rotation.x = lerpf(_body.rotation.x, _brace + MODEL.run_lean(_run), minf(1.0, delta * 12.0))
+	# Backing away: going against the way the body faces
+	_body.backing = moving and velocity.dot(-global_basis.z) < -0.1
+	_walk += delta * speed * _body.stride_rate(_run)
+	_body.stance = str(ARMS.get(_shown, {}).get("ready", "")) if aiming else ""
+	_body.animate(_walk, moving, false, delta, _run)
+	if _fallen:
+		_rest_on_floor()
+
+
+## Puts the weapon the reporter has ready in their right hand (the notebook goes away), or the
+## notebook back when nothing is ready.
+func _show_weapon(id: String) -> void:
+	_shown = id
+	_body.show_part("Book", id == "")
+	_body.free_hands = id != ""
+	if id == "" or not ARMS.has(id):
+		_body.drop_item()
+		return
+	var holder := Node3D.new()
+	holder.name = "Held"
+	if not ITEM_MODELS.build(holder, id, str(GameState.ITEMS[id].kind)):
+		holder.free()
+		_body.drop_item()
+		return
+	ITEM_MODELS.weld_plain(holder)
+	var arm: Dictionary = ARMS[id]
+	# In the hand's own space the fingers point down (-y), the thumb forward (-z), and the little
+	# finger back (+z): the item's length (its x) goes `angle` off the fingers toward the thumb,
+	# and its underside (its z: a gun's grip, an axe's edge) toward the little finger
+	var a := deg_to_rad(float(arm.angle))
+	var along := Vector3(0, -cos(a), -sin(a))
+	var under := Vector3(0, -sin(a), cos(a))
+	var basis := Basis(along, under.cross(along), under)
+	var palm := Vector3(0, -0.06 * float(_body.look.get("height", 1.0)), -0.012)
+	_body.hold_item(holder, Transform3D(basis, palm) * Transform3D(Basis.IDENTITY, -(arm.grip as Vector3)))
+
+
+## The clip of loading the weapon in hand, hurried or slowed to take `seconds` (main.gd's reloads).
+func load_motion(seconds: float) -> void:
+	var clip := str(ARMS.get(_shown, {}).get("load", ""))
+	if clip == "" or seconds <= 0.0:
+		return
+	_body.play(clip, {"parts": "upper", "speed": MODEL.CLIPS.length(clip) / seconds, "fade": 0.12, "out": 0.2})
+
+
+## A small thing done with the free hand while the feet carry on: "pick_table" (taking something),
+## "interact" (a switch, a latch), "consume" (something drunk or bound on).
+func gesture(clip: String, speed := 1.0) -> void:
+	if health <= 0 or _body.playing() != "":
+		return
+	_body.play(clip, {"parts": "upper", "speed": speed, "fade": 0.12, "out": 0.25})
+
+
+## Lying where the last blow put them: nothing of the body under the floor.
+func _rest_on_floor() -> void:
+	var low := 0.0
+	for p: Vector3 in _body.posed_points():
+		low = minf(low, p.y)
+	if low < 0.0:
+		_body.hips.position.y -= low
 
 
 func _physics_process(delta: float) -> void:
@@ -98,7 +168,6 @@ func _physics_process(delta: float) -> void:
 	var want_aim := Input.is_action_pressed("aim") and GameState.equipped != "" and not frozen and _stagger <= 0.0 and health > 0
 	if want_aim != aiming:
 		aiming = want_aim
-		_brace = -0.12 if aiming else 0.0
 	if is_on_floor():
 		velocity.y = 0.0
 	else:
@@ -216,23 +285,22 @@ func can_act() -> bool:
 func shove(at: Vector3) -> void:
 	shove_cd = SHOVE_COOLDOWN
 	face_point(at)
-	var t := create_tween()
-	t.tween_property(_body, "position:z", -0.25, 0.08)
-	t.tween_property(_body, "position:z", 0.0, 0.2)
+	# Both hands out and the weight behind them, landing at once
+	_body.play("blast_two", {"land": [MODEL.CLIPS.mark("blast_two", "hit"), 0.07], "speed": 0.8, "fade": 0.04, "out": 0.3})
 
 
 ## The swing or shot animation. Damage is decided by the level, which knows who's in front.
 func attack_motion(gun: bool) -> void:
 	attack_cd = 0.7 if gun else SWING_TIME + 0.15
-	var t := create_tween()
+	var arm: Dictionary = ARMS.get(GameState.equipped, ARMS["revolver" if gun else "pipe"])
+	var clip: String = arm.use
 	if gun:
-		t.tween_property(_body, "position:z", 0.08, 0.04)
-		t.tween_property(_body, "position:z", 0.0, 0.2)
+		# The kick of it, straight away
+		_body.play(clip, {"speed": float(arm.speed), "fade": 0.03, "out": 0.25})
 	else:
-		# Draw back, then through fast: the blow lands as the swing crosses the middle (SWING_HIT)
-		t.tween_property(_body, "rotation:y", 0.6, SWING_HIT - 0.03).set_ease(Tween.EASE_OUT)
-		t.tween_property(_body, "rotation:y", -0.7, 0.08)
-		t.tween_property(_body, "rotation:y", 0.0, 0.22)
+		# The clip's own wind-up is hurried so the blow lands when the level decides it does
+		# (SWING_HIT after the button), then the follow-through plays out
+		_body.play(clip, {"land": [MODEL.CLIPS.mark(clip, "hit"), SWING_HIT], "speed": float(arm.speed), "fade": 0.05, "out": 0.25})
 
 
 ## Whether a blow would be shrugged off right now (just hit, or still reeling).
@@ -244,6 +312,7 @@ func heal(amount: int) -> void:
 	health = mini(MAX_HEALTH, health + amount)
 	GameState.health = health
 	healed.emit(health)
+	gesture("consume", 1.2)
 
 
 func take_hit(from: Vector3, amount := 1) -> void:
@@ -259,7 +328,15 @@ func take_hit(from: Vector3, amount := 1) -> void:
 	hurt.emit(health)
 	if health <= 0:
 		frozen = true
+		# Down for good: forward if it came from behind, onto the back otherwise
+		var behind := to_local(from).z > 0.2
+		_body.stance = ""
+		_body.play("death_b" if behind else "death_d", {"hold": true, "fade": 0.06})
+		_fallen = true
 		died.emit()
+	else:
+		# Struck: the head snaps or the chest caves, by turns
+		_body.play("hit_head" if health % 2 == 0 else "hit_chest", {"speed": 0.8, "fade": 0.03, "out": 0.25})
 
 
 func condition() -> String:

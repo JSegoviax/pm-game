@@ -84,6 +84,16 @@ const B_FOOT_L := 9
 const B_LEG_R := 10
 const B_SHIN_R := 11
 const B_FOOT_R := 12
+const B_HAND_L := 13
+const B_HAND_R := 14
+const BONES := 15
+
+const CLIPS := preload("res://scripts/anim_clips.gd")
+## The bones an action that leaves the legs alone takes over ("parts": "upper").
+const UPPER: Array[int] = [B_CHEST, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_HAND_L, B_HAND_R]
+## The clips a body gets about with (scripts/anim_clips.gd). "stretch": how much longer its
+## stride is taken to be than the clip's own, so a brisk walk doesn't turn into a scurry.
+const GAIT := {"idle": "idle", "walk": "walk", "run": "jog", "back": "walk_back", "stretch": 1.2}
 
 var kind := ""
 var jointed := false   # kept for whoever sets it: everybody bends at the knees and elbows now
@@ -154,6 +164,32 @@ var _force_bone := -1
 var _box_rect := R_WHITE
 var _held_item := false
 var _target := ""
+
+## Which clips this body idles, walks, runs and backs away with (see GAIT). Anyone may swap it:
+## the Kept shamble, the Keeper lumbers.
+var gait: Dictionary = GAIT.duplicate()
+var backing := false     # walking backwards: whoever carries the body says so
+## A clip the body holds in place of its idle and its walk, like a weapon raised. "" for none.
+var stance := ""
+## Standing still with idle_life off, the body holds one frame of its idle. With this above 0 it
+## moves on that many times a second instead (the way the PS1's people did), which costs a room's
+## shadows that many redraws a second, not sixty.
+var idle_fps := 0.0
+var free_hands := false  # an arm that holds something in front (the notebook) is let go: a weapon is out
+var hand_l: Node3D
+var hand_r: Node3D
+var _pose: Array[Quaternion] = []    # this frame's pose, bone by bone
+var _mix: Array[Quaternion] = []     # a second pose, for blending
+var _from: Array[Quaternion] = []    # the pose a change of clip fades out of
+var _from_hip := Vector3.ZERO
+var _fade := 1.0                     # 0 just changed .. 1 all the new clip
+var _fade_time := 0.15
+var _source := ""                    # what chose the pose last frame: a change starts a fade
+var _act := {}                       # the clip playing once over everything else ({} for none)
+var _still := false                  # standing with nothing changing: animate() has nothing to do
+var _held: Node3D                    # something in the right hand (hold_item)
+var _held_grip := Transform3D.IDENTITY
+var _fall_mix := 0.0                 # (floor_pose) how much of the pose it fell out of is left
 
 
 # ---------------------------------------------------------------- looks
@@ -246,9 +282,12 @@ func build_reporter(n: int, turned := false) -> void:
 	_satchel(look.bag, look.bag_side)
 	if look.camera:
 		_camera()
-	# The notebook, held up in front: you can always tell which way the reporter faces
+	# The notebook, held up in front: you can always tell which way the reporter faces. It is a
+	# mesh of its own, so it can be put away when a weapon is in that hand (show_part).
+	_target = "book"
 	_hand_item("right", Vector3(0.13, 0.17, 0.025), Color(0.88, 0.85, 0.72))
 	_hand_item("right", Vector3(0.012, 0.15, 0.01), Color(0.10, 0.10, 0.12), Vector3(0.06, 0.02, -0.02))  # pencil
+	_target = ""
 	_finish()
 
 
@@ -471,28 +510,34 @@ func scorch() -> void:
 	char_material.albedo_color = Color(0.10, 0.09, 0.08)
 
 
-# ---------------------------------------------------------------- movement
+# ---------------------------------------------------------------- moving
 
-## Moves the body. `phase` advances while walking; `moving` false lets it settle into standing;
-## `reach` raises the arms in front (the turned reaching for you, or the reporter aiming).
-## `run` (0 to 1) blends the walk into a run: longer, higher-kneed strides, the back foot kicking up
-## behind, elbows bent at about a right angle and pumping. Lean and bounce are `run_lean()` and
-## `stride_bob()`, so the owner can mix them with its own poses.
+## Moves the body for this frame. `phase` is where the stride is (TAU for each time round: owners
+## advance it with distance, see stride_rate), `moving` whether it is walking, `run` 0 to 1 how
+## much of a run it is, `reach` holds the arms out in front (someone carrying, or reaching).
 ##
-## Under the stride the whole body works: the hips turn with the leading leg and drop on the side
-## that swings, the chest turns against them, the head stays on what it's looking at, the feet roll
-## from heel to toe. Standing still it breathes and shifts its weight; turning on the spot it steps
-## round, the head leading. Nothing here depends on the frame rate.
+## The motion is authored clips (scripts/anim_clips.gd), not sums: an idle, a walk, a run and a
+## walk backwards for getting about (`gait`), a pose held in their place (`stance`, a weapon
+## raised), and one clip at a time played over them (`play`: a swing, a shot, a blow taken). A
+## change from one to another fades over a moment. On top, the head leads a turn, a body turning
+## on the spot steps round, and an arm that holds something in front keeps holding it.
+## Nothing here depends on the frame rate.
 func animate(phase: float, moving: bool, reach := false, delta := 0.016, run := 0.0) -> void:
 	if hips == null or _posed:
 		return
+	if _pose.is_empty():
+		_pose.resize(BONES)
+		_mix.resize(BONES)
+		_from.resize(BONES)
+		for i in BONES:
+			_pose[i] = Quaternion.IDENTITY
+			_mix[i] = Quaternion.IDENTITY
+			_from[i] = Quaternion.IDENTITY
 	_clock += delta
 	_reach = move_toward(_reach, 1.0 if reach else 0.0, delta * 4.0)
-	_go = move_toward(_go, 1.0 if moving else 0.0, delta * 6.0)
-	var go := _go
-	var still := 1.0 - go
+	_go = move_toward(_go, 1.0 if moving else 0.0, delta * 5.0)
+	var go := _go * _go * (3.0 - 2.0 * _go)
 	var r := clampf(run, 0.0, 1.0) if moving else 0.0
-	var k := 1.0 - exp(-delta * 40.0)   # how far each joint closes on its target this frame
 	# How fast whoever carries this body is turning (1: as fast as the reporter can)
 	var turn_now := 0.0
 	var carrier := get_parent() as Node3D
@@ -504,84 +549,233 @@ func animate(phase: float, moving: bool, reach := false, delta := 0.016, run := 
 		_has_yaw = true
 	_turn = lerpf(_turn, turn_now, 1.0 - exp(-delta * 9.0))
 	var step := 0.0   # turning on the spot: small steps round
-	if not moving and absf(_turn) > 0.12:
-		_turn_phase += delta * 9.0
-		step = minf(1.0, absf(_turn) * 1.6) * still
-	var ts := sin(_turn_phase)
-	var s := sin(phase)
-	var c := cos(phase + 0.5)
-	# Standing: breath, a slow shift of weight from foot to foot, and the eyes wandering
-	var life := 1.0 if idle_life else go   # (see idle_life) the others hold still when they stand
-	var breath := sin(_clock * 1.7 + _quirk) * life
-	var shift := sin(_clock * 0.43 + _quirk * 2.0) * life
-	var glance := sin(_clock * 0.31 + _quirk * 3.0) * sin(_clock * 0.13 + _quirk) * life
+	if not moving and absf(_turn) > 0.12 and stance == "":
+		_turn_phase += delta * 7.0
+		step = minf(1.0, absf(_turn) * 1.6) * (1.0 - go)
 
-	var sway := 0.0   # +1 while the left leg swings through, -1 the right
-	for side: int in [-1, 1]:
-		# Left leg leads with +sin, right with -sin. A leg is swinging forward while its angle grows.
-		var t := s * float(-side)
-		var drive := maxf(0.0, c * float(-side))   # heel kick, just after the toe leaves
-		sway -= drive * float(side)
-		var thigh := lerpf(t * 0.55, t * 0.78 + 0.16, r) * _swing * go
-		var knee := lerpf(0.06 + 0.42 * drive, 0.30 + 1.55 * drive, r) * _swing * go
-		# The foot lands on the heel, toe up, and leaves from the toe
-		var foot := (0.30 * maxf(0.0, t) - 0.28 * maxf(0.0, -t) * (1.0 + r) - 0.22 * drive) * _swing * go
-		var lift := maxf(0.0, ts * float(-side)) * step
-		thigh += 0.32 * lift
-		knee += 0.60 * lift
-		foot -= 0.20 * lift
-		var leg: Node3D = leg_l if side < 0 else leg_r
-		var shin: Node3D = shin_l if side < 0 else shin_r
-		var ft: Node3D = foot_l if side < 0 else foot_r
-		leg.rotation.x = lerpf(leg.rotation.x, thigh, k)
-		shin.rotation.x = lerpf(shin.rotation.x, -knee, k)
-		ft.rotation.x = lerpf(ft.rotation.x, foot, k)
-	var hip_yaw := -0.10 * s * go * _swing
-	var hip_roll := 0.05 * sway * go * _swing + 0.022 * shift * still + 0.05 * _turn * go
-	var hip_x := 0.014 * sway * go + 0.012 * shift * still
-	hips.rotation = hips.rotation.lerp(Vector3(0.0, hip_yaw, hip_roll), k)
-	hips.position = hips.position.lerp(_rest[B_HIPS] + Vector3(hip_x, -0.010 * step * absf(ts), 0.0), k)
-	# The legs stay under the body while the hips tip
-	for leg: Node3D in [leg_l, leg_r]:
-		leg.rotation.z = lerpf(leg.rotation.z, -hip_roll - hip_x * 0.9, k)
-		leg.rotation.y = lerpf(leg.rotation.y, -hip_yaw * 0.6, k)
-	var chest_yaw := -hip_yaw * 1.7 + 0.14 * _turn
-	var chest_roll := -hip_roll * 0.7
-	chest.rotation = chest.rotation.lerp(Vector3(0.03 * go + 0.012 * breath * (0.4 + 0.6 * still), chest_yaw, chest_roll), k)
-	var look_yaw := -(hip_yaw + chest_yaw) * 0.9 + 0.30 * _turn + 0.14 * glance * still
-	head_node.rotation = head_node.rotation.lerp(Vector3(0.03 * glance * still - 0.01 * breath * still, look_yaw, -(hip_roll + chest_roll) * 0.8), k)
+	# An action runs out by itself, unless it holds its last frame
+	if not _act.is_empty():
+		_act.t = float(_act.t) + delta
+		if not _act.hold and _act_at() >= float(_act.end):
+			_fade_time = float(_act.out)
+			_act = {}
 
-	for side: String in ["left", "right"]:
-		var left := side == "left"
-		var a: Node3D = arm_l if left else arm_r
-		var fore: Node3D = fore_l if left else fore_r
-		# Arms swing against the legs: the left arm comes forward with the right leg
-		var t := -s if left else s
-		var swing := lerpf(t * 0.42, t * 0.74 - 0.04, r) * go + 0.015 * breath * still
-		swing *= 1.0 - _reach
-		var target := swing + 1.35 * _reach   # positive x rotation points the arm forward (-z)
-		var out := (0.05 + 0.05 * r * go + 0.008 * breath * still) * (-1.0 if left else 1.0)
-		if _bent_rot.has(side):
-			target = swing * lerpf(0.3, 0.55, r) + 0.25 * _reach
-			var held: Vector3 = _bent_rot[side]
-			fore.rotation = fore.rotation.lerp(held + Vector3(0.05 * breath * still + 0.06 * t * go, 0.0, 0.0), k)
+	# Standing with nothing going on and no life of its own: one frame of the idle, held. Nothing
+	# is sent to the bones, so nothing is redrawn (see idle_life).
+	var alive := idle_life or idle_fps > 0.0
+	var quiet := _act.is_empty() and stance == "" and _go <= 0.0 and step <= 0.0 and _reach <= 0.0 and not alive
+	if quiet and _still and _fade >= 1.0:
+		return
+	_still = false
+
+	# 1. The gait, or the stance held in its place
+	var hip := Vector3.ZERO
+	var source := ""
+	if stance != "" and CLIPS.has(stance):
+		hip = CLIPS.sample(stance, _clock, _pose)
+		source = "s:" + stance
+	else:
+		var walk: String = gait.back if backing else gait.walk
+		source = "g:" + walk
+		var idle_t := _clock + _quirk
+		if not idle_life:
+			idle_t = _quirk if idle_fps <= 0.0 else floorf(_clock * idle_fps) / idle_fps + _quirk
+		if go <= 0.0 and step <= 0.0:
+			hip = CLIPS.sample(gait.idle, idle_t, _pose)
 		else:
-			# Elbows: nearly straight walking, about a right angle running, a little more on the way up
-			var elbow := lerpf(0.13 + 0.20 * maxf(0.0, t), 1.45 + 0.30 * maxf(0.0, t), r) * go + 0.10 * still
-			fore.rotation = fore.rotation.lerp(Vector3(elbow * (1.0 - _reach), 0.0, 0.0), k)
-		a.rotation = a.rotation.lerp(Vector3(target, 0.0, out), k)
+			var cyc := fposmod(phase / TAU, 1.0)
+			hip = CLIPS.sample(walk, cyc * CLIPS.length(walk), _pose)
+			if r > 0.0 and not backing:
+				var run_clip: String = gait.run
+				var run_hip := CLIPS.sample(run_clip, cyc * CLIPS.length(run_clip), _mix)
+				hip = _blend(_pose, hip, _mix, run_hip, r)
+			if go < 1.0:
+				if step > 0.0:
+					# Turning on the spot: the walk, small, at its own pace
+					hip = CLIPS.sample(gait.walk, fposmod(_turn_phase / TAU, 1.0) * CLIPS.length(gait.walk), _pose)
+				var idle_hip := CLIPS.sample(gait.idle, idle_t, _mix)
+				hip = _blend(_mix, idle_hip, _pose, hip, maxf(go, step * 0.45))
+				for i in BONES:
+					_pose[i] = _mix[i]
+
+	# 2. The action over it
+	if not _act.is_empty():
+		var act_hip := CLIPS.sample(_act.clip, _act_at(), _mix)
+		if _act.parts == "upper":
+			for i: int in UPPER:
+				_pose[i] = _mix[i]
+		else:
+			for i in BONES:
+				_pose[i] = _mix[i]
+			hip = act_hip
+		source = "a:" + str(_act.clip) + str(_act.id)
+
+	# 3. A change of clip fades out of the pose the body was in
+	if source != _source:
+		if _source != "":
+			_freeze(_fade_time)
+		_source = source
+		_fade_time = 0.15
+	if _fade < 1.0:
+		_fade = minf(1.0, _fade + delta / maxf(0.01, _fade_span))
+		var w := _fade * _fade * (3.0 - 2.0 * _fade)
+		for i in BONES:
+			_pose[i] = _from[i].slerp(_pose[i], w)
+		hip = _from_hip.lerp(hip, w)
+
+	# 4. What the clips don't know about this body
+	if _swing < 1.0:
+		# Long robes: the legs swing less under them
+		var keep := lerpf(_swing, 1.0, 0.35)
+		for i: int in [B_LEG_L, B_SHIN_L, B_LEG_R, B_SHIN_R]:
+			_pose[i] = Quaternion.IDENTITY.slerp(_pose[i], keep)
+	if not free_hands:
+		# An arm that holds something up in front (a notebook, a tray, a ring of keys) keeps it there
+		for side: String in _bent_rot:
+			var left := side == "left"
+			var a := B_ARM_L if left else B_ARM_R
+			_pose[a] = Quaternion.IDENTITY.slerp(_pose[a], 0.3)
+			var held: Vector3 = _bent_rot[side]
+			_pose[a + 1] = Quaternion.from_euler(held + Vector3(0.03 * sin(_clock * 1.7 + _quirk), 0.0, 0.0))
+			_pose[B_HAND_L if left else B_HAND_R] = Quaternion.IDENTITY
+	if _reach > 0.0:
+		for side in 2:
+			var a := B_ARM_L if side == 0 else B_ARM_R
+			if _bent_rot.has("left" if side == 0 else "right") and not free_hands:
+				continue
+			_pose[a] = _pose[a].slerp(Quaternion.from_euler(Vector3(1.35, 0.0, -0.05 if side == 0 else 0.05)), _reach)
+			_pose[a + 1] = _pose[a + 1].slerp(Quaternion.from_euler(Vector3(0.1, 0.0, 0.0)), _reach)
+	if absf(_turn) > 0.01:
+		_pose[B_HEAD] = Quaternion(Vector3.UP, 0.30 * _turn) * _pose[B_HEAD]   # the head leads a turn
+
+	for i in BONES:
+		_nodes[i].quaternion = _pose[i]
+	hips.position = _rest[B_HIPS] + hip * _h
+	if quiet and _fade >= 1.0:
+		_still = true
 
 
-## How high the body rides at this point of the stride. Walking rides highest as the legs pass;
-## running sinks as the legs pass (the knee takes the landing) and floats with the legs apart.
-func stride_bob(phase: float, run := 0.0) -> float:
-	var s := absf(sin(phase))
-	return lerpf(0.03 * (1.0 - s), lerpf(-0.012, 0.065, s), clampf(run, 0.0, 1.0))
+## `a` and `b` blended into `a`, `w` of the way to `b`; returns the hips' place blended the same.
+func _blend(a: Array[Quaternion], a_hip: Vector3, b: Array[Quaternion], b_hip: Vector3, w: float) -> Vector3:
+	for i in BONES:
+		a[i] = a[i].slerp(b[i], w)
+	return a_hip.lerp(b_hip, w)
 
 
-## How far forward a runner leans, from the ankles (negative x rotation tips forward).
-static func run_lean(run: float) -> float:
-	return -0.16 * clampf(run, 0.0, 1.0)
+var _fade_span := 0.15
+
+## Whatever pose the body is in now becomes the pose the next one fades out of, over `seconds`.
+func _freeze(seconds: float) -> void:
+	if _from.is_empty():
+		return
+	for i in BONES:
+		_from[i] = _nodes[i].quaternion
+	_from_hip = (hips.position - _rest[B_HIPS]) / maxf(0.01, _h)
+	_fade = 0.0
+	_fade_span = maxf(0.01, seconds)
+	_still = false
+
+
+var _act_n := 0
+
+## Plays a clip once over whatever the body is doing: a swing, a shot, a blow taken.
+##   parts: "all" (the whole body) or "upper" (the legs keep walking)
+##   speed: how fast it plays (1)
+##   fade: seconds to get into it (0.08);  out: seconds to get back out of it (0.2)
+##   hold: stays on its last frame until stop() or the next play()
+##   from, to: the part of the clip to play, in the clip's own seconds
+##   land: [clip seconds, real seconds]: the clip is hurried or slowed so that its moment (say,
+##         where the blade lands) comes exactly this long after it starts; after it, `speed`
+func play(clip: String, opts := {}) -> void:
+	if not CLIPS.has(clip) or hips == null:
+		return
+	_act_n += 1
+	_act = {"clip": clip, "id": _act_n, "t": 0.0, "speed": float(opts.get("speed", 1.0)),
+		"parts": str(opts.get("parts", "all")), "out": float(opts.get("out", 0.2)), "hold": bool(opts.get("hold", false)),
+		"from": float(opts.get("from", 0.0)), "end": float(opts.get("to", CLIPS.length(clip))), "land": opts.get("land", [])}
+	_fade_time = float(opts.get("fade", 0.08))
+	_still = false
+
+
+## Ends the action early (or lets go of one that holds its last frame).
+func stop(fade := 0.2) -> void:
+	if _act.is_empty():
+		return
+	_act = {}
+	_fade_time = fade
+	_still = false
+
+
+## The clip playing over the body just now, or "".
+func playing() -> String:
+	return str(_act.get("clip", ""))
+
+
+## Where in its clip the action is, in the clip's own seconds.
+func _act_at() -> float:
+	var t := float(_act.t)
+	var from := float(_act.from)
+	var land: Array = _act.land
+	if land.size() == 2 and float(land[1]) > 0.0:
+		var mark := float(land[0]) - from
+		if t < float(land[1]):
+			return from + t / float(land[1]) * mark
+		return minf(float(_act.end), float(land[0]) + (t - float(land[1])) * float(_act.speed))
+	return minf(float(_act.end), from + t * float(_act.speed))
+
+
+## How much of `phase` one metre of ground turns, so the feet keep up with the floor: a body's
+## owner adds speed * delta * stride_rate() to its phase. `run` 0 walking .. 1 running.
+func stride_rate(run := 0.0) -> float:
+	var stretch := float(gait.get("stretch", 1.0))
+	var walk: String = gait.back if backing else gait.walk
+	var rate := TAU / maxf(0.2, CLIPS.stride(walk) * _h * (1.0 if backing else stretch))
+	if run > 0.0 and not backing:
+		rate = lerpf(rate, TAU / maxf(0.2, CLIPS.stride(gait.run) * _h), clampf(run, 0.0, 1.0))
+	return rate
+
+
+## Puts something in the right hand (a weapon): it follows the hand through every clip. `grip`
+## is how it sits in the hand: the hand's own space has -y along the fingers and -z out of the palm's
+## front (the way the body faces with the arm hanging).
+func hold_item(thing: Node3D, grip := Transform3D.IDENTITY) -> void:
+	drop_item()
+	if thing == null or hand_r == null:
+		return
+	_held = thing
+	_held_grip = grip
+	if thing.get_parent() != null:
+		thing.get_parent().remove_child(thing)
+	hand_r.add_child(thing)
+	thing.transform = grip
+	_still = false
+
+
+## Shows or hides one of the body's meshes by name ("Book": the reporter's notebook).
+func show_part(mesh_name: String, on: bool) -> void:
+	var mi := get_node_or_null(mesh_name) as MeshInstance3D
+	if mi != null:
+		mi.visible = on
+
+
+## Takes it out of the hand again (and frees it).
+func drop_item() -> void:
+	if _held != null and is_instance_valid(_held):
+		_held.queue_free()
+	_held = null
+
+
+func held_item() -> Node3D:
+	return _held if _held != null and is_instance_valid(_held) else null
+
+
+## The clips carry their own rise and fall and their own lean now; these stay for whoever asks.
+func stride_bob(_phase: float, _run := 0.0) -> float:
+	return 0.0
+
+
+static func run_lean(_run: float) -> float:
+	return 0.0
 
 
 # ---------------------------------------------------------------- on the floor
@@ -601,7 +795,17 @@ const FLOOR_STYLES := ["push", "pike", "kneel"]
 func floor_pose(t: float, style := "push", twitch := 0.0) -> void:
 	if hips == null:
 		return
+	if not _posed and style == "fall" and t > 0.5 and not _pose.is_empty() and not _measuring:
+		# Going down out of a walk or a blow: the fall starts from that pose, not from attention
+		for i in BONES:
+			_from[i] = _nodes[i].quaternion
+		_fall_mix = 1.0
 	_posed = true
+	_still = false
+	_act = {}
+	_source = "floor"
+	hand_l.quaternion = Quaternion.IDENTITY
+	hand_r.quaternion = Quaternion.IDENTITY
 	var keys := _floor_keys(style)
 	t = clampf(t, 0.0, 1.0)
 	var a: Array = keys[0]
@@ -639,6 +843,14 @@ func floor_pose(t: float, style := "push", twitch := 0.0) -> void:
 		fore_r.rotation.x += twitch * 0.8
 		head_node.rotation.y += twitch * 0.6
 		shin_r.rotation.x -= absf(twitch) * 0.6
+	if _fall_mix > 0.0 and not _measuring:
+		if style != "fall":
+			_fall_mix = 0.0
+		else:
+			var w := _fall_mix * _fall_mix * (3.0 - 2.0 * _fall_mix)
+			for i in BONES:
+				_nodes[i].quaternion = _nodes[i].quaternion.slerp(_from[i], w)
+			_fall_mix = maxf(0.0, _fall_mix - 0.1)
 
 
 ## Nothing goes through the floor on the way down or up: a hand or a foot the pose would push
@@ -699,7 +911,7 @@ func _measure_limbs() -> void:
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var lowest := elbow
 	for v in verts.size():
-		if bones[v * 4] == B_FORE_L:
+		if bones[v * 4] == B_FORE_L or bones[v * 4] == B_HAND_L:
 			lowest = minf(lowest, verts[v].y)
 	_hand_drop = maxf(0.1, elbow - lowest)
 	_sole_drop = maxf(0.02, ankle)
@@ -708,11 +920,16 @@ func _measure_limbs() -> void:
 ## How far the body has to come up, lying flat, for its lowest point to touch the floor.
 func _measure_prone() -> float:
 	_prone_fix = 0.0
+	_measuring = true
 	floor_pose(0.0, "push")
+	_measuring = false
 	var low := INF
 	for p in posed_points():
 		low = minf(low, p.y)
 	return 0.0 if low == INF else 0.004 - low
+
+
+var _measuring := false
 
 
 ## Back on its feet: animate() takes the body again.
@@ -722,6 +939,9 @@ func stand_clear() -> void:
 	_posed = false
 	_down = 0.0
 	_go = 0.0
+	if not _pose.is_empty():
+		_freeze(0.3)   # the walk takes the body back over a moment, not in one frame
+		_source = "floor"
 
 
 ## 0 standing .. 1 flat on the floor, from where the hips are (for whoever needs to know).
@@ -919,6 +1139,9 @@ func _make_rig() -> void:
 	leg_r = _bone("LegR", hips, Vector3(lx, _hip_y, 0))
 	shin_r = _bone("ShinR", leg_r, Vector3(lx, _hip_y + _knee(), 0))
 	foot_r = _bone("FootR", shin_r, Vector3(lx, _hip_y + _ankle(), 0))
+	var wrist := -0.565 * _h if _elbow() > -0.35 * _h else _elbow() * 1.9
+	hand_l = _bone("HandL", fore_l, Vector3(-sx, sy + wrist, 0))
+	hand_r = _bone("HandR", fore_r, Vector3(sx, sy + wrist, 0))
 	arm_l.rotation.z = -0.05
 	arm_r.rotation.z = 0.05
 
@@ -1319,7 +1542,7 @@ func _arms(sleeve: Color, skin: Color, cuffs: bool, flare := 1.0, short := false
 		if f > 1.05:
 			# A wide sleeve: dark inside its mouth
 			_tube(g, o, [_ring(wrist + 0.006, 0.036 * f - 0.004, 0.038 * f - 0.004, 0.040 * f - 0.004, -0.004, [b1, 1.0], 0.5)], 7, R_WHITE, sleeve.darkened(0.7), 2, 0.88)
-		_force_bone = b1
+		_force_bone = B_HAND_L if left else B_HAND_R
 		_box_rect = R_HAND
 		_box(g, hand_c, Vector3(0.036, 0.105, 0.078), Color.WHITE, Vector2(1.25, 0.9), Vector2(0, 0.004))
 		_box(g, hand_c + Vector3(0.0, 0.012, -0.045), Vector3(0.026, 0.05, 0.022), Color.WHITE, Vector2(1.0, 1.2))   # thumb
@@ -2008,9 +2231,9 @@ func _finish() -> void:
 	char_material.roughness = 1.0
 	char_material.metallic_specular = 0.0
 	char_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	for g in ["body", "head"]:
+	for g in ["body", "head", "book"]:
 		if _parts.has(g):
-			_mesh(_parts[g], "Head" if g == "head" else "Mesh")
+			_mesh(_parts[g], {"head": "Head", "book": "Book"}.get(g, "Mesh"))
 	_parts = {}
 	sync()
 
@@ -2034,7 +2257,7 @@ func _mesh(part: Dictionary, mesh_name: String) -> MeshInstance3D:
 	mi.skin = _skin
 	# A fixed box round anywhere the body can be (standing, lying, mid fall), so a camera that
 	# can't see this person skips them without the bones being asked where they are
-	mi.custom_aabb = AABB(Vector3(-1.0, -0.3, -2.0), Vector3(2.0, 2.6, 3.0))
+	mi.custom_aabb = AABB(Vector3(-1.2, -0.3, -2.0), Vector3(2.4, 2.6, 4.0))
 	add_child(mi)
 	mi.skeleton = mi.get_path_to(_rig)
 	return mi

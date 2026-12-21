@@ -167,17 +167,79 @@ func _ready() -> void:
 		_body.build_kind(kind, resident_id, she)
 	if _body.has_method("floor_pose"):
 		_floor_style = str(FLOOR_STYLE.get(kind, "push"))
+	_set_gait(false)
 
 
 func _process(delta: float) -> void:
-	var moving := (state == State.STALKING and Vector2(velocity.x, velocity.z).length() > 0.1) or strolling
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var moving := (state == State.STALKING and speed > 0.1) or strolling
+	_anim_tick()
 	if moving:
-		_walk += delta * 4.5
-	if strolling:
-		_walk += delta * 4.5
-	var reach := state in [State.STALKING, State.WINDUP, State.LUNGE, State.RECOVER] or carrying or reaching
+		# The stride keeps pace with the floor (an event walking them somewhere moves them itself)
+		_walk += delta * (STROLL_SPEED if strolling else maxf(speed, 0.3)) * _body.stride_rate()
 	if not in_bed_pose():
-		_body.animate(_walk, moving, reach, delta)
+		_body.animate(_walk, moving, carrying or reaching, delta)
+
+
+# ---------------------------------------------------------------- how they move
+
+const STROLL_SPEED := 1.1
+## How the ones who are still themselves stand and walk: [idle, walk] pairs, one picked per
+## resident (by their id, so the same person stands the same way every night).
+const CALM := [["idle", "walk"], ["idle_subtle", "walk_formal"], ["idle_listen", "walk_relaxed"], ["idle_subtle", "walk"]]
+## And the turned: a hunched shamble, arms reaching, a drunk's stagger, a limp.
+const SHAMBLES := [["zombie_idle_2", "zombie_walk"], ["zombie_idle_2", "zombie_walk_3"], ["zombie_idle_2", "drunk_walk"],
+	["zombie_idle_2", "walk_injured"]]
+## The clip of this kind's blow, and of a blow taken, by what it was taken from (hit_pose).
+var attack_clip := "zombie_scratch"
+const HIT_CLIPS := {"": "hit_chest", "blunt": "hit_head", "blade": "hit_chest", "shot": "hit_chest", "blast": "hit_head"}
+var _anim_state := -1
+var _shambling := false
+
+
+## Picks this resident's own way of standing and walking, calm or turned.
+func _set_gait(turned: bool) -> void:
+	if not _body.has_method("play"):
+		return
+	_shambling = turned
+	var pick := absi(hash("pm-gait:%s:%s" % [kind, resident_id]))
+	var pair: Array = SHAMBLES[pick % SHAMBLES.size()] if turned else CALM[pick % CALM.size()]
+	_body.gait = _body.GAIT.duplicate()
+	_body.gait.idle = pair[0]
+	_body.gait.walk = pair[1]
+	_body.gait.stretch = 1.0 if turned else 1.2
+	if turned:
+		_body.gait.run = "zombie_run"
+
+
+## Follows what the resident is doing and plays the clip that goes with it: the shamble once
+## they've turned, the claw coming down as they lunge, the reel of a blow taken.
+func _anim_tick() -> void:
+	if not _body.has_method("play"):
+		return
+	if not _shambling and (is_hostile() or (state == State.RISING and hp <= 0)):
+		_set_gait(true)
+	if state == _anim_state:
+		return
+	var was := _anim_state
+	_anim_state = state
+	match state:
+		State.WINDUP:
+			# The whole blow is one clip: its wind-up while they gather, and the claw coming
+			# down as the lunge reaches you
+			if attack_clip != "":
+				_body.play(attack_clip, {"land": [_body.CLIPS.mark(attack_clip, "hit"), maxf(0.1, _timer) + LUNGE_TIME * 0.5],
+					"speed": fury, "fade": 0.12, "out": 0.3})
+		State.STUNNED:
+			_body.stance = "dizzy"
+			_body.play(str(HIT_CLIPS.get(_pose, "hit_chest")), {"speed": 0.7, "fade": 0.03, "out": 0.3})
+		State.STALKING:
+			if was == State.WINDUP:
+				_body.stop()   # held off mid-crouch: it straightens
+		_:
+			pass
+	if state != State.STUNNED and _body.stance == "dizzy":
+		_body.stance = ""
 
 
 # ---------------------------------------------------------------- public
@@ -299,6 +361,7 @@ func damage(amount: int, from: Vector3) -> bool:
 const POSES := {"pipe": "blunt", "clock_hand": "blunt", "fire_axe": "blade", "letter_opener": "blade", "dracula_sword": "blade",
 	"revolver": "shot", "shotgun": "blast"}
 const POSE_KNOCK := {"blunt": 0.7, "blade": 0.3, "shot": 0.85, "blast": 1.0}
+const POSE_LEAN := 0.6
 
 func hit_pose(weapon: String, from: Vector3) -> void:
 	if state != State.STUNNED:
@@ -311,10 +374,12 @@ func hit_pose(weapon: String, from: Vector3) -> void:
 		# A swing from the side pushes them sideways as well as back
 		_knock = _knock.rotated(Vector3.UP, -0.6 * _pose_side)
 	_body.rotation.y = 0.0
+	if _body.has_method("play"):
+		_body.play(str(HIT_CLIPS.get(_pose, "hit_chest")), {"speed": 0.7, "fade": 0.03, "out": 0.3})
 
 
 func _hit_pose_tick() -> void:
-	var k := clampf(_timer / _stun_len, 0.0, 1.0)
+	var k := clampf(_timer / _stun_len, 0.0, 1.0) * POSE_LEAN   # the clip does the rest
 	match _pose:
 		"blunt":
 			_body.rotation = Vector3(0.12 * k, 0.0, -0.5 * _pose_side * k)
@@ -326,7 +391,7 @@ func _hit_pose_tick() -> void:
 		"blast":
 			_body.rotation = Vector3(0.8 * k, 0.0, 0.1 * _pose_side * k)   # bent right back
 		_:
-			_body.rotation.x = 0.35 * clampf(_timer * fury / STUN_TIME, 0.0, 1.0)  # reeling back
+			_body.rotation.x = 0.2 * clampf(_timer * fury / STUN_TIME, 0.0, 1.0)  # reeling back
 
 
 ## The shotgun took the head (main.gd _blow_head_off). It falls the way the blast throws it and
@@ -861,7 +926,6 @@ func _physics_process(delta: float) -> void:
 			state = State.STALKING
 		State.WINDUP:
 			_face(to_target, delta * 2.0)
-			_body.position.y = -0.08  # crouch before it springs
 			if _timer <= 0.0:
 				state = State.LUNGE
 				_timer = LUNGE_TIME
@@ -891,9 +955,7 @@ func _physics_process(delta: float) -> void:
 				_pose = ""
 				state = State.STALKING
 
-	if state == State.STALKING:
-		_body.rotation.z = sin(_bob) * 0.06  # an uneven, wrong walk
-	elif state not in [State.DOWN, State.DEAD, State.ASLEEP, State.STIRRING, State.RISING] and not (state == State.STUNNED and _pose != ""):
+	if state not in [State.DOWN, State.DEAD, State.ASLEEP, State.STIRRING, State.RISING] and not (state == State.STUNNED and _pose != ""):
 		_body.rotation.z = 0.0
 	# Lying on a bed or gurney: stay put. Its collision box would push the sleeper off it.
 	if state not in [State.ASLEEP, State.STIRRING] and not (_bed_down and state in [State.DOWN, State.DEAD]):

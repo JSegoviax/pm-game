@@ -111,6 +111,59 @@ static func weld(n: Node3D) -> void:
 	n.add_child(mi)
 
 
+## Welds every part under `n` into one mesh with one surface, its colours painted on the
+## corners: one draw call. For something carried in a hand (scripts/player.gd), where a draw
+## call per colour would add up on every frame it is on screen.
+static func weld_plain(n: Node3D) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := _gather_plain(n, Transform3D.IDENTITY, st)
+	for ch in n.get_children():
+		n.remove_child(ch)
+		ch.free()
+	if not any:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	var mi := MeshInstance3D.new()
+	mi.name = "Mesh"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	n.add_child(mi)
+
+
+static func _gather_plain(n: Node, xf: Transform3D, st: SurfaceTool) -> bool:
+	var any := false
+	for ch in n.get_children():
+		var t := xf * (ch as Node3D).transform if ch is Node3D else xf
+		var mi := ch as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(s) as BaseMaterial3D
+				var col := m.albedo_color if m != null else Color.WHITE
+				var arrays := mi.mesh.surface_get_arrays(s)
+				var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var normals = arrays[Mesh.ARRAY_NORMAL]
+				var index = arrays[Mesh.ARRAY_INDEX]
+				var order: Array = []
+				if index != null and (index as PackedInt32Array).size() > 0:
+					order = Array(index as PackedInt32Array)
+				else:
+					order = range(verts.size())
+				for i: int in order:
+					st.set_color(col)
+					if normals != null:
+						st.set_normal((t.basis * (normals as PackedVector3Array)[i]).normalized())
+					st.add_vertex(t * verts[i])
+					any = true
+		if _gather_plain(ch, t, st):
+			any = true
+	return any
+
+
 static func _gather(n: Node, xf: Transform3D, tools: Dictionary, order: Array[Material]) -> void:
 	for ch in n.get_children():
 		var t := xf * (ch as Node3D).transform if ch is Node3D else xf
