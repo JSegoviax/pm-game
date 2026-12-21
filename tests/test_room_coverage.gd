@@ -12,6 +12,12 @@ func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
+	# The night builds over several frames behind its card. Ten physics frames used to be the wait,
+	# and on a slow frame several of those pass at once: the rooms weren't drawn yet and every room
+	# reported "0 of 0 spots". Wait for the night itself.
+	for i in 600:
+		if main._started: break
+		await process_frame
 	for i in 10: await physics_frame
 	await process_frame
 	for r in main.residents:
