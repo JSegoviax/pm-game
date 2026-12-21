@@ -174,24 +174,27 @@ func _process(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var moving := (state == State.STALKING and speed > 0.1) or strolling
 	_anim_tick()
+	# Faster than a walk (the choir's charge, a Listener's rush), the shamble opens into a run
+	var run := clampf((speed - RUN_FROM) / 1.2, 0.0, 1.0) if moving and not strolling else 0.0
 	if moving:
 		# The stride keeps pace with the floor (an event walking them somewhere moves them itself)
-		_walk += delta * (STROLL_SPEED if strolling else maxf(speed, 0.3)) * _body.stride_rate()
+		_walk += delta * (STROLL_SPEED if strolling else maxf(speed, 0.3)) * _body.stride_rate(run)
 	if not in_bed_pose():
-		_body.animate(_walk, moving, carrying or reaching, delta)
+		_body.animate(_walk, moving, carrying or reaching, delta, run)
 
 
 # ---------------------------------------------------------------- how they move
 
 const STROLL_SPEED := 1.1
+const RUN_FROM := 1.9      # metres a second: above this the walk starts to become a run
+const IDLE_FPS := 8.0      # how often someone standing in the room you're in shifts and breathes
 ## How the ones who are still themselves stand and walk: [idle, walk] pairs, one picked per
 ## resident (by their id, so the same person stands the same way every night).
 const CALM := [["idle", "walk"], ["idle_subtle", "walk_formal"], ["idle_listen", "walk_relaxed"], ["idle_subtle", "walk"]]
 ## And the turned: a hunched shamble, arms reaching, a drunk's stagger, a limp.
 const SHAMBLES := [["zombie_idle_2", "zombie_walk"], ["zombie_idle_2", "zombie_walk_3"], ["zombie_idle_2", "drunk_walk"],
 	["zombie_idle_2", "walk_injured"]]
-## The clip of this kind's blow, and of a blow taken, by what it was taken from (hit_pose).
-var attack_clip := "zombie_scratch"
+## The clip of a blow taken, by what it was taken from (hit_pose).
 const HIT_CLIPS := {"": "hit_chest", "blunt": "hit_head", "blade": "hit_chest", "shot": "hit_chest", "blast": "hit_head"}
 var _anim_state := -1
 var _shambling := false
@@ -212,6 +215,15 @@ func _set_gait(turned: bool) -> void:
 		_body.gait.run = "zombie_run"
 
 
+## The clip of this one's blow, and how long after the wind-up ends it lands.
+func _attack_clip() -> String:
+	return "zombie_scratch"
+
+
+func _strike_after() -> float:
+	return LUNGE_TIME * 0.5
+
+
 ## Follows what the resident is doing and plays the clip that goes with it: the shamble once
 ## they've turned, the claw coming down as they lunge, the reel of a blow taken.
 func _anim_tick() -> void:
@@ -219,6 +231,9 @@ func _anim_tick() -> void:
 		return
 	if not _shambling and (is_hostile() or (state == State.RISING and hp <= 0)):
 		_set_gait(true)
+	# In the room you're in, the ones standing about shift their weight and breathe, a few times
+	# a second (character_model.gd idle_fps). Anywhere else they hold still and cost nothing.
+	_body.idle_fps = IDLE_FPS if target != null and is_instance_valid(target) and bounds.has_point(target.global_position + Vector3(0, 0.5, 0)) else 0.0
 	if state == _anim_state:
 		return
 	var was := _anim_state
@@ -227,8 +242,9 @@ func _anim_tick() -> void:
 		State.WINDUP:
 			# The whole blow is one clip: its wind-up while they gather, and the claw coming
 			# down as the lunge reaches you
-			if attack_clip != "":
-				_body.play(attack_clip, {"land": [_body.CLIPS.mark(attack_clip, "hit"), maxf(0.1, _timer) + LUNGE_TIME * 0.5],
+			var clip := _attack_clip()
+			if clip != "":
+				_body.play(clip, {"land": [_body.CLIPS.mark(clip, "hit"), maxf(0.1, _timer) + _strike_after()],
 					"speed": fury, "fade": 0.12, "out": 0.3})
 		State.STUNNED:
 			_body.stance = "dizzy"

@@ -134,6 +134,8 @@ func _ready() -> void:
 	_body.name = "Model"
 	add_child(_body)
 	_body.build_keeper()
+	_body.gait.walk = "walk_large"   # slow and heavy, his weight going from foot to foot
+	_body.gait.stretch = 1.0
 	hp = max_hp()
 	down_time = KNEEL_TIME
 	blow = 2
@@ -152,9 +154,10 @@ func _process(delta: float) -> void:
 		return
 	var moving := state == State.STALKING and Vector2(velocity.x, velocity.z).length() > 0.1
 	if moving:
-		_walk += delta * 3.2
+		_walk += delta * Vector2(velocity.x, velocity.z).length() * _body.stride_rate()
 	_raise = move_toward(_raise, 1.0 if state == State.WINDUP else 0.0, delta * (1.6 if state == State.WINDUP else 4.0))
 	if state in [State.DOWN, State.RISING]:
+		_body.animate(_walk, false, false, delta)   # on one knee, or getting off it (the kneel clip)
 		return
 	_body.lumber(_walk, moving, _raise, delta)
 
@@ -234,9 +237,10 @@ func _go_down() -> void:
 	_timer = down_time / fury
 	_warned = false
 	_knock = Vector3.ZERO
-	_body.rotation = Vector3(-0.5, 0, 0)    # down on one knee, head bowed
+	_body.play("kneel", {"hold": true, "fade": 0.25, "speed": 1.6})   # down on one knee, head bowed
+	_body.rotation = Vector3.ZERO
 	_kneel_lift = _kneel_on()
-	_body.position = Vector3(0, -0.45 + _kneel_lift, 0)
+	_body.position = Vector3(0, _kneel_lift, 0)
 	went_down.emit()
 	GameState.log_event("keeper_down", {"room": room})
 	_drop()
@@ -334,6 +338,7 @@ func _appear(to_room: String, pos: Vector3, yaw: float) -> void:
 	collision_layer = 1
 	_body.rotation = Vector3.ZERO
 	_body.position = Vector3.ZERO
+	_body.stop(0.0)
 	if is_down() or hp <= 0:
 		hp = max_hp()
 	state = State.RECOVER
@@ -758,10 +763,10 @@ func _here(delta: float) -> void:
 			if _timer <= 0.0:
 				state = State.RISING
 				_timer = RISE_TIME
+				_body.stop(RISE_TIME)   # off the knee and up, over the time he takes to stand
 		State.RISING:
 			var k := clampf(_timer / RISE_TIME, 0.0, 1.0)
-			_body.rotation = Vector3(-0.5 * k, 0, 0)
-			_body.position = Vector3(0, (-0.45 + _kneel_lift) * k, 0)
+			_body.position = Vector3(0, _kneel_lift * k, 0)
 			if _timer <= 0.0:
 				_body.rotation = Vector3.ZERO
 				_body.position = Vector3.ZERO

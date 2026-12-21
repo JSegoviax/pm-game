@@ -155,13 +155,22 @@ func stagger(_from: Vector3, _seconds := STUN_TIME) -> void:
 func start_kneeling() -> void:
 	kneeling = true
 	state = State.IDLE
-	_body.position.y = -0.4
+	_body.stance = "pray"   # on both knees, the hands together
+
+
+## The whole clock brought down two-handed, or the chain swung round level.
+func _attack_clip() -> String:
+	return "slam_two" if _move == "slam" else "swing_two"
+
+
+func _strike_after() -> float:
+	return 0.08
 
 
 func _rouse() -> void:
 	if kneeling:
 		kneeling = false
-		_body.position.y = 0.0
+		_body.stance = ""
 		spoke.emit("The kneeling figure stands. Something heavy drags behind him.", 3.0)
 	if not is_hostile():
 		_turn()
@@ -220,9 +229,6 @@ func _physics_process(delta: float) -> void:
 		State.WINDUP:
 			if _move == "slam":
 				_face(to_target, delta * 0.15)
-				_body.position.y = 0.05   # arms up, the clock lifted
-			else:
-				_body.rotation.y = lerpf(_body.rotation.y, 0.6, delta * 4.0)   # winding the chain round
 			if _timer <= 0.0:
 				_strike(dist, ahead)
 		State.LUNGE:
@@ -232,14 +238,10 @@ func _physics_process(delta: float) -> void:
 				if _move == "slam":
 					spoke.emit("The pendulum bites into the floor. He tugs at the chain.", 1.5)
 		State.RECOVER:
-			_body.position.y = -0.12 if _move == "slam" else 0.0
 			if _timer <= 0.0:
 				_body.position.y = 0.0
 				_body.rotation.y = 0.0
 				state = State.STALKING
-	if state == State.STALKING:
-		_bob += delta * 3.0
-		_body.rotation.z = sin(_bob) * 0.04
 	move_and_slide()
 
 

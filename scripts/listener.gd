@@ -43,6 +43,7 @@ func _ready() -> void:
 	_body.wear_on_head(tail, _body._head + Vector3(0.03, -0.035, 0.125))
 	_home = global_position
 	_home_yaw = rotation.y
+	_set_gait(true)   # long past itself: it stands and walks the way the turned do
 
 
 func can_talk() -> bool:
@@ -136,7 +137,6 @@ func _physics_process(delta: float) -> void:
 				velocity.x = step.x
 				velocity.z = step.z
 				_bob += delta * 5.0
-				_body.rotation.z = sin(_bob) * 0.06
 			else:
 				# At the spot it heard you. It listens; if nothing comes, it goes back.
 				_body.rotation.z = 0.0

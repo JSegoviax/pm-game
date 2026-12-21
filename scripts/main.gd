@@ -1330,6 +1330,7 @@ func _spawn_dropped() -> void:
 
 ## Something a swap left on the floor: the same pick-up screen, and it comes back as it was.
 func _take_dropped(st: Dictionary, node: Node3D, entry: Dictionary) -> void:
+	player.gesture("pick_table", 1.3)   # a hand out for it
 	var id := str(st.id)
 	var choice: String = await _pickup_screen(id, int(st.get("n", 0)), GameState.stack_label(st))
 	if choice == "leave":
@@ -4300,6 +4301,7 @@ func door_beat(from_room: String, to_room: String, ride: bool) -> Dictionary:
 
 
 func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
+	player.gesture("pick_table", 1.3)   # a hand out for it
 	var id := slot.get_slice("#", 0)
 	if GameState.LEADS.has(id):
 		GameState.add_lead(id)
@@ -5221,6 +5223,7 @@ func _load_shotgun(after := 0.0) -> void:
 	GameState.load_from_bag("shotgun")   # only what the barrels have room for; the rest stay spare
 	var n := GameState.loaded("shotgun")
 	player.attack_cd = after + SHOTGUN_RELOAD
+	get_tree().create_timer(maxf(after, 0.01), false).timeout.connect(func() -> void: player.load_motion(SHOTGUN_RELOAD))
 	GameState.log_event("reload", {"weapon": "shotgun", "loaded": n})
 	# The break, then each shell going in, then it snaps shut
 	var clicks := [after + 0.15, after + 0.55, after + 0.85, after + 1.25] if n == 2 else [after + 0.15, after + 0.6, after + 1.0]
@@ -5236,6 +5239,7 @@ func _load_shotgun(after := 0.0) -> void:
 func _load_revolver(after := 0.0) -> void:
 	var put := GameState.load_from_bag("revolver")
 	player.attack_cd = after + REVOLVER_RELOAD
+	get_tree().create_timer(maxf(after, 0.01), false).timeout.connect(func() -> void: player.load_motion(REVOLVER_RELOAD))
 	GameState.log_event("reload", {"weapon": "revolver", "loaded": GameState.loaded("revolver"), "put": put})
 	# The cylinder swinging out, a few rounds going in, and it snapping shut
 	var clicks := [after + 0.15, after + 0.5, after + 0.75, after + 1.0, after + 1.3]

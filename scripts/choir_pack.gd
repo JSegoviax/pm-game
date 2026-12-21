@@ -90,5 +90,4 @@ func _physics_process(delta: float) -> void:
 		_charge = 0.0
 		state = State.WINDUP
 		_timer = WINDUP_TIME / fury
-	_body.rotation.z = sin(_bob) * 0.06
 	move_and_slide()
