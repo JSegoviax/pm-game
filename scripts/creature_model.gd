@@ -210,6 +210,10 @@ func gallop(phase: float, moving: bool, reach: float, delta: float) -> void:
 		var t := s * (float(-side) if crouch < 0.5 else 1.0)
 		var world := -back + (t * 0.55 * _swing if moving else 0.0)
 		leg.rotation.x = lerpf(leg.rotation.x, world + lean, pull)
+		# The knee folds as the leg comes forward and snaps straight as it drives back
+		var fold := maxf(0.0, cos(phase) * (float(-side) if crouch < 0.5 else 1.0)) if moving else 0.0
+		var shin: Node3D = shin_l if side < 0 else shin_r
+		shin.rotation.x = lerpf(shin.rotation.x, -1.15 * fold, pull)
 	# Where the hands meet the floor: the angle that puts them on it from the shoulders
 	var sh := hip_h + (_shoulder_y - _hip_y) * cos(lean)
 	var plant := acos(clampf(sh / maxf(0.1, _arm_len + 0.08), 0.0, 1.0)) * crouch
@@ -220,6 +224,10 @@ func gallop(phase: float, moving: bool, reach: float, delta: float) -> void:
 		var world := lerpf(plant + gait, 1.5, reach)  # 1.5: claws thrown out level in front
 		a.rotation.x = lerpf(a.rotation.x, world + lean, pull)
 		a.rotation.z = (-0.05 if side == "left" else 0.05) * (1.0 + reach * 3.0)
+		# And the elbow, as the hand comes off the floor to be thrown forward again
+		var up := maxf(0.0, cos(phase) * (-1.0 if crouch < 0.5 and side == "left" else 1.0)) if moving else 0.0
+		var fore: Node3D = fore_l if side == "left" else fore_r
+		fore.rotation.x = lerpf(fore.rotation.x, 0.7 * up * (1.0 - reach), pull)
 
 
 ## The Keeper's walk: slow, heavy, the keys swinging out in front.

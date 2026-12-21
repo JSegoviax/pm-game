@@ -143,6 +143,7 @@ var _walk := 0.0
 var held_until := -1.0
 var hold_face := false
 var strolling := false   # an event is walking them somewhere: the legs move
+var stroll_speed := 1.1  # and how fast it is moving them, so the stride keeps pace
 var carrying := false    # holding something out in front (a tray of cups)
 var reaching := false    # arms up toward you, whatever the state (an event's turn)
 
@@ -178,14 +179,13 @@ func _process(delta: float) -> void:
 	var run := clampf((speed - RUN_FROM) / 1.2, 0.0, 1.0) if moving and not strolling else 0.0
 	if moving:
 		# The stride keeps pace with the floor (an event walking them somewhere moves them itself)
-		_walk += delta * (STROLL_SPEED if strolling else maxf(speed, 0.3)) * _body.stride_rate(run)
+		_walk += delta * (stroll_speed if strolling else maxf(speed, 0.3)) * _body.stride_rate(run)
 	if not in_bed_pose():
 		_body.animate(_walk, moving, carrying or reaching, delta, run)
 
 
 # ---------------------------------------------------------------- how they move
 
-const STROLL_SPEED := 1.1
 const RUN_FROM := 1.9      # metres a second: above this the walk starts to become a run
 const IDLE_FPS := 8.0      # how often someone standing in the room you're in shifts and breathes
 ## How the ones who are still themselves stand and walk: [idle, walk] pairs, one picked per

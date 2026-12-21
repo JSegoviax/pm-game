@@ -437,14 +437,14 @@ func _step(m: Node3D, from: Vector3, to: Vector3, seconds: float) -> void:
 	dir.y = 0.0
 	if dir.length() > 0.01:
 		m.rotation.y = atan2(-dir.x, -dir.z)   # people face -z
-	_stepping.append([m, from, to, seconds, 0.0])
+	_stepping.append([m, from, to, seconds, 0.0, 0.0])
 
 
 ## Puts everyone who was walking where they were going (a press can cut a walk's shot short).
 func _finish_steps() -> void:
 	for s in _stepping:
 		(s[0] as Node3D).position = s[2]
-		s[0].animate(_walk, false, false, 0.1)
+		s[0].animate(s[5], false, false, 0.1)
 	_stepping.clear()
 
 
@@ -467,7 +467,9 @@ func _process(delta: float) -> void:
 		var k: float = clampf(s[4] / s[3], 0.0, 1.0)
 		var m: Node3D = s[0]
 		m.position = (s[1] as Vector3).lerp(s[2], k)
-		m.animate(_walk, k < 1.0, false, delta)
+		# The stride keeps pace with the ground covered
+		s[5] += delta * ((s[2] as Vector3) - (s[1] as Vector3)).length() / maxf(0.1, s[3]) * m.stride_rate()
+		m.animate(s[5], k < 1.0, false, delta)
 		if k >= 1.0:
 			_stepping.erase(s)
 	if not _driving.is_empty() and _car:

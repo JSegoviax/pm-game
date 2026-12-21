@@ -162,6 +162,7 @@ func walk(r: Node3D, to: Vector3, speed := 0.9) -> Tween:
 	var d := Vector2(to.x - from.x, to.z - from.z)
 	r.rotation.y = atan2(-d.x, -d.y)
 	r.strolling = true
+	r.stroll_speed = speed
 	var t := r.create_tween()
 	t.tween_property(r, "global_position", to, maxf(0.05, d.length() / speed))
 	t.finished.connect(func() -> void:
@@ -567,7 +568,7 @@ func _walk_node(n: Node3D, body: Node3D, to: Vector3, speed: float) -> void:
 		await get_tree().process_frame
 		if not is_instance_valid(n):
 			return
-		phase += get_process_delta_time() * 4.5
+		phase += get_process_delta_time() * speed * body.stride_rate()
 		body.animate(phase, true, false, get_process_delta_time())
 	body.animate(phase, false, false, 0.2)
 
