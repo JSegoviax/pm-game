@@ -91,6 +91,8 @@ func _ready() -> void:
 ## Dresses the reporter as reporter number `n`: every reporter looks different.
 func dress(n: int) -> void:
 	_body.build_reporter(maxi(1, n))
+	_shown = "?"      # a new body: whatever was in its hand is put there again
+	_fallen = false
 
 
 func _process(delta: float) -> void:

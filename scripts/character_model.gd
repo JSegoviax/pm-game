@@ -1101,6 +1101,12 @@ func _begin(h: float, w: float) -> void:
 	_torso_done = false
 	_v_low = -1
 	_posed = false
+	_act = {}
+	_source = ""
+	_fade = 1.0
+	_still = false
+	_held = null
+	stance = ""
 	_h = h
 	_w = w
 	_hip_y = 0.90 * h

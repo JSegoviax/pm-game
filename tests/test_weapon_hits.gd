@@ -60,7 +60,9 @@ func _initialize() -> void:
 	check(absf(poses.pipe.z) > 0.2, "a pipe snaps the head and shoulders sideways")
 	check(poses.fire_axe.x < -0.2, "the axe doubles them over")
 	check(absf(poses.revolver.y) > 0.3, "a round spins them at the shoulder")
-	check(poses.shotgun.x > 0.5, "the shotgun bends them right back")
+	# Since v0.9.45 the hit clip does part of the reel, so the whole-body lean is 0.6 of what it was
+	# (resident.gd POSE_LEAN); the blast is still the hardest lean of the four
+	check(poses.shotgun.x > 0.35 and poses.shotgun.x > absf(poses.fire_axe.x), "the shotgun bends them right back")
 	check(poses.pipe != poses.fire_axe and poses.fire_axe != poses.revolver and poses.revolver != poses.shotgun, "four different reactions")
 
 	# --- the chance by distance
