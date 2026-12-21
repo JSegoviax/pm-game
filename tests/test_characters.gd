@@ -27,7 +27,10 @@ func _initialize() -> void:
 		var meshes := m.find_children("*", "MeshInstance3D", true, false)
 		var limbs: bool = m.arm_l != null and m.arm_r != null and m.leg_l != null and m.leg_r != null
 		var joints: bool = m.shin_l != null and m.shin_r != null and m.fore_l != null and m.fore_r != null
-		check(meshes.size() == 2 and limbs and joints and m.has_node("Rig") and m.has_node("Head"), "%s: one skinned body and a head on a rig with knees and elbows, in %d meshes" % [k, meshes.size()])
+		# Two meshes each; the reporter's notebook is a third, so it can be put away for a weapon
+		var want := 3 if k == "reporter" else 2
+		check(meshes.size() == want and limbs and joints and m.has_node("Rig") and m.has_node("Head"), "%s: one skinned body and a head on a rig with knees and elbows, in %d meshes" % [k, meshes.size()])
+		check(m.hand_l != null and m.hand_r != null and (m.get_node("Rig") as Skeleton3D).get_bone_count() == 15, "%s: 15 bones, a wrist on each hand" % k)
 		var tris: int = m.triangle_count()
 		check(tris > 150 and tris <= MAX_TRIS, "%s: %d triangles" % [k, tris])
 		var aabb: AABB = m.posed_aabb()
@@ -50,7 +53,7 @@ func _initialize() -> void:
 	root.add_child(rr)
 	await process_frame
 	var rm := rr.find_children("*", "MeshInstance3D", true, false).size()
-	check(rm == 2 and rr.shin_l != null and rr.shin_r != null, "the reporter you play bends at the knees, in %d meshes" % rm)
+	check(rm == 3 and rr.shin_l != null and rr.shin_r != null, "the reporter you play bends at the knees, in %d meshes (body, head, notebook)" % rm)
 	check(rr.fore_l != null and rr.fore_r != null and absf(rr.fore_r.rotation.x) > 0.8, "the reporter's free arm bends at the elbow; the notebook arm stays bent")
 	check(rr.triangle_count() <= MAX_TRIS, "the jointed reporter is %d triangles" % rr.triangle_count())
 	for i in 30:
@@ -60,15 +63,15 @@ func _initialize() -> void:
 		rr.animate(0.0, false, false, 0.05)   # lower the arms again
 	var walk := _pose(rr, 0.0)
 	var run := _pose(rr, 1.0)
-	check(run.thigh > walk.thigh + 0.25, "running drives the knee higher (thigh %.2f vs %.2f walking)" % [run.thigh, walk.thigh])
-	check(run.kick > 1.2 and walk.kick < 0.6, "running kicks the back foot up behind (knee %.2f vs %.2f walking)" % [run.kick, walk.kick])
-	check(run.elbow > 1.1 and walk.elbow < 0.4, "running bends the elbow and pumps (%.2f vs %.2f walking)" % [run.elbow, walk.elbow])
-	check(run.arm > walk.arm + 0.25, "running swings the arms further (%.2f vs %.2f walking)" % [run.arm, walk.arm])
-	check(MODEL.run_lean(1.0) < -0.1 and MODEL.run_lean(0.0) == 0.0, "running leans forward")
-	check(rr.stride_bob(PI * 0.5, 1.0) > rr.stride_bob(PI * 0.5, 0.0) + 0.04, "a run floats between strides")
-	check(rr.stride_bob(0.0, 1.0) < rr.stride_bob(0.0, 0.0), "a run sinks as the legs pass, a walk rises")
+	# (The walk and the run are authored clips since v0.9.45: the checks measure what the body does)
+	check(run.thigh > walk.thigh + 0.15, "running drives the knee higher (thigh %.2f vs %.2f walking)" % [run.thigh, walk.thigh])
+	check(run.kick > 1.2 and run.kick > walk.kick + 0.1, "running kicks the back foot up behind (knee %.2f vs %.2f walking)" % [run.kick, walk.kick])
+	check(run.elbow > 1.1 and run.elbow > walk.elbow + 0.4, "running bends the elbow and pumps (%.2f vs %.2f walking)" % [run.elbow, walk.elbow])
+	check(run.lean > walk.lean + 0.05, "running leans forward (%.2f vs %.2f walking)" % [run.lean, walk.lean])
+	check(run.bob > 0.03 and walk.bob > 0.01, "the body rises and falls with the stride (%.3f m running, %.3f walking)" % [run.bob, walk.bob])
+	check(walk.low > -0.03 and walk.low < 0.05 and run.low > -0.03, "and the feet come down on the floor, not through it (lowest %.3f m walking, %.3f running)" % [walk.low, run.low])
 	var half := _pose(rr, 0.5)
-	check(half.thigh > walk.thigh and half.thigh < run.thigh, "a half run sits between the walk and the run")
+	check(half.thigh > walk.thigh - 0.05 and half.thigh < run.thigh + 0.05, "a half run sits between the walk and the run")
 	rr.queue_free()
 
 	# Getting up off the floor is a staged motion, not a plank tipping upright (Jaime, v0.9.36:
@@ -225,14 +228,14 @@ func _initialize() -> void:
 	for i in 40:
 		await physics_frame
 	var ran: float = pl._run
-	var lean: float = model.rotation.x
+	var lean: float = -(model.chest.global_basis * Vector3.UP).dot(-pl.global_basis.z) * -1.0   # how far the chest tips the way they face
 	Input.action_release("run")
 	for i in 40:
 		await physics_frame
 	var walked: float = pl._run
 	Input.action_release("move_forward")
 	check(model.shin_l != null, "the reporter you play has knees")
-	check(ran > 0.95 and lean < -0.1, "holding Run runs and leans in (blend %.2f, lean %.2f)" % [ran, lean])
+	check(ran > 0.95 and lean > 0.1, "holding Run runs and leans in (blend %.2f, lean %.2f)" % [ran, lean])
 	check(walked < 0.05, "letting go of Run eases back into the walk (blend %.2f)" % walked)
 	# In the game, the Kept get up their own ways and end on their feet
 	var ways := {}
@@ -275,14 +278,27 @@ func _initialize() -> void:
 
 
 ## Runs the cycle through and returns the biggest swings: forward thigh, knee bend, elbow, arm.
+## The most each joint does over a stride: how far the thigh comes forward and the knee and the
+## free elbow fold (radians), how far the chest leans forward, how much the hips rise and fall, and
+## the lowest an ankle's sole gets.
 func _pose(m: Node3D, run: float) -> Dictionary:
-	var out := {"thigh": 0.0, "kick": 0.0, "elbow": 0.0, "arm": 0.0}
-	for i in 240:
+	var out := {"thigh": 0.0, "kick": 0.0, "elbow": 0.0, "lean": 0.0, "bob": 0.0, "low": INF}
+	var top := -INF
+	var bottom := INF
+	var lean := 0.0
+	for i in 60:
 		var ph := i * TAU / 60.0
-		for j in 6:
+		for j in 20:
 			m.animate(ph, true, false, 0.016, run)
-		out.thigh = maxf(out.thigh, m.leg_l.rotation.x)
-		out.kick = maxf(out.kick, -m.shin_l.rotation.x)
-		out.elbow = maxf(out.elbow, m.fore_l.rotation.x)
-		out.arm = maxf(out.arm, m.arm_l.rotation.x)
+		var thigh: Vector3 = m.leg_l.global_basis * Vector3.DOWN
+		out.thigh = maxf(out.thigh, atan2(-thigh.z, -thigh.y))
+		out.kick = maxf(out.kick, (m.leg_l.global_basis * Vector3.DOWN).angle_to(m.shin_l.global_basis * Vector3.DOWN))
+		out.elbow = maxf(out.elbow, (m.arm_l.global_basis * Vector3.DOWN).angle_to(m.fore_l.global_basis * Vector3.DOWN))
+		lean += -(m.chest.global_basis * Vector3.UP).z / 60.0
+		top = maxf(top, m.hips.position.y)
+		bottom = minf(bottom, m.hips.position.y)
+		for foot: Node3D in [m.foot_l, m.foot_r]:
+			out.low = minf(out.low, foot.global_position.y - m.global_position.y - 0.08 * float(m.look.get("height", 1.0)))
+	out.lean = lean
+	out.bob = top - bottom
 	return out

@@ -1,4 +1,5 @@
 {
+  "about": "The clips baked into data/anim/clips.bin by tools/anim/bake_clips.gd: our name for each, and the file it comes from in the Mesh2Motion human set (see docs/animation.md).",
   "clips": {
     "idle": {
       "file": "idle-a",
@@ -8,32 +9,12 @@
       "file": "idle-subtle",
       "loop": true
     },
-    "idle_hurt": {
-      "file": "idle-hurt",
-      "loop": true
-    },
     "idle_listen": {
       "file": "idle-listening",
       "loop": true
     },
-    "idle_fold": {
-      "file": "idle-foldarms",
-      "loop": true
-    },
-    "idle_lantern": {
-      "file": "idle-lantern",
-      "loop": true
-    },
-    "pray": {
-      "file": "pray",
-      "loop": true
-    },
     "walk": {
       "file": "walk",
-      "loop": true
-    },
-    "walk_female": {
-      "file": "walk-female",
       "loop": true
     },
     "walk_formal": {
@@ -48,59 +29,32 @@
       "file": "walk-large",
       "loop": true
     },
-    "walk_cautious": {
-      "file": "walk-cautious",
+    "walk_back": {
+      "file": "walk-backwards",
       "loop": true
     },
     "walk_injured": {
       "file": "walk-injured",
       "loop": true
     },
-    "walk_carry": {
-      "file": "walk-carry",
-      "loop": true
-    },
-    "walk_back": {
-      "file": "walk-backwards",
-      "loop": true
-    },
-    "jog": {
-      "file": "jog",
-      "loop": true
-    },
-    "sprint": {
-      "file": "sprint",
-      "loop": true
-    },
-    "run_female": {
+    "run": {
       "file": "run-female",
       "loop": true
-    },
-    "turn_l": {
-      "file": "turn-left-90"
-    },
-    "turn_r": {
-      "file": "turn-right-90"
     },
     "pistol_aim": {
       "file": "pistol-idle-aim",
       "loop": true
     },
-    "pistol_idle": {
-      "file": "pistol-idle",
-      "loop": true
-    },
     "pistol_fire": {
       "file": "pistol-fire"
-    },
-    "pistol_shoot": {
-      "file": "pistol-shoot"
     },
     "pistol_reload": {
       "file": "pistol-reload"
     },
     "rifle_aim": {
-      "file": "rifle-idle",
+      "file": "rifle-fire",
+      "from": 0.0,
+      "to": 0.0,
       "loop": true
     },
     "rifle_fire": {
@@ -113,21 +67,16 @@
       "file": "one-hand-weapon-idle",
       "loop": true
     },
+    "polearm_idle": {
+      "file": "polearm-idle",
+      "loop": true
+    },
     "sword_idle": {
       "file": "idle-sword",
       "loop": true
     },
     "swing_a": {
       "file": "sword-regular-a"
-    },
-    "swing_b": {
-      "file": "sword-regular-b"
-    },
-    "swing_c": {
-      "file": "sword-regular-c"
-    },
-    "sword_attack": {
-      "file": "sword-attack"
     },
     "swing_two": {
       "file": "two-handed-horizontal-swing"
@@ -138,14 +87,11 @@
     "stab": {
       "file": "dagger-stab"
     },
-    "hook": {
-      "file": "melee-hook"
+    "sword_attack": {
+      "file": "sword-attack"
     },
-    "push": {
-      "file": "push"
-    },
-    "kick": {
-      "file": "kick-front"
+    "blast_two": {
+      "file": "two-hand-blast"
     },
     "hit_chest": {
       "file": "hit-chest"
@@ -153,32 +99,17 @@
     "hit_head": {
       "file": "hit-head"
     },
-    "hit_back": {
-      "file": "hit-knockback"
-    },
-    "death_a": {
-      "file": "death-a"
-    },
     "death_b": {
       "file": "death-b"
     },
-    "death_c": {
-      "file": "death-c"
-    },
     "death_d": {
       "file": "death-d"
-    },
-    "pick_up": {
-      "file": "pick-up"
     },
     "pick_table": {
       "file": "pickup-table"
     },
     "interact": {
       "file": "interact"
-    },
-    "open_door": {
-      "file": "open-door"
     },
     "consume": {
       "file": "consume"
@@ -187,22 +118,11 @@
       "file": "dizzy",
       "loop": true
     },
-    "shiver": {
-      "file": "shiver",
-      "loop": true
-    },
-    "tired": {
-      "file": "tired-hunched",
-      "loop": true
-    },
     "kneel": {
       "file": "kneel"
     },
-    "defend": {
-      "file": "defend"
-    },
-    "zombie_idle": {
-      "file": "zombie-idle",
+    "pray": {
+      "file": "pray",
       "loop": true
     },
     "zombie_idle_2": {
@@ -211,10 +131,6 @@
     },
     "zombie_walk": {
       "file": "zombie-walk",
-      "loop": true
-    },
-    "zombie_walk_2": {
-      "file": "zombie-walk-2",
       "loop": true
     },
     "zombie_walk_3": {
@@ -228,52 +144,9 @@
     "zombie_scratch": {
       "file": "zombie-scratch"
     },
-    "zombie_yell": {
-      "file": "zombie-yell"
-    },
-    "zombie_rise": {
-      "file": "zombie-rise",
-      "ground": false
-    },
     "drunk_walk": {
       "file": "drunk-walk",
       "loop": true
-    },
-    "crawl": {
-      "file": "crawl",
-      "loop": true,
-      "ground": false
-    },
-    "lay_to_idle": {
-      "file": "laytoidle",
-      "ground": false
-    },
-    "blast_two": {
-      "file": "two-hand-blast"
-    },
-    "polearm_idle": {
-      "file": "polearm-idle",
-      "loop": true
-    },
-    "weapon_draw": {
-      "file": "weapon-draw"
-    },
-    "shield_bash": {
-      "file": "shield-oneshot"
-    },
-    "spell_shoot": {
-      "file": "spell-simple-shoot"
-    },
-    "idle_torch": {
-      "file": "idle-torch",
-      "loop": true
-    },
-    "idle_talk": {
-      "file": "idle-talking",
-      "loop": true
-    },
-    "reject": {
-      "file": "reject"
     }
   }
 }

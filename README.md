@@ -498,6 +498,22 @@ Jaime, 20 Dec 2026, on the Pier: "It's within a building, there are walls. This 
 
 Test: `test_open_air`. Pictures: `pm-renders/outdoor-rooms/`.
 
+## Real animation (v0.9.45)
+
+Jaime, 21 Dec 2026: "Please review and address the improvements in animation." "At least 10x".
+
+Until now every movement was a sum in code: legs and arms swung on sine waves, a swing of the pipe was the whole body twisting, a shot slid the body back a hand's width, and being hit or killed moved nothing at all. The reporter never held the weapon they were using.
+
+- **Authored clips on our own bodies.** 41 clips from the Mesh2Motion human set (CC0, most by Quaternius) are fitted to the game's rig by `tools/anim/bake_clips.gd` and kept in `data/anim/clips.bin`. The bodies are still built and painted in code. `docs/animation.md` has the source, the licence and how to add a clip.
+- **The reporter.** A real walk, run and walk backwards, in step with the ground. The weapon that's ready is in the right hand (the notebook goes away while it is): the revolver raised two-handed and kicking when it fires, the shotgun at the shoulder, the pipe swung up through its arc, the axe and the clock hand two-handed, the letter opener stabbed, the sabre slashed. Loading has its own motion. A shove is both hands and the weight behind them. A blow snaps the head or caves the chest, and the last one drops the reporter to the floor: onto their back, or forward if it came from behind. A hand goes out for things picked up and to the mouth for something drunk.
+- **The Kept.** Calm, each stands and walks in their own way. Turned, each takes one of four gaits (a hunched shamble, arms reaching, a drunk's stagger, a limp) and keeps it every night. The blow is one motion: they rear up as they gather and the claw comes down as the lunge reaches you. Struck, they reel. The ones that charge break into a run. The Penitent brings the clock down two-handed or swings the chain level, and kneels properly; the Keeper walks with his weight and goes down on one knee; the Tireless folds its knees and elbows as it gallops.
+- **Standing isn't frozen.** In the room you're in, the people standing about shift their weight and breathe.
+- **Blends, not snaps.** Every change (walk to swing, blow to fall, floor to feet) fades out of the pose the body was in.
+- **Hands.** The rig has 15 bones now: each hand turns at the wrist, and whatever is in it follows.
+- **Cost.** Still two draw calls a person (three for the reporter with the notebook, and one for the weapon). The costliest room is unchanged in `tests/test_speed.gd`.
+
+Tests: `test_animation`, `test_characters`. Film: `tests/render_animation.gd`; before and after in `pm-renders/animation/`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
@@ -572,6 +588,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The compound, upside down (v0.9.42):** the spectacles' ending: look at Father Ashgrove through them and the compound turns over, with tougher Kept, Dracula's Sword that cuts any of them down in one blow, five hosts of the green light and then him
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall
+- [x] **Real animation (v0.9.45):** people move with authored clips on the game's own bodies: a real walk and run, the weapon in the reporter's hand, swings, shots, reloads, blows taken and a fall; the Kept shamble, claw and reel
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

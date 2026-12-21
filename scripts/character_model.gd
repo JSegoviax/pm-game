@@ -93,7 +93,7 @@ const CLIPS := preload("res://scripts/anim_clips.gd")
 const UPPER: Array[int] = [B_CHEST, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_HAND_L, B_HAND_R]
 ## The clips a body gets about with (scripts/anim_clips.gd). "stretch": how much longer its
 ## stride is taken to be than the clip's own, so a brisk walk doesn't turn into a scurry.
-const GAIT := {"idle": "idle", "walk": "walk", "run": "jog", "back": "walk_back", "stretch": 1.2}
+const GAIT := {"idle": "idle", "walk": "walk", "run": "run", "back": "walk_back", "stretch": 1.2}
 
 var kind := ""
 var jointed := false   # kept for whoever sets it: everybody bends at the knees and elbows now

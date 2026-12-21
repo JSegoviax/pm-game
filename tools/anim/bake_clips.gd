@@ -142,14 +142,14 @@ func _bake(path: String, spec: Dictionary) -> Dictionary:
 		if AIMED.has(s):
 			var dir: Vector3 = _conv_v(((rest_t[AIMED[s]] as Transform3D).origin - (rest_t[s] as Transform3D).origin).normalized())
 			fix[s] = Quaternion(Vector3.DOWN, dir)
+	var rest_chord := _conv_v(((rest_t["neck_01"] as Transform3D).origin - (rest_t["spine_01"] as Transform3D).origin).normalized())
 	var src_hip: float = (rest_t["pelvis"] as Transform3D).origin.y
 	var src_ankle: float = minf((rest_t["foot_l"] as Transform3D).origin.y, (rest_t["foot_r"] as Transform3D).origin.y)
 	var k := REF["hips"].y / src_hip   # their metres to ours, for a body of height 1
 
 	var from := float(spec.get("from", 0.0))
 	var to := float(spec.get("to", anim.length))
-	var frames := int(round((to - from) * FPS)) + (0 if spec.get("loop", false) else 1)
-	frames = maxi(frames, 1)
+	var frames := maxi(int(round((to - from) * FPS)) + 1, 1)
 	var out := PackedFloat32Array()
 	var foot_z := [[], []]
 	var hand_at := []
@@ -185,6 +185,12 @@ func _bake(path: String, spec: Dictionary) -> Dictionary:
 			global.append((turned * (fix[s] as Quaternion)).normalized())
 			if s.begins_with("foot_"):
 				src_low = minf(src_low, now.origin.y)
+		# Our chest is one bone from the waist to the shoulders where theirs is three, each bent a
+		# little more than the last: turned like their top one, the whole trunk would lean as far
+		# as their shoulders do. So it is tipped back to point the way their spine runs end to end.
+		var chord := _conv_v(((posed["neck_01"] as Transform3D).origin - (posed["spine_01"] as Transform3D).origin).normalized())
+		var chest_up: Vector3 = (global[1] as Quaternion) * rest_chord
+		global[1] = (Quaternion(chest_up.normalized(), chord) * (global[1] as Quaternion)).normalized()
 		var pelvis: Transform3D = posed["pelvis"]
 		var hip := _conv_v(pelvis.origin - (rest_t["pelvis"] as Transform3D).origin) * k
 		# Where our own joints land with these turns (a body of height 1)
@@ -204,22 +210,56 @@ func _bake(path: String, spec: Dictionary) -> Dictionary:
 			for b in TARGET.size():
 				at[b] = (at[b] as Vector3) + Vector3(0, want_low - have_low, 0)
 		hand_at.append(at[14])
-		foot_z[0].append((at[9] as Vector3) - (at[0] as Vector3))
-		foot_z[1].append((at[12] as Vector3) - (at[0] as Vector3))
+		# The ball of each foot, against the hips: the part that stays on the floor longest
+		var ball := Vector3(0, -0.08, -0.12)
+		for side in 2:
+			var b_at: Vector3 = (at[9 + side * 3] as Vector3) + (global[9 + side * 3] as Quaternion) * ball
+			foot_z[side].append(Vector3(0, b_at.y, b_at.z - (at[0] as Vector3).z))   # how high off the floor, how far ahead of the hips
 		for b in TARGET.size():
 			var p: int = PARENT[b]
 			var local: Quaternion = global[b] if p < 0 else ((global[p] as Quaternion).inverse() * (global[b] as Quaternion))
 			local = local.normalized()
 			out.append_array([local.x, local.y, local.z, local.w])
 		out.append_array([hip.x, hip.y, hip.z])
-	# How far one time round carries the body: the foot on the floor (the lower one) slides back
-	# under the hips, and the body goes forward by as much
-	var stride := 0.0
-	if spec.get("loop", false):
+	if spec.get("loop", false) and frames > 2:
+		# Most loops end on a copy of their first frame, which is dropped so the frame isn't shown
+		# twice going round. Some end one step short of it instead: those keep their last frame.
+		var per := TARGET.size() * 4 + 3
+		var inside := 0.0
+		var round_ := 0.0
 		for f in frames:
 			var g := (f + 1) % frames
-			var side := 0 if (foot_z[0][f] as Vector3).y <= (foot_z[1][f] as Vector3).y else 1
-			stride += maxf(0.0, absf((foot_z[side][g] as Vector3).z - (foot_z[side][f] as Vector3).z))
+			for b in 13:
+				var qa := Quaternion(out[f * per + b * 4], out[f * per + b * 4 + 1], out[f * per + b * 4 + 2], out[f * per + b * 4 + 3])
+				var qb := Quaternion(out[g * per + b * 4], out[g * per + b * 4 + 1], out[g * per + b * 4 + 2], out[g * per + b * 4 + 3])
+				if g == 0:
+					round_ = maxf(round_, qa.angle_to(qb))
+				else:
+					inside = maxf(inside, qa.angle_to(qb))
+		if round_ < inside * 0.25 + 0.01:
+			frames -= 1
+			out.resize(frames * per)
+			foot_z[0].resize(frames)
+			foot_z[1].resize(frames)
+			hand_at.resize(frames)
+		elif round_ > inside * 1.5 + 0.05:
+			print("   %s doesn't close: %.2f rad round, %.2f inside" % [spec.file, round_, inside])
+	# How far one time round carries the body: while a foot is on the floor it slides back under
+	# the hips as fast as the body goes forward. That speed, times how long the clip takes.
+	var stride := 0.0
+	if spec.get("loop", false):
+		var sum := 0.0
+		var n := 0
+		for side in 2:
+			for f in frames:
+				var g := (f + 1) % frames
+				var a: Vector3 = foot_z[side][f]
+				var b: Vector3 = foot_z[side][g]
+				if a.y < 0.035 and b.y < 0.035:
+					sum += (b.z - a.z) * FPS
+					n += 1
+		if n > 0:
+			stride = absf(sum / n) * frames / FPS   # (a walk backwards slides them the other way)
 	# When the right hand is moving fastest: for a swing, about when it lands
 	var fastest := 0.0
 	var best := 0.0

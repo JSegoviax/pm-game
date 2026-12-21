@@ -248,7 +248,7 @@ func _anim_tick() -> void:
 					"speed": fury, "fade": 0.12, "out": 0.3})
 		State.STUNNED:
 			_body.stance = "dizzy"
-			_body.play(str(HIT_CLIPS.get(_pose, "hit_chest")), {"speed": 0.7, "fade": 0.03, "out": 0.3})
+			_body.play(str(HIT_CLIPS.get(_pose, "hit_chest")), {"speed": 0.7, "fade": 0.12, "out": 0.3})
 		State.STALKING:
 			if was == State.WINDUP:
 				_body.stop()   # held off mid-crouch: it straightens
@@ -391,7 +391,7 @@ func hit_pose(weapon: String, from: Vector3) -> void:
 		_knock = _knock.rotated(Vector3.UP, -0.6 * _pose_side)
 	_body.rotation.y = 0.0
 	if _body.has_method("play"):
-		_body.play(str(HIT_CLIPS.get(_pose, "hit_chest")), {"speed": 0.7, "fade": 0.03, "out": 0.3})
+		_body.play(str(HIT_CLIPS.get(_pose, "hit_chest")), {"speed": 0.7, "fade": 0.12, "out": 0.3})
 
 
 func _hit_pose_tick() -> void:

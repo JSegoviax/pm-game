@@ -21,13 +21,14 @@ const MODEL := preload("res://scripts/character_model.gd")
 const ITEM_MODELS := preload("res://scripts/item_models.gd")
 
 ## How the reporter holds and uses each weapon. `ready`: the pose with it raised (Aim held).
-## `use`: the clip of a swing or a shot, and `speed` how fast its follow-through plays.
+## `use`: the clip of a swing or a shot, and `speed` how fast its follow-through plays (`from`
+## and `to` pick one kick out of a clip that fires several times).
 ## `load`: the clip of loading it. `grip`: where on the item's model the hand closes (item
 ## models lie along x, the end you hold at -x), and `angle` how far it stands off the line of
 ## the forearm, in degrees: a pistol nearly along it, a club nearly square to it.
 const ARMS := {
-	"revolver": {"ready": "pistol_aim", "use": "pistol_shoot", "speed": 1.2, "load": "pistol_reload", "grip": Vector3(-0.066, 0.016, 0.055), "angle": 2.0},
-	"shotgun": {"ready": "rifle_aim", "use": "rifle_fire", "speed": 1.2, "load": "rifle_reload", "grip": Vector3(-0.15, 0.03, 0.045), "angle": 2.0},
+	"revolver": {"ready": "pistol_aim", "use": "pistol_fire", "from": 0.08, "to": 0.4, "speed": 1.0, "load": "pistol_reload", "grip": Vector3(-0.066, 0.016, 0.055), "angle": 2.0},
+	"shotgun": {"ready": "rifle_aim", "use": "rifle_fire", "from": 0.0, "to": 0.3, "speed": 0.8, "load": "rifle_reload", "grip": Vector3(-0.15, 0.03, 0.045), "angle": 2.0},
 	"pipe": {"ready": "melee_idle", "use": "swing_a", "speed": 1.0, "grip": Vector3(-0.22, 0.027, 0.0), "angle": 78.0},
 	"letter_opener": {"ready": "melee_idle", "use": "stab", "speed": 1.6, "grip": Vector3(-0.06, 0.008, 0.0), "angle": 78.0},
 	"fire_axe": {"ready": "polearm_idle", "use": "swing_two", "speed": 1.7, "grip": Vector3(-0.28, 0.02, 0.0), "angle": 78.0},
@@ -296,7 +297,8 @@ func attack_motion(gun: bool) -> void:
 	var clip: String = arm.use
 	if gun:
 		# The kick of it, straight away
-		_body.play(clip, {"speed": float(arm.speed), "fade": 0.03, "out": 0.25})
+		_body.play(clip, {"speed": float(arm.speed), "from": float(arm.get("from", 0.0)), "to": float(arm.get("to", MODEL.CLIPS.length(clip))),
+			"fade": 0.03, "out": 0.25})
 	else:
 		# The clip's own wind-up is hurried so the blow lands when the level decides it does
 		# (SWING_HIT after the button), then the follow-through plays out
@@ -336,7 +338,7 @@ func take_hit(from: Vector3, amount := 1) -> void:
 		died.emit()
 	else:
 		# Struck: the head snaps or the chest caves, by turns
-		_body.play("hit_head" if health % 2 == 0 else "hit_chest", {"speed": 0.8, "fade": 0.03, "out": 0.25})
+		_body.play("hit_head" if health % 2 == 0 else "hit_chest", {"speed": 0.8, "fade": 0.12, "out": 0.25})
 
 
 func condition() -> String:

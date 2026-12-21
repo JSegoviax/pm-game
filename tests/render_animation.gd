@@ -155,9 +155,16 @@ func _film_reporter(out: String) -> void:
 	await _shoot(0.9)
 	p.attack_motion(true)
 	await _shoot(1.1)
+	if p.has_method("load_motion"):
+		p.load_motion(1.6)   # breaking it open and pushing the shells in
+	await _shoot(1.8)
+	_release()
+	# Walking with it in hand, then putting it away
+	Input.action_press("move_forward")
+	await _shoot(2.0)
 	_release()
 	gs.equipped = ""
-	await _shoot(0.6)
+	await _shoot(0.8)
 	# Shoving something off, then being hit, twice, and the last blow
 	p.shove(p.global_position - p.global_basis.z)
 	await _shoot(0.9)
