@@ -32,7 +32,7 @@ func night(seed: int) -> Node:
 		await process_frame
 	await frames(5)
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 	return main
 
 func gone(main: Node) -> void:
@@ -167,7 +167,7 @@ func _initialize() -> void:
 		if main._started: break
 		await process_frame
 	await frames(5)
-	for r in main.residents: r.say_line = func(_t): pass
+	for r in main.residents: r.say_line = func(_t, _who = null): pass
 	check(str(main._layout) == before, "a paused night rebuilds the same layouts")
 
 	# 4. The lift: down from the infirmary and back

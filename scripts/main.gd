@@ -29,6 +29,7 @@ const AWAKE_DOWN_TIME := 22.0
 ## Who stays calm even then: the lucid ones only turn if you attack them.
 const AWAKE_CALM := ["benefactor", "observer"]
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
+const Voices := preload("res://scripts/voices.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
 const BOX_SCRIPT := preload("res://scripts/box_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
@@ -210,6 +211,7 @@ func _ready() -> void:
 
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
+	hud.spoke.connect(_voice)
 	inventory_ui = INVENTORY_SCRIPT.new()
 	hud.add_child(inventory_ui)
 	inventory_ui.closed.connect(func() -> void: _ui_cd = 0.25)
@@ -221,6 +223,9 @@ func _ready() -> void:
 	var life := preload("res://scripts/paused_life.gd").new()
 	life.main = self
 	add_child(life)
+	talk_camera = preload("res://scripts/talk_camera.gd").new()
+	talk_camera.main = self
+	add_child(talk_camera)
 	var soundscape := SOUNDSCAPE_SCRIPT.new()
 	soundscape.main = self
 	add_child(soundscape)
@@ -571,7 +576,7 @@ func _night_intro() -> void:
 		# the editor's note and the board. Neither
 		# stops the night.
 		if peace != "" and not _dead:
-			hud.show_message(peace, 9.0)
+			hud.show_message(peace, 9.0, "note")
 			eggs.find("at_peace")
 		# The board waits its turn behind whatever's being said (the note, or an event's line)
 		var waited := 0.0
@@ -3878,7 +3883,7 @@ const CAST := [
 const TALK := {
 	"member": {
 		"notice": ["\"Visiting hours ended at eleven. Everyone's downstairs for the meeting.\"", "He keeps smiling. He hasn't blinked once."],
-		"talk": ["\"Excuse me. I'm with the Courier. I'm looking for whoever's in charge.\"", "He turns around slowly. \"Everyone is in charge. Everyone is downstairs.\"", "\"You should be downstairs too. Don't go into the Records Room.\" He hasn't blinked once."],
+		"talk": ["You: \"Excuse me. I'm with the Courier. I'm looking for whoever's in charge.\"", "He turns around slowly. \"Everyone is in charge. Everyone is downstairs.\"", "\"You should be downstairs too. Don't go into the Records Room.\" He hasn't blinked once."],
 	},
 	"benefactor": {
 		"notice": [],
@@ -3886,11 +3891,11 @@ const TALK := {
 	},
 	"worshipper": {
 		"notice": ["She's kneeling toward the altar, whispering a count. She doesn't stop.", "\"It's nearly the Quiet Hour. You should kneel.\""],
-		"talk": ["\"Excuse me. Who's in charge here?\"", "\"He is.\" She points at the speakers without looking up. \"He'll speak soon.\"", "\"You should kneel.\" She's standing now."],
+		"talk": ["You: \"Excuse me. Who's in charge here?\"", "\"He is.\" She points at the speakers without looking up. \"He'll speak soon.\"", "\"You should kneel.\" She's standing now."],
 	},
 	"nurse": {
 		"notice": ["\"Visiting hours are over. Are you here for your dose?\"", "She's already filling a syringe. It's green."],
-		"talk": ["\"I'm not a patient. I'm a reporter.\"", "\"Everyone's a patient.\" She taps the syringe. \"Sleeve up.\""],
+		"talk": ["You: \"I'm not a patient. I'm a reporter.\"", "\"Everyone's a patient.\" She taps the syringe. \"Sleeve up.\""],
 	},
 	"sleeper": {"notice": [], "talk": []},
 	"subject": {"notice": [], "talk": []},
@@ -4026,7 +4031,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 			var prev := int(GameState.meta.reporter) - 1
 			r.lines = PackedStringArray(["Someone in a wet raincoat stands very still. A press badge on the lapel: THE COURIER."])
 			r.talk_lines = PackedStringArray([
-				"\"I'm with the Courier.\"",
+				"You: \"I'm with the Courier.\"",
 				"\"So was I.\" The badge reads REPORTER %d." % prev,
 				"\"Did they print it? Tell me they printed it.\" There's tonic on their lips, bright green.",
 			])
@@ -4039,8 +4044,8 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	Recorder.placed["resident_" + c.id] = "%s (%.1f, %.1f)" % [c.room, pos.x, pos.z]
 	r.target = player
 	r.bounds = _bounds[c.room]
-	r.spoke.connect(hud.show_message)
-	r.say_line = _say
+	r.spoke.connect(func(line: String, seconds: float) -> void: hud.show_message(line, seconds, r))
+	r.say_line = func(line: String, who: Variant = r) -> void: await _say(line, false, who)
 	r.react = func(who: Node, how: String) -> String: return story.react(who, how) if story else ""
 	r.chat = func(who: Node, how: String) -> PackedStringArray: return story.chat(who, how) if story else PackedStringArray()
 	r.hit_player.connect(func() -> void:
@@ -4173,7 +4178,7 @@ func _physics_process(delta: float) -> void:
 				best = it
 				best_d = d
 				best_prompt = text
-	hud.set_prompt("" if best == null else "[{interact}] " + best_prompt)
+	hud.set_prompt("" if best == null or player.frozen else "[{interact}] " + best_prompt)
 	if best != null and player.interest == Vector3.INF and best.has("item"):
 		player.interest = best.pos.call() + Vector3(0, 0.1, 0)   # something to pick up: they look at it
 	if best != null and _ui_cd <= 0.0 and player.can_act() and Input.is_action_just_pressed("interact"):
@@ -4218,6 +4223,41 @@ func _live_on(delta: float) -> void:
 	for r in residents:
 		if is_instance_valid(r) and r.has_method("live_on") and (_bounds.get(_room, AABB()) as AABB).has_point(r.global_position + Vector3(0, 0.5, 0)):
 			r.live_on(delta)
+
+
+## Whoever says a line gives it a face: the mouth goes with the words and a hand or two goes with
+## the talk (hud.gd spoke; face.gd). Whoever was talking stops. A voice with nobody in the room to
+## it (the speakers) is only a voice.
+var _talker: Node = null
+var talk_camera: Node       # cuts in close while the game is held for what someone says
+var _partner: Node3D = null  # who the reporter is talking to
+
+func _voice(who: Variant, line: String) -> void:
+	if is_instance_valid(_talker):
+		_talker.speak("")
+	_talker = null
+	if line == "" or not Voices.spoken(line):
+		if line != "" and talk_camera.on:
+			talk_camera.hold()
+		return
+	if who is Node and is_instance_valid(who) and who.has_method("speak"):
+		_talker = who
+	elif who is String and who == "reporter" and player != null:
+		_talker = player
+	elif who is String:
+		for r in residents:
+			if is_instance_valid(r) and r.has_method("speak") and Voices.key_of(r) == who and _room_at(r.global_position) == _room:
+				_talker = r
+	if _talker != null:
+		_talker.speak(line)
+	# Held for the line: close enough to see who says it
+	if not (_busy and get_tree().paused) or player == null:
+		return
+	if _talker is Node3D and _talker != player:
+		_partner = _talker
+		talk_camera.show_talk(_talker, player, hud._choice_active)
+	elif _talker == player and is_instance_valid(_partner) and _partner.global_position.distance_to(player.global_position) < 14.0:
+		talk_camera.show_talk(player, _partner)
 
 
 ## Each room draws on a render layer of its own, and each room's cameras only see that layer and
@@ -4811,6 +4851,7 @@ func _resident_action(r: Node3D) -> void:
 	elif r.can_talk():
 		player.face_point(r.global_position)
 		GameState.log_event("talk", {"who": r.resident_id})
+		_partner = r
 		r.engage(true)
 	elif r.is_hostile():
 		GameState.log_event("shove", {"who": r.resident_id})
@@ -5665,13 +5706,13 @@ func pause_if_playing() -> bool:
 ## their feet in the room (or `bark`, for a line said by one of the Kept as they come for you), the
 ## game doesn't stop for it: the line is said over the action, as a subtitle (Jaime, v0.9.34 on the
 ## Deck: "He should talk but the game should not be paused").
-func _say(line: String, bark := false) -> void:
+func _say(line: String, bark := false, who: Variant = null) -> void:
 	if bark or hostile_here():
-		await _bark(line)
+		await _bark(line, who)
 		return
 	_busy = true
 	get_tree().paused = true
-	await hud.say(line)
+	await hud.say(line, who)
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
@@ -5680,9 +5721,9 @@ func _say(line: String, bark := false) -> void:
 
 ## A line said while the game goes on: on screen for as long as it takes to read, nothing stops,
 ## and the reporter keeps the stick. No grace after it: the reporter was never held still.
-func _bark(line: String) -> void:
+func _bark(line: String, who: Variant = null) -> void:
 	var seconds := clampf(hud.read_time(line), BARK_MIN, BARK_MAX)
-	hud.show_message(line, seconds)
+	hud.show_message(line, seconds, who)
 	GameState.log_event("bark", {"room": _room})
 	await get_tree().create_timer(seconds * bark_pace, false).timeout
 
@@ -6604,7 +6645,7 @@ func _join(items: Array) -> String:
 func _observer_lines() -> Array:
 	var n := int(GameState.meta.reporter)
 	var out := [
-		"\"I'm with the Courier.\"",
+		"You: \"I'm with the Courier.\"",
 		"\"Reporter number %d. Yes. You're on that screen.\" He taps a monitor. It's you, from above." % n,
 	]
 	var hist: Array = GameState.meta.history
@@ -6636,6 +6677,7 @@ func _founder_talk(r: Node3D) -> void:
 	var title := "Father Silas Ashgrove"
 	if not GameState.flags.get("met_founder", false):
 		GameState.flags["met_founder"] = true
+		GameState.remember("knows_founder")
 		var open := "An old man in a black cassock is reading the Courier at his desk, close to the candle, one finger moving under the lines. His hands are spotted and perfectly steady. He folds the paper in half, and in half again, before he looks up.\n\n\"Number %d. Sit down, child. I have read every word your colleagues sent home.\"" % int(GameState.meta.reporter)
 		var said: Array = GameState.briefing()
 		if not said.is_empty():

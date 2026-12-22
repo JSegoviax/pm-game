@@ -17,6 +17,7 @@ var _out := ""
 var _frame := 0
 var _every := 0
 var _film := true
+var _asked := 0
 
 
 func _initialize() -> void:
@@ -74,7 +75,11 @@ func _read(hud: Node) -> void:
 	if hud._choice_active:
 		text = hud._menu_sub.text
 	await _shoot(0.9 + text.length() / 16.0)
-	await _tap()
+	if hud._choice_active:
+		hud._picked.emit(hud._sel)
+		await _step()
+	else:
+		await _tap()
 
 
 func _intro(what: String) -> void:
@@ -117,6 +122,60 @@ func _intro(what: String) -> void:
 	intro_script.forced = false
 
 
+## The whole of the man in the raincoat: walking in on them, asking, reading the badge, asking
+## again, leaving and coming back.
+func _stringer(main: Node) -> void:
+	var p: CharacterBody3D = main.player
+	var s: Node = main.eggs.stringer
+	main.story.events = main.story.events.filter(func(e) -> bool: return str(e.id).begins_with("S01"))
+	for i in 1200:
+		await _step()
+		if main.hud.talking:
+			await _read(main.hud)
+		if str(gs.flags.get("stringer", "")) == "here" and s.ames.state == s.ames.State.IDLE and s.ames.held_until <= 0.0 and i > 60:
+			break
+	await _shoot(1.0)
+	await _stand_at(p, s.ames.global_position + Vector3(0.75, 0, 1.25), s.ames.global_position)
+	await _talk_to(main, s.ames)
+	await _stand_at(p, main.HALL + s.HIM + Vector3(0.55, 0, 0.55), main.HALL + s.HIM)
+	await _shoot(0.6)
+	print("prompt over him: ", main.hud._prompt.text)
+	s._examine()
+	await _shoot(1.0)
+	await _read(main.hud)
+	await _shoot(0.5)
+	await _stand_at(p, s.ames.global_position + Vector3(0.75, 0, 1.25), s.ames.global_position)
+	await _talk_to(main, s.ames)
+	await _talk_to(main, s.ames)
+	_film = false
+	s.on_room("Foyer")
+	s.on_room("East Hallway")
+	_film = true
+	await _shoot(4.0)
+	await _talk_to(main, s.ames)
+
+
+func _stand_at(p: CharacterBody3D, at: Vector3, look: Vector3) -> void:
+	p.global_position = Vector3(at.x, p.global_position.y, at.z)
+	p.velocity = Vector3.ZERO
+	var to := look - p.global_position
+	p.rotation.y = atan2(-to.x, -to.z)
+	await _shoot(0.4)
+
+
+func _talk_to(main: Node, who: Node3D) -> void:
+	await _shoot(0.4)
+	print("prompt: ", main.hud._prompt.text)
+	main._resident_action(who)
+	for i in 3000:
+		await _step()
+		if main.hud.talking:
+			await _read(main.hud)
+		elif i > 8:
+			break
+	await _shoot(0.6)
+
+
 func _house(what: String) -> void:
 	gs.reset_all()
 	gs.meta.reporter = 0 if what == "first_turn" else 7
@@ -134,18 +193,21 @@ func _house(what: String) -> void:
 		await process_frame
 	main.hud.fade(0.0, 0.01)
 	if what == "first_turn":
-		load("res://scripts/story_events.gd").muted = true
 		var hall: Vector3 = main._bounds["East Hallway"].get_center()
-		for d in main.doors:
-			if str(d.room) == "East Hallway":
-				main._travel(d.to, d.yaw, d.room)
-				break
+		_film = false
+		await _shoot(16.0)   # the editor's note, in the Foyer
+		main._travel(main.HALL + Vector3(0, 0.05, 6.5), 0.0, "East Hallway")
 		print("hall at ", hall)
 		_film = true
-		await _shoot(11.0)
+		if main.get("eggs") != null and main.eggs.get("stringer") != null:
+			await _stringer(main)
+		else:
+			await _shoot(11.0)
 		main.queue_free()
 		await process_frame
 		return
+	if main.story:
+		main.story.events = []   # nothing scripted walks into the shot
 	var who: Node3D = null
 	for r in main.residents:
 		if r.resident_id == what or (r.kind == what and who == null):
@@ -158,10 +220,16 @@ func _house(what: String) -> void:
 	var way := (mid - who.global_position) * Vector3(1, 0, 1)
 	way = way.normalized() if way.length() > 0.3 else -who.global_basis.z
 	var p: CharacterBody3D = main.player
-	p.global_position = who.global_position + way * 1.35
+	# A clear spot to stand, an arm's length and a bit away
+	for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]:
+		p.global_position = who.global_position + way.rotated(Vector3.UP, turn) * 1.35
+		if not p.test_move(p.global_transform, Vector3(0, 0, 0.01)) and not p.test_move(p.global_transform, -way.rotated(Vector3.UP, turn) * 0.4) \
+				and main._room_at(p.global_position) == room:
+			break
 	p.velocity = Vector3.ZERO
 	var to := who.global_position - p.global_position
 	p.rotation.y = atan2(-to.x, -to.z)
+	who._talked = true   # he has nothing to open with: the reporter speaks first
 	for i in 30:
 		await _step()
 	_film = true
@@ -170,6 +238,9 @@ func _house(what: String) -> void:
 	for i in 100000:
 		await _step()
 		if main.hud._choice_active or main.hud.talking:
+			if main.hud._choice_active and main.hud._options.size() > 1:
+				main.hud._sel = _asked if _asked < main.hud._options.size() else main.hud._options.size() - 1
+				_asked += 3   # one question, then goodbye
 			await _read(main.hud)
 		elif i > 45:
 			break

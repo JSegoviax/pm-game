@@ -82,7 +82,7 @@ func _initialize() -> void:
 			break
 		await process_frame
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 		r.set_physics_process(false)
 	main.hud.fade(0.0, 0.01)
 	var lore = main.lore

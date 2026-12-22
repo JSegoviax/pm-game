@@ -29,7 +29,7 @@ func night(seed: int) -> Node:
 		await process_frame
 	await frames(5)
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 		r.process_mode = Node.PROCESS_MODE_DISABLED
 	if main.keeper:
 		main.keeper.process_mode = Node.PROCESS_MODE_DISABLED

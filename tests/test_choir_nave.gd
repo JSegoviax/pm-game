@@ -25,7 +25,7 @@ func _initialize() -> void:
 			if main._started: break
 			await process_frame
 		await frames(5)
-		for r in main.residents: r.say_line = func(_t): pass
+		for r in main.residents: r.say_line = func(_t, _who = null): pass
 		var choir: Array = main.residents.filter(func(r) -> bool: return is_instance_valid(r) and r.kind == "choir" and main._room_at(r.global_position) == "Choir Nave")
 		check(choir.size() >= 5 and choir.size() <= 6, "seed %d: the Choir Nave holds five or six of the choir (%d)" % [seed, choir.size()])
 		var spots := {}

@@ -139,6 +139,10 @@ func _animate(delta: float, waiting := false) -> void:
 		_walk_hurt(how)
 	var arm: Dictionary = ARMS.get(_shown, {})
 	_body.stance = str(arm.get("ready", "")) if aiming else ""
+	if _body.speaking() != _talking and health > 0:
+		_talking = not _talking
+		_body.ease_next(0.4)
+		_set_carry()
 	var act: String = _body.playing()
 	if moving and act != "" and _body.whole_action():
 		_body.stop(0.2)   # off again before the swing had played out: the legs don't wait for it
@@ -193,11 +197,23 @@ func _walk_hurt(how: String) -> void:
 	_set_carry()
 
 
+## Says `line` out loud: the mouth goes with the words, and a free hand (main.gd _voice).
+func speak(line: String) -> void:
+	if line == "" or health <= 0:
+		_body.hush()
+	else:
+		_body.speak(line)
+
+
+var _talking := false
+
 ## What the arms do while the legs walk: carry the weapon, or hold where it hurts.
 func _set_carry() -> void:
 	var c: Dictionary = ARMS.get(_shown, {}).get("carry", {})
 	if c.is_empty() and health < 4 and health > 0:
 		c = {"idle": "idle_hurt", "parts": "left"}
+	if c.is_empty() and _talking:
+		c = {"idle": "idle_talk", "parts": "left"}   # the notebook is in the other hand
 	_body.carry = c
 
 

@@ -14,6 +14,9 @@ extends SceneTree
 ##   desk_lean    standing, both hands flat on the desk in front, the weight going from one to the other
 ##   desk_tap     one hand on the desk, the other driving a point home on it, then thrown open
 ##   offer        the right hand held out, palm up: there, if you would (once, not a loop)
+##   crouch_over  down on one knee over a man on the floor, both hands busy in his coat
+##   crouch_still still down there, the hands stopped where they were
+##   crouch_rise  up off that knee, and the hands wiped down the front (once, not a loop)
 ##   note_take    the left arm writing in a notebook the right one holds up
 
 const FPS := 24.0
@@ -41,7 +44,7 @@ func _initialize() -> void:
 	var index := {}
 	var per := TRACKS * 4 + 3
 	for name_: String in head.clips:
-		if name_ in ["desk_type", "desk_phone", "desk_lean", "desk_tap", "offer", "note_take"]:
+		if name_ in ["desk_type", "desk_phone", "desk_lean", "desk_tap", "offer", "note_take", "crouch_over", "crouch_still", "crouch_rise"]:
 			continue
 		var c: Dictionary = head.clips[name_]
 		var at := int(c.at)
@@ -50,9 +53,10 @@ func _initialize() -> void:
 		data.append_array(old.slice(at, at + int(c.frames) * per))
 		index[name_] = c
 	_keys()
-	for spec: Array in [["desk_type", 9.0, _type], ["desk_phone", 8.0, _phone], ["desk_lean", 8.0, _lean], ["desk_tap", 6.0, _tap], ["offer", 3.4, _offer], ["note_take", 4.0, _note]]:
+	for spec: Array in [["desk_type", 9.0, _type], ["desk_phone", 8.0, _phone], ["desk_lean", 8.0, _lean], ["desk_tap", 6.0, _tap], ["offer", 3.4, _offer], ["note_take", 4.0, _note],
+			["crouch_over", 7.0, _crouch], ["crouch_still", 4.0, _still], ["crouch_rise", 3.8, _rise]]:
 		var frames := int(round(float(spec[1]) * FPS))
-		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": spec[0] != "offer", "stride": 0.0, "hit": 0.0}
+		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": not spec[0] in ["offer", "crouch_rise"], "stride": 0.0, "hit": 0.0}
 		if spec[0] == "desk_type":
 			entry["taps"] = taps.map(func(t: Array) -> float: return snappedf(t[0], 0.001))
 			entry["bell"] = BELL
@@ -280,4 +284,75 @@ func _note(t: float) -> Vector3:
 	at += Vector3(0.006 * sin(t * 23.0), 0.008 * sin(t * 17.0), 0.004 * sin(t * 29.0)) * writing
 	at += Vector3(-0.02, 0.0, 0.02) * (1.0 - writing)
 	_hand(true, at, Vector3(0.75, 0.15, -0.55), Vector3(-0.4, 0.2, -1.0), hip)
+	return hip
+
+
+# ---------------------------------------------------------------- over the man in the East Hallway
+
+## A leg to an ankle in the model's space, the knee forward. `foot` is how the foot is turned.
+func _foot(left: bool, ankle: Vector3, foot: Vector3, hip: Vector3) -> void:
+	_places(hip)
+	var leg: int = m.B_LEG_L if left else m.B_LEG_R
+	var s := -1.0 if left else 1.0
+	var thigh := Quaternion.from_euler(Vector3(1.0, -s * 0.12, 0.0))
+	var shin := Quaternion.from_euler(Vector3(-0.6, -s * 0.12, 0.0))
+	m._reach_for(m._gp[leg], thigh, shin, m._rest[leg + 1] - m._rest[leg], m._rest[leg + 2] - m._rest[leg + 1], ankle, -1.0)
+	q[leg] = q[m.B_HIPS].inverse() * m._solved[0]
+	q[leg + 1] = (m._solved[0] as Quaternion).inverse() * m._solved[1]
+	q[leg + 2] = (m._solved[1] as Quaternion).inverse() * Quaternion.from_euler(foot)
+
+
+## `up` from 0, down on the right knee and bent over him, to 1, standing.
+func _over(up: float, t: float, work: float) -> Vector3:
+	var w := TAU * t / 7.0
+	var ankle: float = m._rest[m.B_LEG_L + 2].y
+	var bow := sin(PI * up)
+	var hip := Vector3(0.0, -0.44, 0.02).lerp(Vector3.ZERO, up) + Vector3(0, 0, -0.10 * bow)
+	hip += Vector3(0.012 * sin(w * 2.0), 0.006 * sin(w * 3.0), -0.012 * sin(w * 2.0)) * work
+	var bent := 1.0 - up
+	_start(hip, Vector3(-0.42 * bent - 0.22 * bow, 0.05 * sin(w * 2.0) * work, 0.0),
+		Vector3(-0.58 * bent - 0.16 * bow, 0.07 * sin(w * 2.0 + 0.6) * work, 0.04 * sin(w * 3.0) * work),
+		Vector3(0.16 * bent + 0.10 * bow + 0.05 * sin(w * 2.0) * work, 0.08 * sin(w) * work, 0.0))
+	# The left foot flat in front; the right knee on the floor, its foot back on the toes
+	var x: float = absf(m._rest[m.B_LEG_L].x)
+	_foot(true, Vector3(-x - 0.05 * bent, ankle, -0.27 * bent), Vector3(0, 0.10, 0), hip)
+	var back := smoothstep(0.35, 0.95, up)
+	_foot(false, Vector3(x + 0.02, ankle + 0.05 * bent + 0.07 * sin(PI * back), 0.40 * (1.0 - back)), Vector3(-0.85 * (1.0 - back), -0.10, 0), hip)
+	return hip
+
+
+func _crouch(t: float) -> Vector3:
+	var hip := _over(0.0, t, 1.0)
+	# One hand holds the coat open; the other goes in, feels about, and comes out with something
+	var dig := smoothstep(0.6, 1.1, t) * (1.0 - smoothstep(3.0, 3.5, t)) + smoothstep(4.3, 4.8, t) * (1.0 - smoothstep(6.0, 6.5, t))
+	var feel := Vector3(0.035 * sin(t * 7.3), 0.012 * sin(t * 9.1), 0.03 * sin(t * 5.7)) * dig
+	_hand(false, Vector3(0.13, 0.42, -0.46).lerp(Vector3(0.03, 0.27, -0.60), dig) + feel, Vector3(-0.15, -0.75, -0.8), Vector3(0.5, 0.6, -0.4), hip)
+	_hand(true, Vector3(-0.16, 0.33, -0.52) + Vector3(0.012 * sin(TAU * t / 3.5), 0.010 * sin(TAU * t / 3.5 + 1.0), 0.0), Vector3(0.25, -0.75, -0.8), Vector3(-0.4, 0.7, -0.3), hip)
+	return hip
+
+
+## Not a finger moves; only the breath.
+func _still(t: float) -> Vector3:
+	var hip := _over(0.0, 0.0, 0.0)
+	var breath := 0.004 * sin(TAU * t / 4.0)
+	_hand(false, Vector3(0.05, 0.29 + breath, -0.58), Vector3(-0.15, -0.75, -0.8), Vector3(0.5, 0.6, -0.4), hip)
+	_hand(true, Vector3(-0.16, 0.33 + breath, -0.52), Vector3(0.25, -0.75, -0.8), Vector3(-0.4, 0.7, -0.3), hip)
+	return hip
+
+
+func _rise(t: float) -> Vector3:
+	var up := smoothstep(0.15, 1.75, t)
+	var hip := _over(up, 0.0, 0.0)
+	# A hand on the raised knee to push up with, then both down the front of the robe
+	var wipe := smoothstep(1.55, 1.95, t) * (1.0 - smoothstep(3.1, 3.75, t))
+	var down := smoothstep(2.05, 2.75, t)
+	for left in [true, false]:
+		var s := -1.0 if left else 1.0
+		var low := Vector3(-0.16, 0.33, -0.52) if left else Vector3(0.13, 0.42, -0.46)
+		var side := Vector3(s * 0.25, 0.79, -0.04)
+		var at := low.lerp(side, up) + Vector3(0, 0, -0.10 * sin(PI * up))
+		var front := Vector3(s * 0.13, lerpf(1.10, 0.80, down), -0.185)
+		at = at.lerp(front, wipe)
+		_hand(left, at, Vector3(-s * 0.2, -0.75, -0.8).lerp(Vector3(0, -1.0, -0.06), up).lerp(Vector3(-s * 0.35, -1.0, -0.05), wipe),
+			Vector3(s * 0.4, 0.7, -0.3).lerp(Vector3(s, 0, 0), up).lerp(Vector3(s * 0.3, 0.1, -1.0), wipe), hip)
 	return hip

@@ -390,10 +390,10 @@ func _line(id: String) -> String:
 func _say(text: String, letter := false) -> void:
 	if skipped or text == "":
 		return
-	hud.show_message(text, 0.0)
+	hud.show_message(text, 0.0, _from if not letter else "")
 	_voice(_from if not letter else "", text)
 	if letter:
-		hud.show_caption(text, 0.0)   # Nell's own words, typed out in brass
+		hud.show_caption(text, 0.0, "nell")   # Nell's own words, typed out in brass
 	hud.set_prompt("[{interact}] Continue    [{pause}] Skip")
 	await _press()
 	hud.show_message("")

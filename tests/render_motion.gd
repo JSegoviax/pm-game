@@ -329,7 +329,7 @@ func _ingame(what: String) -> void:
 	_follow = null
 	var p: CharacterBody3D = main.player
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 	match what:
 		"hall":
 			var r: Node3D = _who(main, "hall")

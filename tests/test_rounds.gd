@@ -33,7 +33,7 @@ func _initialize() -> void:
 	var C = load("res://scripts/combine.gd")
 	var main = await night(5150)
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 	var inv = main.inventory_ui
 
 	# 1. What Jaime found: the hollow hymnal's rounds are an item, in the hymnal's slot

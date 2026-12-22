@@ -31,7 +31,7 @@ func night(seed: int, mode := "night") -> Node:
 		await process_frame
 	await frames(5)
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 	return main
 
 func gone(main: Node) -> void:

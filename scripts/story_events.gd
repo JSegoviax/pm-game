@@ -76,6 +76,7 @@ const REGIONS := ["residence", "grounds", "lab", "crypt"]
 ## Who may say a reporter's name. The Courier knows its people by name; the Fellowship, and
 ## everyone else in the compound, only ever says the number (spec: "Numbers and names").
 const COURIER_SPEAKERS := ["courier", "editor", "telex", "press"]
+const Voices := preload("res://scripts/voices.gd")
 const BEATS := preload("res://scripts/story_beats.gd")
 
 var main: Node3D
@@ -436,7 +437,7 @@ func chat(r: Node, how: String) -> PackedStringArray:
 	if f.is_empty():
 		return out
 	if str(f.get("ask", "")) != "":
-		out.append(_fill(str(f.ask), ctx))
+		out.append(Voices.YOU + _fill(str(f.ask), ctx))
 	out.append(_fill(str(f.text), ctx))
 	if extra != "":
 		out.append(extra)
@@ -729,15 +730,15 @@ func _step(s: Dictionary, ctx: Dictionary) -> void:
 		"message":
 			var t := line(str(s.line), ctx)
 			if t != "" and main:
-				main.hud.show_message(t, float(s.get("seconds", 4.0)))
+				main.hud.show_message(t, float(s.get("seconds", 4.0)), last_speaker)
 		"caption":
 			var t := line(str(s.line), ctx)
 			if t != "" and main:
-				main.hud.show_caption(t, float(s.get("seconds", 4.5)))
+				main.hud.show_caption(t, float(s.get("seconds", 4.5)), last_speaker)
 		"say":
 			var t := line(str(s.line), ctx)
 			if t != "" and main and main.has_method("_say"):
-				await main._say(t)
+				await main._say(t, false, last_speaker)
 		"lights_dip":
 			if main and main.has_method("lights_dip"):
 				main.lights_dip()

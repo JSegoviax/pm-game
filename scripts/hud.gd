@@ -5,6 +5,7 @@ extends CanvasLayer
 signal _picked(index: int)
 
 const UI := preload("res://scripts/ui_skin.gd")
+const Voices := preload("res://scripts/voices.gd")   # who is speaking
 
 const KEYS := {
 	"move": "W/S", "turn": "A/D", "run": "Shift", "interact": "E",
@@ -19,12 +20,16 @@ const PAD := {
 const TEXT := Color(0.92, 0.90, 0.86)
 const GOLD := Color(0.90, 0.76, 0.45)
 const DIM := Color(0.62, 0.62, 0.66)
+const TOLD := Color(0.66, 0.71, 0.78)   # the narration: cooler and quieter than what people say
 
 var pad := false
 
 var _flash: ColorRect
 var _fade: ColorRect
 var _message: Label
+var _who: Label          # who is saying it, over the line
+var _held_who: Label
+var _told: _Told         # the narration inside a spoken line, drawn over it in its own color
 var _prompt: UI.PromptBar   # what you can do here, bottom right: key caps and buttons drawn
 var _condition: Label
 var _version: Label
@@ -97,6 +102,15 @@ func _ready() -> void:
 	_message.offset_left = 16
 	_message.offset_right = -16
 	_message.offset_bottom = -16
+
+	_told = _Told.new()
+	_told.label = _message
+	_told.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_told.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_message.add_child(_told)
+
+	_who = _name_label(UI.BRASS)
+	_held_who = _name_label(UI.BRASS.darkened(0.3))
 
 	_held = _label(10, HORIZONTAL_ALIGNMENT_CENTER, DIM)
 	_held.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -218,6 +232,15 @@ func _label(size: int, align: HorizontalAlignment, color := TEXT, parent: Node =
 	return l
 
 
+func _name_label(color: Color) -> Label:
+	var l := _label(10, HORIZONTAL_ALIGNMENT_CENTER, color)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	l.offset_top = -40
+	l.visible = false
+	return l
+
+
 # ---------------------------------------------------------------- public
 
 ## Replaces {interact}, {run} and so on with the right key or button name.
@@ -239,10 +262,19 @@ const HOLD_ROOM := 190   # letters on screen at most, kept line and new line tog
 ## Says a line at the bottom of the screen. `seconds` is the least it stays: a line always gets
 ## the time it takes to read. A long line that hasn't had that time yet when the next one
 ## arrives isn't cut off: it moves up and stays, dimmer, until it has been read.
-func show_message(text: String, seconds := 2.5) -> void:
+##
+## `who` is whoever says it, when it's something said out loud: a resident, "reporter", or a
+## speaker of data/story/lines.json (voices.gd). Their name stands over the line. A line with
+## nothing between quote marks is the narration: no name, and a color of its own.
+func show_message(text: String, seconds := 2.5, who: Variant = null) -> void:
 	var shown := keys(text)
+	var said := Voices.spoken(shown)
+	var name_ := Voices.name_of(who) if said or who in Voices.WRITTEN else ""
 	if text != "":
-		GameState.log_event("message", {"text": shown})
+		GameState.log_event("message", {"text": shown, "who": name_} if name_ != "" else {"text": shown})
+		if said and name_ == "" and not (who is String and who == "note"):   # (a note says whose it is itself)
+			unnamed.append(shown)
+		Voices.learn(shown)
 	if shown == "" or seconds <= 0.0:
 		_held.text = ""   # cleared on purpose, or dialogue: nothing lingers
 		_held_t = 0.0
@@ -251,6 +283,7 @@ func show_message(text: String, seconds := 2.5) -> void:
 		if _message.text.length() > HOLD_OVER and _message_age < need \
 				and _message.text.length() + shown.length() <= HOLD_ROOM:
 			_held.text = _message.text
+			_held_who.text = _who.text
 			_held_t = need - _message_age
 		elif _held.text.length() + shown.length() > HOLD_ROOM:
 			_held.text = ""
@@ -263,10 +296,24 @@ func show_message(text: String, seconds := 2.5) -> void:
 	if shown != _message.text:
 		_message_age = 0.0
 	_message.text = shown
+	_who.text = name_
 	_message_t = seconds
 	_typing = false
 	_message.visible_characters = -1
-	_message.add_theme_color_override("font_color", TEXT)
+	_message.add_theme_color_override("font_color", TEXT if said else TOLD)
+	spoke.emit(who, shown)
+
+
+## Someone says a line, or (with "" for the line) nobody says anything any more: main.gd moves
+## the mouth of whoever it is.
+signal spoke(who: Variant, text: String)
+## Lines said out loud that nobody was named for: there should be none (tests/test_voices.gd).
+var unnamed: Array = []
+
+
+## The name over the line on the screen now ("" for the narration, or no line).
+func speaker_text() -> String:
+	return _who.text if _message.text != "" else ""
 
 
 ## The line that was kept on screen to be finished, if any (see show_message).
@@ -275,8 +322,8 @@ func held_text() -> String:
 
 
 ## The night's opening caption: typed out in brass, then gone.
-func show_caption(text: String, seconds := 4.5) -> void:
-	show_message(text, seconds)
+func show_caption(text: String, seconds := 4.5, who: Variant = null) -> void:
+	show_message(text, seconds, who)
 	_typing = true
 	_message.visible_characters = 0
 	_message.add_theme_color_override("font_color", UI.BRASS)
@@ -286,9 +333,9 @@ func show_caption(text: String, seconds := 4.5) -> void:
 ## The game is paused while it's up, so slow readers never miss a line.
 var talking := false
 
-func say(text: String) -> void:
+func say(text: String, who: Variant = null) -> void:
 	talking = true
-	show_message(text, 0.0)
+	show_message(text, 0.0, who)
 	set_prompt("[{interact}] Continue")
 	# Wait for the button to be let go (the press that started the talk, or the last line's),
 	# then for a fresh press. Holding the button never skips lines.
@@ -298,6 +345,7 @@ func say(text: String) -> void:
 	while not Input.is_action_pressed("interact"):
 		await get_tree().process_frame
 	_message.text = ""
+	spoke.emit(null, "")
 	set_prompt("")
 	talking = false
 
@@ -385,6 +433,7 @@ var _next_paper := false
 var _picture: Control = null       # drawn beside this menu (see picture_next)
 var _next_picture: Control = null
 var _picture_frame: Control
+var _menu_low := false       # a conversation held in a menu: the panel sits at the bottom, under the face
 
 
 ## The next menu is drawn as a typed page instead of a dark panel: for reports the night leaves
@@ -464,7 +513,8 @@ func choose(title: String, options: Array, allow_cancel := true, subtitle := "",
 	_next_sel = 0
 	_allow_cancel = allow_cancel
 	_arm = 2
-	_menu.color = Color(0, 0, 0, 1.0 if big else 0.72)
+	_menu_low = Voices.TITLES.has(title) and not big
+	_menu.color = Color(0, 0, 0, 1.0 if big else (0.0 if _menu_low else 0.72))   # a conversation: his face stays in view
 	_menu_big = big
 	_menu_title.text = title
 	_notes = _next_notes
@@ -489,10 +539,12 @@ func choose(title: String, options: Array, allow_cancel := true, subtitle := "",
 	else:
 		_menu.modulate.a = 1.0
 	_refresh_menu()
+	spoke.emit(Voices.TITLES.get(title), subtitle)   # a conversation: whoever it's with is talking
 	GameState.log_event("menu", {"title": title, "options": options, "body": subtitle})
 	var picked: int = await _picked
 	GameState.log_event("picked", {"option": options[picked] if picked >= 0 and picked < options.size() else "cancelled"})
 	_choice_active = false
+	spoke.emit(null, "")
 	_menu.visible = false
 	_menu_closed_at = Time.get_ticks_msec()
 	if _picture != null:
@@ -519,8 +571,11 @@ func _process(delta: float) -> void:
 		_message_t -= delta
 		if _message_t <= 0.0:
 			# The newer line is done. If the kept one still has time, it takes the place back.
-			_message.text = _held.text if _held_t > delta else ""
-			_message_t = _held_t - delta if _held_t > delta else 0.0
+			var back := _held_t > delta
+			_message.text = _held.text if back else ""
+			_who.text = _held_who.text if back else ""
+			_message.add_theme_color_override("font_color", TEXT if Voices.spoken(_message.text) else TOLD)
+			_message_t = _held_t - delta if back else 0.0
 			_held.text = ""
 			_held_t = 0.0
 	if _held_t > 0.0:
@@ -538,6 +593,7 @@ func _process(delta: float) -> void:
 		a = minf(a, _message_t / 0.35)
 	_message.modulate.a = clampf(a, 0.0, 1.0)
 	_place_band()
+	_who.modulate.a = _message.modulate.a
 	if _card.visible and _choice_active:
 		_card.visible = false   # a menu has the screen now
 		_card_hold = -1.0
@@ -778,7 +834,7 @@ func _layout_menu() -> void:
 			ph = maxf(ph, _menu_hold.ph)   # taller only if the new words wouldn't fit otherwise
 		_menu_hold = {"title": title, "n": n, "pic": pic_w, "scr": scr, "pw": pw, "ph": ph}
 		var px := floorf((scr.x - pw - (pic_w + 8.0 if pic_w > 0.0 else 0.0)) / 2.0)
-		var py := floorf((scr.y - ph) / 2.0)
+		var py := floorf((scr.y - ph) / 2.0) if not _menu_low else floorf(scr.y - ph - 6.0)
 		if _picture != null:
 			# The picture on the left, the panel beside it, the same height, both centered together
 			_picture_frame.position = Vector2(px, py)
@@ -898,6 +954,8 @@ func _menu_style(paper: bool) -> void:
 func _place_band() -> void:
 	var t := _message.text
 	_message_band.visible = t != "" and _message.visible and not (_choice_active or _overlay)
+	_who.visible = _message_band.visible and _who.text != ""
+	_held_who.visible = _message_band.visible and _held.text != "" and _held_who.text != ""
 	if not _message_band.visible:
 		return
 	var scr: Vector2 = get_viewport().get_visible_rect().size
@@ -906,6 +964,12 @@ func _place_band() -> void:
 	var widest := 0.0
 	for line in t.split("\n"):
 		widest = maxf(widest, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
+	# Whoever says it, on a line of its own above
+	var font := ThemeDB.fallback_font
+	if _who.visible:
+		_who.offset_bottom = -16.0 - h
+		widest = maxf(widest, font.get_string_size(_who.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
+		h += font.get_height(10)
 	# A line kept to be finished sits just above the new one, inside the same band
 	var kept := 0.0
 	if _held.text != "":
@@ -913,11 +977,43 @@ func _place_band() -> void:
 		kept = ThemeDB.fallback_font.get_multiline_string_size(_held.text, HORIZONTAL_ALIGNMENT_CENTER, w, 10).y + 3.0
 		for line in _held.text.split("\n"):
 			widest = maxf(widest, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
+		if _held_who.visible:
+			_held_who.offset_bottom = -16.0 - h - kept
+			_held_who.modulate.a = _held.modulate.a
+			kept += font.get_height(10)
 	var bw := minf(scr.x, minf(widest, w) + 72.0)
 	_message_band.position = Vector2(floorf((scr.x - bw) / 2.0), scr.y - 16.0 - h - kept - 4.0)
 	_message_band.size = Vector2(bw, h + kept + 7.0)
 	_message_band.modulate.a = _message.modulate.a
 	_message_band.queue_redraw()
+
+
+## A line that holds both what someone says and what they do ("Sleeve up." She taps the syringe.):
+## the part outside the quote marks is drawn again over the label in the narration's color, each
+## letter where the label put it.
+class _Told extends Control:
+	var label: Label
+	var _shown := ""
+	var _size := Vector2.ZERO
+
+	func _process(_delta: float) -> void:
+		if label.text != _shown or label.size != _size:
+			_shown = label.text
+			_size = label.size
+			queue_redraw()
+
+	func _draw() -> void:
+		if not Voices.spoken(label.text):
+			return
+		var font := label.get_theme_font("font")
+		var said := false
+		for i in label.text.length():
+			var c := label.text[i]
+			if c == "\"":
+				said = not said
+			elif not said and c != " " and c != "\n":
+				var box := label.get_character_bounds(i)
+				draw_char(font, box.position + Vector2(0, font.get_ascent(10)), c, 10, TOLD)
 
 
 ## A soft dark band, darkest in the middle and fading out at both ends.

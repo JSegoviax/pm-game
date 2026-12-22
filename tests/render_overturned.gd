@@ -35,7 +35,7 @@ func night(gs) -> void:
 			break
 		await process_frame
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 	main.hud.fade(0.0, 0.01)
 	main.hud.show_message("")
 	await ticks(30)

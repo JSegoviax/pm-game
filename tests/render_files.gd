@@ -87,7 +87,7 @@ func _initialize() -> void:
 			break
 		await process_frame
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 		r.process_mode = Node.PROCESS_MODE_DISABLED
 	if main.keeper:
 		main.keeper.process_mode = Node.PROCESS_MODE_DISABLED

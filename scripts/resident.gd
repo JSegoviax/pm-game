@@ -31,6 +31,7 @@ enum State { IDLE, TALKING, STALKING, WINDUP, LUNGE, RECOVER, STUNNED, ASLEEP, S
 @export var stir_line := "In the bunk beside you, someone stirs."
 
 const MODEL := preload("res://scripts/character_model.gd")
+const Voices := preload("res://scripts/voices.gd")
 ## Blocks a body on the floor lies on top of, where they stand above what the feet walk on: the
 ## basement steps, drawn on a smooth ramp (main.gd _build_stairs). Each has meta "lie_half", its
 ## half size. Anywhere else a body lies on the floor it fell on.
@@ -82,7 +83,7 @@ const STEER_ANGLES := [0.6, 1.1, 1.57, 2.1]   # how far off the straight line it
 ]
 ## Said when you start the conversation.
 @export var talk_lines: PackedStringArray = [
-	"\"Excuse me. I'm with the Courier. I'm looking for whoever's in charge.\"",
+	"You: \"Excuse me. I'm with the Courier. I'm looking for whoever's in charge.\"",
 	"He turns around slowly. \"Everyone is in charge. Everyone is downstairs.\"",
 	"\"You should be downstairs too.\" He hasn't blinked once.",
 ]
@@ -142,6 +143,9 @@ var _walk := 0.0
 ## calm resident does nothing of their own. With `hold_face` they keep their eyes on you.
 var held_until := -1.0
 var hold_face := false
+var occupied := false    # has something of his own to do tonight: the passing events leave him to it
+var eyes_off := false    # hasn't looked at you yet, or won't
+var eyes_to := Vector3.INF   # an event has them looking at something
 var strolling := false   # an event is walking them somewhere: the legs move
 var stroll_speed := 1.1  # and how fast it is moving them, so the stride keeps pace
 var carrying := false    # holding something out in front (a tray of cups)
@@ -199,6 +203,17 @@ func live_on(delta: float) -> void:
 	_body.animate(_walk, false, carrying or reaching, delta)
 
 
+## Says `line` out loud: the mouth goes with the words, and the hands (main.gd _voice). With "",
+## they stop.
+func speak(line: String) -> void:
+	if not _body.has_method("speak"):
+		return
+	if line == "" or is_down() or is_dead():
+		_body.hush()
+	else:
+		_body.speak(line)
+
+
 # ---------------------------------------------------------------- how they move
 
 const RUN_FROM := 1.9      # metres a second: above this the walk starts to become a run
@@ -216,12 +231,15 @@ const HIT_CLIPS := {"": "hit_chest", "blunt": "hit_head", "blade": "hit_chest", 
 const REELS := {"": "dizzy", "blunt": "dizzy", "blade": "idle_hurt", "shot": "idle_hurt", "blast": "dizzy"}
 var _anim_state := -1
 var _shambling := false
+var _gesturing := false
 
 
 ## Picks this resident's own way of standing and walking, calm or turned.
 func _set_gait(turned: bool) -> void:
 	if not _body.has_method("play"):
 		return
+	# The members don't blink, and nobody does once they've turned
+	_body.face.blinks = not turned and kind != "member"
 	_shambling = turned
 	if turned and kind not in ["keeper"]:
 		_body.look_reach = 1.0
@@ -320,8 +338,18 @@ func _anim_tick() -> void:
 	var here := target != null and is_instance_valid(target) and bounds.has_point(target.global_position + Vector3(0, 0.5, 0))
 	_body.idle_fps = IDLE_FPS if here else 0.0
 	# Their eyes are on you. The calm ones too, long before anyone says anything.
-	_body.look_at_point = _eyes_on() if here and _watches() else Vector3.INF
-	_body.carry = {"idle": "idle_talk", "parts": "arms"} if state == State.TALKING and not kneels() else {}
+	if eyes_off and is_hostile():
+		eyes_off = false
+	_body.look_at_point = _eyes_on() if here and _watches() and not eyes_off else Vector3.INF
+	if eyes_to != Vector3.INF and here:
+		_body.look_at_point = eyes_to
+	# Hands go with what they're saying, and come down when it's said
+	var talks_now: bool = _body.speaking() and not kneels() and not carrying
+	if talks_now != _gesturing:
+		_gesturing = talks_now
+		_body.ease_next(0.45)
+	_body.carry = {"idle": "idle_talk", "parts": "arms"} if _gesturing else {}
+	_body.face.singing = kind == "choir" and here and state in [State.IDLE, State.TALKING]
 	_turning_tick()
 	if state == _anim_state:
 		return
@@ -1303,8 +1331,12 @@ func _turn_words() -> String:
 func _talk(say: PackedStringArray) -> void:
 	for line_ in say:
 		var line := words(line_)
+		var who: Variant = self
+		if line.begins_with(Voices.YOU):   # the reporter's own words
+			line = line.trim_prefix(Voices.YOU)
+			who = "reporter"
 		if say_line.is_valid():
-			await say_line.call(line)
+			await say_line.call(line, who)
 		else:
 			spoke.emit(line, LINE_TIME)
 			await get_tree().create_timer(LINE_TIME, false).timeout

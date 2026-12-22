@@ -26,7 +26,7 @@ func _initialize() -> void:
 			break
 		await process_frame
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 	main.hud.fade(0.0, 0.01)
 	var shots: Array = Array(args[2].split(",")) if args.size() > 2 else SHOTS
 	var taken := {}

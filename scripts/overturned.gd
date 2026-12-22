@@ -313,7 +313,7 @@ func status_line() -> String:
 func founder_talk(r: Node3D) -> void:
 	main.player.face_point(r.global_position)
 	var n := left()
-	main._say("\"%s more,\" he says, without looking up. The green light over his head drifts toward the door and back. \"Then there is only me.\"" % WORDS[n].capitalize())
+	main._say("\"%s more,\" he says, without looking up. The green light over his head drifts toward the door and back. \"Then there is only me.\"" % WORDS[n].capitalize(), false, r)
 
 
 ## Subject Zero has nobody left: it fills him up, and he comes for you.

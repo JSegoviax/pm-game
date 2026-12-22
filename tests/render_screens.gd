@@ -79,7 +79,7 @@ func _initialize() -> void:
 			break
 		await process_frame
 	for r in main.residents:
-		r.say_line = func(_t): pass
+		r.say_line = func(_t, _who = null): pass
 	main.hud.fade(0.0, 0.01)
 	await ticks(60)
 	await shot("05_hud_foyer", 30)

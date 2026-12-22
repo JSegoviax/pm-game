@@ -117,7 +117,7 @@ func _initialize() -> void:
 	await frames(30)
 	gs.settings.aim_assist = false
 	for x in main.residents:
-		x.say_line = func(_t): pass
+		x.say_line = func(_t, _who = null): pass
 	var p = main.player
 	var r = main.get_node("Resident_hall")
 	var two: Array = main.residents.filter(func(x) -> bool: return x != r and x.is_target() and x.kind in ["member", "worshipper", "nurse", "sleeper"])

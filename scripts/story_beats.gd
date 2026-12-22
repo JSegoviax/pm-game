@@ -87,7 +87,7 @@ func residents_in(room: String) -> Array:
 ## A calm resident of `kind` in `room`: standing, not hostile, not held by another event.
 func calm(kind: String, room: String) -> Node:
 	for r in residents_in(room):
-		if r.kind == kind and r.state == r.State.IDLE and not r.is_hostile() and not r.story_held() and not r.provoked:
+		if r.kind == kind and r.state == r.State.IDLE and not r.is_hostile() and not r.story_held() and not r.provoked and not r.get("occupied"):
 			return r
 	return null
 
@@ -275,6 +275,14 @@ class _Watch extends Control:
 		draw_circle(c, 1.5, Color(0.10, 0.09, 0.08))
 
 
+# ---------------------------------------------------------------- S01 the man in the raincoat
+
+## Reporter 1 walks in on Brother Ames and the man on the floor (stringer.gd).
+func beat_stringer(_s: Dictionary, _ctx: Dictionary) -> void:
+	if main.eggs and main.eggs.stringer:
+		await main.eggs.stringer.play()
+
+
 # ---------------------------------------------------------------- R02 nobody's in a hurry
 
 ## A calm member crosses with a tray of cups, says something almost normal, and walks on.
@@ -303,7 +311,7 @@ func beat_tray(_s: Dictionary, ctx: Dictionary) -> void:
 	Sfx.play("step_wood", -10.0)
 	var w := walk(r, to, 0.85)
 	await _wait(1.0)
-	main.hud.show_message(_line("member.calm.passing", ctx), 4.0)
+	main.hud.show_message(_line("member.calm.passing", ctx), 4.0, r)
 	if w.is_running():
 		await w.finished
 	if is_instance_valid(r):
@@ -336,7 +344,7 @@ func beat_count(_s: Dictionary, ctx: Dictionary) -> void:
 			for r in here:
 				if is_instance_valid(r):
 					r.hold_face = true   # heads turn
-	main.hud.show_message(_line("ashgrove.count.numbers", ctx), 4.5)
+	main.hud.show_message(_line("ashgrove.count.numbers", ctx), 4.5, "ashgrove_speakers")
 	for i in 45:
 		await _wait(0.1)
 		watch.call()
@@ -344,7 +352,7 @@ func beat_count(_s: Dictionary, ctx: Dictionary) -> void:
 	for i in 16:   # the pause
 		await _wait(0.1)
 		watch.call()
-	main.hud.show_message(_line("ashgrove.count.guest", ctx), 3.5)
+	main.hud.show_message(_line("ashgrove.count.guest", ctx), 3.5, "ashgrove_speakers")
 	for i in 30:
 		await _wait(0.1)
 		watch.call()
@@ -358,7 +366,7 @@ func beat_count(_s: Dictionary, ctx: Dictionary) -> void:
 				near = r
 	if moved[0] and near != null:
 		near.hold_face = true
-		main.hud.show_message(near.words(_line("member.count.after", ctx)), 4.0)
+		main.hud.show_message(near.words(_line("member.count.after", ctx)), 4.0, near)
 		await _wait(1.0)
 	for r in main.residents:
 		if is_instance_valid(r) and r.held_until > GameState.night_time and r.state == r.State.IDLE:
@@ -427,9 +435,9 @@ func beat_waiting(_s: Dictionary, ctx: Dictionary) -> void:
 	await _wait(0.6)
 	# He talks over the action: the game doesn't stop for him (Jaime, v0.9.34 on the Deck: "He
 	# should talk but the game should not be paused"). The reporter keeps the stick throughout.
-	await main._say(r.words(_line("member.waiting.there", ctx)), true)
+	await main._say(r.words(_line("member.waiting.there", ctx)), true, r)
 	await _wait(0.7)
-	await main._say(r.words(_line("member.waiting.cup", ctx)), true)
+	await main._say(r.words(_line("member.waiting.cup", ctx)), true, r)
 	if not is_instance_valid(r):
 		return
 	# The close cut: his face, from just past the reporter's shoulder. Only while the reporter is
@@ -511,7 +519,9 @@ func beat_kell(_s: Dictionary, ctx: Dictionary) -> void:
 	await _walk_node(kell, body, board, 1.0)
 	kell.rotation.y = 0.0   # the board is on the north wall
 	await _wait(0.8)
-	main.hud.show_message(_line("kell.board", ctx), 5.0)
+	main.hud.show_message(_line("kell.board", ctx), 5.0, "kell")
+	body.speak(str(main.hud._message.text))
+	_stand(body, 6.0)
 	for i in 3:
 		GameState.flags["hymn_%d" % i] = 0
 	puzzles._show_board()
@@ -551,11 +561,24 @@ func _door_of(room: String, near: Vector3) -> Vector3:
 	return Vector3(best.x, near.y, best.z)
 
 
+var _standing: Node3D   # whoever _stand is seeing to
+
+## Someone who isn't a resident stands and breathes, and says what they have to say.
+func _stand(body: Node3D, seconds: float) -> void:
+	_standing = body
+	var t := 0.0
+	while t < seconds and is_instance_valid(body) and body.is_inside_tree() and _standing == body:
+		body.animate(0.0, false, false, get_process_delta_time())
+		t += get_process_delta_time()
+		await get_tree().process_frame
+
+
 ## Walks a plain model (not a resident) to `to`, legs moving.
 func _walk_node(n: Node3D, body: Node3D, to: Vector3, speed: float) -> void:
 	var d := Vector2(to.x - n.global_position.x, to.z - n.global_position.z)
 	if d.length() < 0.05:
 		return
+	_standing = null
 	n.rotation.y = atan2(-d.x, -d.y)
 	var secs := d.length() / speed
 	var t := n.create_tween()

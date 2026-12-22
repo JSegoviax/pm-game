@@ -187,7 +187,7 @@ func _initialize() -> void:
 	fake.free()
 	# Talking: the reactive line comes after the reporter's opener
 	var heard := []
-	hall.say_line = func(t: String) -> void: heard.append(t)
+	hall.say_line = func(t: String, _who = null) -> void: heard.append(t)
 	gs.meta.sent = ["lead_ledger"]
 	hall.state = hall.State.IDLE
 	hall.held_until = 0.0

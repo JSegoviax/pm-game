@@ -67,7 +67,7 @@ func _initialize() -> void:
 	await frames(30)
 	# This test moves the reporter around by itself; conversations would pause it waiting for a
 	# button press (test_buildup covers dialogue), so residents here skip their lines.
-	for x in main.residents: x.say_line = func(_t): pass
+	for x in main.residents: x.say_line = func(_t, _who = null): pass
 	var M := {}
 	for m in main.markers: M[m.id] = m
 
@@ -273,7 +273,7 @@ func _initialize() -> void:
 			var sp: Array = main._spots[c.spots][0]
 			main._spawn_resident(c, sp[0], sp[1])
 	for x in main.residents:
-		x.say_line = func(_t): pass
+		x.say_line = func(_t, _who = null): pass
 		if x.kind == "nurse": nurse_r = x
 	check(nurse_r.words("{He} goes down. You shove {him} back.") == "She goes down. You shove her back.", "the nurse is 'she' in fight messages")
 
@@ -284,7 +284,7 @@ func _initialize() -> void:
 	gs.pending = "continue"
 	main = scene.instantiate(); root.add_child(main)
 	await frames(30)
-	for x in main.residents: x.say_line = func(_t): pass
+	for x in main.residents: x.say_line = func(_t, _who = null): pass
 	var r2 = main.get_node("Resident_hall")
 	check(r2.is_dead(), "resumed night: the burned body is still there")
 	check(gs.ammo == ammo_saved and gs.has_item("revolver"), "resumed night: revolver and rounds kept (%d)" % gs.ammo)

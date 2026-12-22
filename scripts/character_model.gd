@@ -247,8 +247,9 @@ static func signature(l: Dictionary) -> String:
 # ---------------------------------------------------------------- building
 
 ## Builds the reporter with number `n`. `turned`: one who came before you and took the tonic.
-func build_reporter(n: int, turned := false) -> void:
+func build_reporter(n: int, turned := false, wearing := {}) -> void:
 	look = reporter_look(n)
+	look.merge(wearing, true)   # someone who isn't one of the numbered ones (stringer.gd)
 	look.turned = turned
 	kind = "reporter"
 	_begin(look.height, look.width)

@@ -31,6 +31,7 @@ extends Node
 const D := preload("res://scripts/dressing.gd")
 const P := preload("res://scripts/props.gd")
 const FileArt := preload("res://scripts/file_art.gd")
+const Voices := preload("res://scripts/voices.gd")
 
 const PAGE := 430           # most characters on one page (fits the reader at 320x240)
 const WORLD_WIDTH := 60     # characters on one line of the reader shown where a file lies
@@ -1548,6 +1549,7 @@ func take(id: String) -> void:
 		GameState.flags.files.append(id)
 	GameState.log_event("file", {"id": id, "room": main._room})
 	Sfx.play("paper", -4.0)
+	Voices.learn(byline(id) + " " + text(id))   # who's who, once it's been read
 	await read(id)
 	if not GameState.meta.get("hint_files", false):
 		GameState.meta["hint_files"] = true

@@ -133,7 +133,7 @@ func _initialize() -> void:
 		await process_frame
 	check(mu.ready_all(), "every layer built in the background (%d of %d)" % [mu._players.size(), M.LAYERS.size()])
 	check(mu.mode == "night", "the music knows a night is on")
-	for x in main.residents: x.say_line = func(_t): pass
+	for x in main.residents: x.say_line = func(_t, _who = null): pass
 	main._tut_step = -1
 	main._busy = false
 	paused = false
