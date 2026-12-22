@@ -125,7 +125,7 @@ func _initialize() -> void:
 	# ---- Brother Ames: a question and an answer, then never the same words twice running
 	var ames = fake("member", "hall", "East Hallway")
 	var first := talk(s, ames)
-	check(first.size() >= 2 and first[0].begins_with("\""), "the first talk opens with the reporter's question: %s" % str(first))
+	check(first.size() >= 2 and first[0].begins_with("You: \""), "the first talk opens with the reporter's question: %s" % str(first))
 	var ames_firsts := ids_in(s, "ames", "first", {"room": "East Hallway"}).map(func(id): return s.lines.filter(func(l): return l.id == id)[0].text)
 	check(ames_firsts.has(first[1]), "and Ames answers it from his own lines")
 	var seen := []
