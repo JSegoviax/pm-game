@@ -702,27 +702,33 @@ func _layout_menu() -> void:
 		_menu_title.add_theme_color_override("font_shadow_color", UI.BLOOD.darkened(0.35))
 		_menu_title.add_theme_constant_override("shadow_offset_x", 2)
 		_menu_title.add_theme_constant_override("shadow_offset_y", 2)
-		var sw := minf(300.0, scr.x - 40.0)
-		_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		# All of it down the left, clear of the picture
+		var left := floorf(scr.x * 0.05)
+		var sw := minf(176.0, scr.x * 0.5)
+		_menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_menu_logo_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_menu_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_menu_sub.add_theme_color_override("font_color", UI.DIM)
-		var sh := font.get_multiline_string_size(sub, HORIZONTAL_ALIGNMENT_CENTER, sw, 8).y if sub != "" else 0.0
+		var sh := font.get_multiline_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, sw, 8).y if sub != "" else 0.0
 		var help_y := scr.y - 18.0
 		# The name, its line, the tagline and the options sit together in the middle
 		var rows := mini(n, _menu_rows.size())
 		var block := 48.0 + 14.0 + 10.0 + sh + 14.0 + rows * row_h
 		var ty := maxf(10.0, floorf((help_y - 8.0 - block) / 2.0))
-		_menu_title.position = Vector2(0, ty)
-		_menu_title.size = Vector2(scr.x, 48)
+		_menu_title.position = Vector2(left, ty)
+		_menu_title.size = Vector2(sw, 48)
 		_menu_logo_line.text = "P O S T M O R T E M"
-		_menu_logo_line.position = Vector2(0, ty + 48)
-		_menu_logo_line.size = Vector2(scr.x, 11)
-		_menu_sub.position = Vector2(floorf((scr.x - sw) / 2.0), ty + 72)
+		_menu_logo_line.position = Vector2(left + 2.0, ty + 48)
+		_menu_logo_line.size = Vector2(sw, 11)
+		_menu_sub.position = Vector2(left + 2.0, ty + 72)
 		_menu_sub.size = Vector2(sw, sh)
 		_menu_sub.max_lines_visible = -1
 		var oy := ty + 72 + sh + 14.0
 		_menu_fit = clampi(int((help_y - 6.0 - oy) / row_h), 1, rows)
-		_menu_layout = {"x": floorf((scr.x - 170.0) / 2.0), "w": 170.0, "y": oy, "help_y": help_y, "help_x": 0.0, "help_w": scr.x}
+		_menu_layout = {"x": left - 6.0, "w": 160.0, "y": oy, "help_y": help_y, "help_x": left - 6.0, "help_w": 160.0}
 	else:
+		_menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_menu_logo_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_menu_title.add_theme_font_size_override("font_size", 16)
 		_menu_title.add_theme_color_override("font_color", UI.BRASS)
 		_menu_title.add_theme_color_override("font_shadow_color", Color.BLACK)
@@ -802,6 +808,9 @@ func _layout_menu() -> void:
 		_menu_sub.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_menu_help.position = Vector2(_menu_layout.help_x, _menu_layout.help_y)
 	_menu_help.size = Vector2(_menu_layout.help_w, 12)
+	_menu_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _menu_big else HORIZONTAL_ALIGNMENT_CENTER
+	if _menu_big:
+		_menu_help.position.x += 8.0
 	_refresh_menu()
 
 
@@ -834,6 +843,9 @@ func _refresh_menu() -> void:
 		r.text = t
 		r.position = Vector2(x, y0 + i * 12.0)
 		r.size = Vector2(w, 11)
+		r.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _menu_big else HORIZONTAL_ALIGNMENT_CENTER
+		if _menu_big:
+			r.position.x += 8.0
 		if _paper:
 			r.add_theme_color_override("font_color", UI.BLOOD.darkened(0.25) if on else UI.PAPER_INK)
 		else:
@@ -915,18 +927,32 @@ class _Band extends Control:
 			draw_rect(Rect2(x0, 0, size.x - x0 * 2.0, size.y), Color(0, 0, 0, 0.6 / steps))
 
 
-## The compound on its hill at night, behind the title: a chapel steeple, the long roof, the
-## clock tower, two windows still lit. Drawn in flat shapes and a few colours, like the rest.
+## Behind the title: the compound at 11:52 under a full moon, and tonight's reporter at its gate
+## (painted by tools/textures/title.py), with mist going by and one window that falters.
 class _Skyline extends Control:
+	const PICTURE := preload("res://data/tex/title.png")
+	const FALTERS := Rect2(284, 180, 6, 10)   # the lit window low in the west wing
 	var _t := 0.0
-	var _stars: Array = []
+	var _mist: NoiseTexture2D
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 1931
-		for i in 46:
-			_stars.append([rng.randf(), rng.randf() * 0.62, rng.randf_range(0.18, 0.5), rng.randf_range(0.0, TAU)])
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		var noise := FastNoiseLite.new()
+		noise.seed = 1931
+		noise.frequency = 0.018
+		noise.fractal_octaves = 3
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(1, 1, 1, 0))
+		ramp.set_color(1, Color(1, 1, 1, 1))
+		ramp.set_offset(0, 0.42)
+		_mist = NoiseTexture2D.new()
+		_mist.width = 256
+		_mist.height = 64
+		_mist.seamless = true
+		_mist.noise = noise
+		_mist.color_ramp = ramp
 
 	func _process(delta: float) -> void:
 		if is_visible_in_tree():
@@ -938,73 +964,26 @@ class _Skyline extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		var w := size.x
-		var h := size.y
-		# The sky: a few flat bands, a little lighter toward the hill
-		var bands := 9
-		var sky_h := h * 0.86
-		for i in bands:
-			var k := float(i) / (bands - 1)
-			draw_rect(Rect2(0, floorf(sky_h * i / bands), w, ceilf(sky_h / bands) + 1.0),
-				Color(0.012, 0.012, 0.022).lerp(Color(0.055, 0.05, 0.085), k * k))
-		for s in _stars:
-			var a: float = s[2] * (0.75 + 0.25 * sin(_t * 0.7 + s[3]))
-			draw_rect(Rect2(floorf(s[0] * w), floorf(s[1] * h), 1, 1), Color(0.75, 0.78, 0.9, a))
-		# A thin moon, top right
-		var moon := Vector2(w * 0.86, h * 0.13)
-		draw_circle(moon, 7.0, Color(0.62, 0.62, 0.55, 0.55))
-		draw_circle(moon + Vector2(3.0, -1.5), 6.5, Color(0.016, 0.016, 0.028))
-		# Mist lying on the hill
-		for i in 3:
-			draw_rect(Rect2(0, floorf(h * (0.70 + 0.035 * i)), w, 5), Color(0.2, 0.2, 0.28, 0.05))
-		var dark := Color(0.004, 0.004, 0.008)
-		# The hill
-		var hill := PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.84)])
-		for i in 17:
-			var x := w * i / 16.0
-			hill.append(Vector2(x, h * (0.84 - 0.045 * sin(PI * i / 16.0)) + (1.0 if i % 3 == 0 else 0.0)))
-		hill.append(Vector2(w, h))
-		draw_colored_polygon(hill, dark)
-		var ground := h * 0.80
-		# The long roof between the two towers
-		draw_rect(Rect2(w * 0.17, ground - 15.0, w * 0.68, 20.0), dark)
-		draw_colored_polygon(PackedVector2Array([Vector2(w * 0.16, ground - 15.0), Vector2(w * 0.24, ground - 23.0),
-			Vector2(w * 0.78, ground - 23.0), Vector2(w * 0.86, ground - 15.0)]), dark)
-		for cx in [0.33, 0.52, 0.69]:
-			draw_rect(Rect2(floorf(w * cx), ground - 30.0, 4, 8), dark)   # chimneys
-		# The chapel and its steeple, left
-		var sx := floorf(w * 0.135)
-		draw_rect(Rect2(sx - 13.0, ground - 30.0, 26.0, 36.0), dark)
-		draw_colored_polygon(PackedVector2Array([Vector2(sx - 15.0, ground - 30.0), Vector2(sx, ground - 44.0), Vector2(sx + 15.0, ground - 30.0)]), dark)
-		draw_rect(Rect2(sx - 4.0, ground - 58.0, 8.0, 20.0), dark)
-		draw_colored_polygon(PackedVector2Array([Vector2(sx - 5.0, ground - 58.0), Vector2(sx, ground - 80.0), Vector2(sx + 5.0, ground - 58.0)]), dark)
-		draw_rect(Rect2(sx - 0.5, ground - 87.0, 1.0, 8.0), dark)
-		draw_rect(Rect2(sx - 2.5, ground - 85.0, 5.0, 1.0), dark)
-		# The clock tower, right
-		var tx := floorf(w * 0.875)
-		draw_rect(Rect2(tx - 9.0, ground - 62.0, 18.0, 68.0), dark)
-		draw_colored_polygon(PackedVector2Array([Vector2(tx - 11.0, ground - 62.0), Vector2(tx, ground - 74.0), Vector2(tx + 11.0, ground - 62.0)]), dark)
-		var face := Vector2(tx, ground - 50.0)
-		draw_circle(face, 5.5, Color(0.42, 0.37, 0.24, 0.5))
-		draw_circle(face, 4.5, Color(0.5, 0.45, 0.3, 0.55))
-		draw_line(face, face + Vector2(-0.9, -3.6), dark, 1.0)   # eight minutes to midnight
-		draw_line(face, face + Vector2(-2.4, -1.6), dark, 1.0)
-		# Two windows still lit: one steady in the chapel, one that falters in the long wing
-		var amber := Color(0.86, 0.6, 0.24)
-		draw_rect(Rect2(sx - 2.0, ground - 22.0, 4.0, 8.0), Color(amber, 0.6))
-		draw_rect(Rect2(sx - 2.0, ground - 18.0, 4.0, 1.0), dark)
-		var falter := 0.2 if fmod(_t, 5.3) < 0.09 or fmod(_t, 7.9) < 0.05 else 1.0
-		draw_rect(Rect2(floorf(w * 0.745), ground - 10.0, 4.0, 5.0), Color(amber, 0.5 * falter))
-		draw_rect(Rect2(floorf(w * 0.745) + 2.0, ground - 10.0, 1.0, 5.0), dark)
-		# The lamp over the front door
-		draw_rect(Rect2(floorf(w * 0.5) - 1.0, ground - 7.0, 2.0, 2.0), Color(0.8, 0.2, 0.15, 0.55))
-		# The fence along the bottom of the hill
-		var fy := h * 0.905
-		draw_rect(Rect2(0, fy, w, 1), Color(0.03, 0.03, 0.045))
-		var x := 3.0
-		while x < w:
-			draw_rect(Rect2(x, fy - 4.0, 1, 9), Color(0.03, 0.03, 0.045))
-			x += 9.0
+		# One painted pixel to one of the game's, cropped to fit; a screen wider than the picture
+		# gets it at twice the size or more
+		var pic := PICTURE.get_size()
+		var zoom := maxf(1.0, ceilf(maxf(size.x / pic.x, size.y / pic.y) - 0.001))
+		var over := pic * zoom - size
+		# Narrow screens keep the gate and the house, and lose the dark on the left
+		var at := Vector2(-floorf(over.x * (0.35 if size.x > 400.0 else 0.8)), -floorf(over.y * 0.6))
+		draw_set_transform(at, 0.0, Vector2(zoom, zoom))
+		draw_texture(PICTURE, Vector2.ZERO)
+		if fmod(_t, 5.3) < 0.09 or fmod(_t, 7.9) < 0.05:
+			draw_rect(FALTERS, Color(0.05, 0.04, 0.05, 0.8))
+		# Two banks of mist, crossing at their own speeds
+		for i in 2:
+			var y := 192.0 + 34.0 * i
+			var from := fmod(_t * (3.0 + 2.5 * i), 256.0)
+			draw_texture_rect_region(_mist, Rect2(0, y, pic.x, 44), Rect2(floorf(from), 0, pic.x, 64), Color(0.45, 0.55, 0.75, 0.13))
+		draw_set_transform(Vector2.ZERO)
+		if size.x <= 400.0:
+			for i in 24:
+				draw_rect(Rect2(size.x * 0.58 * i / 24.0, 0, ceilf(size.x * 0.58 / 24.0), size.y), Color(0, 0, 0, 0.8 * (1.0 - i / 24.0)))
 
 
 ## A dark edge round the screen behind a menu, so the panel sits in a pool of light.

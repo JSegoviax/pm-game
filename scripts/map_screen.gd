@@ -6,19 +6,24 @@ extends CanvasLayer
 
 signal _closed
 
-const PAPER := Color(0.07, 0.07, 0.08)
-const LINE := Color(0.55, 0.55, 0.58)
-const LOCKED := Color(0.85, 0.25, 0.18)
-const HAVE_KEY := Color(0.95, 0.70, 0.25)
-const BARRED := Color(0.60, 0.30, 0.28)
-const ROOM := Color(0.30, 0.31, 0.33)
-const HERE := Color(0.90, 0.76, 0.45)
-const UNKNOWN := Color(0.20, 0.20, 0.22)
-const TEXT := Color(0.92, 0.90, 0.86)
-const DIM := Color(0.55, 0.55, 0.60)
-const LEAD := Color(0.98, 0.62, 0.30)    # the room your next lead points to
-const KEEPER := Color(0.85, 0.30, 0.25)  # the Keeper's line, while he hunts
-const HINT := Color(1.0, 0.80, 0.25, 0.4)  # Debug: the way toward a key's room, dotted
+## The plan is drawn in ink on an old survey sheet: brown for what's built, blue for you, red for
+## what's locked, and a wash of colour for each part of the compound.
+const SHEET := preload("res://data/tex/plan.png")
+const LINE := Color(0.20, 0.13, 0.08)
+const LOCKED := Color(0.78, 0.10, 0.06)
+const HAVE_KEY := Color(0.86, 0.50, 0.02)
+const BARRED := Color(0.55, 0.16, 0.12)
+const ROOM := Color(0.86, 0.79, 0.62)
+const HERE := Color(0.05, 0.24, 0.55)
+const UNKNOWN := Color(0.60, 0.52, 0.38)
+const TEXT := Color(0.13, 0.08, 0.05)
+const DIM := Color(0.36, 0.27, 0.18)
+const LEAD := Color(0.72, 0.24, 0.02)    # the room your next lead points to
+const KEEPER := Color(0.66, 0.07, 0.05)  # the Keeper's line, while he hunts
+const HINT := Color(0.72, 0.40, 0.02, 0.6)  # Debug: the way toward a key's room, dotted
+const WASH := {
+	"residence": Color(0.90, 0.76, 0.50), "grounds": Color(0.70, 0.77, 0.50),
+	"lab": Color(0.62, 0.77, 0.74), "crypt": Color(0.72, 0.64, 0.72)}
 const NextLead := preload("res://scripts/next_lead.gd")
 const Regions := preload("res://scripts/regions.gd")
 ## A line of the small font, for the next lead and the Keeper's line under the plan.
@@ -334,11 +339,11 @@ func door_state(l: Dictionary) -> String:
 ## can carry a map mark: set "map" on the dictionary _add_interactable returns to one of the
 ## keys of MARKS ("save", "item", "puzzle"), and the room shows it while its prompt isn't empty.
 const MARKS := {
-	"save": {"label": "Typewriter and item box", "color": Color(0.45, 0.80, 0.70)},
-	"item": {"label": "Items left", "color": Color(0.95, 0.85, 0.40)},
-	"puzzle": {"label": "Something to work out", "color": Color(0.70, 0.55, 0.95)},
-	"quiet": {"label": "All put to rest", "color": Color(0.55, 0.85, 0.45)},
-	"key": {"label": "A key lies here", "color": Color(1.0, 0.80, 0.25)},
+	"save": {"label": "Typewriter and item box", "color": Color(0.02, 0.40, 0.34)},
+	"item": {"label": "Items left", "color": Color(0.80, 0.42, 0.0)},
+	"puzzle": {"label": "Something to work out", "color": Color(0.42, 0.14, 0.60)},
+	"quiet": {"label": "All put to rest", "color": Color(0.16, 0.45, 0.10)},
+	"key": {"label": "A key lies here", "color": Color(0.85, 0.42, 0.0)},
 }
 
 func marks() -> Dictionary:
@@ -397,7 +402,13 @@ var _first := Vector2i.ZERO
 
 ## Fits the plan into the room left of the legend, however many rooms there are: the rooms,
 ## the gaps between them and the lines of the doors.
-func _fit(all: Dictionary) -> void:
+func _fit(everything: Dictionary) -> void:
+	# Only what's drawn counts, so the plan starts large and draws back as more gets surveyed
+	var keyed := marks()
+	var all := {}
+	for n in everything:
+		if known(n) or str(n) == str(main._room) or _next_to_mapped(n) or keyed.get(n, {}).has("key"):
+			all[n] = everything[n]
 	var lo := Vector2i(1 << 20, 1 << 20)
 	var hi := Vector2i(-(1 << 20), -(1 << 20))
 	var fine := []
@@ -458,7 +469,13 @@ func _rect_of(r: Dictionary) -> Rect2:
 	# Story rooms fill their cell, random rooms less of it, so the plan shows which is which
 	var room := _cell.x - _gap
 	var side := room if not r.get("random", false) else roundf(room * 0.7)
+	# And each has its own shape: a corridor is long, a ward is wide
 	var s := Vector2(side, side)
+	if r.has("box"):
+		var b: Vector3 = (r.box as AABB).size
+		var long := maxf(b.x, b.z)
+		s = Vector2(maxf(0.42, b.x / long), maxf(0.42, b.z / long)) * side
+		s = Vector2(maxf(s.x, minf(side, 9.0)), maxf(s.y, minf(side, 9.0))).round()
 	return Rect2((_centre(Vector2i(floori(r.col), floori(r.row)) * 2) - s / 2).floor(), s)
 
 
@@ -526,7 +543,9 @@ func _draw_map() -> void:
 	var font := ThemeDB.fallback_font
 	var size := GameState.ui_size()
 	c.draw_set_transform(Vector2.ZERO)
-	c.draw_rect(Rect2(Vector2.ZERO, size), PAPER)
+	var sheet := SHEET.get_size()
+	var zoom := maxf(1.0, ceilf(maxf(size.x / sheet.x, size.y / sheet.y) - 0.001))
+	c.draw_texture_rect(SHEET, Rect2(((size - sheet * zoom) / 2.0).floor(), sheet * zoom), false)
 	var all := rooms()
 	_fit(all)
 	var area := plan_area()
@@ -559,9 +578,19 @@ func _draw_map() -> void:
 		var keyed: bool = room_marks.get(name, {}).has("key")
 		if not known and not _next_to_mapped(name) and not keyed:
 			continue
-		c.draw_rect(rect, (HERE.darkened(0.55) if here else ROOM) if known else UNKNOWN)
+		var wash: Color = WASH.get(main.story.region_of(str(name)) if main.story else "", ROOM)
+		if known:
+			# A shadow under it and its wash of colour, then the walls in ink
+			c.draw_rect(Rect2(rect.position + Vector2(1, 1), rect.size), Color(LINE, 0.35))
+			c.draw_rect(rect, wash.lerp(Color(0.55, 0.75, 1.0), 0.45) if here else wash)
+		else:
+			c.draw_rect(rect, Color(UNKNOWN, 0.55))
+			for i in range(3, int(rect.size.x + rect.size.y), 4):   # hatched: nobody has surveyed it
+				var from := Vector2(minf(i, rect.size.x), maxf(0.0, i - rect.size.x))
+				var to := Vector2(maxf(0.0, i - rect.size.y), minf(i, rect.size.y))
+				c.draw_line(rect.position + from, rect.position + to, Color(LINE, 0.22), 1.0)
 		# A room with a key in it is outlined in the key's gold, so it stands out on the plan
-		var edge: Color = HERE if here else (MARKS.key.color if keyed else (LINE if known else UNKNOWN.lightened(0.2)))
+		var edge: Color = HERE if here else (MARKS.key.color if keyed else (LINE if known else Color(LINE, 0.5)))
 		c.draw_rect(rect, edge, false, 1.0)
 		var label: String = name if known else "?"
 		if r.get("random", false):
@@ -577,8 +606,7 @@ func _draw_map() -> void:
 			var y := rect.get_center().y - (lines.size() - 1) * 4.5 + 3
 			for t in lines:
 				var at := Vector2(rect.position.x, y)
-				c.draw_string(font, at + Vector2(1, 1), t, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 6, Color.BLACK)
-				c.draw_string(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 6, (HERE.lightened(0.3) if here else TEXT) if known else DIM)
+				c.draw_string(font, at, t, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 6, (HERE if here else TEXT) if known else DIM)
 				y += 9
 		if (known or keyed) and room_marks.has(name):
 			var x := 0.0
@@ -625,8 +653,8 @@ func _draw_legend(c: Control, font: Font, shown_marks: Dictionary) -> void:
 	var size := GameState.ui_size()
 	var x := size.x - LEGEND_W - 4
 	var box := Rect2(Vector2(x, 22), Vector2(LEGEND_W, size.y - 36))
-	c.draw_rect(box, Color(1, 1, 1, 0.03))
-	c.draw_rect(box, Color(1, 1, 1, 0.08), false, 1.0)
+	c.draw_rect(box, Color(0.93, 0.86, 0.68, 0.45))
+	c.draw_rect(box, Color(LINE, 0.7), false, 1.0)
 	c.draw_string(font, Vector2(x + 5, 32), "KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, DIM)
 	var y := 43.0
 	for row in legend_rows(shown_marks):
@@ -634,7 +662,7 @@ func _draw_legend(c: Control, font: Font, shown_marks: Dictionary) -> void:
 		var at := Vector2(x + 9, y - 2)
 		match kind:
 			"here":
-				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), HERE.darkened(0.55))
+				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), Color(0.66, 0.78, 0.80))
 				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), HERE, false, 1.0)
 				c.draw_circle(at, 1.5, HERE)
 			"room":
@@ -642,7 +670,7 @@ func _draw_legend(c: Control, font: Font, shown_marks: Dictionary) -> void:
 				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), LINE, false, 1.0)
 			"unknown":
 				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), UNKNOWN)
-				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), UNKNOWN.lightened(0.2), false, 1.0)
+				c.draw_rect(Rect2(at - Vector2(4, 3), Vector2(8, 6)), Color(LINE, 0.5), false, 1.0)
 				c.draw_string(font, at + Vector2(-1.5, 2.5), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 6, DIM)
 			"open", "locked", "have_key", "barred":
 				_draw_door(c, PackedVector2Array([at - Vector2(5, 0), at + Vector2(5, 0)]), kind)

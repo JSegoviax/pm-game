@@ -204,3 +204,8 @@ add("water_night", lambda: water_night("water_night"), ss=2, **BACK)
 add("ground_night", lambda: ground_night("ground_night"), span=[2, 2], **BACK)
 add("glass_night", lambda: panes("glass_night", 4, 2), rough=0.12, spec=0.7, **BACK)
 add("ceil_glass", lambda: panes("ceil_glass", 4, 4, 256, 256, low_bushes=False, roofing=True), span=[2, 2], rough=0.12, spec=0.7, **BACK)
+
+# ================================================================== the title screen
+from title import title, plan
+add("title", title, ss=2, normal=False)
+add("plan", plan, ss=2, normal=False)
