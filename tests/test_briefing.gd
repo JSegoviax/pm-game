@@ -20,9 +20,10 @@ func frames(n: int) -> void:
 ## founder's line on Clara's letter: Jaime chose to leave it unspoken (12 Dec). The founder's
 ## lines are in his own voice since Dec 19 (Jaime: the old wording didn't sound like a man of a
 ## hundred who leads a church), so his four are as rewritten, with the same facts.
+## Two say it is never morning in there since Dec 22 (Jaime: it's always 11:52).
 const SEED := [
 	"Have you had your cup? There's plenty.",
-	"You'll stay for the morning. Everyone says they won't.",
+	"You'll stay until morning. It hasn't come yet.",
 	"Mind the stair. It's the same stair as yesterday.",
 	"We don't wind them. You'll get used to the quiet.",
 	"Father says we may talk to you. Isn't that nice.",
@@ -34,7 +35,7 @@ const SEED := [
 	"You've read our accounts. They balance. They always balance.",
 	"You've opened the files. He'll have heard that.",
 	"You're not on the rota.",
-	"That's mine. I'll want it back before the morning.",
+	"That's mine. I'll want it back before the next cup.",
 	"I gave a great deal for my seat. I'd keep yours near the door.",
 	"wrote a clean hand and went no further than the {last_room}. You may go further. I should like you to.",
 	"You have found the forms. Paper, child. Ink upon paper. Come down, and look upon the hand that signed them.",

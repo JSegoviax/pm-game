@@ -116,6 +116,20 @@ other speaker's line may contain a surname from the name table. The validator re
 The line table stands in for a translation table: the game has no translations yet, and every
 event already names its text by key, so a Godot translation file can be made from it later.
 
+## The time
+
+It's always 11:52 P.M. inside the compound (Jaime, Dec 22: "Yes, always 11:52"). When writing a line or a file:
+
+- **Inside, every clock and every note says 11:52.** `GameState.clock_time()` (`{time}`, `{clock}`) never changes. A log kept in the house has 11:52 against every entry.
+- **It's always the Quiet Hour.** Nobody says it's nearly here, over, or due.
+- **The bell calls the services, not a clock:** Vespers, Compline, Matins. "Come back when the bell rings for Compline" is fine; "at ten" isn't. Lauds, the morning one, hasn't been rung since 1930.
+- **The calendar goes on.** Dates, "last Sunday" and "every night" are fine. It's never morning in there.
+- **Outside, time runs:** the newsroom, the road and the gate in the intro, and the Courier's front pages.
+- **How long something took** is said by whoever has a working clock: the office ("22 minutes by our clock, none by theirs") or the Observer's tape. Use `GameState.minutes_of(seconds)`.
+- **Where morning may come:** the Long Night (its bell rings Lauds) and an ending where the bell is rung.
+
+`tests/test_stopped_clocks.gd` reads every string in the game for these.
+
 ## Reactive lines
 
 A resident who is spoken to, or who turns at Uneasy, asks the runner for a line: `talk.<speaker>`

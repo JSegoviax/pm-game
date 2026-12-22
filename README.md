@@ -563,6 +563,18 @@ v0.9.49: planning the cameras no longer writes "size is negative" to the log for
 
 Look at the whole compound with `tests/render_cameras.gd`. Before and after in `pm-renders/design-audit/`.
 
+## Always 11:52 (v0.9.50)
+
+Jaime, 22 Dec 2026: "Do clocks move or are they stuck? Is it always the quiet hour?" "Yes, always 11:52." "Make sure to review dialogue, lore, and story to make sure this is applied everywhere."
+
+- **One rule for time.** Inside the compound it's always 11:52, so it's always the Quiet Hour. Time runs only outside: the newsroom, the road, the gate, the Courier's front pages. `docs/story-events.md` ("The time") says how to write for it.
+- **The clocks stand still on every screen:** the item screen, the pause menu, the wires home. The post-mortem gives both: "went missing in the Boathouse at 11:52 P.M.: 22 minutes by our clock, none by theirs."
+- **The wall clocks say it too.** Their picture had its hands at a quarter to three in every room; it's repainted at 11:52. The lab's background noise had a clock ticking in it; now it's the coolant pipes.
+- **Rules for visitors, rewritten** so a first-time player learns the clocks are stopped, why it's the Quiet Hour, what a red lamp means and who the sleepers are.
+- **Every line read, and the ones that moved the time changed:** the front desk log (11:52 against every entry), the Observer's log, the gate book, the bell-ringer's card, the Book of Hours, members who said the Quiet Hour was nearly here or that visiting hours ended at eleven, and the bell-ringer's confession.
+
+`test_stopped_clocks` reads every string in the game for a time of day other than 11:52, or an hour that has passed or is coming.
+
 ### Clean at the front, ruined at the back (v0.9.50)
 
 - **Wear follows the way in.** Every room has a wear of its own, from 0 (well kept) to 1 (falling apart), in `DECAY` in `scripts/regions.gd`. The Foyer and the Welcome Hall are kept for visitors: sound walls, no stains, chairs on their feet. It creeps in from the East Hallway on, and the lab and the crypt are the worst. Random rooms take theirs from where they sit tonight. It picks the painted wall, floor and ceiling (`_kept`, `_aging` or the worn one, all from one painter in `tools/textures`), and how many stains, cracks, torn curtains and crooked pictures `fittings.gd` hangs. Once the compound turns over, everything is ruined again. `tests/test_decay.gd` checks it.
@@ -689,6 +701,7 @@ godot --headless --path . -s tests/test_puzzles.gd
 godot --headless --path . -s tests/test_endgame.gd
 godot --headless --path . -s tests/test_enemies.gd
 godot --headless --path . -s tests/test_lore.gd
+godot --headless --path . -s tests/test_stopped_clocks.gd
 godot --headless --path . -s tests/test_file_art.gd
 godot --headless --path . -s tests/test_easter_eggs.gd
 godot --headless --path . -s tests/test_shotgun.gd

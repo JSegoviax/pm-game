@@ -30,7 +30,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"You'll stay for the morning. Everyone says they won't.\""
+      "text": "\"You'll stay until morning. It hasn't come yet.\""
     },
     {
       "id": "member.calm.passing.stair",
@@ -254,7 +254,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "INTERIM REPORT. Reporter {n}, {name}. Last heard from at the Basement Stairs, {time}."
+      "text": "INTERIM REPORT. Reporter {n}, {name}. Last heard from at the Basement Stairs, {minutes} after going in."
     },
     {
       "id": "press.interim.sent",
@@ -412,7 +412,7 @@
       },
       "priority": 2,
       "once": false,
-      "text": "\"That's mine. I'll want it back before the morning.\""
+      "text": "\"That's mine. I'll want it back before the next cup.\""
     },
     {
       "id": "talk.benefactor.seat",
@@ -650,7 +650,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "{name} went missing in the {room} at {clock}, {minutes} in."
+      "text": "{name} went missing in the {room} at {clock}: {minutes} by our clock, none by theirs."
     },
     {
       "id": "press.pm.went_well",
@@ -1501,7 +1501,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"Everyone signs the book. Just your name and the time.\""
+      "text": "\"Everyone signs the book. Just your name. The time is already in.\""
     },
     {
       "id": "intro.gate.number",
@@ -1592,7 +1592,7 @@
       "priority": 0,
       "once": false,
       "ask": "\"How long have you lived here?\"",
-      "text": "\"Since the morning.\" {He} says it as if that answers it."
+      "text": "\"Since eight minutes to midnight.\" {He} says it as if that answers it."
     },
     {
       "id": "chat.member.first.phone",
@@ -1811,7 +1811,7 @@
       "priority": 0,
       "once": false,
       "ask": "\"Bit late for gardening, isn't it?\"",
-      "text": "\"The beds don't know what time it is. Nor do I.\" {He} keeps raking the same patch."
+      "text": "\"It's as late as it ever gets.\" {He} keeps raking the same patch."
     },
     {
       "id": "chat.member.first.planting",
@@ -2003,7 +2003,7 @@
       "priority": 0,
       "once": false,
       "ask": "\"How much longer does this open evening go on?\"",
-      "text": "\"You've been here a while. Have you noticed you're not tired?\""
+      "text": "\"It's still eight minutes to. Have you noticed you're not tired?\""
     },
     {
       "id": "chat.member.first.records",
@@ -2023,7 +2023,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"Visiting hours ended at eleven. Everyone's downstairs for the meeting.\""
+      "text": "\"Visiting hours ended when the clocks did. Everyone's downstairs for the meeting.\""
     },
     {
       "id": "chat.member.notice.guest",
@@ -2063,7 +2063,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"It's nearly the Quiet Hour. You'll want to be standing still for it.\""
+      "text": "\"It's the Quiet Hour. It's always the Quiet Hour. You should be standing still.\""
     },
     {
       "id": "chat.member.notice.welcome",
@@ -2490,7 +2490,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"Visiting hours ended at eleven. Everyone's downstairs for the meeting.\""
+      "text": "\"Visiting hours ended when the clocks did. Everyone's downstairs for the meeting.\""
     },
     {
       "id": "chat.ames.notice.press",
@@ -2602,7 +2602,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "{He} checks the clock on the wall. It hasn't moved. {He} nods as if it has."
+      "text": "{He} checks the clock on the wall. It hasn't moved. {He} nods, satisfied."
     },
     {
       "id": "chat.nurse.first.patient",
@@ -2700,7 +2700,7 @@
       "priority": 0,
       "once": false,
       "ask": "\"Where's Dr. Pryce?\"",
-      "text": "\"Gone home at six, like the rest. The Observer watches the wards now.\""
+      "text": "\"Gone home on the van, like the rest. The Observer watches the wards now.\""
     },
     {
       "id": "chat.nurse.first.testing",
@@ -2879,7 +2879,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"Come back at Compline for your cup.\""
+      "text": "\"Come back when the bell rings for Compline. I'll have your cup.\""
     },
     {
       "id": "chat.nurse.parting.sleeper",
@@ -2989,7 +2989,7 @@
       },
       "priority": 0,
       "once": false,
-      "text": "\"I'll want my key back before the morning.\""
+      "text": "\"I'll want my key back before the next cup.\""
     },
     {
       "id": "chat.worshipper.first.he_is",
@@ -3033,8 +3033,8 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "ask": "\"What happens at the Quiet Hour?\"",
-      "text": "\"The bell below. When it rings, you'll know you've been noticed.\""
+      "ask": "\"What happens in the Quiet Hour?\"",
+      "text": "\"This does. We hold still, and it holds. If the bell rings below, you've been noticed.\""
     },
     {
       "id": "chat.worshipper.first.believe",
@@ -3158,7 +3158,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"It's nearly the Quiet Hour. You should kneel.\""
+      "text": "\"It's the Quiet Hour. You should kneel.\""
     },
     {
       "id": "chat.worshipper.notice.count",

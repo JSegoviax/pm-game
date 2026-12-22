@@ -794,8 +794,8 @@ class Picture extends Control:
 		for i in 9:
 			hand(l.position.x, l.position.y + 4 + i * 6, 8, 1, 6, Color(SEPIA, 0.7), 1.0)
 			hand(l.position.x + 13, l.position.y + 4 + i * 6, l.size.x - 14, 1, 6, Color(SEPIA, 0.7), 0.5 + _r.randf() * 0.5)
-		# tonight: half past eleven, and every few minutes after
-		var times := ["11:30", "11:41", "11:44", "11:49", "11:51"]
+		# tonight: five entries, and the same time against every one
+		var times := ["11:52", "11:52", "11:52", "11:52", "11:52"]
 		var y := r.position.y + 2
 		for i in times.size():
 			tiny(times[i], r.position.x - 2, y, BLACK)
@@ -1783,23 +1783,23 @@ class Picture extends Control:
 		tiny("NEVER", 58, 34, RED)
 		hand(36, 62, 40, 3, 4, Color(PENCIL, 0.7), 0.6)
 
-	## The kitchen rota: no breakfast, soup, the Founder's table. Taped up, splashed.
+	## The kitchen rota: no breakfast, no lunch, soup and the Founder's table. Taped up, splashed.
 	func _f_kitchen_rota() -> void:
 		paper(20, 14, 72, 84, CREAM)
 		tape(24, 10, 12, 7)
 		tape(76, 10, 12, 7)
 		text_c("ROTA", 56, 20, BLACK)
-		var rows := ["B", "L", "S"]
-		for i in 3:
-			var y := 34 + i * 14
-			frame(26, y, 60, 15, Color(BLACK, 0.6))
-			box(38, y, 1, 15, Color(BLACK, 0.6))
-			text(rows[i], 29, y + 3, BLACK)
-			if i == 0:
-				tiny("NONE", 44, y + 5, BLACK)
-				box(42, y + 7, 22, 1, RED)
+		var rows := ["B", "L", "S", "F"]
+		for i in 4:
+			var y := 32 + i * 12
+			frame(26, y, 60, 13, Color(BLACK, 0.6))
+			box(38, y, 1, 13, Color(BLACK, 0.6))
+			text(rows[i], 29, y + 2, BLACK)
+			if i < 2:
+				tiny("NONE", 44, y + 4, BLACK)
+				box(42, y + 6, 22, 1, RED)
 			else:
-				hand(42, y + 6, 40, 2, 4, BLACK, 0.6)
+				hand(42, y + 4, 40, 2, 4, BLACK, 0.6)
 		hand(26, 82, 60, 3, 5, BLACK, 0.6)
 		# soup
 		var soup := Color(0.62, 0.36, 0.12, 0.35)
@@ -2068,7 +2068,7 @@ class Picture extends Control:
 		for k in 26:
 			box(4 + k * 4 + _r.randi_range(0, 2), 90 + _r.randi_range(0, 2), 1, _r.randi_range(2, 5), Color(0.14, 0.24, 0.12))
 
-	## The bell-ringer's card: the five hours, and the one that is not rung.
+	## The bell-ringer's card: the four services, and the hour that is not rung.
 	func _f_bell_card() -> void:
 		line(56, 4, 56, 14, Color(0.70, 0.62, 0.46))
 		paper(24, 12, 64, 88, CREAM, 0.8)
@@ -2081,12 +2081,12 @@ class Picture extends Control:
 		box(55, 22, 3, 3, SEPIA)
 		tiny_c("THE HOURS", 56, 46, SEPIA)
 		box(34, 53, 44, 1, Color(SEPIA, 0.5))
-		var hours := ["VESPERS", "COMPLINE", "QUIET HOUR", "MATINS", "LAUDS"]
+		var hours := ["VESPERS", "COMPLINE", "MATINS", "LAUDS", "QUIET HOUR"]
 		for i in 5:
 			var y := 57 + i * 7
-			tiny(hours[i], 32, y, RED if i == 2 else SEPIA)
+			tiny(hours[i], 32, y, RED if i == 4 else SEPIA)
 			box(74, y + 2, 8, 1, Color(SEPIA, 0.5))
-		box(30, 87, 46, 1, Color(PENCIL, 0.7))    # Lauds, struck in pencil
+		box(30, 80, 46, 1, Color(PENCIL, 0.7))    # Lauds, struck in pencil
 		hand(30, 94, 52, 1, 4, Color(PENCIL, 0.7), 1.0)
 
 	## The sanatorium's brochure, 1902: the house above the river, in green ink.

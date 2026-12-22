@@ -1189,7 +1189,7 @@ def clock(key):
         dd = np.abs((th - a + np.pi) % (2 * np.pi) - np.pi)
         m = (dd * d < (0.030 if i % 3 == 0 else 0.018)) & (d > (0.54 if i % 3 == 0 else 0.62)) & (d < 0.74)
         img = np.where(m[..., None], fill(H, W, (0.09, 0.075, 0.06)), img)
-    for a, L, t in ((np.radians(83), 0.42, 0.040), (np.radians(270), 0.62, 0.027)):      # a quarter to three
+    for a, L, t in ((np.radians(356), 0.42, 0.040), (np.radians(312), 0.62, 0.027)):      # 11:52, where the Founder stopped them
         p = u * np.sin(a) - v * np.cos(a)
         q = u * np.cos(a) + v * np.sin(a)
         m = (p > -0.10) & (p < L) & (np.abs(q) < t)

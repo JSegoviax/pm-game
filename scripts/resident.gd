@@ -79,7 +79,7 @@ const STEER_ANGLES := [0.6, 1.1, 1.57, 2.1]   # how far off the straight line it
 
 ## Said when he notices you first.
 @export var lines: PackedStringArray = [
-	"\"Visiting hours ended at eleven. Everyone's downstairs for the meeting.\"",
+	"\"Visiting hours ended when the clocks did. Everyone's downstairs for the meeting.\"",
 	"He keeps smiling. He hasn't blinked once.",
 ]
 ## Said when you start the conversation.

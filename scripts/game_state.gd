@@ -121,7 +121,7 @@ const ITEMS := {
 	"lift_fuse": {
 		"name": "Lift Fuse",
 		"desc": "A white china fuse as long as your hand, still warm. A paper band round it: LIFT 1. Someone has written on the inside of the band.",
-		"secret": "On the inside of the band, in pencil: PULL IT EVERY NIGHT AT TEN. IF THEY WANT TO COME UP LET THEM ASK.",
+		"secret": "On the inside of the band, in pencil: PULL IT EVERY NIGHT AFTER THE LAST CUP. IF THEY WANT TO COME UP LET THEM ASK.",
 		"kind": "key",
 	},
 	"key_keycard": {
@@ -305,7 +305,7 @@ const ITEMS := {
 		"name": "Bell-ringer's Confession",
 		"desc": "A square of paper folded small and kept somewhere warm. There is careful handwriting on the inside.",
 		"kind": "book",
-		"secret": "\"I stopped the clock at eight minutes to midnight so the Hour would never come. Father said the Hour would come anyway, and that I must carry it until it did. I have carried it. It is heavier every time someone runs from me.\"",
+		"secret": "\"I wound the tower clock. I wanted to hear midnight, only the once. Father stopped it again at eight minutes to midnight, and said that since I could not leave the minute be, I must carry it. I have carried it. It is heavier every time someone runs from me.\"",
 	},
 	"rounds_box": {
 		"name": "Box of Rounds",
@@ -1603,20 +1603,19 @@ func send_leads() -> Array:
 	return [header] + lines
 
 
-## The time inside the compound: each night starts at 11:52 P.M.
+## The time inside the compound. It's always 11:52: the Founder stopped every clock at the minute
+## his daughter died, and nothing in there runs on from it (docs/story-events.md, "The time").
+const COMPOUND_TIME := "11:52 P.M."
+
 func clock_time() -> String:
-	return clock_at(night_time)
+	return COMPOUND_TIME
 
 
-## The compound's clock `seconds` into a night (the post-mortem's "went missing at").
-func clock_at(seconds: float) -> String:
-	var m := 23 * 60 + 52 + int(seconds / 60.0)
-	var h := (m / 60) % 24
-	var suffix := "P.M." if h >= 12 else "A.M."
-	var h12 := h % 12
-	if h12 == 0:
-		h12 = 12
-	return "%d:%02d %s" % [h12, m % 60, suffix]
+## How long something really took, in words, for the ones outside who measure it: the office's
+## own clock, or the Observer's tape. Never the time of day in there.
+static func minutes_of(seconds: float) -> String:
+	var m := int(seconds / 60.0)
+	return "less than a minute" if m < 1 else ("a minute" if m == 1 else "%d minutes" % m)
 
 
 ## Every line the office has received, oldest first, for the next reporter to read.

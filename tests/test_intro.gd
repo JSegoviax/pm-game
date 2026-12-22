@@ -107,7 +107,7 @@ func _initialize() -> void:
 	check(said("VISITORS AT THE GATE.") and said("W. Penn, Lisle Courier"), "the gate book opens on Walter Penn")
 	check(said("\"Thank you. Number 1.\""), "the gate gives the number, not the name")
 	check(main.get_viewport().get_camera_3d() != null and not main.has_node("Intro"), "the intro is gone and a room's camera has the screen")
-	check(gs.clock_time() == "11:52 P.M." or gs.clock_time().begins_with("11:52"), "the night opens at 11:52 (%s)" % gs.clock_time())
+	check(gs.clock_time() == "11:52 P.M.", "the night opens at 11:52 (%s)" % gs.clock_time())
 	check(main._room == "Foyer", "the night opens in the Foyer (%s)" % main._room)
 	check(_drive_frames > 10 and _worst_skid < 3.0, "the car points where it's going (%.1f degrees off at worst, over %d frames)" % [_worst_skid, _drive_frames])
 	check(_lantern_near > 0.45, "the gate's lantern hangs clear of the member's head (%.2f m)" % _lantern_near)

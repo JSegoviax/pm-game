@@ -1,7 +1,7 @@
 extends "res://scripts/resident.gd"
-## The Penitent (endgame, after the story runs). The old bell-ringer, who stopped the tower clock
-## at 11:52 so the Hour would never come. Father Ashgrove had the clock's iron face bolted over his
-## chest and head, and the brass pendulum chained to his ankles, to carry until it did.
+## The Penitent (endgame, after the story runs). The old bell-ringer, who wound the tower clock
+## to hear midnight, once. Father Ashgrove stopped it again at 11:52, and had its iron face bolted
+## over his chest and head, and the brass pendulum chained to his ankles, to carry the minute.
 ##
 ## He's slow, and he turns slowly. The clock face in front turns aside every blow, so fight him
 ## from behind. Linger behind him and he swings the pendulum around. Stand in front and the
