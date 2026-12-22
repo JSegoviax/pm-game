@@ -37,15 +37,28 @@ func _initialize() -> void:
 		want.append(MODEL.GAIT[k])
 	var arms: Dictionary = player_script.get_script_constant_map()["ARMS"]
 	for w in arms:
-		for k in ["ready", "use", "load"]:
+		for k in ["ready", "load"]:
 			if arms[w].has(k):
 				want.append(arms[w][k])
+		for u in arms[w].uses + ([arms[w].finish] if arms[w].has("finish") else []):
+			want.append(u.clip)
+		for k in ["idle", "run"]:
+			if arms[w].get("carry", {}).has(k):
+				want.append(arms[w].carry[k])
 	var rc: Dictionary = resident_script.get_script_constant_map()
 	for pair in rc["CALM"] + rc["SHAMBLES"]:
 		want.append_array(pair)
-	want.append_array(rc["HIT_CLIPS"].values())
+	want.append_array(rc["HIT_CLIPS"].values() + rc["REELS"].values())
+	for k in rc["BLOWS"]:
+		want.append_array(rc["BLOWS"][k].map(func(b) -> String: return b.clip))
+	for k in rc["FALLS"]:
+		if rc["FALLS"][k][0] != "":
+			want.append(rc["FALLS"][k][0])
+	for k in MODEL.RISES:
+		want.append(MODEL.RISES[k][0])
 	want.append_array(["dizzy", "zombie_scratch", "zombie_run", "slam_two", "swing_two", "pray", "kneel", "walk_large",
-		"blast_two", "death_b", "death_d", "hit_head", "hit_chest", "consume", "pick_table"])
+		"blast_two", "consume", "pick_table", "pick_floor", "open_door", "pour", "shiver", "idle_shake", "idle_talk", "idle_hurt",
+		"walk_female", "beast_idle", "beast_sneak", "beast_walk", "beast_run", "beast_bow", "beast_shake", "beast_death"])
 	var missing: Array = want.filter(func(c) -> bool: return not CLIPS.has(c))
 	check(missing.is_empty(), "every clip the game asks for is in the file (missing: %s)" % str(missing))
 	var bad_unit := 0
@@ -146,7 +159,7 @@ func _initialize() -> void:
 				match step[1]:
 					"walk": moving = true
 					"idle": moving = false
-					"swing": m.play("swing_a", {"land": [CLIPS.mark("swing_a", "hit"), 0.16]})
+					"swing": m.play("axe_swing", {"land": [CLIPS.mark("axe_swing", "hit"), 0.16]})
 					"aim": m.stance = "pistol_aim"
 					"shot": m.play("pistol_fire", {"from": 0.08, "to": 0.4, "fade": 0.03})
 					"hit": m.play("hit_head", {"fade": 0.12})
@@ -186,10 +199,10 @@ func _initialize() -> void:
 	for i in 20:
 		m.animate(ph, true, false, 0.02)
 	check(m.leg_l.quaternion.angle_to(walking_leg) < 0.02 and m.arm_l.quaternion.angle_to(walking_arm) > 0.3, "an action for the arms leaves the legs walking")
-	m.play("death_d", {"hold": true})
+	m.play("fall_back", {"hold": true})
 	for i in 300:
 		m.animate(0.0, false, false, 0.02)
-	check(m.playing() == "death_d" and m.hips.position.y < m._hip_y * 0.5, "a fall holds its last frame: the body stays down (hips %.2f m)" % m.hips.position.y)
+	check(m.playing() == "fall_back" and m.hips.position.y < m._hip_y * 0.5, "a fall holds its last frame: the body stays down (hips %.2f m)" % m.hips.position.y)
 	m.stop()
 	for i in 60:
 		m.animate(0.0, false, false, 0.02)
@@ -294,7 +307,7 @@ func _initialize() -> void:
 	p.take_hit(p.global_position - p.global_basis.z)
 	await frames(200)
 	var lying: AABB = body.posed_aabb()
-	check(p.health == 0 and body.playing() == "death_d", "the last blow drops the reporter")
+	check(p.health == 0 and body.playing() == "fall_back", "the last blow drops the reporter")
 	check(lying.end.y < 0.6 and lying.position.y > -0.03, "flat on the floor, nothing under it (%.2f to %.2f m)" % [lying.position.y, lying.end.y])
 	p.queue_free()
 
@@ -333,7 +346,7 @@ func _initialize() -> void:
 	var clawed := false
 	for i in 60:
 		await physics_frame
-		if r.state == r.State.WINDUP and rb.playing() == "zombie_scratch":
+		if r.state == r.State.WINDUP and rb.playing() in rc["BLOWS"][""].map(func(b) -> String: return b.clip):
 			clawed = true
 	check(clawed, "in reach, the claw: one clip from the wind-up through the lunge")
 	prey.position = r.global_position + Vector3(9, 0, 0)

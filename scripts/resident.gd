@@ -466,7 +466,7 @@ const POSES := {"pipe": "blunt", "clock_hand": "blunt", "fire_axe": "blade", "le
 	"revolver": "shot", "shotgun": "blast"}
 const POSE_KNOCK := {"blunt": 0.7, "blade": 0.3, "shot": 0.85, "blast": 1.0}
 ## How hard the trunk gives (character_model.gd flinch), and how far it spins at the shoulders.
-const POSE_GIVE := {"blunt": Vector2(1.5, 1.5), "blade": Vector2(-1.7, 0.3), "shot": Vector2(1.1, 2.0), "blast": Vector2(2.7, 0.4)}
+const POSE_GIVE := {"blunt": Vector2(1.5, 1.5), "blade": Vector2(-2.6, 0.3), "shot": Vector2(1.1, 2.0), "blast": Vector2(2.7, 0.4)}
 
 func hit_pose(weapon: String, from: Vector3) -> void:
 	if state != State.STUNNED:
@@ -842,7 +842,7 @@ func floor_fit() -> void:
 ## hand-keyed one, knees, hands, face (character_model.gd floor_pose "fall").
 const FALLS := {
 	"front": ["", Vector2.ZERO, FALL_TIME],
-	"back": ["fall_back", Vector2(0.80, 1.62), 0.68],      # the legs go and it sits down hard, then flat
+	"back": ["fall_back", Vector2(0.80, 2.10), 0.85],      # the legs go and it sits down hard, then flat
 	"spin": ["fall_spin", Vector2(0.14, 1.60), 0.85],      # turned right round, and down on its face
 	"kneel": ["fall_kneel", Vector2(1.60, 3.95), 0.95],    # onto the knees, holds there, and over
 	"blown": ["fall_blown", Vector2(0.03, 0.50), 0.60],    # off its feet

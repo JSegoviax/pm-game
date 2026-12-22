@@ -10,6 +10,14 @@ func check(ok: bool, what: String) -> void:
 func frames(n: int) -> void:
 	for i in n: await physics_frame
 
+## How the trunk stands just now, seen from the body it's on: which way its top leans (x: to the
+## side, z: back is more than 0), and how far the shoulders are turned (y).
+func _trunk(r: Node3D) -> Vector3:
+	var b: Basis = r.global_basis.inverse() * r._body.chest.global_basis
+	var front := -b.z
+	return Vector3(b.y.x, atan2(-front.x, -front.z), b.y.z)
+
+
 func _face(who: Node3D, at: Vector3) -> void:
 	var d := at - who.global_position
 	who.rotation.y = atan2(-d.x, -d.z)
@@ -44,6 +52,9 @@ func _initialize() -> void:
 	# --- each weapon's pose
 	gs.hold_attacks(10000.0)   # nobody swings at the reporter during this part
 	var poses := {}
+	var back := {}   # the furthest each bends them back
+	r.stagger(p.global_position, 1.0)
+	await frames(30)
 	for w in ["pipe", "fire_axe", "revolver", "shotgun"]:
 		r.hp = 50
 		r.start_hostile()
@@ -51,18 +62,27 @@ func _initialize() -> void:
 		r.target = p
 		r.stagger(p.global_position, 1.0)
 		r.hit_pose(w, p.global_position)
-		await frames(3)
 		var b: Node3D = r._body
-		poses[w] = b.rotation
+		var most := Vector3.ZERO
+		back[w] = -INF
+		for i in 14:
+			await frames(1)
+			var d := _trunk(r)
+			back[w] = maxf(back[w], d.z)
+			for k in 3:
+				if absf(d[k]) > absf(most[k]):
+					most[k] = d[k]
+		poses[w] = most
+		print("  %s: the trunk goes %.2f sideways, %.2f over (%.2f back at most), turned %.2f" % [w, most.x, most.z, back[w], most.y])
 		check(r._pose == r.POSES[w], "%s: the %s pose" % [w, r._pose])
 		await frames(80)
 		check(absf(b.rotation.x) < 0.01 and absf(b.rotation.y) < 0.01 and absf(b.rotation.z) < 0.07, "%s: back upright once it's over" % w)
-	check(absf(poses.pipe.z) > 0.2, "a pipe snaps the head and shoulders sideways")
-	check(poses.fire_axe.x < -0.2, "the axe doubles them over")
+	check(absf(poses.pipe.x) > 0.2, "a pipe snaps the head and shoulders sideways")
+	check(poses.fire_axe.z < -0.6, "the axe doubles them over")
 	check(absf(poses.revolver.y) > 0.3, "a round spins them at the shoulder")
-	# Since v0.9.45 the hit clip does part of the reel, so the whole-body lean is 0.6 of what it was
-	# (resident.gd POSE_LEAN); the blast is still the hardest lean of the four
-	check(poses.shotgun.x > 0.35 and poses.shotgun.x > absf(poses.fire_axe.x), "the shotgun bends them right back")
+	# Since v0.9.46 the trunk takes it and the feet stay under it (character_model.gd flinch), where
+	# the whole body used to tip like a board
+	check(back.shotgun > 0.2 and back.shotgun > back.fire_axe + 0.15, "the shotgun bends them right back")
 	check(poses.pipe != poses.fire_axe and poses.fire_axe != poses.revolver and poses.revolver != poses.shotgun, "four different reactions")
 
 	# --- the chance by distance
@@ -84,7 +104,7 @@ func _initialize() -> void:
 	main.head_odds = 1000.0
 	p.attack_cd = 0.0
 	main._attack()
-	await frames(40)
+	await frames(80)   # onto the knees first, then over
 	check(r.headless and not r.get_node("Model").has_head() and r.get_node("Model").has_node("Stump"), "point blank, the blast takes the head")
 	check(r.is_dead() and gs.flags.get("dead_" + r.resident_id, "") == "headless", "and it's down for good")
 	check(not r.is_target() and main._resident_prompt(r) == "", "nothing left to finish")

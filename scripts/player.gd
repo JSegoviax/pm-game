@@ -27,22 +27,22 @@ const ITEM_MODELS := preload("res://scripts/item_models.gd")
 ## (character_model.gd carry). `finish`: the blow for a body on the floor. `grip`: where on the
 ## item's model the hand closes (item models lie along x, the end you hold at -x), and `angle` how
 ## far it stands off the line of the forearm, in degrees: a pistol nearly along it, a club nearly
-## square to it. `second`: where the left hand goes on it, for what takes both
-## (`raised`: only while it's up).
+## square to it. `second`: where the left hand goes on it, for what takes both,
+## and `raised` where it goes while the thing is up or swung (on its own: only then).
 const ARMS := {
 	"revolver": {"ready": "pistol_aim", "uses": [{"clip": "pistol_fire", "from": 0.08, "to": 0.4, "speed": 1.0}], "load": "pistol_reload",
 		"carry": {"idle": "pistol_aim", "lower": 0.95, "parts": "arms", "loose": 0.75}, "grip": Vector3(-0.066, 0.016, 0.055), "angle": 2.0},
 	"shotgun": {"ready": "rifle_aim", "uses": [{"clip": "rifle_fire", "from": 0.0, "to": 0.3, "speed": 0.8}], "load": "rifle_reload",
 		"carry": {"idle": "rifle_carry", "run": "rifle_run", "parts": "arms"}, "grip": Vector3(-0.15, 0.03, 0.045), "angle": 2.0, "second": Vector3(0.12, 0.03, 0.03)},
 	"pipe": {"ready": "axe_ready", "uses": [{"clip": "axe_swing", "speed": 1.4}, {"clip": "swing_two", "from": 0.2, "to": 1.2, "speed": 1.5}],
-		"grip": Vector3(-0.17, 0.027, 0.0), "angle": 78.0, "second": Vector3(-0.27, 0.027, 0.0), "raised": true},
+		"grip": Vector3(-0.17, 0.027, 0.0), "angle": 78.0, "raised": Vector3(-0.29, 0.027, 0.0)},
 	"letter_opener": {"ready": "knife_ready", "uses": [{"clip": "knife_thrust", "speed": 1.4}, {"clip": "zombie_scratch", "from": 0.2, "to": 1.2, "speed": 1.5}],
 		"grip": Vector3(-0.06, 0.008, 0.0), "angle": 50.0},
 	"fire_axe": {"ready": "axe_ready", "uses": [{"clip": "axe_swing", "speed": 1.3}, {"clip": "swing_two", "from": 0.2, "to": 1.3, "speed": 1.4}],
 		"finish": {"clip": "slam_two", "from": 0.35, "to": 1.4, "speed": 1.0}, "carry": {"idle": "rifle_carry", "run": "rifle_run", "parts": "arms"},
-		"grip": Vector3(-0.28, 0.02, 0.0), "angle": 78.0, "second": Vector3(0.04, 0.02, 0.0)},
+		"grip": Vector3(-0.13, 0.02, 0.0), "angle": 78.0, "second": Vector3(0.10, 0.02, 0.0), "raised": Vector3(-0.32, 0.02, 0.0)},
 	"clock_hand": {"ready": "axe_ready", "uses": [{"clip": "swing_two", "from": 0.2, "to": 1.3, "speed": 1.4}, {"clip": "axe_swing", "speed": 1.3}],
-		"carry": {"idle": "rifle_carry", "run": "rifle_run", "parts": "arms"}, "grip": Vector3(-0.30, 0.012, 0.0), "angle": 78.0, "second": Vector3(0.02, 0.012, 0.0)},
+		"carry": {"idle": "rifle_carry", "run": "rifle_run", "parts": "arms"}, "grip": Vector3(-0.14, 0.012, 0.0), "angle": 78.0, "second": Vector3(0.08, 0.012, 0.0), "raised": Vector3(-0.32, 0.012, 0.0)},
 	"dracula_sword": {"ready": "fence_ready", "uses": [{"clip": "sword_attack", "from": 0.15, "speed": 1.5}],
 		"finish": {"clip": "slam_two", "from": 0.35, "to": 1.4, "speed": 1.0}, "grip": Vector3(-0.19, 0.012, 0.0), "angle": 78.0},
 }
@@ -142,7 +142,9 @@ func _animate(delta: float, waiting := false) -> void:
 	var act: String = _body.playing()
 	if moving and act != "" and _body.whole_action():
 		_body.stop(0.2)   # off again before the swing had played out: the legs don't wait for it
-	_body.two_hands = (act == "" or act != str(arm.get("load", ""))) and (aiming or not arm.get("raised", false) or _body.whole_action())
+	_body.two_hands = act == "" or act != str(arm.get("load", ""))
+	if health > 0:
+		_body.second_grip = arm.get("raised" if arm.has("raised") and (aiming or _body.whole_action()) else "second", Vector3.INF)
 	_low_mark = maxf(0.0, _low_mark - delta)
 	if health > 0:
 		_body.aim_at_point = mark_point if aiming or _low_mark > 0.0 else Vector3.INF
@@ -205,7 +207,6 @@ func _show_weapon(id: String) -> void:
 	_shown = id
 	_body.show_part("Book", id == "")
 	_body.free_hands = id != ""
-	_body.second_grip = ARMS.get(id, {}).get("second", Vector3.INF)
 	_set_carry()
 	if id == "" or not ARMS.has(id):
 		_body.drop_item()

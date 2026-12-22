@@ -1333,7 +1333,7 @@ func _spawn_dropped() -> void:
 
 ## Something a swap left on the floor: the same pick-up screen, and it comes back as it was.
 func _take_dropped(st: Dictionary, node: Node3D, entry: Dictionary) -> void:
-	player.reach_for(entry.pos.call())   # a hand out for it
+	player.reach_for(node.global_position)   # a hand out for it
 	var id := str(st.id)
 	var choice: String = await _pickup_screen(id, int(st.get("n", 0)), GameState.stack_label(st))
 	if choice == "leave":
@@ -4347,7 +4347,7 @@ func door_beat(from_room: String, to_room: String, ride: bool) -> Dictionary:
 
 
 func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
-	player.reach_for(entry.pos.call())   # a hand out for it
+	player.reach_for(node.global_position)   # a hand out for it
 	var id := slot.get_slice("#", 0)
 	if GameState.LEADS.has(id):
 		GameState.add_lead(id)

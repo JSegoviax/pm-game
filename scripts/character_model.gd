@@ -755,6 +755,7 @@ var _lean := Vector2.ZERO            # forward (or back), and to the side
 var _look := Vector3.ZERO            # yaw, pitch, and how much of it
 var _aim := Vector3.ZERO
 var _second := 0.0
+var _second_at := Vector3.ZERO
 var _at := Vector3.ZERO              # where the carrier was last frame
 var _has_at := false
 var _going := Vector3.ZERO           # how fast it goes, smoothed
@@ -876,6 +877,9 @@ func _live(hip: Vector3, delta: float, near: bool, walking: bool) -> Vector3:
 		hip = _feet(hip, delta, walking)
 	else:
 		_feet_live = false
+	if second_grip != Vector3.INF:
+		# It slides along to a new place on it, and lets go of the old one from where it was
+		_second_at = second_grip if _second <= 0.0 else _second_at.lerp(second_grip, 1.0 - exp(-delta * 12.0))
 	_second = move_toward(_second, 1.0 if second_grip != Vector3.INF and two_hands and held_item() != null else 0.0, delta * 7.0)
 	if _second > 0.0 and held_item() != null:
 		_pose_places(hip)
@@ -1059,7 +1063,7 @@ func _feet(hip: Vector3, delta: float, walking: bool) -> Vector3:
 ## The left hand goes to its place on what the right one holds.
 func _left_hand() -> void:
 	var item := Transform3D(Basis(_gq[B_HAND_R]), _gp[B_HAND_R]) * _held_grip
-	var goal := item * second_grip
+	var goal := item * _second_at
 	var palm := _gq[B_HAND_L] * Vector3(0, -0.055 * _h, 0)
 	var w := _second * _second * (3.0 - 2.0 * _second)
 	goal = _gp[B_HAND_L].lerp(goal - palm, w)

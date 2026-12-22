@@ -127,10 +127,10 @@ func _initialize() -> void:
 	check(bent, "then they sit on the edge, hips and knees bent")
 	await frames(10)
 	check(sl.state != sl.State.RISING and sl._body.transform.is_equal_approx(Transform3D.IDENTITY), "and stand up straight beside it (%s)" % sl.state_name())
-	# (Standing is a clip's pose since v0.9.45: a little weight on one leg, not a soldier's attention)
+	# (Standing is a clip's pose since v0.9.45, and the turned stand on bent knees)
 	var thigh: float = (sl._body.leg_l.global_basis * Vector3.DOWN).angle_to(Vector3.DOWN)
 	var knee: float = (sl._body.leg_l.global_basis * Vector3.DOWN).angle_to(sl._body.shin_l.global_basis * Vector3.DOWN)
-	check(thigh < 0.4 and knee < 0.5, "legs under them again (thigh %.2f off straight, knee %.2f)" % [thigh, knee])
+	check(thigh < 0.5 and knee < 0.85, "legs under them again (thigh %.2f off straight, knee %.2f)" % [thigh, knee])
 
 	# Struck down asleep: they stay lying on the bed, and get out of it when they rise
 	var sb = main.get_node_or_null("Resident_sleeper_b")
