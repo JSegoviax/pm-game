@@ -93,9 +93,24 @@ static func flat(c: Color, glow := 0.0) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = c
 		m.emission_energy_multiplier = glow
+	else:
+		m.set_meta("plain", true)   # merge() can fold it in with every other plain colour
 	m.set_meta("base_color", c)
 	_mats[k] = m
 	return m
+
+
+## What every plain colour in a room becomes once it's merged: white, with the colour in the mesh.
+static var _plain: StandardMaterial3D
+
+static func _plain_mat() -> StandardMaterial3D:
+	if _plain == null:
+		_plain = StandardMaterial3D.new()
+		_plain.vertex_color_use_as_albedo = true
+		_plain.vertex_color_is_srgb = true
+		_plain.roughness = 0.8
+		_plain.metallic_specular = 0.2
+	return _plain
 
 
 ## Scenery beyond an open-air room's walls: drawn at its own brightness, since no lamp in the
@@ -316,10 +331,11 @@ static func yaw_to(dir: Vector3) -> float:
 
 # ================================================================ merging
 
-const CELL := 4.0
+const CELL := 8.0
 
-## Folds every opaque, still mesh under `root` into one mesh per material per 4 m cell. Fewer
-## draw calls, same picture. Nodes with meta "keep" (and everything under them) are left alone.
+## Folds every opaque, still mesh under `root` into one mesh per material per 8 m cell, and every
+## plain colour into one mesh whatever the colour (it goes into the corners). Fewer draw calls,
+## same picture. Nodes with meta "keep" (and everything under them) are left alone.
 static func merge(root: Node3D) -> void:
 	var inv := root.global_transform.affine_inverse()
 	var groups := {}   # [material, cell x, cell z, shadows] -> [[mesh, transform], ...]
@@ -336,6 +352,10 @@ static func merge(root: Node3D) -> void:
 		if m is BaseMaterial3D and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED \
 				and (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 			continue
+		var plain := Color.WHITE
+		if m.has_meta("plain"):
+			plain = ((m as StandardMaterial3D).albedo_color as Color)
+			m = _plain_mat()
 		var xf := inv * mi.global_transform
 		var centre := xf * mi.mesh.get_aabb().get_center()
 		var key := [m, floori(centre.x / CELL), floori(centre.z / CELL), int(mi.cast_shadow)]
@@ -343,7 +363,7 @@ static func merge(root: Node3D) -> void:
 			key = [m, 0, 0, int(mi.cast_shadow)]
 		if not groups.has(key):
 			groups[key] = []
-		(groups[key] as Array).append([mi.mesh, xf])
+		(groups[key] as Array).append([mi.mesh, xf, plain])
 		done.append(mi)
 	var shade := Shade.new(root)
 	for key in groups:
@@ -357,6 +377,7 @@ static func merge(root: Node3D) -> void:
 		for part in groups[key]:
 			var mesh: Mesh = part[0]
 			var xf: Transform3D = part[1]
+			var plain: Color = part[2]
 			var nb := xf.basis.inverse().transposed()
 			var small: bool = shaded and shade.small(xf * mesh.get_aabb())
 			for s in mesh.get_surface_count():
@@ -387,9 +408,10 @@ static func merge(root: Node3D) -> void:
 					tan.append(t.y)
 					tan.append(t.z)
 					tan.append(tans[i * 4 + 3] if i * 4 + 3 < tans.size() else 1.0)
-					var c := own[i] if i < own.size() else Color.WHITE
+					var c := own[i] if i < own.size() else plain
 					if shaded:
-						c *= shade.at(p, nm, small)
+						var dim := shade.at(p, nm, small)
+						c *= dim if key[0] != _plain else dim.linear_to_srgb()   # its colours are kept as seen
 					tint.append(c)
 				if a[Mesh.ARRAY_INDEX] == null:
 					for i in verts.size():
