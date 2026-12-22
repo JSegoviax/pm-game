@@ -306,14 +306,17 @@ func _initialize() -> void:
 	main.player.global_position = main.FOYER + Vector3(0, 0.05, 2)
 	main._room = "Foyer"
 	gs.night_time = 250.0
+	for i in 3: await physics_frame   # the bell is rung on a physics step; a busy machine can draw several frames between two
 	await frames(3)
 	check(gs.flags.get("hour_compline", false), "the bell rings Compline")
 	check(find(main, "mimic_10") != null, "Compline lays out the dead")
 	check(not main.keeper.held and main.keeper.where != main.keeper.Where.DORMANT, "Compline sends the Keeper")
 	gs.night_time = 490.0
+	for i in 3: await physics_frame   # the bell is rung on a physics step; a busy machine can draw several frames between two
 	await frames(3)
 	check(find(main, "penitent") != null, "Matins brings the Penitent")
 	gs.night_time = 730.0
+	for i in 3: await physics_frame   # the bell is rung on a physics step; a busy machine can draw several frames between two
 	await frames(3)
 	check(find(main, "lab_choir_0") != null, "Lauds brings the pack to the lab")
 	check(main.endgame.hour_name() == "Lauds", "the hour is kept")
