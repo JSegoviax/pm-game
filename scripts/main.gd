@@ -1771,7 +1771,7 @@ func _build_foyer() -> void:
 	D.cyl(foyer, 0.05, 0.05, desk + Vector3(0.6, 0.525, 0.1), D.mat("brass"), 6, 0.02)
 	# The sigil on the north wall, and the founder's motto under it
 	P.sigil(foyer, Vector3(-3.0, 2.6, -4.9), 0.7, Vector3(0, 0, 1))
-	P.sign(foyer, Vector3(-3.0, 1.6, -4.84), "plaque", 0.3, Vector3(0, 0, 1))
+	P.W.plate(foyer, Vector3(-3.0, 1.58, -4.94), Vector3(0, 0, 1), ["THE QUIET HOUR", "IS KEPT HERE"], 0.03)
 	# Wall lights either side of the hallway door, pictures on the other walls
 	for x in [2.4, 4.6]:
 		P.sconce(foyer, Vector3(x, 2.1, -4.97), Vector3(0, 0, 1))
@@ -1944,19 +1944,14 @@ func _build_welcome_hall() -> void:
 	_mark("welcome_table", WELCOME + seats + Vector3(0, 0.43, 0), [])
 	_mark("welcome_lectern", WELCOME + lectern + Vector3(0, 1.13, 0), [])
 	# The donor wall: a framed slab of dark marble on the west wall, the Circle's name across the
-	# top, five big brass plaques in a row (the five the puzzle presses, puzzles.gd) and a row of
-	# small ones under them for the lesser givers. Big, few and on a board, so it reads as a
-	# memorial wall through the camera and not as scraps on the wallpaper.
+	# top, five brass plaques with tonight's givers on them (the five the puzzle presses, puzzles.gd).
+	# Few and big, so the names can be read from the room's cameras.
 	var board := Vector3(-4.96, 2.42, -1.4)
 	D.box(room, Vector3(0.05, 1.95, 4.8), board, D.mat("marble", Vector2(2, 2), Color(0.30, 0.33, 0.32)))
 	for s: float in [-1.0, 1.0]:
 		D.box(room, Vector3(0.09, 0.1, 5.0), board + Vector3(0.02, s * 1.02, 0), D.mat("wood_dark"))
 		D.box(room, Vector3(0.09, 2.14, 0.1), board + Vector3(0.02, 0, s * 2.45), D.mat("wood_dark"))
-	P.stencil(room, board + Vector3(0.03, 0.62, 0), "stencil_circle", Vector3(1, 0, 0), 0.08)
-	for i in 5:
-		D.box(room, Vector3(0.04, 0.42, 0.72), board + Vector3(0.04, -0.02, -1.84 + i * 0.92), D.self_lit("plaque_big", Vector2(0.72, 0.42), 0.3))
-	for i in 8:
-		D.box(room, Vector3(0.03, 0.2, 0.44), board + Vector3(0.035, -0.6, -1.96 + i * 0.56), D.self_lit("plaque", Vector2(0.44, 0.2), 0.2))
+	# The names are on it in puzzles.gd, which draws tonight's five
 	# The founder's portrait over the chapel doors, lit from below by two wall lights
 	P.picture(room, Vector3(0, 3.45, -5.93), Vector2(0.7, 0.85), "portrait", Vector3(0, 0, 1))
 	for x in [-1.3, 1.3]:
@@ -2440,7 +2435,7 @@ func _build_lab_corridor(order: Array) -> void:
 			_mark("lab_hall_a", LAB_HALL + Vector3(-1.6, 1.03, -6.8), LAB)
 			_mark("lab_hall_b", LAB_HALL + Vector3(1.4, 0.06, 6.5), LAB)
 	# Signs: what's at the far end, and whose lab this is
-	P.stencil(room, Vector3(0, 3.4, -9.97), "stencil_cold_line", Vector3(0, 0, 1))
+	P.W.paint(room, Vector3(0, 3.38, -9.97), Vector3(0, 0, 1), ["COLD ROOM"], 0.05, Color(0.03, 0.08, 0.22))
 	P.sign(room, Vector3(-1.97, 2.1, 0.0), "sign_trial", 0.4, Vector3(1, 0, 0))
 	P.sign(room, Vector3(1.97, 1.9, -7.0 if _layout["Lab Corridor"] != "dark" else 2.0), "chart", 0.5, Vector3(-1, 0, 0))
 	P.sign(room, Vector3(0, 2.3, 9.97), "poster", 0.6, Vector3(0, 0, -1))

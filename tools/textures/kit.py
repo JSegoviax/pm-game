@@ -5,7 +5,6 @@ colour, then light from the top left baked in softly, then dirt that settles whe
 of it wraps, so a texture can repeat. Work is done at SS times the final size and shrunk.
 """
 import numpy as np
-from scipy import ndimage as nd
 
 SS = 4  # painted this many times larger than it ships, then shrunk
 
@@ -21,12 +20,26 @@ def col(*c):
     return np.array(c, dtype=np.float64)
 
 
+def _gauss(n, s):
+    """A gaussian of `s` pixels that wraps round n of them, ready to multiply in frequency."""
+    if s <= 0:
+        return np.ones(n)
+    reach = int(4.0 * s + 0.5)
+    k = np.exp(-0.5 * (np.arange(-reach, reach + 1) / s) ** 2)
+    line = np.zeros(n)
+    np.add.at(line, np.arange(-reach, reach + 1) % n, k / k.sum())
+    return np.fft.fft(line).real
+
+
 def blur(a, s):
+    """Gaussian blur that wraps at the edges."""
     if np.isscalar(s):
         s = (s, s)
     if a.ndim == 3:
-        return np.dstack([nd.gaussian_filter(a[..., i], s, mode="wrap") for i in range(a.shape[2])])
-    return nd.gaussian_filter(a, s, mode="wrap")
+        return np.dstack([blur(a[..., i], s) for i in range(a.shape[2])])
+    h, w = a.shape
+    f = np.fft.rfft2(a) * _gauss(h, s[0])[:, None] * _gauss(w, s[1])[None, : w // 2 + 1]
+    return np.fft.irfft2(f, s=(h, w))
 
 
 def norm(a):

@@ -61,6 +61,27 @@ add("ceil_lab", lambda: ceiling_drop("ceil_lab"), rough=1.0, spec=0.05, **FLOOR)
 add("ceil_stone", lambda: masonry("ceil_stone", col(0.29, 0.265, 0.235), (0.13, 0.115, 0.10), 0.34, 0.40, 0.85, 8, 0.16, 1.2, soot=0.9), rough=0.8, spec=0.25, **FLOOR)
 add("ceil_beams", lambda: planks("ceil_beams", (0.23, 0.15, 0.095), 0.25, gap=6, nails=False, worn=0.2), rough=0.9, spec=0.15, **FLOOR)
 
+# The same surfaces with less of the years on them, for the rooms nearer the front doors
+# (dressing.gd aged()): "_kept" is dusted every morning, "_aging" has begun to go.
+AGES = (("kept", 0.0), ("aging", 0.42))
+for _age, _a in AGES:
+    add("wall_foyer_" + _age, lambda k="wall_foyer_" + _age, a=_a: estate(k, (0.56, 0.46, 0.30), (0.40, 0.27, 0.15), (0.27, 0.15, 0.085), (0.42, 0.34, 0.24), age=a), rough=0.75, spec=0.3, **WALL)
+    add("wall_hall_" + _age, lambda k="wall_hall_" + _age, a=_a: estate(k, (0.33, 0.37, 0.27), (0.22, 0.26, 0.18), (0.24, 0.14, 0.08), (0.36, 0.33, 0.24), age=a), rough=0.75, spec=0.3, **WALL)
+    add("wall_records_" + _age, lambda k="wall_records_" + _age, a=_a: estate(k, (0.24, 0.33, 0.26), (0.38, 0.40, 0.26), (0.28, 0.16, 0.09), (0.34, 0.30, 0.20), age=a), rough=0.75, spec=0.3, **WALL)
+    add("wall_welcome_" + _age, lambda k="wall_welcome_" + _age, a=_a: estate(k, (0.40, 0.085, 0.085), (0.60, 0.40, 0.16), (0.20, 0.105, 0.06), (0.46, 0.34, 0.17), age=a), rough=0.7, spec=0.35, **WALL)
+    add("wall_dorm_" + _age, lambda k="wall_dorm_" + _age, a=_a: plaster(k, (0.52, 0.48, 0.38), (0.30, 0.20, 0.13), 1.35, age=a), rough=0.95, spec=0.15, **WALL)
+    add("wall_lounge_" + _age, lambda k="wall_lounge_" + _age, a=_a: panelled(k, (0.44, 0.29, 0.17), (0.62, 0.54, 0.38), age=a), rough=0.6, spec=0.35, **WALL)
+    add("ceil_plaster_" + _age, lambda k="ceil_plaster_" + _age, a=_a: ceiling_plaster(k, (0.60, 0.54, 0.43), 1, age=a), rough=1.0, spec=0.05, **FLOOR)
+add("floor_foyer_kept", lambda: planks("floor_foyer_kept", (0.40, 0.245, 0.135), 0.16, age=0.0), rough=0.42, spec=0.5, **FLOOR)
+add("floor_hall_kept", lambda: planks("floor_hall_kept", (0.35, 0.215, 0.12), 0.14, age=0.0), rough=0.45, spec=0.5, **FLOOR)
+add("floor_records_kept", lambda: planks("floor_records_kept", (0.42, 0.265, 0.15), 0.16, age=0.0), rough=0.5, spec=0.45, **FLOOR)
+add("floor_welcome_kept", lambda: carpet("floor_welcome_kept", (0.36, 0.05, 0.055), (0.56, 0.39, 0.14), age=0.0), rough=1.0, spec=0.05, **FLOOR)
+add("floor_lounge_kept", lambda: shag("floor_lounge_kept", (0.46, 0.33, 0.19), age=0.0), rough=1.0, spec=0.05, **FLOOR)
+# The Courier's newsroom (intro.gd): a town paper's office, painted, swept and paid for
+add("wall_office", lambda: plaster("wall_office", (0.66, 0.62, 0.50), (0.34, 0.21, 0.12), 1.15, age=0.0, dado=(0.50, 0.62, 0.52)), rough=0.8, spec=0.2, **WALL)
+add("ceil_office", lambda: ceiling_drop("ceil_office", age=0.0), rough=1.0, spec=0.05, **FLOOR)
+add("floor_office", lambda: tiles_floor("floor_office", (0.50, 0.46, 0.37), 0.5, 0.62, 0.06, 0.12, chips=True, rnd=2, odd=(0.44, 0.45, 0.36), stain=0.0), rough=0.4, spec=0.45, **FLOOR)
+
 # ================================================================== furniture and fittings
 from things import *
 
@@ -121,8 +142,6 @@ add("portrait", lambda: portrait("portrait", (0.12, 0.085, 0.05), (0.72, 0.56, 0
 add("painting_a", lambda: portrait("painting_a", (0.16, 0.12, 0.06), (0.66, 0.51, 0.37), (0.13, 0.085, 0.05), (0.13, 0.055, 0.045), smile=0.5, sunk=0.8), rough=0.45, spec=0.4)
 add("painting_b", lambda: portrait("painting_b", (0.085, 0.115, 0.12), (0.62, 0.54, 0.45), (0.33, 0.28, 0.20), (0.055, 0.07, 0.085), age=0.5, smile=0.7, sunk=0.95, side=1), rough=0.45, spec=0.4)
 add("painting_c", lambda: landscape("painting_c"), rough=0.45, spec=0.4)
-add("plaque", lambda: plaque("plaque", 24, 60, ((0.28, 0.45, 0.70), (0.58, 0.72, 0.50))), rough=0.35, spec=0.6, metal=0.3)
-add("plaque_big", lambda: plaque("plaque_big", 56, 96, ((0.30, 0.50, 0.66), (0.62, 0.72, 0.42)), True), rough=0.35, spec=0.6, metal=0.3)
 add("crt", lambda: crt("crt", False), rough=0.2, spec=0.6)
 add("crt_rec", lambda: crt("crt_rec", True), rough=0.2, spec=0.6)
 add("console", lambda: console("console"), rough=0.5, spec=0.4)
@@ -132,14 +151,14 @@ add("grille", lambda: grille("grille"), rough=0.9, spec=0.15)
 add("sigil", lambda: sigil("sigil", False), rough=0.6, spec=0.35)
 add("sigil_plate", lambda: sigil("sigil_plate", True), rough=0.7, spec=0.3)
 add("altar_cloth", lambda: altar_cloth("altar_cloth"), rough=1.0, spec=0.05)
-add("newspaper", lambda: newspaper("newspaper"), rough=1.0, spec=0.05)
+add("newspaper", lambda: newspaper("newspaper"), text=1, rough=1.0, spec=0.05)
 add("note", lambda: paper_tex("note", (0.80, 0.75, 0.60), 64, 48, 11, (0.17, 0.17, 0.30)), rough=1.0, spec=0.05)
 add("key_tag", lambda: paper_tex("key_tag", (0.78, 0.71, 0.53), 32, 48, 4), rough=1.0, spec=0.05)
 add("paper", lambda: paper_tex("paper", (0.80, 0.76, 0.64), 96, 72, 16), rough=1.0, spec=0.05)
 add("skulls", lambda: skulls("skulls"), rough=0.7, spec=0.3)
-add("cornerstone", lambda: cornerstone("cornerstone"), rough=0.8, spec=0.25)
+add("cornerstone", lambda: cornerstone("cornerstone"), text=1, rough=0.8, spec=0.25)
 add("drain", lambda: drain("drain"), rough=0.4, spec=0.5)
-add("poster", lambda: poster("poster"), rough=1.0, spec=0.05)
+add("poster", lambda: poster("poster"), text=1, rough=1.0, spec=0.05)
 add("chart", lambda: chart("chart"), rough=0.9, spec=0.1)
 add("label_tonic", lambda: paper_tex("label_tonic", (0.76, 0.71, 0.53), 24, 24, 3, (0.12, 0.28, 0.15)), rough=0.9, spec=0.1)
 add("flame", lambda: flame("flame"), normal=False)
@@ -149,31 +168,22 @@ add("rug", lambda: persian("rug", 192, 280), rough=1.0, spec=0.05)
 add("runner", lambda: persian("runner", 128, 128, True), rough=1.0, spec=0.05)
 add("clock", lambda: clock("clock"), rough=0.4, spec=0.4)
 
-# Letters on walls and signs. `size` is the thing's size in the units the game hangs it by (the
-# old 3x5 letters, a tenth of a metre each on a wall), so every sign stays as big as it was.
-def _st(key, lines, fg, texel=6):
-    cols, rows = max(len(s) for s in lines) * 4 - 1, len(lines) * 6 - 1
-    add(key, lambda: stencil(key, lines, fg, texel), size=[cols, rows], ss=2, rough=0.9, spec=0.1, normal=False)
-
-_st("stencil_circle", ["THE CIRCLE"], (0.86, 0.68, 0.28))
-_st("stencil_staff", ["STAFF", "ONLY"], (0.82, 0.79, 0.68))
-_st("stencil_keep_clear", ["KEEP", "CLEAR"], (0.70, 0.55, 0.14))
-_st("stencil_cold", ["COLD", "ROOM"], (0.05, 0.12, 0.27))
-_st("stencil_cold_line", ["COLD ROOM"], (0.03, 0.08, 0.22), 3)   # read from the far end of the corridor
-_st("stencil_trial", ["TRIAL 7"], (0.04, 0.24, 0.10))
-
-def _sign(key, text, bg, fg, serif=False):
-    w = len(text) * 4 + 3
-    add(key, lambda: sign(key, text, bg, fg, 48, max(16, int(w * 48 / 9)), SERIF if serif else SANS), size=[w, 9], rough=0.45, spec=0.4)
-
-_sign("sign_staff", "STAFF ONLY", (0.74, 0.70, 0.58), (0.50, 0.07, 0.05))
-_sign("sign_cold", "COLD ROOM", (0.74, 0.70, 0.58), (0.09, 0.17, 0.30))
-_sign("sign_trial", "TRIAL 7", (0.14, 0.33, 0.20), (0.78, 0.76, 0.64))
-_sign("sign_courier", "THE LISLE COURIER", (0.13, 0.10, 0.075), (0.72, 0.56, 0.26), True)
-_sign("sign_wire", "WIRE ROOM", (0.74, 0.70, 0.58), (0.09, 0.09, 0.10))
-_sign("sign_lisle", "LISLE SPRINGS", (0.74, 0.70, 0.58), (0.10, 0.19, 0.12), True)
-_sign("sign_fellowship", "THE FELLOWSHIP OF THE QUIET HOUR", (0.74, 0.70, 0.58), (0.38, 0.08, 0.06), True)
-_sign("sign_welcome", "ALL ARE WELCOME", (0.74, 0.70, 0.58), (0.10, 0.19, 0.12), True)
+# Painted signs. Most words on walls are the game's own pixel letters (scripts/lettering.gd);
+# these are the ones a sign-painter did. `text` marks a texture with words to read from across a
+# room: it is shrunk smoothly instead of texel by texel, which would drop the strokes.
+_GOLD, _INK = (0.93, 0.74, 0.34), (0.07, 0.14, 0.09)
+add("sign_courier", lambda: nameboard("sign_courier", 96, 640, (0.055, 0.075, 0.065),
+    [("THE LISLE COURIER", (0.035, 0.22, 0.965, 0.78), _GOLD, SERIF, 0.02)], (0.62, 0.46, 0.19), gilt=True), text=1, rough=0.6, spec=0.3)
+add("sign_lisle", lambda: nameboard("sign_lisle", 208, 352, (0.90, 0.88, 0.80), [
+    ("LISLE SPRINGS", (0.06, 0.09, 0.94, 0.29), _INK, SANS, 0.0),
+    ("THE FELLOWSHIP", (0.06, 0.37, 0.94, 0.52), (0.46, 0.07, 0.05), SANS, 0.0),
+    ("OF THE QUIET HOUR", (0.06, 0.56, 0.94, 0.71), (0.46, 0.07, 0.05), SANS, 0.0),
+    ("ALL ARE WELCOME", (0.14, 0.79, 0.86, 0.91), _INK, SANS, 0.0)], (0.10, 0.19, 0.12), grain=0.05), text=1, rough=0.8, spec=0.2)
+add("cork", lambda: cork("cork"), rough=1.0, spec=0.05)
+add("photo_penn", lambda: press_photo("photo_penn"), text=1, rough=0.5, spec=0.3)
+add("clip_river", lambda: clipping("clip_river", ("CAR FOUND", "IN RIVER"), 112, 96, True), text=1, rough=1.0, spec=0.05)
+add("clip_missing", lambda: clipping("clip_missing", ("REPORTER", "MISSING"), 96, 80), text=1, rough=1.0, spec=0.05)
+add("clip_hour", lambda: clipping("clip_hour", ("QUIET HOUR",), 64, 88), text=1, rough=1.0, spec=0.05)
 
 # Dirt and damage laid on once: one sheet, 4 across and 3 down, so a room's all draw together.
 # scripts/fittings.gd MARKS says which is where.

@@ -451,7 +451,7 @@ static func build_mausoleum(m: Node3D, room: Node3D, v: String, c: Dictionary) -
 			D.box(room, Vector3(1.2, 0.1, 2.2), Vector3(3.0, 0.3, 0.2), D.mat("stone"), Vector3(0.2, 0.15, 0.5))
 		else:
 			P.tomb(room, at, Vector3(1.2, 0.9, 2.2))
-		P.sign(room, Vector3(sx * 3.96, 1.8, 0.0), "plaque", 0.36, Vector3(-sx, 0, 0))
+		P.W.plate(room, Vector3(sx * 3.97, 1.8, 0.0), Vector3(-sx, 0, 0), ["ONE OF THE", "FIRST EIGHT"], 0.03)
 	for sx: int in [-1, 1]:
 		m._solid(room, Vector3(0.6, 3.6, 0.6), Vector3(sx * 3.3, 1.8, -3.3))
 		P.column(room, Vector3(sx * 3.3, 1.8, -3.3), Vector3(0.6, 3.6, 0.6))
@@ -482,7 +482,7 @@ static func build_crypt_keepers_room(m: Node3D, room: Node3D, v: String, c: Dict
 	P.typewriter(room, desk + Vector3(0, 0.8, 0), front)
 	m._bed(room, Vector3(0.3, 0, -1.4) if west else Vector3(-1.8, 0, 0.3), "cot")
 	P.clock(room, Vector3(1.4, 2.8, -2.47), Vector3(0, 0, 1))
-	P.sign(room, Vector3(-2.47, 2.0, 1.4), "plaque", 0.3, Vector3(1, 0, 0))
+	P.W.plate(room, Vector3(-2.47, 2.0, 1.4), Vector3(1, 0, 0), ["KEEPER"], 0.032)
 	# The keeper's candles, a lot of them, on the desk and the floor.
 	var side := Vector3(front.z, 0, front.x)
 	for i in 3:
@@ -590,7 +590,7 @@ static func build_confessional(m: Node3D, room: Node3D, v: String, c: Dictionary
 	m._solid(room, Vector3(0.8, 2.0, 3.2), stalls)
 	P.stalls(room, stalls, Vector3(0.8, 2.0, 3.2), Vector3(1, 0, 0))
 	D.box(room, Vector3(0.04, 0.6, 0.5), Vector3(-1.6, 1.4, -1.0), D.mat("iron"))
-	P.sign(room, Vector3(1.97, 2.2, -1.6), "plaque", 0.3, Vector3(-1, 0, 0))
+	P.W.plate(room, Vector3(1.97, 2.2, -1.6), Vector3(-1, 0, 0), ["CONFESS", "AT COMPLINE"], 0.026)
 	if v == "torn":
 		D.box(room, Vector3(0.9, 0.05, 1.1), Vector3(-0.6, 0.03, -0.2), D.mat("velvet"), Vector3(0, 0.4, 0))
 		P.papers(room, Vector3(0.6, 0.02, 1.8), 0.4, "note")
@@ -617,7 +617,7 @@ static func build_novices_cells(m: Node3D, room: Node3D, v: String, c: Dictionar
 			D.box(room, Vector3(0.88, 0.15, 1.9), Vector3(0.6, 0.08, 1.4), D.mat("ticking"), Vector3(0, 1.2, 0))
 			continue
 		m._bed(room, Vector3(x, 0, -2.0), "cot")
-		P.sign(room, Vector3(x, 1.9, -2.97), "note", 0.3, Vector3(0, 0, 1))
+		P.W.plate(room, Vector3(x, 1.9, -2.97), Vector3(0, 0, 1), [{-3.0: "16", 0.0: "22", 3.0: "31"}[x]], 0.045, "card")
 	if abandoned:
 		m._chair(room, Vector3(-0.6, 0, 1.8), 0.8, "wood", true)
 		m._light(room, Vector3(0, 3.1, 0.5), BLUE, 0.8, 10.0, true)
