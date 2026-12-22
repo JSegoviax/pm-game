@@ -31,7 +31,7 @@ static func mat(key: String, tile := Vector2(1, 1), tint := Color.WHITE, glow :=
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = tex(key)
 	m.albedo_color = tint
-	m.texture_filter = FILTER
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if info.has("size") or key in LETTERED else FILTER
 	m.uv1_scale = Vector3(1.0 / (tile.x * float(span[0])), 1.0 / (tile.y * float(span[1])), 1.0)
 	m.vertex_color_use_as_albedo = true   # the shading merge() lays in corners and at the floor
 	m.roughness = float(info.get("rough", 1.0))
@@ -56,6 +56,10 @@ static func mat(key: String, tile := Vector2(1, 1), tint := Color.WHITE, glow :=
 ## Near texels stay square and hard-edged; far ones come from the smaller copies, so a floor
 ## doesn't crawl as the camera cuts.
 const FILTER := BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
+
+
+## Words to read from across a room never come from the smaller copies: those melt the letters.
+const LETTERED := ["plaque", "plaque_big", "cornerstone"]
 
 
 ## What catalog.json says about a texture: "span" (how many tiles' worth of ground one copy

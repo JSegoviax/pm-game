@@ -585,7 +585,7 @@ static func sign(p: Node3D, pos: Vector3, key: String, height: float, front: Vec
 		# off the wall, and never smaller than 44 cm tall.
 		var ph := maxf(height, 0.44)
 		var psize := Vector2(ph * 24.0 / 14.0, ph)
-		D.box(p, Vector3(psize.x, psize.y, 0.04), pos, D.self_lit("plaque_big", psize, 0.25), Vector3(0, _yaw(front), 0))
+		D.box(p, Vector3(psize.x, psize.y, 0.04), pos, D.self_lit("plaque_big", psize, 0.4), Vector3(0, _yaw(front), 0))
 		return
 	var t := D.sign_size(key)
 	var size := Vector2(height * t.x / t.y, height)

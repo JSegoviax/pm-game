@@ -729,7 +729,7 @@ def plaque(key, h, w, lines, big=False):
     r = rng(key)
     H, W = h * SS, w * SS
     y, x = grid(H, W)
-    img = mul(fill(H, W, (0.62, 0.46, 0.17)), 0.68 + 0.30 * fbm(r, H, W, 50, 4) + 0.22 * noise(r, H, W, 1.8, (0.7, 20)))
+    img = mul(fill(H, W, (0.80, 0.61, 0.24)), 0.76 + 0.26 * fbm(r, H, W, 50, 4) + 0.22 * noise(r, H, W, 1.8, (0.7, 20)))
     sd = box_sdf(y, x, 0, 0, H, W, 3)
     ht = 14 * smooth(sd, 0, 7) - 4 * smooth(sd, 11, 14) * (1 if big else 0)
     if big:
@@ -746,10 +746,10 @@ def plaque(key, h, w, lines, big=False):
             n = r.uniform(0.05, 0.13)
             m = np.maximum(m, (y > a * H) & (y < b * H) & (x > q * W) & (x < min(q + n, x1) * W) & (((x / W - q) * 60 % 2) < 1.45))
             q += n + 0.02
-    img = lerp(img, fill(H, W, (0.13, 0.085, 0.03)), m * 0.85)
+    img = lerp(img, fill(H, W, (0.07, 0.04, 0.015)), m * 0.97)
     ht -= m * 6
     tar = smooth(fbm(r, H, W, 40, 5), 0.55, 0.95)
-    img = lerp(img, img * col(0.55, 0.60, 0.50), tar * 0.5)
+    img = lerp(img, img * col(0.55, 0.60, 0.50), tar * 0.3)
     img = ao(img, ht, 5, 0.05)
     return relief(img, ht, 0.13), ht
 
@@ -895,7 +895,7 @@ def sign(key, text, bg, fg, h, w, font=SANS, box=(0.05, 0.18, 0.95, 0.82), wear=
     return mul(img, 0.6 + 0.4 * smooth(e, 0, 6)), None
 
 
-def stencil(key, lines, fg, texel=16):
+def stencil(key, lines, fg, texel=6):
     """Letters sprayed through a stencil: gaps in the strokes, thin paint. `texel` is how many
     pixels stand where the old 3x5 letters had one, so the sign's size in metres is unchanged."""
     r = rng(key)
@@ -916,11 +916,12 @@ def stencil(key, lines, fg, texel=16):
         # the bridges that hold a stencil together
         bw = im.size[0] / len(s)
         yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-        a = a * ~((np.abs((xx % bw) - bw * 0.46) < texel * k * 0.10))
+        if texel > 3:   # small letters are read from far off: whole strokes, no wear
+            a = a * ~((np.abs((xx % bw) - bw * 0.46) < texel * k * 0.08))
         x0, y0 = int(box[0] * W * k), int(box[1] * H * k)
         m[y0:y0 + a.shape[0], x0:x0 + a.shape[1]] = np.maximum(m[y0:y0 + a.shape[0], x0:x0 + a.shape[1]], a)
-    worn = fbm(r, H * k, W * k, 30, 6)
-    m = m * (worn < 0.80)
+    worn = fbm(r, H * k, W * k, 30 * texel / 16, 6)
+    m = m * (worn < 0.90) if texel > 3 else (m > 0.45) * 1.0
     img = mul(fill(H * k, W * k, fg), 0.72 + 0.4 * fbm(r, H * k, W * k, 24, 4))
     return np.dstack([np.clip(img, 0, 1), m]), None
 
@@ -1026,7 +1027,7 @@ def cornerstone(key):
     m = np.maximum(fit(H, W, "FOUNDED", (0.16, 0.18, 0.84, 0.34), SERIF), fit(H, W, "1931", (0.22, 0.44, 0.78, 0.80), SERIF))
     m = blur(m, 1.2)
     ht = ht - m * 16
-    img = mul(img, 1 - 0.62 * m)
+    img = mul(img, 1 - 0.90 * m)
     img = ao(img, ht, 7, 0.05)
     return relief(img, ht, 0.12), ht
 

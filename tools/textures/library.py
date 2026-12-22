@@ -151,16 +151,16 @@ add("clock", lambda: clock("clock"), rough=0.4, spec=0.4)
 
 # Letters on walls and signs. `size` is the thing's size in the units the game hangs it by (the
 # old 3x5 letters, a tenth of a metre each on a wall), so every sign stays as big as it was.
-def _st(key, lines, fg):
+def _st(key, lines, fg, texel=6):
     cols, rows = max(len(s) for s in lines) * 4 - 1, len(lines) * 6 - 1
-    add(key, lambda: stencil(key, lines, fg), size=[cols, rows], ss=2, rough=0.9, spec=0.1, normal=False)
+    add(key, lambda: stencil(key, lines, fg, texel), size=[cols, rows], ss=2, rough=0.9, spec=0.1, normal=False)
 
-_st("stencil_circle", ["THE CIRCLE"], (0.76, 0.58, 0.22))
-_st("stencil_staff", ["STAFF", "ONLY"], (0.72, 0.69, 0.58))
+_st("stencil_circle", ["THE CIRCLE"], (0.86, 0.68, 0.28))
+_st("stencil_staff", ["STAFF", "ONLY"], (0.82, 0.79, 0.68))
 _st("stencil_keep_clear", ["KEEP", "CLEAR"], (0.70, 0.55, 0.14))
-_st("stencil_cold", ["COLD", "ROOM"], (0.10, 0.19, 0.34))
-_st("stencil_cold_line", ["COLD ROOM"], (0.10, 0.19, 0.34))
-_st("stencil_trial", ["TRIAL 7"], (0.08, 0.27, 0.14))
+_st("stencil_cold", ["COLD", "ROOM"], (0.05, 0.12, 0.27))
+_st("stencil_cold_line", ["COLD ROOM"], (0.03, 0.08, 0.22), 3)   # read from the far end of the corridor
+_st("stencil_trial", ["TRIAL 7"], (0.04, 0.24, 0.10))
 
 def _sign(key, text, bg, fg, serif=False):
     w = len(text) * 4 + 3
