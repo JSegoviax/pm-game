@@ -282,15 +282,16 @@ func _kept(kind: String) -> void:
 	await _shoot(2.4)
 	for w in ["revolver", "shotgun", "fire_axe", "pipe"]:
 		var from := ahead if w != "pipe" else -ahead
-		r.down_time = 1.4
+		r.down_time = 12.0
 		r.hp = 1
 		if "struck_by" in r:
 			r.struck_by = w
 		if r.has_method("damage_with") and kind == "penitent":
 			r.cracked = true
 		r.damage(99, r.global_position + from)
-		await _shoot(1.7)
-		await _shoot(2.6)
+		await _shoot(1.3)
+		r._timer = 0.4                      # (a body starts to stir 8 s before it gets up)
+		await _shoot(3.0)
 		prey.position = r.position + Vector3(9, 0, 0)
 	_follow = null
 	r.queue_free()

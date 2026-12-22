@@ -126,7 +126,6 @@ var _reach := 0.0    # 0 arms down, 1 arms out in front
 var _go := 0.0       # 0 standing, 1 in full stride
 var _clock := 0.0
 var _turn := 0.0     # how fast the body is being turned, -1 to 1
-var _turn_phase := 0.0
 var _last_yaw := 0.0
 var _has_yaw := false
 var _quirk := 0.0    # this person's own offset, so a crowd doesn't breathe in step
