@@ -2957,6 +2957,7 @@ func _plan_cameras() -> void:
 		await get_tree().physics_frame
 		_ensure_room_coverage(todo)
 		_ensure_door_views(todo)
+		_shot_marks.clear()
 		for room in todo:
 			_plan_cache[_room_key(room)] = zones.filter(func(z) -> bool: return z.room == room).map(func(z) -> Dictionary:
 				return {"box": z.box, "xform": (z.camera as Camera3D).global_transform, "fov": (z.camera as Camera3D).fov, "room": z.room,
@@ -2998,8 +2999,12 @@ func _coverage(cam: Camera3D, points: Array) -> float:
 	if points.is_empty():
 		return 1.0
 	var seen := 0
-	for p in points:
-		if _cam_sees(cam, p + Vector3(0, 1.0, 0)):
+	var into := cam.global_transform.affine_inverse()
+	var t := tan(deg_to_rad(cam.fov) / 2.0) * 0.92
+	for p: Vector3 in points:
+		# Out of the frame is quick to tell; only what's in it needs a ray
+		var l := into * (p + Vector3(0, 1.0, 0))
+		if l.z < 0.0 and absf(l.y / l.z) <= t and absf(l.x / l.z) <= t * 320.0 / 240.0 and _cam_sees(cam, p + Vector3(0, 1.0, 0)):
 			seen += 1
 	return float(seen) / points.size()
 
@@ -3058,6 +3063,8 @@ func _keep_directed(room: String, box: AABB, cam: Camera3D, depth: int) -> Array
 	return _keep_directed(room, half, cam, depth + 1) + _keep_directed(room, other, cam, depth + 1)
 
 
+var _shot_marks := {}   # [room, spot, aim] -> [crowding, share of the room in frame], while planning
+
 ## Finds the camera that best keeps the reporter in view across `box`; splits the box in two
 ## when no single angle covers enough of it.
 func _plan_box(room: String, box: AABB, depth: int) -> Array:
@@ -3079,17 +3086,18 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 		for aim: Vector3 in aims:
 			if Vector2(spot.x - aim.x, spot.z - aim.z).length() < 2.0:
 				continue
-			for fov in [54.0, 64.0]:
-				probe.fov = fov
-				probe.global_position = spot
-				probe.look_at(aim, Vector3.UP)
-				var most := _in_frame(probe, pts)
-				if most < 0.6:
-					continue
-				var look := _crowding(probe, room) * -14.0 + spot.distance_to(box.get_center()) * 0.05
-				look += 0.4 if fov < 60.0 else 0.0
-				look += 0.9 if low and hall else (-0.8 if low else 0.0)
-				shots.append([most * 10.0 + _in_frame(probe, room_pts) * 3.0 + look, look, probe.global_transform, fov])
+			probe.global_position = spot
+			probe.look_at(aim, Vector3.UP)
+			var most := _in_frame(probe, pts)
+			if most < 0.6:
+				continue
+			var key := [room, spot, aim]
+			if not _shot_marks.has(key):
+				_shot_marks[key] = [_crowding(probe, room), _in_frame(probe, room_pts)]
+			var mark: Array = _shot_marks[key]
+			var look: float = mark[0] * -14.0 + spot.distance_to(box.get_center()) * 0.05
+			look += 0.9 if low and hall else (-0.8 if low else 0.0)
+			shots.append([most * 10.0 + mark[1] * 3.0 + look, look, probe.global_transform])
 	shots.sort_custom(func(x, y) -> bool: return x[0] > y[0])
 	var best: Camera3D = null
 	var best_cov := -1.0
@@ -3099,7 +3107,6 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 		if s[0] <= best_score:
 			break
 		probe.global_transform = s[2]
-		probe.fov = s[3]
 		# Mostly: keep the reporter on screen here. Then: a picture worth looking at, showing as
 		# much of the room as possible.
 		var cov := _coverage(probe, pts)
@@ -3116,7 +3123,6 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 	best = probe
 	if not best_shot.is_empty():
 		best.global_transform = best_shot[2]
-		best.fov = best_shot[3]
 	if best_cov >= COVER_NEEDED or depth >= 3:
 		return [{"box": box.grow(0.01), "camera": best, "room": room}]
 	best.queue_free()
@@ -3264,21 +3270,23 @@ func _crowding(cam: Camera3D, room: String) -> float:
 	var b := cam.global_transform.basis.orthonormalized()
 	var t := tan(deg_to_rad(cam.fov) / 2.0)
 	var sum := 0.0
-	for j in 6:
-		var ny := 1.0 - (j + 0.5) / 3.0
-		for i in 10:
-			var nx := (i + 0.5) / 5.0 - 1.0
+	for j in 5:
+		var ny := 1.0 - (j + 0.5) / 2.5
+		for i in 8:
+			var nx := (i + 0.5) / 4.0 - 1.0
 			var dir := (-b.z + b.x * nx * t * 1.6 + b.y * ny * t).normalized()   # the Deck's wide frame
 			var d := INF
 			for axis in 3:
 				if absf(dir[axis]) > 0.0001:
 					d = minf(d, ((hi[axis] if dir[axis] > 0.0 else lo[axis]) - at[axis]) / dir[axis])
 			for thing: AABB in near:
+				if d <= CROWD_NEAR:
+					break
 				var hit = thing.intersects_ray(at, dir)
 				if hit != null:
 					d = minf(d, at.distance_to(hit))
 			sum += 1.0 - clampf((d - CROWD_NEAR) / (CROWD_FAR - CROWD_NEAR), 0.0, 1.0)
-	return sum / 60.0
+	return sum / 40.0
 
 
 ## Spots in the room's corners and along its walls, up at the ceiling and at about twice the
