@@ -1031,7 +1031,7 @@ static func build_bell_tower_foot(m: Node3D, room: Node3D, v: String, c: Diction
 	D.box(room, Vector3(0.8, 0.7, 0.6), Vector3(-2.0, 0.35, -2.2), D.mat("wood_dark"))
 	D.box(room, Vector3(0.2, 0.02, 0.04), Vector3(-2.0, 0.71, -2.2), D.flat(Color(0.02, 0.02, 0.02)))
 	# Vespers, Compline, Matins, Lauds
-	P.W.plate(room, Vector3(-0.4, 2.1, -2.97), Vector3(0, 0, 1), ["VESPERS", "COMPLINE", "MATINS", "LAUDS"], 0.026)
+	P.W.plate(room, Vector3(-0.7, 2.1, -2.97), Vector3(0, 0, 1), ["VESPERS", "COMPLINE", "MATINS", "LAUDS"], 0.026)
 	_window(room, Vector3(-2.97, 2.4, -1.6), Vector3(1, 0, 0), Vector2(0.3, 0.9))
 	_moon(m, room, Vector3(-2.5, 2.4, -1.6), 0.4, 6.0)
 	var rope := Vector3(-0.6, 0, -0.6)

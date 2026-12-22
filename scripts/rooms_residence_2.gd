@@ -499,11 +499,11 @@ static func build_trophy_room(m: Node3D, room: Node3D, v: String, c: Dictionary)
 			D.cyl(room, 0.08, 0.22, Vector3(-3.5, 0.56 + j * 0.65, -1.3 + i * 0.7), D.mat("gold"), 6, 0.12)
 	var disp := Vector3(2.0, 0, -1.8)
 	m._table(room, disp, Vector3(1.4, 0.9, 0.7), "wood_dark")
-	for x in [-2.0, 0.5, 2.6]:
+	for x: float in [-2.0, 0.5, 2.6]:
 		D.box(room, Vector3(0.4, 0.5, 0.06), Vector3(x, 2.3, -2.96), D.mat("wood_dark"))
 		for s: int in [-1, 1]:
 			D.box(room, Vector3(0.05, 0.5, 0.05), Vector3(x + s * 0.18, 2.7, -2.9), D.mat("bone"), Vector3(0, 0, s * 0.5))
-		P.picture(room, Vector3(x, 1.8, -2.97), Vector2(0.4, 0.15), "plaque", Vector3(0, 0, 1), "brass")
+	P.W.plate(room, Vector3(-0.75, 2.45, -2.97), Vector3(0, 0, 1), ["FOUNDER'S", "PRIZES"], 0.028, "brass", Vector2.ZERO, Vector2i(3, 2), true)
 	if v == "lit_case":
 		var glass := D.flat(Color(0.7, 0.8, 0.85), 0.2)
 		for sx: int in [-1, 1]:
@@ -866,7 +866,7 @@ static func build_telephone_room(m: Node3D, room: Node3D, v: String, c: Dictiona
 	D.cyl(room, 0.05, 0.02, t + Vector3(0, 0.91, -0.02), D.flat(Color(0.85, 0.82, 0.7)), 8)
 	m._chair(room, Vector3(-1.0, 0, 0.0), PI / 2, "wood")
 	P.picture(room, Vector3(1.47, 1.7, 0.0), Vector2(0.5, 0.7), "note", Vector3(-1, 0, 0), "wood_dark")
-	P.picture(room, Vector3(-1.47, 2.0, -1.0), Vector2(0.4, 0.15), "plaque", Vector3(1, 0, 0), "brass")
+	P.W.plate(room, Vector3(-1.47, 2.0, -1.0), Vector3(1, 0, 0), ["OUTSIDE", "LINE"], 0.03, "brass", Vector2.ZERO, Vector2i(2, 2), true)
 	if v == "receiver_on":
 		D.box(room, Vector3(0.24, 0.05, 0.06), t + Vector3(0, 0.94, -0.1), black)
 		P.papers(room, t + Vector3(0, 0.8, 0.14), 0.2)

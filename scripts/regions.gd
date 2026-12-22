@@ -86,6 +86,47 @@ const LINKS := [
 const SPECIAL_TAGS := ["garden", "safe", "storage", "dead_end", "wellhead"]
 
 
+## How far gone each story room is, 0 (dusted every morning) to 1 (nobody has kept it for years).
+## In Jaime's words: "The rooms should be rundown deeper into the mansion". What visitors see is
+## well kept; wear creeps in behind it, and below the house nobody pretends any more.
+const DECAY := {
+	"Foyer": 0.0, "Welcome Hall": 0.0, "East Hallway": 0.30, "Chapel": 0.35, "Records Room": 0.42,
+	"Dormitory": 0.52, "Infirmary": 0.68, "Basement Stairs": 0.72, "Lab Corridor": 0.75, "Staff Lounge": 0.78,
+	"Monitor Room": 0.80, "Trial Ward": 0.85, "Cold Storage": 0.90, "Ossuary": 0.95, "Choir Nave": 1.0, "Ashgrove's Sanctum": 1.0,
+}
+const OUTSIDE := 0.35   # weather gets at the grounds however well the house is kept
+
+## Dressings that show a room gone wrong, and what the same room looks like while it's still kept.
+const TIDY := {"searched": "tidy", "spilled": "folded", "ransacked": "kept", "toppled": "lamplit", "smashed": "lit_case",
+	"flooded": "hung", "cluttered": "swept", "picked_over": "stocked", "emptied": "hung", "unpicked": "stitched",
+	"abandoned": "recital", "sheeted": "lit", "cleared": "laid", "dark": "lit"}
+const KEPT := 0.28      # below this a room is one of the front rooms
+
+
+## Writes "decay" on every room of a plan, by where it sits tonight: a room between two story rooms
+## is as worn as that far along the way, and a side room a little worse than the one it opens off.
+static func wear_in(plan: Dictionary) -> void:
+	var rooms: Array = plan.rooms
+	for i in rooms.size():
+		var r: Dictionary = rooms[i]
+		if r.link != "":
+			var l: Dictionary = _link(r.link)
+			var chain := rooms.filter(func(x) -> bool: return x.link == r.link)
+			r["decay"] = lerpf(DECAY[l.a], DECAY[l.b], float(chain.find(r) + 1) / float(chain.size() + 1))
+	for step in rooms.size():   # side rooms can hang off side rooms
+		for r: Dictionary in rooms:
+			if not r.has("decay") and r.parent >= 0 and rooms[r.parent].has("decay"):
+				r["decay"] = minf(1.0, float(rooms[r.parent].decay) + 0.1)
+	for r: Dictionary in rooms:
+		r["decay"] = maxf(float(r.get("decay", 1.0)), OUTSIDE if r.tpl.region == "grounds" else 0.0)
+
+
+## The dressing a room gets: a front room never draws the one where it has been turned over.
+static func tidy(variant: String, variants: Array, decay: float) -> String:
+	var better: String = TIDY.get(variant, variant)
+	return better if decay < KEPT and variants.has(better) else variant
+
+
 static func links_in(region: String) -> Array:
 	return LINKS.filter(func(l) -> bool: return l.region == region)
 

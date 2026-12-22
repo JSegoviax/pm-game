@@ -453,6 +453,7 @@ func _start(mode: String) -> void:
 		if c is Node3D and c.has_meta("half"):
 			D.merge(c)
 	await _plan_cameras()
+	P.W.settle(self)
 	player.health = GameState.health
 	if loaded:
 		var p: Array = GameState.spawn.pos
@@ -791,11 +792,16 @@ const SHADE_STEP := 0.5   # how finely a wall or floor is cut up, so its corners
 ## A room: floor, walls, ceiling and a baseboard. The keys name dressing.gd textures; a wall
 ## texture covers 2 m across and the full 4 m height, a floor texture 2 m square.
 ## `fixture` is what hangs over the room's ceiling lights: "pendant", "fluoro" or "none".
+## `decay` is how far gone the room is, 0 to 1 (regions.gd DECAY and wear_in): it picks the kept,
+## aging or worn copy of its surfaces, and how much fittings.gd lets the years do.
 ## `edges` (open-air rooms only, outdoors.gd): what stands at each side, "-z", "+z", "-x", "+x".
 ## A "fence" or "water" side has no wall, only an invisible one that holds the player in.
-func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, floor_key: String, wall_key: String, ceil_key := "ceil_plaster", fixture := "pendant", edges := {}) -> Node3D:
+func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, floor_key: String, wall_key: String, ceil_key := "ceil_plaster", fixture := "pendant", edges := {}, decay := 1.0) -> Node3D:
 	var room := Node3D.new()
 	room.name = name_
+	if OVERTURNED_SCRIPT.on():
+		decay = 1.0   # turned over, the whole house has gone
+	room.set_meta("decay", decay)
 	room.position = center
 	room.set_meta("half", Vector2(size_x / 2.0, size_z / 2.0))
 	room.set_meta("fixture", fixture)
@@ -804,8 +810,8 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	if edges.has("building_wall"):
 		room.set_meta("building_wall", edges.building_wall)
 	add_child(room)
-	var floor_mat := D.mat(floor_key, Vector2(2, 2))
-	var wall_mat := D.mat(wall_key, Vector2(2, WALL_H))
+	var floor_mat := D.mat(D.aged(floor_key, decay), Vector2(2, 2))
+	var wall_mat := D.mat(D.aged(wall_key, decay), Vector2(2, WALL_H))
 	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, -0.1, 0), floor_mat, true, SHADE_STEP).set_meta("lens_shell", true)
 	# A dark baseboard marks where every wall meets the floor.
 	var base := D.flat((wall_mat.get_meta("base_color") as Color) * 0.35)
@@ -826,8 +832,8 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 		room.set_meta("open_air_edges", kind)
 		OUTDOORS.build(room, size_x, size_z, wall_key, edges)   # the yards and gardens: no ceiling
 	else:
-		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false, SHADE_STEP).set_meta("lens_shell", true)
-	var building_mat := D.mat(str(edges.get("building_wall", wall_key)), Vector2(2, WALL_H))
+		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(D.aged(ceil_key, decay), Vector2(2, 2)), false, SHADE_STEP).set_meta("lens_shell", true)
+	var building_mat := D.mat(D.aged(str(edges.get("building_wall", wall_key)), decay), Vector2(2, WALL_H))
 	for sd: Array in sides:
 		var k: String = kind[sd[0]]
 		if OUTDOORS.is_open(k):
@@ -1085,6 +1091,7 @@ func _build_random_rooms(region: String) -> void:
 			templates.append(t)
 			kit_of[t.id] = kit
 	var plan: Dictionary = Regions.plan(GameState.rng("regions"), templates, region)
+	Regions.wear_in(plan)
 	room_graph[region] = plan
 	var socket_doors := {}   # "room:socket" -> door
 	var socket_locks := {}   # "room:socket" -> an hour key's door id
@@ -1095,11 +1102,12 @@ func _build_random_rooms(region: String) -> void:
 		var r: Dictionary = plan.rooms[i]
 		var t: Dictionary = r.tpl
 		var size: Vector2 = t.size
-		var room := _room_shell(str(t.id).to_pascal_case(), r.center, size.x, size.y, t.floor, t.wall, t.get("ceil", "ceil_plaster"), t.get("fixture", "pendant"), t.get("edges", {}))
+		var room := _room_shell(str(t.id).to_pascal_case(), r.center, size.x, size.y, t.floor, t.wall, t.get("ceil", "ceil_plaster"), t.get("fixture", "pendant"), t.get("edges", {}), r.decay)
 		var name_: String = r.name
 		random_rooms[name_] = {"region": region, "tags": t.tags, "id": t.id, "index": i}
 		_spots[name_] = []
-		var v := _variant(name_, t.variants)
+		var v := Regions.tidy(_variant(name_, t.variants), t.variants, r.decay)
+		_layout[name_] = v
 		var c := {"id": t.id, "name": name_, "center": r.center, "needs": r.needs}
 		kit_of[t.id].call(t.build, self, room, v, c)
 		# Two cameras from opposite corners, split along the long side; the planner fixes the rest
@@ -1724,7 +1732,7 @@ func _item_look(n: Node3D, item: String, kind: String, count := 0, glow := 0.45)
 # ---------------------------------------------------------------- rooms
 
 func _build_foyer() -> void:
-	var foyer := _room_shell("Foyer", FOYER, 12.0, 10.0, "floor_foyer", "wall_foyer")
+	var foyer := _room_shell("Foyer", FOYER, 12.0, 10.0, "floor_foyer", "wall_foyer", "ceil_plaster", "pendant", {}, Regions.DECAY["Foyer"])
 	for x in [-3.0, 3.0]:
 		_solid(foyer, Vector3(0.6, WALL_H, 0.6), Vector3(x, WALL_H / 2, -1.0))
 		P.column(foyer, Vector3(x, WALL_H / 2, -1.0), Vector3(0.6, WALL_H, 0.6), "marble")
@@ -1737,7 +1745,7 @@ func _build_foyer() -> void:
 			_table(foyer, Vector3(0, 0, -2.6), Vector3(3.2, 0.9, 1.1), "wood_dark")
 			_chair(foyer, Vector3(-1.2, 0, -1.6), PI + 0.5)
 			_chair(foyer, Vector3(1.4, 0, -3.7), -0.3)
-			_chair(foyer, Vector3(2.2, 0, -1.2), PI, "wood", true)
+			_chair(foyer, Vector3(2.2, 0, -1.2), PI)
 			P.papers(foyer, Vector3(-0.8, 0.9, -2.7), 0.3)
 			P.mug(foyer, Vector3(-1.3, 0.9, -2.3))
 			# Reception desk by the entrance
@@ -1746,15 +1754,15 @@ func _build_foyer() -> void:
 			_mark("foyer_table", FOYER + Vector3(0.8, 0.93, -2.6), [])
 			_mark("foyer_floor", FOYER + Vector3(4.6, 0.06, 1.5), [])
 		"pushed":
-			# The table shoved against the east wall, as if to bar a door that isn't there
+			# The table moved back against the east wall to clear the floor, two chests by the hallway
 			_table(foyer, Vector3(4.9, 0, 0.0), Vector3(1.1, 0.9, 3.2), "wood_dark")
-			_chair(foyer, Vector3(3.8, 0, -1.2), PI / 2, "wood", true)
+			_chair(foyer, Vector3(3.8, 0, -1.2), PI / 2)
 			_chair(foyer, Vector3(-1.5, 0, -3.4), 0.6)
-			_chair(foyer, Vector3(1.8, 0, 1.4), 2.4, "wood", true)
+			_chair(foyer, Vector3(1.8, 0, 1.4), 2.4)
 			desk = Vector3(4.0, 0.5, 3.6)
 			for c in [Vector3(-4.6, 0.3, -4.2), Vector3(-3.9, 0.3, -4.4)]:
 				_solid(foyer, Vector3(0.6, 0.6, 0.6), c)
-				P.crate(foyer, c, Vector3(0.6, 0.6, 0.6))
+				P.cabinet(foyer, c, Vector3(0.6, 0.6, 0.6), Vector3(0, 0, 1))
 			_mark("foyer_desk", FOYER + Vector3(4.0, 1.05, 3.6), [])
 			_mark("foyer_table", FOYER + Vector3(4.9, 0.93, 0.6), [])
 			_mark("foyer_floor", FOYER + Vector3(-4.6, 0.66, -4.2), [])
@@ -1763,7 +1771,7 @@ func _build_foyer() -> void:
 			for row in 3:
 				for i in 4:
 					var x := -1.8 + i * 1.0
-					_chair(foyer, Vector3(x, 0, -2.6 + row * 1.3), 0.0, "steel", row == 1 and i == 2)
+					_chair(foyer, Vector3(x, 0, -2.6 + row * 1.3), 0.0, "steel")
 			_table(foyer, Vector3(3.0, 0, 0.8), Vector3(1.6, 0.9, 0.8), "cloth")
 			P.papers(foyer, Vector3(2.6, 0.9, 0.7), 0.1, "newspapers")
 			desk = Vector3(-4.2, 0.5, 3.6)
@@ -1806,7 +1814,7 @@ func _build_foyer() -> void:
 
 
 func _build_hallway() -> void:
-	var hall := _room_shell("EastHallway", HALL, 4.0, 16.0, "floor_hall", "wall_hall")
+	var hall := _room_shell("EastHallway", HALL, 4.0, 16.0, "floor_hall", "wall_hall", "ceil_plaster", "pendant", {}, Regions.DECAY["East Hallway"])
 	_floor_decal(hall, Vector2(1.4, 14.0), Vector3(0, 0, 0), "runner")
 	match _variant("East Hallway", ["benches", "toppled"]):
 		"benches":
@@ -1862,7 +1870,7 @@ func _build_hallway() -> void:
 
 
 func _build_records_room() -> void:
-	var room := _room_shell("RecordsRoom", RECORDS, 6.0, 6.0, "floor_records", "wall_records")
+	var room := _room_shell("RecordsRoom", RECORDS, 6.0, 6.0, "floor_records", "wall_records", "ceil_plaster", "pendant", {}, Regions.DECAY["Records Room"])
 	# The desk and typewriter sit on one side, the filing shelves on the other. Which side is
 	# tonight's layout; side is -1 for the desk on the west.
 	var side := -1.0 if _variant("Records Room", ["west_desk", "east_desk"]) == "west_desk" else 1.0
@@ -1881,7 +1889,7 @@ func _build_records_room() -> void:
 	_solid(room, Vector3(0.5, 2.2, 2.2), shelf)
 	P.shelves(room, shelf, Vector3(0.5, 2.2, 2.2), Vector3(side, 0, 0), "ledgers")
 	_bed(room, Vector3(2.4, 0, 1.6), "cot")
-	P.sign(room, Vector3(2.97, 1.95, 1.6), "poster", 0.6, Vector3(-1, 0, 0))
+	P.sign(room, Vector3(2.05, 1.95, 2.97), "poster", 0.6, Vector3(0, 0, -1))
 	P.clock(room, Vector3(0, 3.0, -2.97), Vector3(0, 0, 1))
 	_mark("records_desk", RECORDS + desk + Vector3(0.6 * -side, 0.83, 0.1), [LOCK_RECORDS])
 	_mark("records_cot", RECORDS + Vector3(2.4, 0.43, 1.4), [LOCK_RECORDS])
@@ -1921,7 +1929,7 @@ func _build_records_room() -> void:
 
 ## The benefactors' entrance. The wealthy members come in here, not through the foyer.
 func _build_welcome_hall() -> void:
-	var room := _room_shell("WelcomeHall", WELCOME, 10.0, 12.0, "floor_welcome", "wall_welcome")
+	var room := _room_shell("WelcomeHall", WELCOME, 10.0, 12.0, "floor_welcome", "wall_welcome", "ceil_plaster", "pendant", {}, Regions.DECAY["Welcome Hall"])
 	# Red runner to the chapel doors, gold-edged
 	D.box(room, Vector3(2.0, 0.02, 11.6), Vector3(0, 0.01, 0), D.mat("velvet"))
 	for x in [-1.05, 1.05]:
@@ -1952,11 +1960,11 @@ func _build_welcome_hall() -> void:
 	# The donor wall: a framed slab of dark marble on the west wall, the Circle's name across the
 	# top, five brass plaques with tonight's givers on them (the five the puzzle presses, puzzles.gd).
 	# Few and big, so the names can be read from the room's cameras.
-	var board := Vector3(-4.96, 2.42, -1.4)
-	D.box(room, Vector3(0.05, 1.95, 4.8), board, D.mat("marble", Vector2(2, 2), Color(0.30, 0.33, 0.32)))
+	var board := Vector3(-4.96, 2.5, -1.4)
+	D.box(room, Vector3(0.05, 2.5, 3.3), board, D.mat("marble", Vector2(2, 2), Color(0.30, 0.33, 0.32)))
 	for s: float in [-1.0, 1.0]:
-		D.box(room, Vector3(0.09, 0.1, 5.0), board + Vector3(0.02, s * 1.02, 0), D.mat("wood_dark"))
-		D.box(room, Vector3(0.09, 2.14, 0.1), board + Vector3(0.02, 0, s * 2.45), D.mat("wood_dark"))
+		D.box(room, Vector3(0.09, 0.1, 3.5), board + Vector3(0.02, s * 1.29, 0), D.mat("wood_dark"))
+		D.box(room, Vector3(0.09, 2.68, 0.1), board + Vector3(0.02, 0, s * 1.7), D.mat("wood_dark"))
 	# The names are on it in puzzles.gd, which draws tonight's five
 	# The founder's portrait over the chapel doors, lit from below by two wall lights
 	P.picture(room, Vector3(0, 3.45, -5.93), Vector2(0.7, 0.85), "portrait", Vector3(0, 0, 1))
@@ -1993,7 +2001,7 @@ func _build_welcome_hall() -> void:
 
 ## Where the Quiet Hour is held. The front pews are roped off for the benefactors.
 func _build_chapel() -> void:
-	var room := _room_shell("Chapel", CHAPEL, 10.0, 16.0, "floor_chapel", "wall_chapel", "ceil_stone")
+	var room := _room_shell("Chapel", CHAPEL, 10.0, 16.0, "floor_chapel", "wall_chapel", "ceil_stone", "pendant", {}, Regions.DECAY["Chapel"])
 	match _variant("Chapel", ["aisle", "center", "circle"]):
 		"aisle":
 			# Pews either side of the aisle; the first two rows are padded velvet
@@ -2067,7 +2075,7 @@ func _build_chapel() -> void:
 
 ## Where the tonic is made and given.
 func _build_infirmary() -> void:
-	var room := _room_shell("Infirmary", INFIRMARY, 8.0, 8.0, "floor_infirmary", "wall_infirmary", "ceil_plaster", "fluoro")
+	var room := _room_shell("Infirmary", INFIRMARY, 8.0, 8.0, "floor_infirmary", "wall_infirmary", "ceil_plaster", "fluoro", {}, Regions.DECAY["Infirmary"])
 	var beds := [-2.6, -0.4, 1.8]
 	var bench := Vector3(0, 0, 0.6)    # the bottling table
 	var crates := Vector3(2.5, 0, 3.1)
@@ -2118,7 +2126,7 @@ func _build_infirmary() -> void:
 
 ## The members' bunks. Most of them are asleep. Most of them.
 func _build_dormitory() -> void:
-	var room := _room_shell("Dormitory", DORM, 12.0, 8.0, "floor_dorm", "wall_dorm")
+	var room := _room_shell("Dormitory", DORM, 12.0, 8.0, "floor_dorm", "wall_dorm", "ceil_plaster", "pendant", {}, Regions.DECAY["Dormitory"])
 	match _variant("Dormitory", ["rows", "crowded"]):
 		"rows":
 			for x in [-4.0, -1.8, 0.4, 2.6]:
@@ -2404,7 +2412,7 @@ func _slot_return(room_name: String) -> Array:
 
 func _build_lab_corridor(order: Array) -> void:
 	var m := _lab_mats()
-	var room := _room_shell("LabCorridor", LAB_HALL, 4.0, 20.0, "floor_lab", "wall_lab", "ceil_lab", "fluoro")
+	var room := _room_shell("LabCorridor", LAB_HALL, 4.0, 20.0, "floor_lab", "wall_lab", "ceil_lab", "fluoro", {}, Regions.DECAY["Lab Corridor"])
 	var cold := Color(0.85, 0.95, 1.0)
 	match _variant("Lab Corridor", ["parked", "dark", "barricade"]):
 		"parked":
@@ -2441,10 +2449,10 @@ func _build_lab_corridor(order: Array) -> void:
 			_mark("lab_hall_a", LAB_HALL + Vector3(-1.6, 1.03, -6.8), LAB)
 			_mark("lab_hall_b", LAB_HALL + Vector3(1.4, 0.06, 6.5), LAB)
 	# Signs: what's at the far end, and whose lab this is
-	P.W.paint(room, Vector3(0, 3.38, -9.97), Vector3(0, 0, 1), ["COLD ROOM"], 0.05, Color(0.03, 0.08, 0.22))
-	P.sign(room, Vector3(-1.97, 2.1, 0.0), "sign_trial", 0.4, Vector3(1, 0, 0))
+	P.W.paint(room, Vector3(0, 3.38, -9.97), Vector3(0, 0, 1), ["COLD ROOM"], 0.075, Color(0.03, 0.08, 0.22))
+	P.W.paint(room, Vector3(0, 3.38, 9.97), Vector3(0, 0, -1), ["TRIAL 7"], 0.075, Color(0.03, 0.24, 0.10))
 	P.sign(room, Vector3(1.97, 1.9, -7.0 if _layout["Lab Corridor"] != "dark" else 2.0), "chart", 0.5, Vector3(-1, 0, 0))
-	P.sign(room, Vector3(0, 2.3, 9.97), "poster", 0.6, Vector3(0, 0, -1))
+	P.sign(room, Vector3(-1.97, 2.1, 7.0), "poster", 0.6, Vector3(1, 0, 0))
 
 	var cam_south := _camera(room, Vector3(1.6, 3.4, -9.6), Vector3(-0.2, 0.6, 4.5), 50.0)
 	var cam_north := _camera(room, Vector3(-1.6, 3.2, 9.6), Vector3(0.2, 0.8, -5.0), 50.0)
@@ -2471,7 +2479,7 @@ func _build_lab_corridor(order: Array) -> void:
 ## Where the trial's subjects are kept. They're asleep. Mostly.
 func _build_trial_ward() -> void:
 	var m := _lab_mats()
-	var room := _room_shell("TrialWard", WARD, 10.0, 8.0, "floor_lab", "wall_lab", "ceil_lab", "fluoro")
+	var room := _room_shell("TrialWard", WARD, 10.0, 8.0, "floor_lab", "wall_lab", "ceil_lab", "fluoro", {}, Regions.DECAY["Trial Ward"])
 	var spots := []
 	match _variant("Trial Ward", ["bays", "rows", "quarantine"]):
 		"bays":
@@ -2518,7 +2526,7 @@ func _build_trial_ward() -> void:
 			_mark("ward_b", WARD + Vector3(-3.6, 0.88, 0.9), LAB)
 			_mark("ward_c", WARD + Vector3(-2.2, 0.06, 3.4), LAB)
 	_spots["Trial Ward"] = spots
-	P.sign(room, Vector3(-1.5, 3.2, -3.97), "sign_trial", 0.4, Vector3(0, 0, 1))
+	P.sign(room, Vector3(-2.15, 3.2, -3.97), "sign_trial", 0.4, Vector3(0, 0, 1))
 	P.clock(room, Vector3(2.0, 3.0, 3.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.3, 0), Color(0.85, 0.95, 1.0), 1.3, 10.0, true)
 	_light(room, Vector3(-3.0, 2.6, -2.5), Color(0.6, 0.9, 1.0), 0.5, 5.0)
@@ -2534,7 +2542,7 @@ func _build_trial_ward() -> void:
 
 ## Where the trial was watched. It's still being watched.
 func _build_monitor_room() -> void:
-	var room := _room_shell("MonitorRoom", MONITOR, 6.0, 6.0, "floor_monitor", "wall_monitor", "ceil_lab", "fluoro")
+	var room := _room_shell("MonitorRoom", MONITOR, 6.0, 6.0, "floor_monitor", "wall_monitor", "ceil_lab", "fluoro", {}, Regions.DECAY["Monitor Room"])
 	var screens := []   # [pos, yaw] for the two live feeds
 	match _variant("Monitor Room", ["bank", "wall"]):
 		"bank":
@@ -2625,7 +2633,7 @@ func _update_feeds(delta: float) -> void:
 
 ## A second safe room, down here: a telex to send evidence home, and no one on shift.
 func _build_staff_lounge() -> void:
-	var room := _room_shell("StaffLounge", LOUNGE, 6.0, 6.0, "floor_lounge", "wall_lounge")
+	var room := _room_shell("StaffLounge", LOUNGE, 6.0, 6.0, "floor_lounge", "wall_lounge", "ceil_plaster", "pendant", {}, Regions.DECAY["Staff Lounge"])
 	var telex_at := Vector3.ZERO
 	match _variant("Staff Lounge", ["break", "lockers"]):
 		"break":
@@ -2669,7 +2677,7 @@ func _build_staff_lounge() -> void:
 	set_meta("telex_at", LOUNGE + telex_at)
 	add_item_box(room, Vector3(2.68, 0, -2.1), Vector3(-1, 0, 0))   # in the corner past the door
 	P.sign(room, Vector3(2.97, 3.2, -1.95), "sign_staff", 0.3, Vector3(-1, 0, 0))
-	P.sign(room, Vector3(0.6, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
+	P.sign(room, Vector3(1.3, 2.0, 2.97), "poster", 0.7, Vector3(0, 0, -1))
 	P.clock(room, Vector3(-0.8, 3.0, 2.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.0, 0), Color(1.0, 0.82, 0.55), 1.5, 8.0)
 
@@ -2682,7 +2690,7 @@ func _build_staff_lounge() -> void:
 
 ## The end of the lab: the morgue, the far side of the basement gate, and an older door.
 func _build_cold_storage() -> void:
-	var room := _room_shell("ColdStorage", COLD, 8.0, 8.0, "floor_cold", "wall_cold", "ceil_lab", "fluoro")
+	var room := _room_shell("ColdStorage", COLD, 8.0, 8.0, "floor_cold", "wall_cold", "ceil_lab", "fluoro", {}, Regions.DECAY["Cold Storage"])
 	var spots := []
 	match _variant("Cold Storage", ["drawers", "racks"]):
 		"drawers":
@@ -2708,7 +2716,7 @@ func _build_cold_storage() -> void:
 			_mark("cold_a", COLD + Vector3(2.0, 0.06, -3.0), LAB)
 			_mark("cold_b", COLD + Vector3(-2.8, 0.06, 2.6), LAB)
 	_spots["Cold Storage"] = spots
-	P.sign(room, Vector3(-1.4, 2.8, 3.97), "sign_cold", 0.3, Vector3(0, 0, -1))
+	P.sign(room, Vector3(-1.9, 2.7, 3.97), "sign_cold", 0.3, Vector3(0, 0, -1))
 	P.sign(room, Vector3(-3.97, 2.0, 1.8), "chart", 0.55, Vector3(1, 0, 0))
 	_light(room, Vector3(0, 3.3, 0.5), Color(0.75, 0.88, 1.0), 1.1, 9.0, true)
 	_light(room, Vector3(0, 2.6, -3.3), Color(1.0, 0.6, 0.35), 0.6, 4.0)  # warm light under the old door

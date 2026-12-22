@@ -590,7 +590,7 @@ static func build_confessional(m: Node3D, room: Node3D, v: String, c: Dictionary
 	m._solid(room, Vector3(0.8, 2.0, 3.2), stalls)
 	P.stalls(room, stalls, Vector3(0.8, 2.0, 3.2), Vector3(1, 0, 0))
 	D.box(room, Vector3(0.04, 0.6, 0.5), Vector3(-1.6, 1.4, -1.0), D.mat("iron"))
-	P.W.plate(room, Vector3(1.97, 2.2, -1.6), Vector3(-1, 0, 0), ["CONFESS", "AT COMPLINE"], 0.026)
+	P.W.plate(room, Vector3(-1.97, 2.72, -1.0), Vector3(1, 0, 0), ["CONFESS", "AT COMPLINE"], 0.026)   # over the stalls
 	if v == "torn":
 		D.box(room, Vector3(0.9, 0.05, 1.1), Vector3(-0.6, 0.03, -0.2), D.mat("velvet"), Vector3(0, 0.4, 0))
 		P.papers(room, Vector3(0.6, 0.02, 1.8), 0.4, "note")
@@ -617,7 +617,9 @@ static func build_novices_cells(m: Node3D, room: Node3D, v: String, c: Dictionar
 			D.box(room, Vector3(0.88, 0.15, 1.9), Vector3(0.6, 0.08, 1.4), D.mat("ticking"), Vector3(0, 1.2, 0))
 			continue
 		m._bed(room, Vector3(x, 0, -2.0), "cot")
-		P.W.plate(room, Vector3(x, 1.9, -2.97), Vector3(0, 0, 1), [{-3.0: "16", 0.0: "22", 3.0: "31"}[x]], 0.045, "card")
+		# The west cell is out of the cameras' sight past its partition, so its number is on the side wall
+		var west := x < -1.0
+		P.W.plate(room, Vector3(-3.97, 1.7, -1.4) if west else Vector3(x, 1.9, -2.97), Vector3(1, 0, 0) if west else Vector3(0, 0, 1), [{-3.0: "16", 0.0: "22", 3.0: "31"}[x]], 0.045, "card")
 	if abandoned:
 		m._chair(room, Vector3(-0.6, 0, 1.8), 0.8, "wood", true)
 		m._light(room, Vector3(0, 3.1, 0.5), BLUE, 0.8, 10.0, true)
@@ -669,17 +671,19 @@ static func build_mushroom_grotto(m: Node3D, room: Node3D, v: String, c: Diction
 
 
 static func build_hall_of_names(m: Node3D, room: Node3D, v: String, c: Dictionary) -> void:
-	# Both long walls carry brass plaques: every member who kept the hours, and the date they were Kept.
+	# Both long walls carry brass plates, one for each of the Kept: the first eight, the two the
+	# roll adds from the Courier's own story, and room left for more (lore.gd, kept_roll).
 	var defaced := v == "defaced"
+	var names := ["J. PIKE", "A. ROWE", "E. MARSH", "R. CALLOW", "A. THORNE", "M. VANE", "C. DUNN", "H. GREY", "W. PENN", "T. GARROW", "J. HADLEY", ""]
 	for sx: int in [-1, 1]:
-		for row in 3:
-			for i in 6:
-				var z := -4.4 + i * 1.75 + (row % 2) * 0.4
-				var at := Vector3(sx * 2.97, 2.6 - row * 0.55, z)
-				if defaced and (i + row + (1 if sx > 0 else 0)) % 4 == 0:
-					D.box(room, Vector3(0.04, 0.24, 0.5), at, D.flat(Color(0.05, 0.05, 0.05)))
+		for row in 2:
+			for i in 3:
+				var k := i + row * 3 + (0 if sx < 0 else 6)
+				var at := Vector3(sx * 2.97, 2.55 - row * 0.62, (i - 1) * 2.4 * -sx)
+				if (defaced and k % 4 == 1) or names[k] == "":
+					D.box(room, Vector3(0.04, 0.5, 2.2), at, D.flat(Color(0.05, 0.05, 0.05) if defaced and names[k] != "" else Color(0.48, 0.36, 0.15)))
 				else:
-					D.box(room, Vector3(0.04, 0.24, 0.5), at, D.mat("plaque", Vector2(0.5, 0.24), Color.WHITE, 0.2))
+					P.W.plate(room, at, Vector3(-sx, 0, 0), [names[k]], 0.042, "brass", Vector2(2.2, 0.5), Vector2i(2, 3))
 	var book := Vector3(0, 0, 0)
 	m._lectern(room, book, Vector3(0.6, 1.1, 0.5), Vector3(0, 0, 1))
 	if defaced:
