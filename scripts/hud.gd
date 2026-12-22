@@ -715,7 +715,7 @@ func _layout_menu() -> void:
 		var rows := mini(n, _menu_rows.size())
 		# A 4:3 screen after an ending has a long tagline and eight options: close the gaps up for it
 		var tight := 48.0 + 24.0 + sh + 14.0 + rows * row_h > help_y - 16.0
-		var under := 62.0 if tight else 72.0
+		var under := (66.0 if scr.y >= 266.0 else 62.0) if tight else 72.0
 		var gap := 8.0 if tight else 14.0
 		var block := under + sh + gap + rows * row_h
 		var ty := maxf(4.0 if tight else 10.0, floorf((help_y - 8.0 - block) / 2.0))
