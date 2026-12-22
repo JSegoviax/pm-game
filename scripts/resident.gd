@@ -184,10 +184,19 @@ func _process(delta: float) -> void:
 		_body.animate(_walk, moving, carrying or reaching, delta, run)
 
 
+## Still breathing, and talking with their hands, while the game waits on a line (main.gd _live_on).
+## Whoever is after you doesn't get this: the game is held, and so are they.
+func live_on(delta: float) -> void:
+	if state not in [State.IDLE, State.TALKING] or in_bed_pose() or not _body.has_method("play"):
+		return
+	_anim_tick()
+	_body.animate(_walk, false, carrying or reaching, delta)
+
+
 # ---------------------------------------------------------------- how they move
 
 const RUN_FROM := 1.9      # metres a second: above this the walk starts to become a run
-const IDLE_FPS := 8.0      # how often someone standing in the room you're in shifts and breathes
+const IDLE_FPS := 30.0      # how often someone standing in the room you're in shifts and breathes
 ## How the ones who are still themselves stand and walk: [idle, walk] pairs, one picked per
 ## resident (by their id, so the same person stands the same way every night).
 const CALM := [["idle", "walk"], ["idle_subtle", "walk_formal"], ["idle_listen", "walk_relaxed"], ["idle_subtle", "walk"]]
@@ -196,6 +205,8 @@ const SHAMBLES := [["zombie_idle_2", "zombie_walk"], ["zombie_idle_2", "zombie_w
 	["zombie_idle_2", "walk_injured"]]
 ## The clip of a blow taken, by what it was taken from (hit_pose).
 const HIT_CLIPS := {"": "hit_chest", "blunt": "hit_head", "blade": "hit_chest", "shot": "hit_chest", "blast": "hit_head"}
+## And how they stand while it wears off: swaying on their feet, or bent over a hole in them.
+const REELS := {"": "dizzy", "blunt": "dizzy", "blade": "idle_hurt", "shot": "idle_hurt", "blast": "dizzy"}
 var _anim_state := -1
 var _shambling := false
 
@@ -205,6 +216,8 @@ func _set_gait(turned: bool) -> void:
 	if not _body.has_method("play"):
 		return
 	_shambling = turned
+	if turned and kind not in ["keeper"]:
+		_body.look_reach = 1.0
 	var pick := absi(hash("pm-gait:%s:%s" % [kind, resident_id]))
 	var pair: Array = SHAMBLES[pick % SHAMBLES.size()] if turned else CALM[pick % CALM.size()]
 	_body.gait = _body.GAIT.duplicate()
@@ -213,15 +226,76 @@ func _set_gait(turned: bool) -> void:
 	_body.gait.stretch = 1.0 if turned else 1.2
 	if turned:
 		_body.gait.run = "zombie_run"
+		_body.gait.mirror = (pick / 7) % 2 == 1   # a limp in the one leg or the other
 
 
-## The clip of this one's blow, and how long after the wind-up ends it lands.
-func _attack_clip() -> String:
-	return "zombie_scratch"
+## The blows each kind has, taken by turns: a clip, when it lands (0: the bake's own mark), the
+## part of it to play, and whether it can come from the other side too. "free": the hand that holds
+## something (the nurse's syringe, the choir's hymnal) is the one that strikes.
+const BLOWS := {
+	"": [{"clip": "zombie_scratch", "both": true}, {"clip": "hook", "both": true, "speed": 0.6}],
+	"nurse": [{"clip": "knife_thrust", "free": true, "speed": 0.8}, {"clip": "zombie_scratch", "free": true}],
+	"worshipper": [{"clip": "pound", "land": 0.78, "to": 1.15}, {"clip": "zombie_scratch", "both": true}],
+	"choir": [{"clip": "pound", "land": 0.78, "to": 1.15, "free": true}, {"clip": "hook", "both": true, "speed": 0.6, "free": true}],
+	"benefactor": [{"clip": "hook", "both": true, "speed": 0.6}, {"clip": "pound", "land": 0.78, "to": 1.15}],
+	"observer": [{"clip": "zombie_scratch"}, {"clip": "knife_thrust", "speed": 0.7}],
+}
+var _blow_n := 0
 
 
+## This blow: one of the kind's own, never the same one twice running.
+func _next_blow() -> Dictionary:
+	var set_: Array = BLOWS.get(kind, BLOWS[""])
+	_blow_n += 1
+	var n := absi(hash(resident_id)) + _blow_n
+	var b: Dictionary = (set_[n % set_.size()] as Dictionary).duplicate()
+	b.mirror = b.get("both", false) and (n / set_.size()) % 2 == 1
+	return b
+
+
+## How long after the wind-up ends the blow lands.
 func _strike_after() -> float:
 	return LUNGE_TIME * 0.5
+
+
+func _play_blow(b: Dictionary, wind: float) -> void:
+	var clip := str(b.clip)
+	var land := float(b.get("land", _body.CLIPS.mark(clip, "hit")))
+	_body.play(clip, {"land": [land, maxf(0.1, wind) + _strike_after()], "speed": float(b.get("speed", 1.0)) * fury,
+		"to": float(b.get("to", _body.CLIPS.length(clip))), "mirror": b.get("mirror", false), "free": b.get("free", false),
+		"fade": 0.14, "out": 0.4})
+
+
+func kneels() -> bool:
+	return get("kneeling") == true
+
+
+## What they look at while you're in the room: your face.
+func _eyes_on() -> Vector3:
+	return target.global_position + Vector3(0, 1.5, 0)
+
+
+## Whether this one has eyes on you just now.
+func _watches() -> bool:
+	return state not in [State.ASLEEP, State.STIRRING, State.DOWN, State.DEAD, State.STUNNED]
+
+
+## The moment they turn: whatever is in there takes hold of the body, in jerks, and the way they
+## stood goes out of them.
+const TURN_JERKS := [0.0, 0.17, 0.42, 0.8]
+var _turned_t := -1.0
+var _jerk_n := 0
+
+func _turning_tick() -> void:
+	if _turned_t < 0.0:
+		return
+	_turned_t += get_process_delta_time()
+	while _jerk_n < TURN_JERKS.size() and _turned_t >= float(TURN_JERKS[_jerk_n]):
+		var side := 1.0 if (_jerk_n + absi(hash(resident_id))) % 2 == 0 else -1.0
+		_body.flinch(to_global(Vector3(side, 0, 0.6 if _jerk_n % 2 == 0 else -0.8)), 1.5 - 0.25 * _jerk_n, side * 0.8)
+		_jerk_n += 1
+	if _jerk_n >= TURN_JERKS.size():
+		_turned_t = -1.0
 
 
 ## Follows what the resident is doing and plays the clip that goes with it: the shamble once
@@ -231,9 +305,17 @@ func _anim_tick() -> void:
 		return
 	if not _shambling and (is_hostile() or (state == State.RISING and hp <= 0)):
 		_set_gait(true)
+		if state == State.STALKING:
+			_turned_t = 0.0
+			_jerk_n = 0
 	# In the room you're in, the ones standing about shift their weight and breathe, a few times
 	# a second (character_model.gd idle_fps). Anywhere else they hold still and cost nothing.
-	_body.idle_fps = IDLE_FPS if target != null and is_instance_valid(target) and bounds.has_point(target.global_position + Vector3(0, 0.5, 0)) else 0.0
+	var here := target != null and is_instance_valid(target) and bounds.has_point(target.global_position + Vector3(0, 0.5, 0))
+	_body.idle_fps = IDLE_FPS if here else 0.0
+	# Their eyes are on you. The calm ones too, long before anyone says anything.
+	_body.look_at_point = _eyes_on() if here and _watches() else Vector3.INF
+	_body.carry = {"idle": "idle_talk", "parts": "arms"} if state == State.TALKING and not kneels() else {}
+	_turning_tick()
 	if state == _anim_state:
 		return
 	var was := _anim_state
@@ -242,19 +324,15 @@ func _anim_tick() -> void:
 		State.WINDUP:
 			# The whole blow is one clip: its wind-up while they gather, and the claw coming
 			# down as the lunge reaches you
-			var clip := _attack_clip()
-			if clip != "":
-				_body.play(clip, {"land": [_body.CLIPS.mark(clip, "hit"), maxf(0.1, _timer) + _strike_after()],
-					"speed": fury, "fade": 0.12, "out": 0.3})
+			_play_blow(_next_blow(), _timer)
 		State.STUNNED:
-			_body.stance = "dizzy"
-			_body.play(str(HIT_CLIPS.get(_pose, "hit_chest")), {"speed": 0.7, "fade": 0.12, "out": 0.3})
+			_reel()
 		State.STALKING:
 			if was == State.WINDUP:
 				_body.stop()   # held off mid-crouch: it straightens
 		_:
 			pass
-	if state != State.STUNNED and _body.stance == "dizzy":
+	if state != State.STUNNED and _body.stance in REELS.values():
 		_body.stance = ""
 
 
@@ -325,6 +403,8 @@ func cut_down(from: Vector3) -> bool:
 		return false
 	provoked = true
 	hp = 0
+	_struck_from = from
+	struck_by = "dracula_sword"
 	_go_down()
 	if state == State.DOWN and _fall > 0.0:
 		var away := global_position - from
@@ -353,13 +433,14 @@ func damage(amount: int, from: Vector3) -> bool:
 		amount *= 2
 	hp -= amount
 	provoked = true
+	_struck_from = from
 	if hp <= 0:
 		_go_down()
 		if state == State.DOWN and _fall > 0.0:
 			# The blow that drops them carries them a little way
 			var away := global_position - from
 			away.y = 0.0
-			_knock = away.normalized() * 2.2 if away.length() > 0.01 else Vector3.ZERO
+			_knock = away.normalized() * (3.4 if struck_by == "shotgun" else 2.2) if away.length() > 0.01 else Vector3.ZERO
 		return true
 	# Any hit wakes a sleeper (he still has to get up) or ends the small talk
 	if state in [State.ASLEEP, State.STIRRING]:
@@ -377,7 +458,8 @@ func damage(amount: int, from: Vector3) -> bool:
 const POSES := {"pipe": "blunt", "clock_hand": "blunt", "fire_axe": "blade", "letter_opener": "blade", "dracula_sword": "blade",
 	"revolver": "shot", "shotgun": "blast"}
 const POSE_KNOCK := {"blunt": 0.7, "blade": 0.3, "shot": 0.85, "blast": 1.0}
-const POSE_LEAN := 0.6
+## How hard the trunk gives (character_model.gd flinch), and how far it spins at the shoulders.
+const POSE_GIVE := {"blunt": Vector2(1.5, 1.5), "blade": Vector2(-1.7, 0.3), "shot": Vector2(1.1, 2.0), "blast": Vector2(2.7, 0.4)}
 
 func hit_pose(weapon: String, from: Vector3) -> void:
 	if state != State.STUNNED:
@@ -390,24 +472,27 @@ func hit_pose(weapon: String, from: Vector3) -> void:
 		# A swing from the side pushes them sideways as well as back
 		_knock = _knock.rotated(Vector3.UP, -0.6 * _pose_side)
 	_body.rotation.y = 0.0
-	if _body.has_method("play"):
-		_body.play(str(HIT_CLIPS.get(_pose, "hit_chest")), {"speed": 0.7, "fade": 0.12, "out": 0.3})
+	if not _body.has_method("play"):
+		return
+	_reel()
+	# The trunk takes it: thrown the way the blow goes, or folded over the blade, the shoulders
+	# spun by a round. The feet stay under them, and step to keep up (character_model.gd _feet).
+	var give: Vector2 = POSE_GIVE[_pose]
+	var at := from
+	if _pose == "blunt":
+		at = to_global(Vector3(_pose_side * 1.2, 0.0, local.z))
+	if give.x < 0.0:
+		at = global_position * 2.0 - from
+	_body.still_give()
+	_body.flinch(at, absf(give.x), give.y * _pose_side)
 
 
-func _hit_pose_tick() -> void:
-	var k := clampf(_timer / _stun_len, 0.0, 1.0) * POSE_LEAN   # the clip does the rest
-	match _pose:
-		"blunt":
-			_body.rotation = Vector3(0.12 * k, 0.0, -0.5 * _pose_side * k)
-		"blade":
-			_body.rotation = Vector3(-0.5 * k, 0.0, 0.0)   # doubled over the blade
-			_body.position.y = -0.12 * k
-		"shot":
-			_body.rotation = Vector3(0.3 * k, 0.75 * _pose_side * k, 0.0)   # spun at the shoulder
-		"blast":
-			_body.rotation = Vector3(0.8 * k, 0.0, 0.1 * _pose_side * k)   # bent right back
-		_:
-			_body.rotation.x = 0.2 * clampf(_timer * fury / STUN_TIME, 0.0, 1.0)  # reeling back
+## Struck: the clip of it, and the sway or the crouch it leaves them in.
+func _reel() -> void:
+	if state == State.STUNNED:
+		_body.stance = REELS.get(_pose, "dizzy")
+		_body.stance_mirror = _pose_side < 0.0
+	_body.play(str(HIT_CLIPS.get(_pose, "hit_chest")), {"parts": "upper", "speed": 0.8, "fade": 0.06, "out": 0.35, "mirror": _pose_side < 0.0})
 
 
 ## The shotgun took the head (main.gd _blow_head_off). It falls the way the blast throws it and
@@ -419,6 +504,8 @@ func lose_head(from: Vector3) -> void:
 	finished_by = "headless"
 	provoked = true
 	hp = 0
+	_struck_from = from
+	struck_by = "head"
 	_go_down()
 	var away := global_position - from
 	away.y = 0.0
@@ -464,10 +551,13 @@ func finish(how: String) -> void:
 	if how == "headless":
 		headless = true
 		_body.lose_head()
-	_fall = 0.0
 	if _bed_down:
+		_fall = 0.0
 		_bed_pose(0.0)
+	elif _fall > 0.0 and _fall_way != "front":
+		pass   # finished before it has landed: it lands first
 	else:
+		_fall = 0.0
 		floor_fit()
 		_floor(0.0)
 	if how == "burned":
@@ -655,7 +745,13 @@ func floor_fit() -> void:
 	if head.length() < 0.01:
 		return
 	head = head.normalized()
-	if surface_at(at) == -INF and surface_at(at + head * LIE_LENGTH) == -INF and surface_at(at + head * LIE_LENGTH * 0.5) == -INF:
+	# From the feet to the top of the head, along the way the body faces (less than 0: behind it)
+	var span := Vector2(0.0, LIE_LENGTH)
+	if _floor_style != "" and _body.has_method("lie_span"):
+		span = -(_body.lie_span() as Vector2)
+	var near := minf(span.x, span.y)
+	var far := maxf(span.x, span.y)
+	if surface_at(at) == -INF and surface_at(at + head * near) == -INF and surface_at(at + head * far) == -INF and surface_at(at + head * (near + far) * 0.5) == -INF:
 		return
 	var side := Vector3(-head.z, 0.0, head.x)   # the model's own +x, flat on the ground
 	const N := 13
@@ -669,13 +765,13 @@ func floor_fit() -> void:
 	for lane in lanes:
 		var h := []
 		for i in N:
-			var top := surface_at(at + side * lane + head * LIE_LENGTH * float(i) / float(N - 1))
+			var top := surface_at(at + side * lane + head * lerpf(near, far, float(i) / float(N - 1)))
 			h.append(top if top > -INF else at.y)
 		rows.append(h)
 	var mid: Array = rows[rows.size() / 2]
 	var h0: float = mid[0]
 	var h1: float = mid[N - 1]
-	_ground_pitch = atan2(h1 - h0, LIE_LENGTH)
+	_ground_pitch = atan2(h1 - h0, far - near)
 	var tilt := 0.0
 	if rows.size() > 1:
 		# The slope from one hand to the other: the straight line that fits the lanes' heights best
@@ -699,10 +795,31 @@ func floor_fit() -> void:
 		for i in N:
 			var plane := lerpf(h0, h1, float(i) / float(N - 1)) + tilt * lanes[r]
 			lift = maxf(lift, float(rows[r][i]) - plane)
-	_ground_lift = h0 - at.y + lift + LIE_MARGIN   # a step's edge can fall between two looks
+	_ground_lift = h0 - (h1 - h0) * near / (far - near) - at.y + lift + LIE_MARGIN   # a step's edge can fall between two looks
 
 
-## Down on the floor. They fall over FALL_TIME rather than snapping flat (see the DOWN state);
+## How a body goes down: the clip, the part of it (seconds), and how long that takes. "front" is the
+## hand-keyed one, knees, hands, face (character_model.gd floor_pose "fall").
+const FALLS := {
+	"front": ["", Vector2.ZERO, FALL_TIME],
+	"back": ["fall_back", Vector2(0.80, 1.62), 0.68],      # the legs go and it sits down hard, then flat
+	"spin": ["fall_spin", Vector2(0.14, 1.60), 0.85],      # turned right round, and down on its face
+	"kneel": ["fall_kneel", Vector2(1.60, 3.95), 0.95],    # onto the knees, holds there, and over
+	"blown": ["fall_blown", Vector2(0.03, 0.50), 0.60],    # off its feet
+	"beast": ["beast_death", Vector2(0.10, 1.30), 0.75],   # the Tireless: over itself and onto its back
+}
+## What each weapon does to someone it finishes, from in front: one of these, by turns.
+const FALL_BY := {"revolver": ["back", "spin"], "shotgun": ["blown"], "pipe": ["spin", "back"], "clock_hand": ["spin"],
+	"fire_axe": ["kneel", "back"], "letter_opener": ["kneel"], "dracula_sword": ["kneel"], "head": ["kneel"], "": ["back", "kneel", "spin"]}
+const FALL_ROOM := 1.75     # how much floor a body falling full length needs
+var struck_by := ""         # the weapon that last struck this one (main.gd _strike)
+var _struck_from := Vector3.INF
+var _fall_way := "front"
+var _fall_len := FALL_TIME
+var _falls := 0
+
+
+## Down on the floor. They fall over a moment rather than snapping flat (see the DOWN state);
 ## `lie_down` puts a body straight on the floor, for one that was already there.
 func _go_down() -> void:
 	var in_bed := _in_bed and state in [State.ASLEEP, State.STIRRING]
@@ -718,17 +835,77 @@ func _go_down() -> void:
 		collision_layer = 0
 		went_down.emit()
 		return
-	_fall = FALL_TIME
 	_fall_from = _body.rotation.x
 	_body.rotation.y = 0.0
 	_body.rotation.z = 0.0
+	_begin_fall(_pick_fall())
 	collision_layer = 0
 	went_down.emit()
+
+
+## Which way this one goes down: by what struck it and from where, and whether there's floor for it.
+func _pick_fall() -> String:
+	if _floor_style == "" or _struck_from == Vector3.INF or not is_inside_tree() or not _body.has_method("start_fall"):
+		return "front"
+	_falls += 1
+	var local := to_local(_struck_from)
+	var ways: Array = FALL_BY.get(struck_by, FALL_BY[""])
+	var way: String = ways[(absi(hash(resident_id)) + _falls) % ways.size()]
+	if local.z > 0.15:
+		way = "kneel" if struck_by != "shotgun" else "front"   # from behind: over onto the face
+	var back := global_basis.z
+	if way in ["back", "spin", "blown"] and _wall_within(back, FALL_ROOM):
+		way = "kneel"
+	if way == "kneel" and _wall_within(-back, FALL_ROOM) and not _wall_within(back, FALL_ROOM):
+		way = "back"
+	return way
+
+
+func _wall_within(dir: Vector3, reach: float) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.45, 0), global_position + Vector3(0, 0.45, 0) + dir.normalized() * reach, 1)
+	q.exclude = [get_rid()] + ([(target as CollisionObject3D).get_rid()] if target is CollisionObject3D else [])
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _begin_fall(way: String) -> void:
+	_fall_way = way
+	_fall_len = float(FALLS[way][2])
+	_fall = _fall_len
+	if way != "front":
+		_body.start_fall(FALLS[way][0], FALLS[way][1], way in ["spin", "beast"] and _pose_side < 0.0)
+
+
+## Landed: the body stays where it is, and the place it gets up from moves under it, so that it
+## rises where it lies. One that was spun round lies the other way from the way it faced.
+func _settle() -> void:
+	if _fall_way == "front" or not _body.has_method("lie_span"):
+		return
+	var span: Vector2 = _body.lie_span()
+	var front: bool = _body._lie.front and _floor_style != "beast"
+	var on_steps := surface_at(global_position) > -INF
+	if front and span.y > span.x:
+		rotation.y += PI
+		_body.shift_lie(Vector3.ZERO, true)
+	var hip: Vector3 = _body._lie.hip
+	var by := Vector3(hip.x, 0, hip.z - (-float(_body._hip_y) if front else 0.19))
+	if _floor_style == "beast":
+		by = Vector3(hip.x, 0, hip.z - _body.hips_of(_body.gait.idle).z)
+	if on_steps or by.length() < 0.02:
+		floor_fit()
+		_floor(0.0)
+		return
+	var to := global_transform * by
+	var room := bounds.size == Vector3.ZERO or bounds.grow(-0.25).has_point(Vector3(to.x, bounds.get_center().y, to.z))
+	if room and not _wall_within(global_basis * by, by.length() + 0.3):
+		global_position = to
+		_body.shift_lie(-by)
+	_floor(0.0)
 
 
 func lie_down() -> void:
 	_fall = 0.0
 	_knock = Vector3.ZERO
+	_fall_way = "front"
 	floor_fit()
 	_floor(0.0)
 
@@ -794,6 +971,11 @@ func stagger(from: Vector3, seconds := STUN_TIME) -> void:
 	away.y = 0.0
 	_knock = away.normalized() * 4.0 if away.length() > 0.01 else Vector3.ZERO
 	_body.position.y = 0.0
+	if _body.has_method("flinch"):
+		_pose_side = 1.0 if to_local(from).x >= 0.0 else -1.0
+		_body.flinch(from, 1.6)
+		if _anim_state == State.STUNNED:
+			_reel()   # struck again while still reeling
 
 
 # ---------------------------------------------------------------- behavior
@@ -802,17 +984,25 @@ func _physics_process(delta: float) -> void:
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	velocity.x = 0.0
 	velocity.z = 0.0
-	if state == State.DOWN and _fall > 0.0:
+	if state in [State.DOWN, State.DEAD] and _fall > 0.0:
 		# Falling: slow at first, then all at once, sliding a little from the blow
 		_fall = maxf(0.0, _fall - delta)
-		var k := 1.0 - _fall / FALL_TIME
-		k *= k
+		var k := 1.0 - _fall / _fall_len
 		floor_fit()
-		_floor(1.0 - k, "fall")
-		if _floor_style == "":
-			_body.rotation.x = lerpf(_fall_from, -PI / 2 + _ground_pitch, k)
+		if _fall_way != "front":
+			_body.fall_at(k)
+			var down: float = _body.floor_amount() * smoothstep(0.2, 1.0, k)
+			_body.rotation = Vector3(_ground_pitch * down, 0, _ground_roll * down)
+			_body.position = Vector3(0, _ground_lift * down, 0)
+			if _fall <= 0.0:
+				_settle()
 		else:
-			_body.rotation.x += _fall_from * (1.0 - k)   # out of whatever the blow bent it into
+			k *= k
+			_floor(1.0 - k, "fall")
+			if _floor_style == "":
+				_body.rotation.x = lerpf(_fall_from, -PI / 2 + _ground_pitch, k)
+			else:
+				_body.rotation.x += _fall_from * (1.0 - k)   # out of whatever the blow bent it into
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 7.0)
 		velocity.x = _knock.x
 		velocity.z = _knock.z
@@ -871,6 +1061,8 @@ func _physics_process(delta: float) -> void:
 				else:
 					# Twitching: in fits, and harder as the time runs out
 					var fit := pow(maxf(0.0, sin(_timer * 2.3)), 3.0) * lerpf(1.0, 0.45, clampf(_timer / RISE_WARNING, 0.0, 1.0))
+					if _body.has_method("stir"):
+						_body.stir(1.0 - clampf(_timer / 2.4, 0.0, 1.0))   # on its back, an arm goes up for something to hold
 					_floor(0.0, "", sin(_timer * 30.0) * (0.05 if _floor_style == "" else 0.16 * fit))
 			if _timer <= 0.0 and _bed_down:
 				_wake()   # gets out of the bed they were struck down in
@@ -964,7 +1156,6 @@ func _physics_process(delta: float) -> void:
 			_knock = _knock.move_toward(Vector3.ZERO, delta * 6.0)
 			velocity.x = _knock.x
 			velocity.z = _knock.z
-			_hit_pose_tick()
 			if _timer <= 0.0:
 				_body.rotation = Vector3.ZERO
 				_body.position.y = 0.0

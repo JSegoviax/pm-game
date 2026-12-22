@@ -1,152 +1,326 @@
 {
-  "about": "The clips baked into data/anim/clips.bin by tools/anim/bake_clips.gd: our name for each, and the file it comes from in the Mesh2Motion human set (see docs/animation.md).",
-  "clips": {
-    "idle": {
-      "file": "idle-a",
-      "loop": true
-    },
-    "idle_subtle": {
-      "file": "idle-subtle",
-      "loop": true
-    },
-    "idle_listen": {
-      "file": "idle-listening",
-      "loop": true
-    },
-    "walk": {
-      "file": "walk",
-      "loop": true
-    },
-    "walk_formal": {
-      "file": "walk-formal",
-      "loop": true
-    },
-    "walk_relaxed": {
-      "file": "walk-relaxed",
-      "loop": true
-    },
-    "walk_large": {
-      "file": "walk-large",
-      "loop": true
-    },
-    "walk_back": {
-      "file": "walk-backwards",
-      "loop": true
-    },
-    "walk_injured": {
-      "file": "walk-injured",
-      "loop": true
-    },
-    "run": {
-      "file": "run-female",
-      "loop": true
-    },
-    "pistol_aim": {
-      "file": "pistol-idle-aim",
-      "loop": true
-    },
-    "pistol_fire": {
-      "file": "pistol-fire"
-    },
-    "pistol_reload": {
-      "file": "pistol-reload"
-    },
-    "rifle_aim": {
-      "file": "rifle-fire",
-      "from": 0.0,
-      "to": 0.0,
-      "loop": true
-    },
-    "rifle_fire": {
-      "file": "rifle-fire"
-    },
-    "rifle_reload": {
-      "file": "rifle-reload"
-    },
-    "melee_idle": {
-      "file": "one-hand-weapon-idle",
-      "loop": true
-    },
-    "polearm_idle": {
-      "file": "polearm-idle",
-      "loop": true
-    },
-    "sword_idle": {
-      "file": "idle-sword",
-      "loop": true
-    },
-    "swing_a": {
-      "file": "sword-regular-a"
-    },
-    "swing_two": {
-      "file": "two-handed-horizontal-swing"
-    },
-    "slam_two": {
-      "file": "two-handed-overhead-slam"
-    },
-    "stab": {
-      "file": "dagger-stab"
-    },
-    "sword_attack": {
-      "file": "sword-attack"
-    },
-    "blast_two": {
-      "file": "two-hand-blast"
-    },
-    "hit_chest": {
-      "file": "hit-chest"
-    },
-    "hit_head": {
-      "file": "hit-head"
-    },
-    "death_b": {
-      "file": "death-b"
-    },
-    "death_d": {
-      "file": "death-d"
-    },
-    "pick_table": {
-      "file": "pickup-table"
-    },
-    "interact": {
-      "file": "interact"
-    },
-    "consume": {
-      "file": "consume"
-    },
-    "dizzy": {
-      "file": "dizzy",
-      "loop": true
-    },
-    "kneel": {
-      "file": "kneel"
-    },
-    "pray": {
-      "file": "pray",
-      "loop": true
-    },
-    "zombie_idle_2": {
-      "file": "zombie-idle-2",
-      "loop": true
-    },
-    "zombie_walk": {
-      "file": "zombie-walk",
-      "loop": true
-    },
-    "zombie_walk_3": {
-      "file": "zombie-walk-3",
-      "loop": true
-    },
-    "zombie_run": {
-      "file": "zombie-run",
-      "loop": true
-    },
-    "zombie_scratch": {
-      "file": "zombie-scratch"
-    },
-    "drunk_walk": {
-      "file": "drunk-walk",
-      "loop": true
-    }
+ "about": "The clips baked into data/anim/clips.bin by tools/anim/bake_clips.gd: our name for each, and the file it comes from in the Mesh2Motion sets (see docs/animation.md).",
+ "clips": {
+  "idle": {
+   "file": "idle-a",
+   "narrow": 0.35,
+   "loop": true
+  },
+  "idle_subtle": {
+   "file": "idle-subtle",
+   "narrow": 0.45,
+   "loop": true
+  },
+  "idle_listen": {
+   "file": "idle-listening",
+   "narrow": 0.6,
+   "loop": true
+  },
+  "idle_hurt": {
+   "file": "idle-hurt",
+   "narrow": 0.6,
+   "tuck": 0.6,
+   "loop": true
+  },
+  "idle_talk": {
+   "file": "idle-talking",
+   "narrow": 0.4,
+   "loop": true
+  },
+  "idle_fold": {
+   "file": "idle-foldarms",
+   "narrow": 0.4,
+   "loop": true
+  },
+  "idle_shake": {
+   "file": "idle-shakeoff",
+   "narrow": 0.35
+  },
+  "shiver": {
+   "file": "shiver",
+   "loop": true
+  },
+  "walk": {
+   "file": "walk",
+   "loop": true
+  },
+  "walk_formal": {
+   "file": "walk-formal",
+   "loop": true
+  },
+  "walk_relaxed": {
+   "file": "walk-relaxed",
+   "loop": true
+  },
+  "walk_female": {
+   "file": "walk-female",
+   "loop": true
+  },
+  "walk_large": {
+   "file": "walk-large",
+   "tuck": 0.8,
+   "loop": true
+  },
+  "walk_back": {
+   "file": "walk-backwards",
+   "loop": true
+  },
+  "walk_injured": {
+   "file": "walk-injured",
+   "tuck": 0.7,
+   "loop": true
+  },
+  "run": {
+   "file": "run-female",
+   "tuck": 0.6,
+   "loop": true
+  },
+  "pistol_aim": {
+   "file": "pistol-idle-aim",
+   "loop": true
+  },
+  "pistol_fire": {
+   "file": "pistol-fire"
+  },
+  "pistol_reload": {
+   "file": "pistol-reload"
+  },
+  "rifle_aim": {
+   "file": "rifle-fire",
+   "from": 0.0,
+   "to": 0.0,
+   "loop": true
+  },
+  "rifle_fire": {
+   "file": "rifle-fire"
+  },
+  "rifle_reload": {
+   "file": "rifle-reload"
+  },
+  "rifle_carry": {
+   "file": "rifle-idle",
+   "loop": true
+  },
+  "rifle_run": {
+   "file": "rifle-run",
+   "loop": true
+  },
+  "club_ready": {
+   "file": "chop-tree",
+   "from": 0.0,
+   "to": 0.0,
+   "loop": true
+  },
+  "club_swing": {
+   "file": "chop-tree"
+  },
+  "axe_ready": {
+   "file": "chop-wood",
+   "from": 0.0,
+   "to": 0.0,
+   "loop": true
+  },
+  "axe_swing": {
+   "file": "chop-wood"
+  },
+  "knife_ready": {
+   "file": "fighting-idle",
+   "loop": true
+  },
+  "knife_thrust": {
+   "file": "punch-cross"
+  },
+  "fence_ready": {
+   "file": "sword-block",
+   "from": 0.5,
+   "to": 0.5,
+   "loop": true
+  },
+  "sword_attack": {
+   "file": "sword-attack"
+  },
+  "swing_two": {
+   "file": "two-handed-horizontal-swing"
+  },
+  "slam_two": {
+   "file": "two-handed-overhead-slam"
+  },
+  "blast_two": {
+   "file": "two-hand-blast"
+  },
+  "hit_chest": {
+   "file": "hit-chest"
+  },
+  "hit_head": {
+   "file": "hit-head"
+  },
+  "fall_kneel": {
+   "file": "death-a",
+   "lie": true
+  },
+  "fall_spin": {
+   "file": "death-b",
+   "lie": true
+  },
+  "fall_back": {
+   "file": "death-d",
+   "lie": true
+  },
+  "fall_blown": {
+   "file": "hit-knockback",
+   "lie": true,
+   "to": 0.5
+  },
+  "fall_legs": {
+   "file": "death-c",
+   "lie": true
+  },
+  "rise_back": {
+   "file": "laytoidle",
+   "lie": true
+  },
+  "rise_grave": {
+   "file": "zombie-rise",
+   "lie": true
+  },
+  "sleep": {
+   "file": "sleeping",
+   "lie": true,
+   "loop": true
+  },
+  "sit_up": {
+   "file": "sitting-exit"
+  },
+  "pick_table": {
+   "file": "pickup-table"
+  },
+  "pick_floor": {
+   "file": "pick-up"
+  },
+  "interact": {
+   "file": "interact"
+  },
+  "open_door": {
+   "file": "open-door"
+  },
+  "consume": {
+   "file": "consume"
+  },
+  "type": {
+   "file": "sitting-writing",
+   "loop": true
+  },
+  "pour": {
+   "file": "fixing-kneeling"
+  },
+  "dizzy": {
+   "file": "dizzy",
+   "loop": true
+  },
+  "kneel": {
+   "file": "kneel"
+  },
+  "pray": {
+   "file": "pray",
+   "loop": true
+  },
+  "zombie_idle_2": {
+   "file": "zombie-idle-2",
+   "loop": true
+  },
+  "zombie_walk": {
+   "file": "zombie-walk",
+   "loop": true
+  },
+  "zombie_walk_2": {
+   "file": "zombie-walk-2",
+   "loop": true
+  },
+  "zombie_walk_3": {
+   "file": "zombie-walk-3",
+   "loop": true
+  },
+  "zombie_run": {
+   "file": "zombie-run",
+   "loop": true
+  },
+  "drunk_walk": {
+   "file": "drunk-walk",
+   "loop": true
+  },
+  "zombie_scratch": {
+   "file": "zombie-scratch"
+  },
+  "zombie_yell": {
+   "file": "zombie-yell"
+  },
+  "hook": {
+   "file": "melee-hook"
+  },
+  "hook_back": {
+   "file": "melee-hook-rec"
+  },
+  "pound": {
+   "file": "attack-ground-pound"
+  },
+  "throw": {
+   "file": "throw-ball"
+  },
+  "beast_idle": {
+   "file": "fox/idle-alert",
+   "beast": true,
+   "loop": true
+  },
+  "beast_walk": {
+   "file": "fox/walk",
+   "beast": true,
+   "loop": true
+  },
+  "beast_sneak": {
+   "file": "fox/sneak",
+   "beast": true,
+   "loop": true
+  },
+  "beast_run": {
+   "file": "fox/run",
+   "beast": true,
+   "loop": true,
+   "stride": 1.6
+  },
+  "beast_trot": {
+   "file": "fox/trot",
+   "beast": true,
+   "loop": true
+  },
+  "beast_bow": {
+   "file": "fox/play-bow",
+   "beast": true
+  },
+  "beast_howl": {
+   "file": "fox/howl",
+   "beast": true
+  },
+  "beast_jump": {
+   "file": "fox/jump",
+   "beast": true
+  },
+  "beast_bite": {
+   "file": "fox/bite",
+   "beast": true
+  },
+  "beast_shake": {
+   "file": "fox/shake-off",
+   "beast": true
+  },
+  "beast_fall": {
+   "file": "fox/fall",
+   "beast": true,
+   "lie": true
+  },
+  "beast_death": {
+   "file": "fox/death",
+   "beast": true,
+   "lie": true
   }
+ }
 }

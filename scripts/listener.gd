@@ -81,6 +81,19 @@ func _hunt(where: Vector3) -> void:
 			spoke.emit(words("{His} head snaps toward the sound."), 2.0)
 
 
+## It has no eyes to follow you with. Standing, it turns an ear slowly one way and then the other;
+## hunting, it faces the place it heard you, not you.
+func _eyes_on() -> Vector3:
+	if state == State.STALKING and _searching <= 0.0:
+		return _heard + Vector3(0, 1.2, 0)
+	if state in [State.WINDUP, State.LUNGE]:
+		return target.global_position + Vector3(0, 1.4, 0)
+	var t := _searching * 2.2 if state == State.STALKING else Time.get_ticks_msec() / 1400.0
+	# Held at each side a moment, not swung like a fan
+	var yaw := clampf(sin(t) * 1.6, -1.0, 1.0) * (0.9 if state == State.STALKING else 0.7)
+	return to_global(Vector3(-sin(yaw) * 3.0, 1.35, -cos(yaw) * 3.0))
+
+
 ## How far away the reporter can be heard right now.
 func _loudness() -> float:
 	var v: Vector3 = target.get("velocity") if target else Vector3.ZERO
@@ -120,8 +133,7 @@ func _physics_process(delta: float) -> void:
 
 	match state:
 		State.IDLE:
-			# Listening: the head turns slowly, the body doesn't
-			_body.rotation.y = sin(Time.get_ticks_msec() / 900.0) * 0.35
+			pass   # listening: the head turns slowly, the body doesn't (_eyes_on)
 		State.STALKING:
 			_body.rotation.y = 0.0
 			var to := _heard - global_position
@@ -139,9 +151,7 @@ func _physics_process(delta: float) -> void:
 				_bob += delta * 5.0
 			else:
 				# At the spot it heard you. It listens; if nothing comes, it goes back.
-				_body.rotation.z = 0.0
 				_searching += delta
-				_body.rotation.y = sin(_searching * 2.2) * 0.5
 				if _searching > SEARCH_TIME * fury:
 					if _heard.distance_to(_home) < 0.5:
 						state = State.IDLE

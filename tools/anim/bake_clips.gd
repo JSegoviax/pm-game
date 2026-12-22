@@ -54,7 +54,7 @@ func _initialize() -> void:
 			push_error("no such clip: " + path)
 			quit(1)
 			return
-		var baked := _bake(path, spec)
+		var baked := _bake_beast(path, spec) if spec.get("beast", false) else _bake(path, spec)
 		if baked.is_empty():
 			push_error("could not bake " + path)
 			quit(1)
@@ -75,6 +75,40 @@ func _initialize() -> void:
 	f.close()
 	print("wrote data/anim/clips.bin: %d clips, %d KB" % [index.size(), (data.size() * 4 + head.size()) / 1024])
 	quit()
+
+
+## Swings limb `bone` (and `chain`, everything that hangs from it) in toward the body: the part of
+## its direction that points out to its own `side`, seen from `base`, is cut to `keep`. Only a limb
+## that hangs is touched: fully from `full` down, not at all above `none`.
+func _bring_in(global: Array, base: int, bone: int, chain: Array, side: float, keep: float, none: float, full: float) -> void:
+	var frame := global[base] as Quaternion
+	var dir := frame.inverse() * ((global[bone] as Quaternion) * Vector3.DOWN)
+	var out := dir.x * side
+	var w := clampf((-dir.y - none) / (full - none), 0.0, 1.0)
+	if out <= 0.0 or w <= 0.0:
+		return
+	var to := Vector3(dir.x * lerpf(1.0, keep, w), dir.y, dir.z).normalized()
+	var turn := Quaternion(frame * dir, frame * to)
+	for b: int in chain:
+		global[b] = (turn * (global[b] as Quaternion)).normalized()
+
+
+## How thick the body is round each joint (a body of height 1), and how far past the last joint a
+## head, a hand and a foot go on: enough to lay it on a floor without anything going through.
+const THICK := {0: 0.115, 1: 0.115, 2: 0.10, 4: 0.05, 6: 0.05, 8: 0.06, 11: 0.06, 9: 0.05, 12: 0.05, 13: 0.035, 14: 0.035}
+const PAST := {2: Vector3(0, 0.12, 0), 13: Vector3(0, -0.10, 0), 14: Vector3(0, -0.10, 0), 9: Vector3(0, -0.06, -0.12), 12: Vector3(0, -0.06, -0.12)}
+
+
+## A body going down, lying or getting up ("lie": true): the lowest part of it is on the floor,
+## whichever part that is.
+func _rest_on_floor(at: Array, global: Array) -> void:
+	var low := INF
+	for b: int in THICK:
+		low = minf(low, (at[b] as Vector3).y - float(THICK[b]))
+		if PAST.has(b):
+			low = minf(low, ((at[b] as Vector3) + (global[b] as Quaternion) * (PAST[b] as Vector3)).y - (0.02 if b != 2 else float(THICK[b])))
+	for b in at.size():
+		at[b] = (at[b] as Vector3) - Vector3(0, low, 0)
 
 
 func _find(n: Node, type: String) -> Node:
@@ -191,6 +225,18 @@ func _bake(path: String, spec: Dictionary) -> Dictionary:
 		var chord := _conv_v(((posed["neck_01"] as Transform3D).origin - (posed["spine_01"] as Transform3D).origin).normalized())
 		var chest_up: Vector3 = (global[1] as Quaternion) * rest_chord
 		global[1] = (Quaternion(chest_up.normalized(), chord) * (global[1] as Quaternion)).normalized()
+		# Their build is broader than ours: arms that hang clear of a gym-built chest stand out from
+		# our narrow coats like a gunslinger's, and feet under wide hips straddle. A hanging arm is
+		# brought in toward the side it hangs by ("tuck": how much of the spread stays), and a
+		# standing leg under its own hip ("narrow"), the foot kept flat.
+		var tuck := float(spec.get("tuck", 0.45))
+		if tuck < 1.0:
+			for a: int in [3, 5]:
+				_bring_in(global, 1, a, [a, a + 1, 13 if a == 3 else 14], -1.0 if a == 3 else 1.0, tuck, 0.35, 0.75)
+		var narrow := float(spec.get("narrow", 1.0))
+		if narrow < 1.0:
+			for l: int in [7, 10]:
+				_bring_in(global, 0, l, [l, l + 1], -1.0 if l == 7 else 1.0, narrow, 0.5, 0.85)
 		var pelvis: Transform3D = posed["pelvis"]
 		var hip := _conv_v(pelvis.origin - (rest_t["pelvis"] as Transform3D).origin) * k
 		# Where our own joints land with these turns (a body of height 1)
@@ -209,6 +255,9 @@ func _bake(path: String, spec: Dictionary) -> Dictionary:
 			hip.y += want_low - have_low
 			for b in TARGET.size():
 				at[b] = (at[b] as Vector3) + Vector3(0, want_low - have_low, 0)
+		if spec.get("lie", false):
+			_rest_on_floor(at, global)
+			hip.y = (at[0] as Vector3).y - REF["hips"].y
 		hand_at.append(at[14])
 		# The ball of each foot, against the hips: the part that stays on the floor longest
 		var ball := Vector3(0, -0.08, -0.12)
@@ -221,6 +270,12 @@ func _bake(path: String, spec: Dictionary) -> Dictionary:
 			local = local.normalized()
 			out.append_array([local.x, local.y, local.z, local.w])
 		out.append_array([hip.x, hip.y, hip.z])
+	scene.free()
+	return _tidy(spec, frames, out, foot_z, hand_at)
+
+
+## The end of a bake: a loop is closed on itself, and what the game asks of a clip is measured.
+func _tidy(spec: Dictionary, frames: int, out: PackedFloat32Array, foot_z: Array, hand_at: Array) -> Dictionary:
 	if spec.get("loop", false) and frames > 2:
 		# Most loops end on a copy of their first frame, which is dropped so the frame isn't shown
 		# twice going round. Some end one step short of it instead: those keep their last frame.
@@ -260,6 +315,7 @@ func _bake(path: String, spec: Dictionary) -> Dictionary:
 					n += 1
 		if n > 0:
 			stride = absf(sum / n) * frames / FPS   # (a walk backwards slides them the other way)
+	stride = float(spec.get("stride", stride))   # a gallop is off the floor too much to measure
 	# When the right hand is moving fastest: for a swing, about when it lands
 	var fastest := 0.0
 	var best := 0.0
@@ -268,5 +324,141 @@ func _bake(path: String, spec: Dictionary) -> Dictionary:
 		if v > best:
 			best = v
 			fastest = (f - 0.5) / FPS
-	scene.free()
 	return {"frames": frames, "data": out, "stride": stride, "fastest": fastest}
+
+
+# ---------------------------------------------------------------- the Tireless, on all fours
+
+## The set has a fox with the gaits of an animal, and the Tireless is a man-shaped thing that runs
+## like one ("beast": true). Nothing about a fox's bones fits a person's, so its joints aren't
+## copied: its trunk gives the line of the back, its head the way the head turns, and each paw
+## the place where a hand or a foot goes. The arms and legs are then bent to get there, knees
+## forward and elbows up and out, higher than the back.
+const BEAST_SCALE := 0.70     # the fox's metres to ours, for a body of height 1
+const BEAST_ARM := [0.40, 0.55]    # shoulder to elbow, elbow to the end of the nails
+const BEAST_LEG := [0.43, 0.39]    # hip to knee, knee to ankle
+
+func _bake_beast(path: String, spec: Dictionary) -> Dictionary:
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	if doc.append_from_file(path, st) != OK:
+		return {}
+	var scene := doc.generate_scene(st)
+	var skel := _find(scene, "Skeleton3D") as Skeleton3D
+	var player := _find(scene, "AnimationPlayer") as AnimationPlayer
+	if skel == null or player == null:
+		return {}
+	var anim: Animation = player.get_animation(player.get_animation_list()[0])
+	_flip = true   # the fox faces +z too
+	var rest := {}
+	for i in skel.get_bone_count():
+		rest[skel.get_bone_name(i)] = skel.get_bone_global_rest(i)
+	var from := float(spec.get("from", 0.0))
+	var to := float(spec.get("to", anim.length))
+	var frames := maxi(int(round((to - from) * FPS)) + 1, 1)
+	var out := PackedFloat32Array()
+	var foot_z := [[], []]
+	var hand_at := []
+	var s := BEAST_SCALE * float(spec.get("scale", 1.0))
+	for f in frames:
+		var t := minf(from + f / FPS, anim.length)
+		var posed := _pose_at(skel, anim, t)
+		var p := func(bone: String) -> Vector3: return _conv_v((posed[bone] as Transform3D).origin)
+		# The line of the back: the loins, then the ribs, which a gallop bends against each other
+		var hip_mid: Vector3 = (p.call("back_leg_upper_l") + p.call("back_leg_upper_r")) * 0.5
+		var arm_mid: Vector3 = (p.call("front_leg_upper_l") + p.call("front_leg_upper_r")) * 0.5
+		var waist: Vector3 = p.call("spine_2")
+		var loin := (waist - p.call("hips")).normalized() as Vector3
+		var ribs := ((arm_mid + p.call("spine_3") as Vector3) * 0.5 - waist).normalized() as Vector3
+		var hips_q := Quaternion(Vector3.UP, loin)
+		var chest_q := Quaternion(Vector3.UP, ribs)
+		var turned: Quaternion = ((posed["head"] as Transform3D).basis.orthonormalized().get_rotation_quaternion()
+			* (rest["head"] as Transform3D).basis.orthonormalized().get_rotation_quaternion().inverse())
+		var head_q := _conv_q(turned)
+		var hip := Vector3(hip_mid.x * s, hip_mid.y * s, (hip_mid.z - _conv_v((rest["hips"] as Transform3D).origin).z) * s * 0.6)
+		var global := [hips_q, chest_q, head_q]
+		var at := [hip, hip + hips_q * Vector3(0, 0.10, 0)]
+		at.append((at[1] as Vector3) + chest_q * Vector3(0, 0.48, 0))
+		for side in ["l", "r"]:
+			var x := -1.0 if side == "l" else 1.0
+			var sh: Vector3 = (at[1] as Vector3) + chest_q * Vector3(0.24 * x, 0.38, 0)
+			var paw: Vector3 = p.call("front_leg_tip_" + side)
+			var off: Vector3 = paw - p.call("front_leg_upper_" + side)
+			var hand := Vector3(sh.x + off.x * s + 0.05 * x, maxf(0.0, (paw.y - 0.03) * s), sh.z + off.z * s)
+			var bent := _bend(sh, hand, BEAST_ARM, Vector3(0.7 * x, 0.55, 0.45), true)
+			global.append_array([bent[0], bent[1]])
+			at.append_array([sh, bent[2]])
+		for side in ["l", "r"]:
+			var x := -1.0 if side == "l" else 1.0
+			var root_: Vector3 = hip + hips_q * Vector3(0.085 * x, 0, 0)
+			var paw: Vector3 = p.call("back_leg_foot_" + side)
+			var tip: Vector3 = p.call("back_leg_tip_" + side)
+			var off: Vector3 = paw - p.call("back_leg_upper_" + side)
+			# Up on the balls of the feet, the heels never down
+			var ankle := Vector3(root_.x + off.x * s + 0.03 * x, maxf(0.0, (paw.y - 0.12) * s) + 0.17, root_.z + off.z * s)
+			var bent := _bend(root_, ankle, BEAST_LEG, Vector3(0.55 * x, 0.25, -1.0), false)
+			var toe := (tip - paw).normalized()
+			global.append_array([bent[0], bent[1], Quaternion(Vector3.RIGHT, clampf(asin(clampf(toe.y, -1.0, 1.0)) * 0.9, -1.2, 0.3))])
+			at.append_array([root_, bent[2], bent[3]])
+			foot_z[0 if side == "l" else 1].append(Vector3(0, maxf(0.0, (paw.y - 0.12) * s), (bent[3] as Vector3).z - hip.z))
+		global.append_array([global[4], global[6]])   # its hands are one with its forearms
+		var lift := 0.0
+		if spec.get("lie", false):
+			var low := 0.0
+			for i in [0, 1, 2]:
+				low = minf(low, (at[i] as Vector3).y - 0.10)
+			lift = -low
+		hand_at.append((at[5] as Vector3))
+		for b in TARGET.size():
+			var up: int = PARENT[b]
+			var local: Quaternion = global[b] if up < 0 else ((global[up] as Quaternion).inverse() * (global[b] as Quaternion))
+			local = local.normalized()
+			out.append_array([local.x, local.y, local.z, local.w])
+		out.append_array([hip.x, hip.y - 0.90 + lift, hip.z])
+	scene.free()
+	return _tidy(spec, frames, out, foot_z, hand_at)
+
+
+## Bends a two-bone limb from `root_` to `goal`: [upper turn, lower turn, where the joint is, where
+## the end is]. `pole`: the way the joint sticks out. `back`: an elbow, which folds the other way.
+func _bend(root_: Vector3, goal: Vector3, bones: Array, pole: Vector3, back: bool) -> Array:
+	var l1: float = bones[0]
+	var l2: float = bones[1]
+	var to := goal - root_
+	var d := clampf(to.length(), absf(l1 - l2) + 0.02, l1 + l2 - 0.005)
+	var dir := to.normalized()
+	var side := (pole - dir * pole.dot(dir)).normalized()
+	var a := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var joint := root_ + dir * a + side * sqrt(maxf(0.0, l1 * l1 - a * a))
+	var end := root_ + dir * d
+	var x := dir.cross(side).normalized() * (-1.0 if back else 1.0)
+	var out := []
+	for seg: Vector3 in [joint - root_, end - joint]:
+		var y := -seg.normalized()
+		var basis := Basis(x, y, x.cross(y).normalized())
+		out.append(basis.orthonormalized().get_rotation_quaternion())
+	out.append_array([joint, end])
+	return out
+
+
+## Every bone of a skeleton where its clip puts it at `t`, in the skeleton's own space.
+func _pose_at(skel: Skeleton3D, anim: Animation, t: float) -> Dictionary:
+	var local := []
+	for i in skel.get_bone_count():
+		local.append(skel.get_bone_rest(i))
+	for track in anim.get_track_count():
+		var i := skel.find_bone(str(anim.track_get_path(track)).get_slice(":", 1))
+		if i < 0:
+			continue
+		var xf: Transform3D = local[i]
+		match anim.track_get_type(track):
+			Animation.TYPE_ROTATION_3D: xf.basis = Basis(anim.rotation_track_interpolate(track, t))
+			Animation.TYPE_POSITION_3D: xf.origin = anim.position_track_interpolate(track, t)
+		local[i] = xf
+	var out := {}
+	var all := []
+	for i in skel.get_bone_count():
+		var up := skel.get_bone_parent(i)
+		all.append(local[i] if up < 0 else (all[up] as Transform3D) * (local[i] as Transform3D))
+		out[skel.get_bone_name(i)] = all[i]
+	return out

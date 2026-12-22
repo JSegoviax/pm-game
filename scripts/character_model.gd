@@ -89,8 +89,6 @@ const B_HAND_R := 14
 const BONES := 15
 
 const CLIPS := preload("res://scripts/anim_clips.gd")
-## The bones an action that leaves the legs alone takes over ("parts": "upper").
-const UPPER: Array[int] = [B_CHEST, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_HAND_L, B_HAND_R]
 ## The clips a body gets about with (scripts/anim_clips.gd). "stretch": how much longer its
 ## stride is taken to be than the clip's own, so a brisk walk doesn't turn into a scurry.
 const GAIT := {"idle": "idle", "walk": "walk", "run": "run", "back": "walk_back", "stretch": 1.2}
@@ -516,42 +514,43 @@ func scorch() -> void:
 ## advance it with distance, see stride_rate), `moving` whether it is walking, `run` 0 to 1 how
 ## much of a run it is, `reach` holds the arms out in front (someone carrying, or reaching).
 ##
-## The motion is authored clips (scripts/anim_clips.gd), not sums: an idle, a walk, a run and a
-## walk backwards for getting about (`gait`), a pose held in their place (`stance`, a weapon
-## raised), and one clip at a time played over them (`play`: a swing, a shot, a blow taken). A
-## change from one to another fades over a moment. On top, the head leads a turn, a body turning
-## on the spot steps round, and an arm that holds something in front keeps holding it.
+## The motion is authored clips (scripts/anim_clips.gd), in layers:
+##   1. getting about: an idle, a walk, a run and a walk backwards (`gait`), or a pose held in
+##      their place (`stance`, a weapon raised). `carry` gives the arms something of their own to
+##      do meanwhile (a shotgun held across the body).
+##   2. one clip at a time played over it (`play`: a swing, a shot, a blow taken).
+##   3. a change from one to another fades over a moment.
+## What a clip can't know is worked out on top, in _live(): the give of a blow (`flinch`), the lean
+## into a start, a stop or a turn, the eyes on something (`look_at_point`), the gun on its mark
+## (`aim_at_point`), the second hand on a long weapon, and feet that stay where they were put
+## down, on whatever is drawn under them, until they are picked up again.
 ## Nothing here depends on the frame rate.
 func animate(phase: float, moving: bool, reach := false, delta := 0.016, run := 0.0) -> void:
 	if hips == null or _posed:
 		return
-	if _pose.is_empty():
-		_pose.resize(BONES)
-		_mix.resize(BONES)
-		_from.resize(BONES)
-		for i in BONES:
-			_pose[i] = Quaternion.IDENTITY
-			_mix[i] = Quaternion.IDENTITY
-			_from[i] = Quaternion.IDENTITY
-	_clock += delta
-	_reach = move_toward(_reach, 1.0 if reach else 0.0, delta * 4.0)
+	_ready_poses()
 	_go = move_toward(_go, 1.0 if moving else 0.0, delta * 5.0)
+	_reach = move_toward(_reach, 1.0 if reach else 0.0, delta * 4.0)
+	var near := idle_life or idle_fps > 0.0   # someone is there to see it: the finer things are worth doing
+	var resting := _act.is_empty() and stance == "" and _go <= 0.0 and _reach <= 0.0 and _fade >= 1.0 and not _swinging()
+	# Someone standing about moves on `idle_fps` times a second, all of them at once
+	if resting and near and not idle_life:
+		_tick += delta
+		if _tick < 1.0 / idle_fps - 0.001:
+			return
+		delta = _tick
+	_tick = 0.0
+	_clock += delta
+	# Standing with nobody to see it: one frame of the idle, held. Nothing is sent to the bones,
+	# so nothing is redrawn (see idle_life).
+	var quiet := resting and not near
+	if quiet and _still:
+		return
+	_still = false
+	_follow_carrier(delta)
 	var go := _go * _go * (3.0 - 2.0 * _go)
 	var r := clampf(run, 0.0, 1.0) if moving else 0.0
-	# How fast whoever carries this body is turning (1: as fast as the reporter can)
-	var turn_now := 0.0
-	var carrier := get_parent() as Node3D
-	if carrier != null and carrier.is_inside_tree() and delta > 0.0:
-		var yaw := carrier.global_rotation.y
-		if _has_yaw:
-			turn_now = clampf(angle_difference(_last_yaw, yaw) / delta / 2.6, -1.0, 1.0)
-		_last_yaw = yaw
-		_has_yaw = true
-	_turn = lerpf(_turn, turn_now, 1.0 - exp(-delta * 9.0))
-	var step := 0.0   # turning on the spot: small steps round
-	if not moving and absf(_turn) > 0.12 and stance == "":
-		_turn_phase += delta * 7.0
-		step = minf(1.0, absf(_turn) * 1.6) * (1.0 - go)
+	var flip: bool = gait.get("mirror", false)
 
 	# An action runs out by itself, unless it holds its last frame
 	if not _act.is_empty():
@@ -560,80 +559,90 @@ func animate(phase: float, moving: bool, reach := false, delta := 0.016, run := 
 			_fade_time = float(_act.out)
 			_act = {}
 
-	# Standing with nothing going on and no life of its own: one frame of the idle, held. Nothing
-	# is sent to the bones, so nothing is redrawn (see idle_life).
-	var alive := idle_life or idle_fps > 0.0
-	var quiet := _act.is_empty() and stance == "" and _go <= 0.0 and step <= 0.0 and _reach <= 0.0 and not alive
-	if quiet and _still and _fade >= 1.0:
-		return
-	_still = false
-
 	# 1. The gait, or the stance held in its place
 	var hip := Vector3.ZERO
 	var source := ""
+	var cyc := fposmod(phase / TAU, 1.0)
 	if stance != "" and CLIPS.has(stance):
-		hip = CLIPS.sample(stance, _clock, _pose)
+		hip = CLIPS.sample(stance, _clock, _pose, BONES, stance_mirror)
 		source = "s:" + stance
 	else:
 		var walk: String = gait.back if backing else gait.walk
-		source = "g:" + walk
-		var idle_t := _clock + _quirk
-		if not idle_life:
-			idle_t = _quirk if idle_fps <= 0.0 else floorf(_clock * idle_fps) / idle_fps + _quirk
-		if go <= 0.0 and step <= 0.0:
-			hip = CLIPS.sample(gait.idle, idle_t, _pose)
+		source = "g:" + walk + str(gait.idle)
+		var idle_t := _clock * float(gait.get("breath", 1.0)) + _quirk if near else _quirk
+		if go <= 0.0:
+			hip = CLIPS.sample(gait.idle, idle_t, _pose, BONES, flip)
 		else:
-			var cyc := fposmod(phase / TAU, 1.0)
-			hip = CLIPS.sample(walk, cyc * CLIPS.length(walk), _pose)
+			# A limp hurries off the bad leg: one step of the two is shorter in time
+			var limp := float(gait.get("limp", 0.0))
+			var at := fposmod(cyc + limp * sin(TAU * cyc) / TAU, 1.0) if limp > 0.0 else cyc
+			hip = CLIPS.sample(walk, at * CLIPS.length(walk), _pose, BONES, flip)
 			if r > 0.0 and not backing:
 				var run_clip: String = gait.run
-				var run_hip := CLIPS.sample(run_clip, cyc * CLIPS.length(run_clip), _mix)
+				var run_hip := CLIPS.sample(run_clip, at * CLIPS.length(run_clip), _mix, BONES, flip)
 				hip = _blend(_pose, hip, _mix, run_hip, r)
+				if limp > 0.0:
+					hip.y -= 0.035 * r * limp * maxf(0.0, sin(TAU * at))   # and dips over it
 			if go < 1.0:
-				if step > 0.0:
-					# Turning on the spot: the walk, small, at its own pace
-					hip = CLIPS.sample(gait.walk, fposmod(_turn_phase / TAU, 1.0) * CLIPS.length(gait.walk), _pose)
-				var idle_hip := CLIPS.sample(gait.idle, idle_t, _mix)
-				hip = _blend(_mix, idle_hip, _pose, hip, maxf(go, step * 0.45))
+				var idle_hip := CLIPS.sample(gait.idle, idle_t, _mix, BONES, flip)
+				hip = _blend(_mix, idle_hip, _pose, hip, go)
 				for i in BONES:
 					_pose[i] = _mix[i]
+		if not carry.is_empty():
+			_carry_arms(cyc, r)
+			source += "c:" + str(carry.idle)
 
 	# 2. The action over it
+	var act_source := ""
+	var act_bones: Array[int] = []
 	if not _act.is_empty():
-		var act_hip := CLIPS.sample(_act.clip, _act_at(), _mix)
-		if _act.parts == "upper":
-			for i: int in UPPER:
+		var act_hip := CLIPS.sample(_act.clip, _act_at(), _mix, BONES, _act.mirror)
+		act_source = str(_act.clip) + str(_act.id)
+		if PARTS.has(_act.parts):
+			act_bones.assign(PARTS[_act.parts])
+			for i: int in act_bones:
 				_pose[i] = _mix[i]
 		else:
+			act_bones = ALL
 			for i in BONES:
 				_pose[i] = _mix[i]
 			hip = act_hip
-		source = "a:" + str(_act.clip) + str(_act.id)
 
-	# 3. A change of clip fades out of the pose the body was in
-	if source != _source:
+	# 3. A change of clip fades out of the pose the body was in: all of it, or only the part an
+	# action took over, so the legs under a reload don't miss a step
+	if source != _source or act_source != _act_source:
 		if _source != "":
-			_freeze(_fade_time)
+			_freeze(_fade_time, ALL if source != _source else (act_bones if act_bones.size() > _act_bones.size() else _act_bones))
 		_source = source
+		_act_source = act_source
+		_act_bones = act_bones
 		_fade_time = 0.15
 	if _fade < 1.0:
 		_fade = minf(1.0, _fade + delta / maxf(0.01, _fade_span))
 		var w := _fade * _fade * (3.0 - 2.0 * _fade)
-		for i in BONES:
+		for i: int in _fade_bones:
 			_pose[i] = _from[i].slerp(_pose[i], w)
-		hip = _from_hip.lerp(hip, w)
+		if _fade_bones.size() == BONES:
+			hip = _from_hip.lerp(hip, w)
+	for i in BONES:
+		_base[i] = _pose[i]
+	_base_hip = hip
 
 	# 4. What the clips don't know about this body
-	if _swing < 1.0:
-		# Long robes: the legs swing less under them
-		var keep := lerpf(_swing, 1.0, 0.35)
+	if _swing < 1.0 and act_bones.size() < BONES:
+		# Long robes: the legs swing less under them, and the hips come up by what that lost them
+		var before := _lowest_ankle()
+		var keep := lerpf(_swing, 1.0, 0.45)
 		for i: int in [B_LEG_L, B_SHIN_L, B_LEG_R, B_SHIN_R]:
 			_pose[i] = Quaternion.IDENTITY.slerp(_pose[i], keep)
+		hip.y += before - _lowest_ankle()
 	if not free_hands:
 		# An arm that holds something up in front (a notebook, a tray, a ring of keys) keeps it there
 		for side: String in _bent_rot:
 			var left := side == "left"
 			var a := B_ARM_L if left else B_ARM_R
+			if act_bones.has(a) and _act.get("free", false):
+				continue   # it's what the blow is struck with
 			_pose[a] = Quaternion.IDENTITY.slerp(_pose[a], 0.3)
 			var held: Vector3 = _bent_rot[side]
 			_pose[a + 1] = Quaternion.from_euler(held + Vector3(0.03 * sin(_clock * 1.7 + _quirk), 0.0, 0.0))
@@ -645,14 +654,34 @@ func animate(phase: float, moving: bool, reach := false, delta := 0.016, run := 
 				continue
 			_pose[a] = _pose[a].slerp(Quaternion.from_euler(Vector3(1.35, 0.0, -0.05 if side == 0 else 0.05)), _reach)
 			_pose[a + 1] = _pose[a + 1].slerp(Quaternion.from_euler(Vector3(0.1, 0.0, 0.0)), _reach)
-	if absf(_turn) > 0.01:
-		_pose[B_HEAD] = Quaternion(Vector3.UP, 0.30 * _turn) * _pose[B_HEAD]   # the head leads a turn
+
+	# 5. And what no clip could: where this body is, and what is happening to it
+	var walking := go > 0.0 and stance == "" or act_bones.size() == BONES
+	hip = _live(hip, delta, near, walking)
 
 	for i in BONES:
 		_nodes[i].quaternion = _pose[i]
 	hips.position = _rest[B_HIPS] + hip * _h
-	if quiet and _fade >= 1.0:
+	if quiet:
 		_still = true
+
+
+## The bones a clip played with "parts" takes over.
+const PARTS := {"upper": [B_CHEST, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_HAND_L, B_HAND_R],
+	"arms": [B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_HAND_L, B_HAND_R],
+	"right": [B_ARM_R, B_FORE_R, B_HAND_R], "left": [B_ARM_L, B_FORE_L, B_HAND_L]}
+const ALL: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+const UP_FROM: Array[int] = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11, 4, 6]   # each bone's parent
+
+
+func _ready_poses() -> void:
+	if not _pose.is_empty():
+		return
+	for a: Array in [_pose, _mix, _from, _base, _gq]:
+		a.resize(BONES)
+		for i in BONES:
+			a[i] = Quaternion.IDENTITY
+	_gp.resize(BONES)
 
 
 ## `a` and `b` blended into `a`, `w` of the way to `b`; returns the hips' place blended the same.
@@ -662,15 +691,444 @@ func _blend(a: Array[Quaternion], a_hip: Vector3, b: Array[Quaternion], b_hip: V
 	return a_hip.lerp(b_hip, w)
 
 
+## The arms' own business while the legs get about: `carry` is {"idle": a clip, "run": a clip that
+## keeps the stride, "parts": which bones, "lower": how far to let them down (radians), "loose": how
+## much of them goes back to the run's own swing at a run}.
+func _carry_arms(cyc: float, r: float) -> void:
+	var bones: Array = PARTS[carry.get("parts", "arms")]
+	var own: Array[Quaternion] = []   # what the clip of the walk or the run had them do
+	for i: int in bones:
+		own.append(_pose[i])
+	CLIPS.sample(carry.idle, _clock, _mix)
+	var lower := Quaternion(Vector3.RIGHT, -float(carry.get("lower", 0.0)))
+	for i: int in bones:
+		_pose[i] = lower * _mix[i] if i == B_ARM_L or i == B_ARM_R else _mix[i]
+	var loose := float(carry.get("loose", 0.0)) * r
+	if loose > 0.0:
+		for i: int in bones:
+			_pose[i] = _pose[i].slerp(own[bones.find(i)], loose)
+	if r > 0.0 and carry.has("run"):
+		CLIPS.sample(carry.run, cyc * CLIPS.length(carry.run), _mix)
+		for i: int in bones:
+			_pose[i] = _pose[i].slerp(_mix[i], r)
+
+
+## How far below the hips the lower ankle hangs in the pose as it stands.
+func _lowest_ankle() -> float:
+	var low := INF
+	for leg: int in [B_LEG_L, B_LEG_R]:
+		var thigh := _pose[B_HIPS] * _pose[leg]
+		low = minf(low, (thigh * Vector3(0, -0.43, 0) + thigh * _pose[leg + 1] * Vector3(0, -0.39, 0)).y)
+	return low
+
+
+# ---------------------------------------------------------------- what no clip could know
+
+## Something the eyes stay on, in the world (INF for nothing), and how far round the neck will go
+## for it, in radians. Past that, or behind them, they face front again.
+var look_at_point := Vector3.INF
+var look_reach := 1.25
+## What a raised weapon is turned on, in the world (INF for straight ahead): the trunk bends to it.
+var aim_at_point := Vector3.INF
+## Where on the thing in the right hand (hold_item) the left hand goes, in the item's own space.
+## INF: the left hand is its own. `two_hands` lets go of it for a while (loading it).
+var second_grip := Vector3.INF
+var two_hands := true
+## The arms do this while the legs walk (see _carry_arms). {} for nothing in particular.
+var carry := {}
+var stance_mirror := false
+## Whatever is drawn under a foot, for the feet to stand on (surface_under), looked for once in a while.
+const SURFACE_GROUP := "lie_surface"
+
+var _base: Array[Quaternion] = []    # the pose the clips gave, before anything below touched it
+var _base_hip := Vector3.ZERO
+var _gq: Array[Quaternion] = []      # every bone's turn and place in the model's own space
+var _gp: Array[Vector3] = []
+var _act_source := ""
+var _act_bones: Array[int] = []
+var _fade_bones: Array[int] = []
+var _tick := 0.0
+var _give := Vector3.ZERO            # the give of a blow: how far the trunk is bent, as a turn
+var _give_v := Vector3.ZERO
+var _whip := Vector3.ZERO            # the head and arms come after it
+var _lean := Vector2.ZERO            # forward (or back), and to the side
+var _look := Vector3.ZERO            # yaw, pitch, and how much of it
+var _aim := Vector3.ZERO
+var _second := 0.0
+var _at := Vector3.ZERO              # where the carrier was last frame
+var _has_at := false
+var _going := Vector3.ZERO           # how fast it goes, smoothed
+var _foot_on := [false, false]       # planted
+var _foot_at := [Vector3.ZERO, Vector3.ZERO]      # where, in the world
+var _foot_yaw := [0.0, 0.0]          # which way the body faced when it was put down
+var _foot_off := [Vector3.ZERO, Vector3.ZERO]     # how far that is from where the clip has it now
+var _foot_step := [-1.0, -1.0]       # on its way to a new place: 0..1
+var _foot_from := [Vector3.ZERO, Vector3.ZERO]
+var _foot_up := [0.0, 0.0]           # how far what's under it stands above the floor the body is on
+var _feet_live := false
+var _drop := 0.0
+var _unsettled := 0.0
+var _stairs_near := false
+var _stairs_t := 0.0
+
+
+## A blow, from `from` (in the world): the trunk gives way from it and springs back, the head and
+## the arms after it. `power` about 1 for a fist, 2.5 for a shotgun. `twist` spins the shoulders.
+func flinch(from: Vector3, power := 1.0, twist := 0.0) -> void:
+	if not is_inside_tree():
+		return
+	var way := (global_transform.basis.inverse() * (global_position - from))
+	way.y = 0.0
+	way = way.normalized() if way.length() > 0.01 else Vector3.BACK
+	var axis := Vector3.UP.cross(way)   # tips the top of the body the way the blow goes
+	_give_v += (axis + Vector3.UP * twist) * power * 7.0
+	_still = false
+
+
+## Whatever give is left from the last blow, dropped: the next one starts clean.
+func still_give() -> void:
+	_give_v = Vector3.ZERO
+
+
+## On the floor and about to get up: someone on their back puts an arm up, `u` of the way.
+func stir(u: float) -> void:
+	_stir = 0.0 if _lie.is_empty() or _lie.front else clampf(u, 0.0, 1.0)
+
+
+var _stir := 0.0
+
+
+func _swinging() -> bool:
+	return _give_v.length_squared() > 0.0004 or _give.length_squared() > 0.00002
+
+
+## Where whoever carries this body has gone since last frame: how fast it turns and travels.
+func _follow_carrier(delta: float) -> void:
+	var turn_now := 0.0
+	var carrier := get_parent() as Node3D
+	if carrier != null and carrier.is_inside_tree() and delta > 0.0:
+		var yaw := carrier.global_rotation.y
+		var at := carrier.global_position
+		if _has_yaw:
+			turn_now = clampf(angle_difference(_last_yaw, yaw) / delta / 2.6, -1.0, 1.0)
+		if _has_at:
+			var v := (at - _at) / delta
+			if (at - _at).length() > 0.7:
+				v = Vector3.ZERO   # put somewhere else (a door): not a step
+				_going = Vector3.ZERO
+				_feet_live = false
+			var here := carrier.global_basis.inverse()
+			var push := here * (v - _going)   # what it gains or loses just now
+			var target := Vector2(clampf(push.z * 0.085, -0.16, 0.16) - float(gait.get("slump", 0.0)), clampf(_turn * (here * _going).length() * 0.035, -0.10, 0.10))
+			_lean = _lean.lerp(target, 1.0 - exp(-delta * 8.0))
+			_going = _going.lerp(v, 1.0 - exp(-delta * 7.0))
+		_at = at
+		_has_at = true
+		_last_yaw = yaw
+		_has_yaw = true
+	_turn = lerpf(_turn, turn_now, 1.0 - exp(-delta * 9.0))
+
+
+## The layer over the clips. Returns where the hips go (for a body of height 1).
+func _live(hip: Vector3, delta: float, near: bool, walking: bool) -> Vector3:
+	# The spring: quick out, over, and back
+	var left := minf(delta, 0.1)
+	while left > 0.0 and _swinging():
+		var dt := minf(left, 0.012)
+		left -= dt
+		_give_v += (_give * -150.0 - _give_v * 11.0) * dt
+		_give += _give_v * dt
+		_whip = _whip.lerp(_give, 1.0 - exp(-dt * 13.0))
+	if _give.length() > 1.1:
+		_give = _give.normalized() * 1.1
+	var lag := _whip - _give
+
+	var qh := _pose[B_HIPS]
+	if near:
+		var sway := Vector3(_give.x * 0.22 + _lean.x * 0.35, 0.0, _give.z * 0.22 + _lean.y * 0.4)
+		qh = _turn_of(sway) * qh
+		_pose[B_HIPS] = qh
+	# The trunk: the blow, the lean, and the gun on its mark
+	var bend := _turn_of(Vector3(_give.x * 0.85 + _lean.x, _give.y, _give.z * 0.85 + _lean.y * 0.6))
+	var qc := bend * qh * _pose[B_CHEST]
+	_aim_tick(delta, hip)
+	if _aim.z > 0.001:
+		qc = _turn_of(Vector3(_aim.y * _aim.z, 0, 0)) * Quaternion(Vector3.UP, _aim.x * _aim.z) * qc
+	# The head: it lags behind a blow, leads a turn, and stays on what it's looking at
+	var qn := _turn_of(lag * 0.9) * qc * _pose[B_HEAD]
+	if absf(_turn) > 0.01:
+		qn = Quaternion(Vector3.UP, 0.30 * _turn) * qn
+	_look_tick(delta, hip, qc)
+	if _look.z > 0.001:
+		var part := _look.z
+		qc = Quaternion(Vector3.UP, _look.x * 0.22 * part) * qc
+		var on := Quaternion(Vector3.UP, _look.x) * Quaternion(Vector3.RIGHT, _look.y)
+		qn = qn.slerp(on, part * 0.85)
+	_pose[B_CHEST] = qh.inverse() * qc
+	_pose[B_HEAD] = qc.inverse() * qn
+	if lag.length_squared() > 0.00001:
+		var fling := qc.inverse() * _turn_of(lag * 1.3) * qc
+		_pose[B_ARM_L] = fling * _pose[B_ARM_L]
+		_pose[B_ARM_R] = fling * _pose[B_ARM_R]
+
+	if near and is_inside_tree():
+		_pose_places(hip)
+		hip = _feet(hip, delta, walking)
+	else:
+		_feet_live = false
+	_second = move_toward(_second, 1.0 if second_grip != Vector3.INF and two_hands and held_item() != null else 0.0, delta * 7.0)
+	if _second > 0.0 and held_item() != null:
+		_pose_places(hip)
+		_left_hand()
+	return hip
+
+
+## A turn about `v`, as far as `v` is long.
+static func _turn_of(v: Vector3) -> Quaternion:
+	var a := v.length()
+	return Quaternion(v / a, a) if a > 0.0001 else Quaternion.IDENTITY
+
+
+## Works out where every bone is, in the model's space, with the pose as it stands.
+func _pose_places(hip: Vector3) -> void:
+	_gq[0] = _pose[0]
+	_gp[0] = _rest[0] + hip * _h
+	for i in range(1, BONES):
+		var up := UP_FROM[i]
+		_gq[i] = _gq[up] * _pose[i]
+		_gp[i] = _gp[up] + _gq[up] * (_rest[i] - _rest[up])
+
+
+func _aim_tick(delta: float, hip: Vector3) -> void:
+	var want := Vector3.ZERO
+	if aim_at_point != Vector3.INF and is_inside_tree():
+		var from := _rest[B_ARM_R] + hip * _h
+		from.x = 0.0
+		var to := global_transform.affine_inverse() * aim_at_point - from
+		var flat := Vector2(to.x, to.z).length()
+		if to.z < 0.0 and flat > 0.05:
+			want = Vector3(clampf(atan2(-to.x, -to.z), -0.5, 0.5), clampf(atan2(to.y, flat), -0.85, 0.4), 1.0)
+	var k := 1.0 - exp(-delta * 11.0)
+	if want.z > 0.0:
+		if _aim.z < 0.02:
+			_aim = Vector3(want.x, want.y, _aim.z)
+		_aim.x = lerp_angle(_aim.x, want.x, k)
+		_aim.y = lerpf(_aim.y, want.y, k)
+	_aim.z = lerpf(_aim.z, want.z, k)
+
+
+func _look_tick(delta: float, hip: Vector3, qc: Quaternion) -> void:
+	var want := Vector3(0, 0, 0)
+	if look_at_point != Vector3.INF and is_inside_tree():
+		var chest_at := _rest[B_CHEST] + hip * _h
+		var from := chest_at + qc * (_rest[B_HEAD] - _rest[B_CHEST])
+		var to := global_transform.affine_inverse() * look_at_point - from
+		var flat := Vector2(to.x, to.z).length()
+		var yaw := atan2(-to.x, -to.z)
+		if flat > 0.15 and absf(yaw) < look_reach + 0.75:
+			want = Vector3(clampf(yaw, -look_reach, look_reach), clampf(atan2(to.y, flat), -0.9, 0.55), 1.0)
+	var k := 1.0 - exp(-delta * 5.5)
+	if want.z > 0.0:
+		if _look.z < 0.02:
+			_look = Vector3(want.x * 0.3, want.y * 0.3, _look.z)
+		_look.x = lerpf(_look.x, want.x, k)
+		_look.y = lerpf(_look.y, want.y, k)
+	_look.z = lerpf(_look.z, want.z, k)
+	if _look.z < 0.002 and want.z == 0.0:
+		_look = Vector3.ZERO
+
+
+## Feet that stay put. Walking, a foot is held where it comes down until the clip picks it up, so
+## none slides under a body whose stride isn't quite the clip's. Standing, both are held, and when
+## the body has turned or been shoved too far from one of them, that one takes a step after it.
+## On something drawn above (or below) the floor the body walks on, like the steps on a ramp, each
+## foot stands on what is under it. The hips come down to what the legs can reach.
+func _feet(hip: Vector3, delta: float, walking: bool) -> Vector3:
+	var xf := global_transform
+	var inv := xf.affine_inverse()
+	var yaw := xf.basis.get_euler().y
+	var stand := 0.08 * _h
+	var ankles: Array[int] = [B_FOOT_L, B_FOOT_R]
+	var now: Array[Vector3] = [xf * _gp[B_FOOT_L], xf * _gp[B_FOOT_R]]
+	if not _feet_live:
+		_feet_live = true
+		_drop = 0.0
+		for s in 2:
+			_foot_on[s] = false
+			_foot_off[s] = Vector3.ZERO
+			_foot_step[s] = -1.0
+			_foot_yaw[s] = yaw
+			_foot_up[s] = 0.0
+		_stairs_t = 0.0
+	_stairs_t -= delta
+	if _stairs_t <= 0.0:
+		_stairs_t = 0.4
+		_stairs_near = surface_under(self, xf.origin) > -INF or surface_under(self, xf.origin - xf.basis.z * 0.8) > -INF or surface_under(self, xf.origin + xf.basis.z * 0.8) > -INF
+	var lift: Array[float] = [0.0, 0.0]
+	if walking:
+		_unsettled = 0.3
+		for s in 2:
+			_foot_step[s] = -1.0
+			if _gp[ankles[s]].y < stand + 0.035 * _h:
+				if not _foot_on[s]:
+					_foot_on[s] = true
+					_foot_at[s] = now[s] + _foot_off[s]
+					_foot_yaw[s] = yaw
+				var off: Vector3 = _foot_at[s] - now[s]
+				off.y = 0.0
+				if off.length() > 0.2:
+					off = off.normalized() * 0.2
+					_foot_at[s] = now[s] + off
+				_foot_off[s] = off
+			else:
+				_foot_on[s] = false
+				_foot_off[s] = (_foot_off[s] as Vector3) * exp(-delta * 11.0)
+				_foot_yaw[s] = yaw + angle_difference(yaw, _foot_yaw[s]) * exp(-delta * 11.0)
+	else:
+		var speed := Vector2(_going.x, _going.z).length()
+		var err: Array[float] = [0.0, 0.0]
+		for s in 2:
+			if not _foot_on[s]:
+				_foot_on[s] = true
+				_foot_at[s] = now[s] + _foot_off[s]
+			var d: Vector3 = _foot_at[s] - now[s]
+			d.y = 0.0
+			err[s] = d.length() + absf(angle_difference(yaw, _foot_yaw[s])) * 0.17
+			if d.length() > 1.2:
+				_foot_at[s] = now[s]   # left behind altogether: it's just there
+				err[s] = 0.0
+		_unsettled = 0.3 if absf(_turn) > 0.15 or speed > 0.25 else maxf(0.0, _unsettled - delta)
+		var worst := 0 if err[0] >= err[1] else 1
+		var other := 1 - worst
+		if _foot_step[worst] < 0.0 and (err[worst] > 0.15 or (_unsettled <= 0.0 and err[worst] > 0.05)) \
+				and (_foot_step[other] < 0.0 or (err[worst] > 0.30 and _foot_step[other] > 0.55)):
+			_foot_step[worst] = 0.0
+			_foot_from[worst] = _foot_at[worst]
+		for s in 2:
+			if _foot_step[s] >= 0.0:
+				_foot_step[s] += delta / clampf(0.30 - speed * 0.06 - err[s] * 0.1, 0.13, 0.30)
+				var u := minf(1.0, _foot_step[s])
+				var ahead := now[s] + Vector3(_going.x, 0, _going.z) * 0.10
+				_foot_at[s] = (_foot_from[s] as Vector3).lerp(ahead, u * u * (3.0 - 2.0 * u))
+				lift[s] = sin(PI * u) * (0.035 + minf(0.05, err[s] * 0.15)) * _h
+				_foot_yaw[s] = lerp_angle(_foot_yaw[s], yaw, u)
+				if u >= 1.0:
+					_foot_step[s] = -1.0
+			var off: Vector3 = _foot_at[s] - now[s]
+			off.y = 0.0
+			_foot_off[s] = off
+	# What each foot stands on
+	var low := 0.0
+	for s in 2:
+		var up := 0.0
+		if _stairs_near:
+			var top := surface_under(self, now[s] + _foot_off[s] - xf.basis.z * 0.05)
+			if top > -INF:
+				up = clampf(top - xf.origin.y, -0.4, 0.5)
+		_foot_up[s] = move_toward(_foot_up[s], up, delta * 2.6)
+	low = minf(_foot_up[0], _foot_up[1])
+	# The hips come down (or up, on a step) to where both legs reach
+	var long := 0.815 * _h
+	var need := 0.0
+	for s in 2:
+		var root_ := _gp[ankles[s] - 2] + Vector3(0, low, 0)
+		var goal: Vector3 = inv * (now[s] + _foot_off[s]) + Vector3(0, _foot_up[s] + lift[s], 0)
+		var across := Vector2(root_.x - goal.x, root_.z - goal.z).length()
+		if across < long:
+			need = maxf(need, root_.y - goal.y - sqrt(long * long - across * across))
+	_drop = lerpf(_drop, low - clampf(need, 0.0, 0.25), 1.0 - exp(-delta * 16.0))
+	if absf(_drop) > 0.0005:
+		hip.y += _drop / _h
+	for s in 2:
+		var off: Vector3 = _foot_off[s]
+		var twist := clampf(angle_difference(yaw, _foot_yaw[s]), -0.9, 0.9)
+		var up: float = float(_foot_up[s]) + lift[s]
+		if off.length_squared() < 0.00001 and absf(up) < 0.0005 and absf(_drop) < 0.0005 and absf(twist) < 0.01:
+			continue
+		var leg := ankles[s] - 2
+		var root_ := _gp[leg] + Vector3(0, _drop, 0)
+		var goal := inv * (now[s] + off) + Vector3(0, up, 0)
+		var foot := Quaternion(Vector3.UP, twist) * _gq[leg + 2]
+		_reach_for(root_, _gq[leg], _gq[leg + 1], _rest[leg + 1] - _rest[leg], _rest[leg + 2] - _rest[leg + 1], goal, -1.0)
+		_pose[leg] = _gq[B_HIPS].inverse() * _solved[0]
+		_pose[leg + 1] = _solved[0].inverse() * _solved[1]
+		_pose[leg + 2] = _solved[1].inverse() * foot
+	return hip
+
+
+## The left hand goes to its place on what the right one holds.
+func _left_hand() -> void:
+	var item := Transform3D(Basis(_gq[B_HAND_R]), _gp[B_HAND_R]) * _held_grip
+	var goal := item * second_grip
+	var palm := _gq[B_HAND_L] * Vector3(0, -0.055 * _h, 0)
+	var w := _second * _second * (3.0 - 2.0 * _second)
+	goal = _gp[B_HAND_L].lerp(goal - palm, w)
+	_reach_for(_gp[B_ARM_L], _gq[B_ARM_L], _gq[B_FORE_L], _rest[B_FORE_L] - _rest[B_ARM_L], _rest[B_HAND_L] - _rest[B_FORE_L], goal, 1.0)
+	_pose[B_ARM_L] = _gq[B_CHEST].inverse() * _solved[0]
+	_pose[B_FORE_L] = _solved[0].inverse() * _solved[1]
+
+
+var _solved: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
+
+## Bends a limb of two bones so its end gets to `goal`, leaving it otherwise as the clip had it.
+## `root_`: where it starts. `q1`, `q2`: how its bones are turned. `b1`, `b2`: from one joint to the
+## next, at rest. `fold`: -1 for a knee, 1 for an elbow, which only go one way. Into `_solved`.
+func _reach_for(root_: Vector3, q1: Quaternion, q2: Quaternion, b1: Vector3, b2: Vector3, goal: Vector3, fold: float) -> void:
+	var l1 := b1.length()
+	var l2 := b2.length()
+	var to := goal - root_
+	var d := clampf(to.length(), absf(l1 - l2) + 0.01, l1 + l2 - 0.002)
+	var a := q1 * b1
+	var b := q2 * b2
+	var hinge := q1 * Vector3(fold, 0, 0)
+	var axis := a.cross(b)
+	if axis.length() < 0.02 * l1 * l2 or axis.dot(hinge) < 0.0:
+		axis = hinge
+	axis = axis.normalized()
+	var bent := PI - acos(clampf((l1 * l1 + l2 * l2 - d * d) / (2.0 * l1 * l2), -1.0, 1.0))
+	var was := a.signed_angle_to(b, axis)
+	q2 = Quaternion(axis, bent - was) * q2
+	var end := a + q2 * b2
+	var turn := Quaternion.IDENTITY
+	if end.length() > 0.001 and to.length() > 0.001:
+		turn = Quaternion(end.normalized(), to.normalized())
+	_solved[0] = (turn * q1).normalized()
+	_solved[1] = (turn * q2).normalized()
+
+
+## The top of whatever is drawn under `p` and marked as something to stand or lie on (the steps of
+## the Basement Stairs, main.gd _build_stairs), or -INF where nothing is.
+static func surface_under(who: Node, p: Vector3) -> float:
+	var best := -INF
+	if not who.is_inside_tree():
+		return best
+	for n in who.get_tree().get_nodes_in_group(SURFACE_GROUP):
+		var box := n as Node3D
+		if box == null or not box.has_meta("lie_half"):
+			continue
+		var half: Vector3 = box.get_meta("lie_half")
+		var local := p - box.global_position
+		if absf(local.x) > half.x + half.z or absf(local.z) > half.x + half.z:
+			continue
+		local = box.global_transform.affine_inverse() * p
+		if absf(local.x) > half.x or absf(local.z) > half.z:
+			continue
+		var top := box.global_position.y + half.y
+		if top > p.y - 2.0 and top < p.y + 1.6 and top > best:
+			best = top
+	return best
+
+
 var _fade_span := 0.15
 
 ## Whatever pose the body is in now becomes the pose the next one fades out of, over `seconds`.
-func _freeze(seconds: float) -> void:
+func _freeze(seconds: float, bones: Array[int] = ALL, from_nodes := false) -> void:
 	if _from.is_empty():
 		return
 	for i in BONES:
-		_from[i] = _nodes[i].quaternion
-	_from_hip = (hips.position - _rest[B_HIPS]) / maxf(0.01, _h)
+		_from[i] = _nodes[i].quaternion if from_nodes else _base[i]
+	_from_hip = (hips.position - _rest[B_HIPS]) / maxf(0.01, _h) if from_nodes else _base_hip
+	_fade_bones = bones
 	_fade = 0.0
 	_fade_span = maxf(0.01, seconds)
 	_still = false
@@ -679,7 +1137,8 @@ func _freeze(seconds: float) -> void:
 var _act_n := 0
 
 ## Plays a clip once over whatever the body is doing: a swing, a shot, a blow taken.
-##   parts: "all" (the whole body) or "upper" (the legs keep walking)
+##   parts: "all" (the whole body), "upper" (the legs keep walking), "arms", "right" or "left"
+##   mirror: left for right;  free: the arm that holds something up strikes with it
 ##   speed: how fast it plays (1)
 ##   fade: seconds to get into it (0.08);  out: seconds to get back out of it (0.2)
 ##   hold: stays on its last frame until stop() or the next play()
@@ -692,6 +1151,7 @@ func play(clip: String, opts := {}) -> void:
 	_act_n += 1
 	_act = {"clip": clip, "id": _act_n, "t": 0.0, "speed": float(opts.get("speed", 1.0)),
 		"parts": str(opts.get("parts", "all")), "out": float(opts.get("out", 0.2)), "hold": bool(opts.get("hold", false)),
+		"mirror": bool(opts.get("mirror", false)), "free": bool(opts.get("free", false)),
 		"from": float(opts.get("from", 0.0)), "end": float(opts.get("to", CLIPS.length(clip))), "land": opts.get("land", [])}
 	_fade_time = float(opts.get("fade", 0.08))
 	_still = false
@@ -704,6 +1164,11 @@ func stop(fade := 0.2) -> void:
 	_act = {}
 	_fade_time = fade
 	_still = false
+
+
+## Whether the action playing has the legs too, so the body can't get about while it does.
+func whole_action() -> bool:
+	return not _act.is_empty() and not PARTS.has(_act.parts)
 
 
 ## The clip playing over the body just now, or "".
@@ -795,6 +1260,12 @@ const FLOOR_STYLES := ["push", "pike", "kneel"]
 func floor_pose(t: float, style := "push", twitch := 0.0) -> void:
 	if hips == null:
 		return
+	if style == "beast" and _lie.is_empty():
+		_ready_poses()
+		_lie = _lie_of("beast_death", 1.3, false)
+	if not _lie.is_empty() and not _measuring and style != "fall":
+		_from_lie(t, style, twitch)
+		return
 	if not _posed and style == "fall" and t > 0.5 and not _pose.is_empty() and not _measuring:
 		# Going down out of a walk or a blow: the fall starts from that pose, not from attention
 		for i in BONES:
@@ -804,6 +1275,7 @@ func floor_pose(t: float, style := "push", twitch := 0.0) -> void:
 	_still = false
 	_act = {}
 	_source = "floor"
+	_act_source = ""
 	hand_l.quaternion = Quaternion.IDENTITY
 	hand_r.quaternion = Quaternion.IDENTITY
 	var keys := _floor_keys(style)
@@ -851,6 +1323,189 @@ func floor_pose(t: float, style := "push", twitch := 0.0) -> void:
 			for i in BONES:
 				_nodes[i].quaternion = _nodes[i].quaternion.slerp(_from[i], w)
 			_fall_mix = maxf(0.0, _fall_mix - 0.1)
+
+
+## Going down the way a clip has it (fall_kneel, fall_back, ...), and lying however that left them.
+## {"q": every bone's turn, "hip": where the hips are, "front": face down}. {} for the lie of the
+## hand-keyed poses, face down with the arms up by the head.
+var _lie := {}
+var _fall_clip := ""
+var _fall_span := Vector2.ZERO
+var _fall_flip := false
+## How thick the body is round each joint, and how far past the last joint a head, a hand and a
+## foot go on (a body of height 1): what has to stay above the floor (tools/anim/bake_clips.gd).
+const THICK := {B_HIPS: 0.115, B_CHEST: 0.115, B_HEAD: 0.10, B_FORE_L: 0.05, B_FORE_R: 0.05, B_SHIN_L: 0.06, B_SHIN_R: 0.06,
+	B_FOOT_L: 0.05, B_FOOT_R: 0.05, B_HAND_L: 0.035, B_HAND_R: 0.035}
+const PAST := {B_HEAD: Vector3(0, 0.12, 0), B_HAND_L: Vector3(0, -0.10, 0), B_HAND_R: Vector3(0, -0.10, 0),
+	B_FOOT_L: Vector3(0, -0.06, -0.12), B_FOOT_R: Vector3(0, -0.06, -0.12)}
+
+
+## Starts a fall that follows `clip` from `span.x` to `span.y` seconds of it: fall_at() takes it there.
+func start_fall(clip: String, span: Vector2, mirror := false) -> void:
+	if hips == null or not CLIPS.has(clip):
+		return
+	_ready_poses()
+	for i in BONES:
+		_from[i] = _nodes[i].quaternion
+	_from_hip = (hips.position - _rest[B_HIPS]) / maxf(0.01, _h)
+	_fall_clip = clip
+	_fall_span = span
+	_fall_flip = mirror
+	_lie = _lie_of(clip, span.y, mirror)
+	_posed = true
+	_still = false
+	_act = {}
+	_source = "floor"
+	_act_source = ""
+
+
+## Lying as `clip` ends, straight away (someone who was already on the floor).
+func lie_as(clip: String, at: float, mirror := false) -> void:
+	if hips == null or not CLIPS.has(clip):
+		return
+	_ready_poses()
+	_lie = _lie_of(clip, at, mirror)
+	floor_pose(0.0)
+
+
+## How a body lies at the end of a clip, brought to rest on the floor whatever it wears.
+func _lie_of(clip: String, at: float, mirror: bool) -> Dictionary:
+	var hip := CLIPS.sample(clip, at, _mix, BONES, mirror)
+	var q: Array[Quaternion] = []
+	q.append_array(_mix)
+	var was: Array[Quaternion] = []
+	for n in _nodes:
+		was.append(n.quaternion)
+	var was_at := hips.position
+	var place := _rest[B_HIPS] + hip * _h
+	_put(q, place)
+	var low := INF
+	for p in posed_points():
+		low = minf(low, p.y)
+	if low != INF:
+		place.y += 0.004 - low
+	_put(was, was_at)
+	# Face down if the front of the chest looks at the floor
+	var front := ((q[B_HIPS] * q[B_CHEST]) * Vector3.FORWARD).y < 0.0
+	return {"q": q, "hip": place, "front": front}
+
+
+func _put(q: Array[Quaternion], at: Vector3) -> void:
+	for i in BONES:
+		_nodes[i].quaternion = q[i]
+	hips.position = at
+
+
+## `u` of the way down (0 on its feet .. 1 lying), out of whatever it was doing.
+func fall_at(u: float) -> void:
+	if _fall_clip == "" or _lie.is_empty():
+		return
+	u = clampf(u, 0.0, 1.0)
+	var hip := CLIPS.sample(_fall_clip, lerpf(_fall_span.x, _fall_span.y, u), _pose, BONES, _fall_flip)
+	var w := smoothstep(0.0, 0.22, u)
+	for i in BONES:
+		_pose[i] = _from[i].slerp(_pose[i], w)
+	hip = _from_hip.lerp(hip, w)
+	_lay(_rest[B_HIPS] + hip * _h, u)
+
+
+## Puts `_pose` on the body with the hips at `at`, and nothing of it under the floor: near the end
+## (`rest` to 1) that is the exact measure of what this one wears, before it the joints' thickness.
+func _lay(at: Vector3, rest: float) -> void:
+	_pose_places((at - _rest[B_HIPS]) / _h)
+	var low := 0.0
+	for b: int in THICK:
+		var y := _gp[b].y
+		low = minf(low, y - float(THICK[b]) * _h)
+		if PAST.has(b):
+			low = minf(low, y + (_gq[b] * (PAST[b] as Vector3)).y * _h - (float(THICK[b]) * _h if b == B_HEAD else 0.02))
+	at.y -= low
+	if rest > 0.6:
+		at.y = lerpf(at.y, (_lie.hip as Vector3).y, smoothstep(0.6, 1.0, rest))
+	_put(_pose, at)
+	_down = clampf(1.0 - (at.y - 0.11) / maxf(0.01, _hip_y - 0.11), 0.0, 1.0)
+	if rest >= 1.0:
+		_down = 1.0
+
+
+## The ways up for someone lying on their back: [clip, from, to]. "grave": an arm goes up first,
+## then the rest of them after it.
+const RISES := {"grave": ["rise_grave", 1.10, 3.6], "back": ["rise_back", 0.0, 1.54]}
+
+## Up from however the fall left them (floor_pose, when there was one). Someone face down gets up the
+## hand-keyed way, out of the way they lay; someone on their back has clips for it.
+func _from_lie(t: float, style: String, twitch: float) -> void:
+	_posed = true
+	_still = false
+	_act = {}
+	_source = "floor"
+	_act_source = ""
+	var q: Array[Quaternion] = []
+	q.append_array(_lie.q)
+	var at: Vector3 = _lie.hip
+	var way: Array = RISES[style if RISES.has(style) else ("back" if style == "pike" else "grave")]
+	if _stir > 0.0 and not _lie.front:
+		CLIPS.sample(way[0], lerpf(0.0, way[1], _stir), _mix)
+		var up := smoothstep(0.0, 1.0, _stir)
+		for i: int in PARTS.arms + [B_HEAD]:
+			q[i] = q[i].slerp(_mix[i], up)
+	if t <= 0.0:
+		_put(q, at)
+		_down = 1.0
+	elif style == "beast":
+		# Over onto its front and up on its hands in one roll: low, then on all fours
+		var hip := CLIPS.sample("beast_bow", lerpf(1.6, CLIPS.length("beast_bow"), smoothstep(0.3, 1.0, t)), _pose, BONES)
+		var w := smoothstep(0.0, 0.6, t)
+		for i in BONES:
+			_pose[i] = q[i].slerp(_pose[i], w)
+		_lay(at.lerp(_rest[B_HIPS] + hip * _h, w), 0.0)
+	elif not _lie.front:
+		var hip := CLIPS.sample(way[0], lerpf(way[1], way[2], t), _pose, BONES, _lie.get("flip", false))
+		var w := smoothstep(0.0, 0.25, t)
+		for i in BONES:
+			_pose[i] = q[i].slerp(_pose[i], w)
+		_lay(at.lerp(_rest[B_HIPS] + hip * _h, w), 0.0)
+	else:
+		var keep := _lie
+		_lie = {}
+		floor_pose(t, style if style in FLOOR_STYLES else "push")
+		_lie = keep
+		var w := 1.0 - smoothstep(0.0, 0.24, t)
+		if w > 0.0:
+			for i in BONES:
+				_nodes[i].quaternion = _nodes[i].quaternion.slerp(q[i], w)
+			hips.position = hips.position.lerp(at, w)
+	if twitch != 0.0:
+		fore_l.rotation.z += twitch * 0.5
+		fore_r.rotation.x += twitch * 0.8
+		head_node.rotation.y += twitch * 0.6
+		shin_r.rotation.x -= absf(twitch) * 0.6
+
+
+## Where the hips are at the start of `clip`, in the model's space.
+func hips_of(clip: String) -> Vector3:
+	return _rest[B_HIPS] + CLIPS.sample(clip, 0.0, _mix, BONES) * _h
+
+
+## Where the feet and the top of the head are along the body, lying as it does (z, in the model's space).
+func lie_span() -> Vector2:
+	if _lie.is_empty():
+		return Vector2(0.0, -1.75)
+	_pose.assign(_lie.q)
+	_pose_places(((_lie.hip as Vector3) - _rest[B_HIPS]) / _h)
+	return Vector2((_gp[B_FOOT_L].z + _gp[B_FOOT_R].z) * 0.5, (_gp[B_HEAD] + _gq[B_HEAD] * Vector3(0, 0.25 * _h, 0)).z)
+
+
+## Moves the place the body lies, against the root it hangs from (whoever carries it has moved the
+## other way), and turns it round if `about`.
+func shift_lie(by: Vector3, about := false) -> void:
+	if _lie.is_empty():
+		return
+	if about:
+		var half := Quaternion(Vector3.UP, PI)
+		_lie.q[0] = (half * (_lie.q[0] as Quaternion)).normalized()
+		_lie.hip = half * (_lie.hip as Vector3)
+	_lie.hip = (_lie.hip as Vector3) + by
 
 
 ## Nothing goes through the floor on the way down or up: a hand or a foot the pose would push
@@ -939,8 +1594,11 @@ func stand_clear() -> void:
 	_posed = false
 	_down = 0.0
 	_go = 0.0
+	_stir = 0.0
+	_lie = {}
+	_feet_live = false
 	if not _pose.is_empty():
-		_freeze(0.3)   # the walk takes the body back over a moment, not in one frame
+		_freeze(0.3, ALL, true)   # the walk takes the body back over a moment, not in one frame
 		_source = "floor"
 
 
@@ -1103,10 +1761,17 @@ func _begin(h: float, w: float) -> void:
 	_posed = false
 	_act = {}
 	_source = ""
+	_act_source = ""
 	_fade = 1.0
 	_still = false
 	_held = null
 	stance = ""
+	carry = {}
+	second_grip = Vector3.INF
+	_feet_live = false
+	_give = Vector3.ZERO
+	_give_v = Vector3.ZERO
+	_lie = {}
 	_h = h
 	_w = w
 	_hip_y = 0.90 * h

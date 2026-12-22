@@ -15,7 +15,6 @@ const HABIT := Color(0.36, 0.20, 0.12)
 const IRON := Color(0.22, 0.21, 0.20)
 const KEY_BRASS := Color(0.62, 0.50, 0.26)
 
-var crouch := 0.0     # how far the Tireless is leaning over: 0 upright, 1 on all fours
 var _arm_len := 0.0
 
 
@@ -139,6 +138,7 @@ func build_tireless(seed_text := "") -> void:
 	_force_bone = -1
 	_head_skin = skin
 	_finish()
+	beast_gait()
 
 
 ## The Keeper.
@@ -190,52 +190,48 @@ func build_keeper() -> void:
 	_finish()
 
 
-## The Tireless's gait: a gallop on all fours when `crouch` is up, hands thrown forward with
-## the legs. `phase` advances with distance, `crouch` 0..1, `reach` 0..1 (claws up to strike).
-func gallop(phase: float, moving: bool, reach: float, delta: float) -> void:
-	# The body pitches forward about the hips, the legs angle back like a sprinter's in the
-	# blocks, and the long arms reach down to the floor in front: it runs on its knuckles.
-	var lean := crouch * 1.15
-	var back := crouch * 0.75                    # how far the legs angle back from the hips
-	var hip_h := _hip_y * cos(back)
-	rotation.x = -lean
-	# Keep the hips at hip_h, straight over the root, whatever the lean
-	position.y = hip_h - _hip_y * cos(lean)
-	position.z = _hip_y * sin(lean)
-	var s := sin(phase)
-	var pull := minf(1.0, delta * 14.0)
-	for side: int in [-1, 1]:
-		var leg: Node3D = leg_l if side < 0 else leg_r
-		# Upright the legs alternate; down on all fours both drive together, like a dog's hind legs
-		var t := s * (float(-side) if crouch < 0.5 else 1.0)
-		var world := -back + (t * 0.55 * _swing if moving else 0.0)
-		leg.rotation.x = lerpf(leg.rotation.x, world + lean, pull)
-		# The knee folds as the leg comes forward and snaps straight as it drives back
-		var fold := maxf(0.0, cos(phase) * (float(-side) if crouch < 0.5 else 1.0)) if moving else 0.0
-		var shin: Node3D = shin_l if side < 0 else shin_r
-		shin.rotation.x = lerpf(shin.rotation.x, -1.15 * fold, pull)
-	# Where the hands meet the floor: the angle that puts them on it from the shoulders
-	var sh := hip_h + (_shoulder_y - _hip_y) * cos(lean)
-	var plant := acos(clampf(sh / maxf(0.1, _arm_len + 0.08), 0.0, 1.0)) * crouch
-	for side: String in ["left", "right"]:
-		var a: Node3D = arm_l if side == "left" else arm_r
-		var t := -s if crouch < 0.5 and side == "left" else s
-		var gait := (t * 0.6 if moving else 0.0)
-		var world := lerpf(plant + gait, 1.5, reach)  # 1.5: claws thrown out level in front
-		a.rotation.x = lerpf(a.rotation.x, world + lean, pull)
-		a.rotation.z = (-0.05 if side == "left" else 0.05) * (1.0 + reach * 3.0)
-		# And the elbow, as the hand comes off the floor to be thrown forward again
-		var up := maxf(0.0, cos(phase) * (-1.0 if crouch < 0.5 and side == "left" else 1.0)) if moving else 0.0
-		var fore: Node3D = fore_l if side == "left" else fore_r
-		fore.rotation.x = lerpf(fore.rotation.x, 0.7 * up * (1.0 - reach), pull)
+# ---------------------------------------------------------------- the Tireless, on all fours
+
+## It moves with an animal's clips, fitted to its long arms and its own legs (tools/anim/bake_clips.gd
+## "beast"): a gallop, a bow before it springs, the spring itself.
+func beast_gait() -> void:
+	gait = {"idle": "beast_idle", "walk": "beast_sneak", "run": "beast_run", "back": "beast_walk", "stretch": 1.15}
+	free_hands = true
 
 
-## The Keeper's walk: slow, heavy, the keys swinging out in front.
-func lumber(phase: float, moving: bool, raised: float, delta: float) -> void:
+## Drops flat, `seconds` from now, and stays there: about to leap.
+func drop_flat(seconds: float) -> void:
+	play("beast_bow", {"land": [1.25, maxf(0.05, seconds)], "speed": 0.5, "to": 2.3, "hold": true, "fade": 0.06})
+
+
+## Off the floor, stretched right out, until land_from_leap().
+func spring() -> void:
+	play("beast_run", {"from": 0.0, "to": 0.02, "hold": true, "fade": 0.09})
+
+
+## Down again out of a leap: on its feet, or (`missed`) skidding, and shaking its head clear.
+func land_from_leap(missed: bool) -> void:
+	if missed:
+		play("beast_shake", {"from": 0.3, "to": 2.2, "speed": 1.5, "fade": 0.14, "out": 0.3})
+	else:
+		stop(0.18)
+
+
+## One long arm thrown out over the head and down, landing `seconds` from now. From the left if `mirror`.
+func slash(seconds: float, mirror := false) -> void:
+	play("zombie_scratch", {"parts": "arms", "land": [CLIPS.mark("zombie_scratch", "hit"), maxf(0.05, seconds)],
+		"to": 1.0, "speed": 1.4, "mirror": mirror, "fade": 0.08, "out": 0.25})
+
+
+# ---------------------------------------------------------------- the Keeper
+
+## The Keeper's walk: slow, heavy, the keys swinging out in front, a sway as each foot comes down.
+func lumber(phase: float, moving: bool, delta: float) -> void:
 	animate(phase, moving, false, delta)
-	# A heavy sway from side to side as each foot comes down
-	rotation.z = sin(phase) * 0.05 if moving else lerpf(rotation.z, 0.0, delta * 4.0)
-	# Raising the key ring over his head to bring it down on you
-	var k := clampf(raised, 0.0, 1.0)
-	arm_r.rotation.x = lerpf(arm_r.rotation.x, 2.7, k)
-	arm_l.rotation.x = lerpf(arm_l.rotation.x, 1.1, k)
+	rotation.z = lerpf(rotation.z, sin(phase) * 0.04 if moving else 0.0, minf(1.0, delta * 8.0))
+
+
+## The ring of keys up over his head and down, landing `seconds` from now. Both hands on it, and
+## all of him behind it; the ring stays on the floor in front of him while he gets it up again.
+func bring_down(seconds: float, after := 1.0) -> void:
+	play("slam_two", {"land": [CLIPS.mark("slam_two", "hit"), maxf(0.1, seconds)], "speed": after, "free": true, "fade": 0.2, "out": 0.5})

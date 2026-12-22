@@ -9,6 +9,10 @@ extends RefCounted
 const PATH := "res://data/anim/clips.bin"
 const TRACKS := 15   # the rig's 13 bones, then the two hands (character_model.gd B_ constants)
 
+## Each bone's opposite number, for playing a clip left for right.
+const OPPOSITE: Array[int] = [0, 1, 2, 5, 6, 3, 4, 10, 11, 12, 7, 8, 9, 14, 13]
+
+static var _swap: Array[Quaternion] = []
 static var _clips := {}       # name -> {frames, fps, loop, stride, q: Array[Quaternion], hip: PackedVector3Array, ...}
 static var _loaded := false
 
@@ -73,8 +77,17 @@ static func mark(clip: String, key: String, fallback := 0.0) -> float:
 
 ## The pose `t` seconds into a clip, written into `out` (TRACKS quaternions): returns where the
 ## hips are, off their standing place, for a body of height 1. Looping clips wrap; the others hold
-## their first or last frame. `tracks`: 13 leaves the hands out.
-static func sample(clip: String, t: float, out: Array[Quaternion], tracks := TRACKS) -> Vector3:
+## their first or last frame. `tracks`: 13 leaves the hands out. `mirror`: left for right.
+static func sample(clip: String, t: float, out: Array[Quaternion], tracks := TRACKS, mirror := false) -> Vector3:
+	if mirror:
+		# The same motion, left for right: every bone takes its opposite's turn, seen in a mirror
+		if _swap.is_empty():
+			_swap.resize(TRACKS)
+		var h := sample(clip, t, _swap)
+		for b in tracks:
+			var q := _swap[OPPOSITE[b]]
+			out[b] = Quaternion(q.x, -q.y, -q.z, q.w)
+		return Vector3(-h.x, h.y, h.z)
 	if not _loaded:
 		_load()
 	var c: Dictionary = _clips.get(clip, {})

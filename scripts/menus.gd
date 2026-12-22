@@ -18,12 +18,15 @@ func _ready() -> void:
 	GameState.apply_settings()
 
 
+var holding := false   # the pause menu is up: everything stands still (main.gd _live_on)
+
 # ---------------------------------------------------------------- pause
 
 ## Menu (Start) or Esc during a night. Everything waits while it's open.
 func pause() -> void:
 	var hud: CanvasLayer = main.hud
 	main._busy = true
+	holding = true
 	get_tree().paused = true
 	GameState.log_event("pause_menu", {})
 	var done := false
@@ -71,6 +74,7 @@ func pause() -> void:
 					return
 			_:
 				done = true
+	holding = false
 	get_tree().paused = false
 	main._busy = false
 	main._ui_cd = 0.3
