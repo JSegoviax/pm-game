@@ -2520,7 +2520,7 @@ func _build_trial_ward() -> void:
 			_mark("ward_b", WARD + Vector3(-3.6, 0.88, 0.9), LAB)
 			_mark("ward_c", WARD + Vector3(-2.2, 0.06, 3.4), LAB)
 	_spots["Trial Ward"] = spots
-	P.sign(room, Vector3(-1.5, 3.2, -3.97), "sign_trial", 0.4, Vector3(0, 0, 1))
+	P.sign(room, Vector3(-2.15, 3.2, -3.97), "sign_trial", 0.4, Vector3(0, 0, 1))
 	P.clock(room, Vector3(2.0, 3.0, 3.97), Vector3(0, 0, -1))
 	_light(room, Vector3(0, 3.3, 0), Color(0.85, 0.95, 1.0), 1.3, 10.0, true)
 	_light(room, Vector3(-3.0, 2.6, -2.5), Color(0.6, 0.9, 1.0), 0.5, 5.0)

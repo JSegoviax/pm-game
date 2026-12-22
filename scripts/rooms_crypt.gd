@@ -679,11 +679,11 @@ static func build_hall_of_names(m: Node3D, room: Node3D, v: String, c: Dictionar
 		for row in 2:
 			for i in 3:
 				var k := i + row * 3 + (0 if sx < 0 else 6)
-				var at := Vector3(sx * 2.97, 2.55 - row * 0.62, (i - 1) * 2.7 * -sx)
+				var at := Vector3(sx * 2.97, 2.55 - row * 0.62, (i - 1) * 2.4 * -sx)
 				if (defaced and k % 4 == 1) or names[k] == "":
-					D.box(room, Vector3(0.04, 0.42, 1.9), at, D.flat(Color(0.05, 0.05, 0.05) if defaced and names[k] != "" else Color(0.48, 0.36, 0.15)))
+					D.box(room, Vector3(0.04, 0.5, 2.2), at, D.flat(Color(0.05, 0.05, 0.05) if defaced and names[k] != "" else Color(0.48, 0.36, 0.15)))
 				else:
-					P.W.plate(room, at, Vector3(-sx, 0, 0), [names[k]], 0.034, "brass", Vector2(1.9, 0.42))
+					P.W.plate(room, at, Vector3(-sx, 0, 0), [names[k]], 0.042, "brass", Vector2(2.2, 0.5), Vector2i(2, 3))
 	var book := Vector3(0, 0, 0)
 	m._lectern(room, book, Vector3(0.6, 1.1, 0.5), Vector3(0, 0, 1))
 	if defaced:
