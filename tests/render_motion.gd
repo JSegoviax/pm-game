@@ -8,6 +8,7 @@ extends SceneTree
 ## subject, listener, tireless, penitent, shepherd, reporter_kept), and in the game: hall, stairs,
 ## cold, keeper, small (a word, a blow for a body on the floor, something picked up). Writes <folder>/<set>/0001.jpg ...; turn one into a film with
 ##   ffmpeg -framerate 30 -i <folder>/<set>/%04d.jpg -pix_fmt yuv420p <set>.mp4
+## With no set named it saves a still every half second of a few of them.
 ## It runs on older versions too (copy it into a worktree), so two versions can be compared.
 ## Erases the save, like the other tests.
 
@@ -19,6 +20,7 @@ var gs: Node
 var _vp: Viewport
 var _out := ""
 var _frame := 0
+var _every := 0      # more than 0: a PNG every so many frames instead of a film
 var _cam: Camera3D
 var _follow: Node3D
 var _off := Vector3(2.5, 1.35, 3.2)
@@ -33,7 +35,11 @@ func _initialize() -> void:
 	load("res://scripts/story_events.gd").muted = true
 	gs.meta.reporter = 8
 	await process_frame   # nothing is ready before the first frame
-	for what: String in args.slice(1):
+	var sets: Array = args.slice(1)
+	if sets.is_empty():
+		sets = ["hurt", "member", "tireless"]   # none named: stills of a few (tools/ci/render_screenshots.sh)
+		_every = 15
+	for what: String in sets:
 		_out = out.path_join(what)
 		_frame = 0
 		DirAccess.make_dir_recursive_absolute(_out)
@@ -119,7 +125,10 @@ func _shoot(seconds: float) -> void:
 			_key.position = at + Vector3(1.6, 3.0, 2.2)
 		await RenderingServer.frame_post_draw
 		_frame += 1
-		_vp.get_texture().get_image().save_jpg(_out.path_join("%04d.jpg" % _frame), 0.92)
+		if _every == 0:
+			_vp.get_texture().get_image().save_jpg(_out.path_join("%04d.jpg" % _frame), 0.92)
+		elif _frame % _every == 1:
+			_vp.get_texture().get_image().save_png(_out.path_join("%04d.png" % _frame))
 
 
 func _release() -> void:
