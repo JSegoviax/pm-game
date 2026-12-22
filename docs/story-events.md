@@ -85,7 +85,7 @@ fires at that time if its own trigger hasn't come first (R03: the Welcome Hall, 
 | `flag` | key | Sets a flag for tonight. |
 | `remember` | key | Sets a flag in the compound's memory. |
 | `fire` | event | Chains to another event (it skips the gap). |
-| `beat` | name | Plays a longer beat, `beat_<name>()` in `scripts/story_beats.gd` (R01's watch, R02's tray, R03's count, R04's look down, R06's turn, R07's nurse, R10's gate). The validator checks the beat exists. |
+| `beat` | name | Plays a longer beat, `beat_<name>()` in `scripts/story_beats.gd` (R01's watch, R02's tray, R03's count, R04's look down, R06's turn, R07's nurse, R10's gate, S01's man in the raincoat, in `scripts/stringer.gd`). The validator checks the beat exists. |
 
 ## A line
 

@@ -563,6 +563,19 @@ v0.9.49: planning the cameras no longer writes "size is negative" to the log for
 
 Look at the whole compound with `tests/render_cameras.gd`. Before and after in `pm-renders/design-audit/`.
 
+## People who talk (v@@)
+
+Jaime, 22 Dec 2026, on the Deck: "There is no facial animation, the model is stiff when talking." "We should say who is speaking." "There is a dead body and nobody is really reacting to it in a normal way."
+
+- **Faces that move.** Everyone who speaks has a mouth that goes with the words, eyelids and brows, and a jaw that drops. There are no voices, so the mouth reads the line letter by letter. The members still haven't blinked once. `face.gd`.
+- **A name over every spoken line**, in brass, and what the game tells you in a cooler color, so the two can't be mixed up. Someone you haven't met goes by what you can see ("Man in a robe") until you've heard or read who they are. `voices.gd`.
+- **The camera comes in close for a talk.** A room's camera stood too far off to see a face. While the game waits on a line it cuts in over the listener's shoulder, and goes back when the talk is over. Never while somebody is after you. Father Ashgrove's conversation keeps his face in the picture above the panel. `talk_camera.gd`.
+- **What the text says is on the screen.** Brother Ames has his ledger and writes in it, the ones in the grounds hold a rake, the ones at prayer are on their knees with a candle that isn't lit, the choir doesn't turn to look. `tells.gd`.
+- **The intro is acted.** Frank leans on his desk, talks with his hands, taps the letter; the reporter listens and takes notes; the member at the gate holds out the book. Behind Frank the night desk is at work: two typing, one on the telephone, one at the wire, one carrying copy. Their typing drops under the talk.
+- **The man in the East Hallway (the first night).** Ames is down on one knee over a man in a yellow raincoat. He stops, turns his head, and gets up. The reporter says what anyone would, Ames can be asked about him, says something else once you've read the press badge, and when you come back the man is gone and the runner is wet. `stringer.gd`, story event S01, lines `stringer.*`.
+
+Tests: `test_voices` (names, mouths, the close camera, the props), `test_stringer`. Film: `tests/render_talk.gd`. How it works: `docs/animation.md`, "How people talk".
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
@@ -673,6 +686,8 @@ godot --headless --path . -s tests/test_lore.gd
 godot --headless --path . -s tests/test_file_art.gd
 godot --headless --path . -s tests/test_easter_eggs.gd
 godot --headless --path . -s tests/test_shotgun.gd
+godot --headless --path . -s tests/test_voices.gd
+godot --headless --path . -s tests/test_stringer.gd
 godot --headless --path . -s tests/test_steam.gd
 ```
 

@@ -16,7 +16,7 @@ code-built bodies. The bodies, their textures and the rig are still made in code
   human clips were made by Quaternius (the Universal Animation Library, also CC0). No credit is
   required (the game's credits don't name them yet; that's Jaime's call).
 - The clip files are **not in this repository**. Only what the baker makes from them is:
-  `data/anim/clips.bin` (about 750 KB for 65 clips).
+  `data/anim/clips.bin` (1.1 MB for 81 clips, 19 of them posed by hand: see below).
 
 ## How a clip gets into the game
 
@@ -39,7 +39,7 @@ code-built bodies. The bodies, their textures and the rig are still made in code
    tools/anim/preview_clips.gd -- <folder> who=reporter <clip> [<clip> ...]` writes a strip of
    eight frames a clip (`yaw=0` for a front view, `yaw=1.5708` for a side view).
 
-The baker fits a clip made for someone else's skeleton onto ours. For each of our 15 bones it
+The baker fits a clip made for someone else's skeleton onto ours. For each of our 15 moving bones (the 16th is the jaw, which only talk moves) it
 takes how far the matching bone has turned from its own rest pose, in the world, and turns our
 bone the same way from its rest. Their rest pose holds the arms straight out and ours lets them
 hang, so the arms get one more fixed turn that lines the two up. The hips' height is then set
@@ -49,6 +49,40 @@ different legs. A fall rests on whatever part of it is lowest.
 A fox isn't a person, so `"beast"` works from where its paws and head are, not from how its bones
 turn: the line of its back becomes the hips and the chest, and each arm and leg is bent (two bones,
 one hinge) so that the hand or foot lands where the paw does, scaled to the Tireless's long arms.
+
+## Clips posed by hand
+
+Nobody has recorded a man typing at a desk with our proportions, so `tools/anim/hand_clips.gd` poses
+those itself and writes them into the same file: people at desks (`desk_type`, `desk_phone`,
+`desk_lean`, `desk_tap`), taking notes, crouched over somebody (`crouch_over`, `crouch_still`,
+`crouch_rise`), and the small things the talk lines speak of (`book_hold`, `book_write`, `page_turn`,
+`point_up`, `pin_touch`, `pole_hold`, `pole_work`, `offer`). Each clip is a function of time that says
+where the hips are, how the trunk is turned and where each hand and foot goes; the limbs are bent to
+get there. **Run it again after `bake_clips.gd`**, which writes the file from scratch:
+`godot --headless --path . -s tools/anim/hand_clips.gd`.
+
+## How people talk
+
+- **The face** (`scripts/face.gd`, one per body, `model.face`). It works the way the PS1's did: the
+  mouth, the eyelids and the brows are a few pixels of the face's texture repainted, and under them a
+  16th bone, the jaw, really drops. There are no voices, so `model.speak(line)` reads the line: the
+  lips go letter by letter at 15 letters a second, resting at commas and full stops. **Only what stands
+  between quote marks is said**; the rest of a line is a pause. The members never blink
+  (`face.blinks`), nor does anyone once they've turned. The choir sings (`face.singing`).
+- **Who is speaking** (`scripts/voices.gd`). Whatever shows a line passes whose it is:
+  `hud.show_message(line, seconds, who)`, `main._say(line, bark, who)`; `who` is a resident,
+  `"reporter"`, or a speaker of `data/story/lines.json`. The name goes over the line, the mouth of
+  that person moves, and their hands with it. Someone the player can't name yet goes by what they look
+  like, until their name has been heard or read. `tests/test_voices.gd` fails if a spoken line has
+  nobody to it.
+- **The camera** (`scripts/talk_camera.gd`). A room's camera is too far off to see a face, so while the
+  game is held for a line it cuts in over the listener's shoulder, and back when the talk is over. It
+  only stands where it has a clear view; otherwise the room's camera stays. A line said over the action
+  (somebody is after you) never moves the camera.
+- **What the lines say they do** (`scripts/tells.gd`). "He writes something in the ledger without
+  looking at the page" has to be there to be seen: `ACTS` gives each such line a clip, a look or both,
+  and `give` puts the ledger, the rake or the candle in their hands. A new talk line that says somebody
+  does something wants a row there; the same test lists the ones without.
 
 ## How the game plays them
 

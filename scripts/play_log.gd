@@ -388,7 +388,7 @@ func _describe_event(type: String, e: Dictionary) -> String:
 		"quit_to_title":
 			return "Quit to title without saving%s" % _where()
 		"message", "hint":
-			return "%s: \"%s\"" % ["Message" if type == "message" else "Hint", _cut(str(e.get("text", "")).replace("\n", " / "))]
+			return "%s%s: \"%s\"" % ["Message" if type == "message" else "Hint", " (%s)" % e.who if e.has("who") else "", _cut(str(e.get("text", "")).replace("\n", " / "))]
 		"menu":
 			var title := str(e.get("title", ""))
 			var opts: Array = e.get("options", [])
