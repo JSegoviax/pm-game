@@ -138,7 +138,7 @@ func hymnal_text() -> String:
 
 
 func order_text() -> String:
-	return "THE QUIET HOUR. Before the Founder speaks:\nFirst, \"%s\". Then \"%s\".\nLast, all standing, \"%s\".\nSet the board before the hour." % hymns.order
+	return "THE QUIET HOUR. Before the Founder speaks:\nFirst, \"%s\". Then \"%s\".\nLast, all standing, \"%s\".\nSet the board before he speaks." % hymns.order
 
 
 func guest_book_text() -> String:

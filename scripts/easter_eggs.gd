@@ -61,7 +61,7 @@ const DOCUMENTS := {
 	},
 	"keepers_log": {
 		"title": "The Door Book",
-		"text": "Kept by the doorkeeper of the Fellowship of the Quiet Hour.\n\nSept. 3, 1931. Locked every door at ten. Father blessed the keys. Forty-one keys, and I know each by feel.\n\nSept. 9. Took my first spoon of the tonic with the others. Slept well. Swept the chapel.\n\nOct. 2. Two spoons. Walked the rounds twice and did not need the bed.\n\n(No date.) Rounds. Rounds. The keys are heavier. I have more of them now. I don't know where the new ones came from.\n\n(No date.) Someone is in the house who isn't a member. I can hear their shoes.\n\n(No date.) LOCKED LOCKED LOCKED\n\n(The last page, in letters an inch high.) BELL RANG. NOT FOR ME. WAITING FOR THE BELL.",
+		"text": "Kept by the doorkeeper of the Fellowship of the Quiet Hour.\n\nSept. 3, 1931. Locked every door after Compline. Father blessed the keys. Forty-one keys, and I know each by feel.\n\nSept. 9. Took my first spoon of the tonic with the others. Slept well. Swept the chapel.\n\nOct. 2. Two spoons. Walked the rounds twice and did not need the bed.\n\n(No date.) Rounds. Rounds. The keys are heavier. I have more of them now. I don't know where the new ones came from.\n\n(No date.) Someone is in the house who isn't a member. I can hear their shoes.\n\n(No date.) LOCKED LOCKED LOCKED\n\n(The last page, in letters an inch high.) BELL RANG. NOT FOR ME. WAITING FOR THE BELL.",
 	},
 	"stringer": {
 		"title": "The man on the floor",
@@ -498,7 +498,7 @@ func _use_clock() -> void:
 	find("thirteen_bells")
 	main._busy = true
 	get_tree().paused = true
-	await main.hud.choose("The tall clock", ["Count"], false, "The second ring fits. The pendulum starts by itself. The clock begins to strike.")
+	await main.hud.choose("The tall clock", ["Count"], false, "The second ring fits. The hands don't move from 11:52, but the pendulum swings by itself, and the clock begins to strike.")
 	await main.hud.choose("The tall clock", ["Keep counting"], false, "Nine. Ten. Eleven. Twelve.")
 	await main.hud.choose("The tall clock", ["Done"], false, "Thirteen.\n\nA drawer you hadn't noticed slides out of the base.")
 	get_tree().paused = false
@@ -662,7 +662,7 @@ func filed_page(summary: Dictionary) -> String:
 		photo = "%s on the Courier's front steps in the coat, one hand bandaged, looking past the camera at something that isn't there." % GameState.reporter_name(n)
 	var reporters := (GameState.meta.history as Array).size()
 	return "\n".join([
-		"Story filed. %d %s, %d:%02d in the compound altogether." % [reporters, "reporter" if reporters == 1 else "reporters", mins / 60, mins % 60],
+		"Story filed. %d %s, %d:%02d in the compound altogether, by our clock." % [reporters, "reporter" if reporters == 1 else "reporters", mins / 60, mins % 60],
 		"",
 		"What went well: the whole story reached the office, and it ran.",
 		"What didn't: %s" % ("nothing worth writing down." if reporters == 1 else "%d reporters didn't come back to read it." % (reporters - 1)),

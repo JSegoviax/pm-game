@@ -710,7 +710,7 @@ func interim_text() -> String:
 	for id in GameState.leads:
 		pockets.append(GameState.item_name(id))
 	var lines := [
-		_line("press.interim.where"),
+		_line("press.interim.where", {"minutes": GameState.minutes_of(GameState.night_time)}),
 		"",
 		_line("press.interim.sent", {"list": _join(sent)}) if not sent.is_empty() else _line("press.interim.sent_none"),
 		_line("press.interim.pockets", {"list": _join(pockets)}) if not pockets.is_empty() else _line("press.interim.pockets_none"),

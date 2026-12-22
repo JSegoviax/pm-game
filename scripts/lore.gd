@@ -61,11 +61,11 @@ const FILES := {
 	# ------------------------------------------------------------ Foyer
 	"visitor_rules": {
 		"title": "Rules for visitors", "by": "The Fellowship of the Quiet Hour", "date": "Printed 1972", "room": "Foyer",
-		"text": "WELCOME, GUEST. While you are with us:\n\n1. Walk. Nobody here is in a hurry.\n2. Do not wind any clock. Our clocks are kept as they are by the Founder's wish.\n3. At the Quiet Hour, eight minutes before midnight, stop where you are and be still.\n4. Doors with a red lamp are closed for a reason. A brother will open them if you are meant to go through.\n5. Our sleepers are resting. Do not wake them.\n6. You may write down anything you like. We have nothing to hide.\n\nWe hope you will stay.",
+		"text": "WELCOME, GUEST. While you are with us:\n\n1. Walk. Nobody here is in a hurry.\n2. Do not wind our clocks. The Founder stopped every one of them at 11:52.\n3. So it is always 11:52 here, eight minutes to midnight. We call it the Quiet Hour. Keep your voice low and your step soft.\n\n4. A red lamp over a door means it is locked. A brother will open it if you are meant to go through.\n5. Some of our members are asleep in the Dormitory. Do not wake them. They will not know you.\n6. Write down anything you like. We have nothing to hide.\n\nWe hope you will stay.",
 	},
 	"desk_log": {
 		"title": "Front desk log", "by": "Brother Leonard Ames", "date": "Tonight", "room": "Foyer",
-		"text": "11:30. Choir dismissed to the nave. Lamps lit in the hall.\n\n11:41. Word from the Sanctum. The Founder says let the press in. \"Let them walk where they like. Let them see how we live.\" I said that is what we said last time. He did not answer.\n\n11:44. Took the records key off the front desk and left it somewhere in the house. If they want the files, let them look for them.\n\n11:49. Rang down to the warden. He is awake. He is always awake when the Founder speaks.\n\n11:51. Car on the road.",
+		"text": "11:52. Choir dismissed to the nave. Lamps lit in the hall.\n\n11:52. Word from the Sanctum. The Founder says let the press in. \"Let them walk where they like. Let them see how we live.\" I said that is what we said last time. He did not answer.\n\n11:52. Took the records key off the front desk and left it somewhere in the house. If they want the files, let them look for them.\n\n11:52. Rang down to the warden. He is awake. He is always awake when the Founder speaks.\n\n11:52. Car on the road.\n\nI put the time beside everything, as a log should. In all my years on this desk it has not been any other time.",
 	},
 
 	# ------------------------------------------------------------ East Hallway
@@ -214,7 +214,7 @@ const FILES := {
 	},
 	"shift_notice": {
 		"title": "Night shift cancelled", "by": "Dr. Lowell Pryce", "date": "October 1993", "room": "Staff Lounge",
-		"text": "To all lab staff:\n\nUntil the end of Trial Nine there is no night shift. Go home at six. The Observer will watch the wards.\n\nIf you have left anything here you need, take it with you tonight. You will not be let back in after six.\n\nThe Founder has asked that the press be allowed into the compound on the night of the open evening. Nobody from the company is to be here when they come.\n\nL.P.",
+		"text": "To all lab staff:\n\nUntil the end of Trial Nine there is no night shift. Go home on the last van. The Observer will watch the wards.\n\nIf you have left anything here you need, take it with you tonight. You will not be let back in once it has gone.\n\nThe Founder has asked that the press be allowed into the compound on the night of the open evening. Nobody from the company is to be here when they come.\n\nL.P.",
 	},
 
 	# ------------------------------------------------------------ Cold Storage
@@ -273,7 +273,7 @@ const FILES := {
 	},
 	"hours_matins": {
 		"title": "Book of Hours: Matins", "by": "Silas Ashgrove", "date": "1931", "room": "Book of Hours",
-		"text": "MATINS. The office of the night, said at the hour she left us.\n\nAt eight minutes to midnight we stand, every one of us, wherever we are, and are still. So the minute does not end.\n\nAt Matins I go down to the water, as I went down that first night, and I set out her cup. Absalom keeps the doors while I am below. My Sanctum is shut by three seals, the Word, the Blood and the Bone, and he alone knows where each one lies.\n\nS.A.",
+		"text": "MATINS. The office of the night, and of the minute she left us.\n\nIt is eight minutes to midnight in this house, and it shall be no later. When the bell rings Matins we stand, every one of us, wherever we are, and are still. So the minute does not end.\n\nAt Matins I go down to the water, as I went down that first night, and I set out her cup. Absalom keeps the doors while I am below. My Sanctum is shut by three seals, the Word, the Blood and the Bone, and he alone knows where each one lies.\n\nS.A.",
 	},
 	"hours_lauds": {
 		"title": "Book of Hours: Lauds", "by": "Silas Ashgrove", "date": "1931", "room": "Book of Hours",
@@ -299,7 +299,7 @@ const FILES := {
 	},
 	"kitchen_rota": {
 		"title": "Kitchen rota", "by": "Sister Okonkwo", "date": "This week", "room": "Kitchen",
-		"text": "Breakfast: none. The members do not eat breakfast any more.\nLunch: soup, for those who come.\nSupper: the Founder's table only, by the Circle's places.\n\nWater for the kitchen is drawn from the town main, not the spring. Do not let anyone change that. Do not let anyone \"bless\" the soup.\n\nIf the Founder's guests ask for water, give them the jug from the cold room. It is the only water in this house I would drink.",
+		"text": "Breakfast: none. It is never morning here.\nLunch: none. It is never noon.\nSoup: always on, for those who come.\nSupper: the Founder's table only, by the Circle's places.\n\nWater for the kitchen is drawn from the town main, not the spring. Do not let anyone change that. Do not let anyone \"bless\" the soup.\n\nIf the Founder's guests ask for water, give them the jug from the cold room. It is the only water in this house I would drink.",
 	},
 	"bedroom_note": {
 		"title": "Note on the bedside table", "by": "Silas Ashgrove", "date": "Undated", "room": "Master Bedroom",
@@ -327,7 +327,7 @@ const FILES := {
 	},
 	"servant_letter": {
 		"title": "Letter, never sent", "by": "Mary Doyle, housemaid", "date": "1934", "room": "Servants' Quarters",
-		"text": "Dear Mam,\n\nThey have hired a new man to keep the doors, a big quiet man called Tate, from the county asylum. The Founder says he is to have every key in the house, even mine.\n\nHe does not sleep. I have seen him at three in the morning standing in the hall, just standing, as if he is waiting for someone to try a door.\n\nI am giving my notice at the end of the month. I would come home now if I could.\n\nMary",
+		"text": "Dear Mam,\n\nThey have hired a new man to keep the doors, a big quiet man called Tate, from the county asylum. The Founder says he is to have every key in the house, even mine.\n\nHe does not sleep. I have seen him long after the lamps are out, standing in the hall, just standing, as if he is waiting for someone to try a door.\n\nI am giving my notice at the end of the month. I would come home now if I could.\n\nMary",
 	},
 
 	# ------------------------------------------------------------ The grounds, lab and crypt (random rooms, when they're built)
@@ -337,7 +337,7 @@ const FILES := {
 	},
 	"boat_log": {
 		"title": "Boat log", "by": "A. Tate, warden", "date": "April 1964", "room": "Boathouse",
-		"text": "April 10. Took the small boat out at two in the morning. Towed the reporter's car down from the yard behind the truck and let it go off the landing where the water is deep.\n\nThe reporter himself I took downstairs, as the Founder said.\n\nApril 11. Police came about the car. Told them we hear things on the river all the time.",
+		"text": "April 10. Took the small boat out in the dark, when the house was asleep. Towed the reporter's car down from the yard behind the truck and let it go off the landing where the water is deep.\n\nThe reporter himself I took downstairs, as the Founder said.\n\nApril 11. Police came about the car. Told them we hear things on the river all the time.",
 	},
 	"gate_book": {
 		"title": "Gate book", "by": "Brother Leonard Ames", "date": "1993", "room": "Gatehouse",
@@ -349,7 +349,7 @@ const FILES := {
 	},
 	"bell_card": {
 		"title": "Bell-ringer's card", "by": "The Fellowship", "date": "1931", "room": "Bell Tower Foot",
-		"text": "THE HOURS, as rung at the Fellowship of the Quiet Hour:\n\nVespers, at dusk.\nCompline, before sleep.\nThe Quiet Hour, eight minutes before midnight. Not rung. Kept.\nMatins, in the night.\nLauds, at dawn.\n\nIn pencil: Lauds has not been rung since November 1930. The Founder keeps its key himself.",
+		"text": "THE HOURS are the services of the Fellowship of the Quiet Hour. No clock calls them. The bell does.\n\nVespers, when the lamps are lit.\nCompline, when the members lie down.\nMatins, when the Founder goes down to the water.\nLauds, in the morning.\n\nThe Quiet Hour is not rung. It is always the Quiet Hour.\n\nIn pencil: Lauds has not been rung since November 1930. The Founder keeps its key himself.",
 	},
 	"brochure_1902": {
 		"title": "Sanatorium brochure, 1902", "by": "Lisle Springs Sanatorium", "date": "1902", "room": "Well Yard",
@@ -489,7 +489,7 @@ func _notebook() -> String:
 ## What the Observer has written tonight. He has watched every reporter.
 func _observer() -> String:
 	var n := int(GameState.meta.reporter)
-	var out := ["11:51. Car on the Lisle road. Number %d, by the Courier's count. Mine too." % n]
+	var out := ["11:52. Car on the Lisle road. Number %d, by the Courier's count. Mine too." % n]
 	var h: Array = GameState.meta.history
 	for e in h.slice(maxi(0, h.size() - 3)):
 		var rooms: Array = e.get("rooms", [])
@@ -510,7 +510,7 @@ func _gate() -> String:
 	var out := ["VISITORS AT THE GATE.", "April 9, 1964. W. Penn, Lisle Courier. In: 11:52 P.M. Out: (blank)"]
 	for e in GameState.meta.history:
 		var gone := str(e.get("cause", "")).begins_with("caught") or str(e.get("cause", "")).contains("kept")
-		out.append("%s, Lisle Courier. In: 11:52 P.M. Out: %s" % [GameState.reporter_name(int(e.reporter)), "(blank)" if gone else "before dawn"])
+		out.append("%s, Lisle Courier. In: 11:52 P.M. Out: %s" % [GameState.reporter_name(int(e.reporter)), "(blank)" if gone else "11:52 P.M."])
 	out.append("%s, Lisle Courier. In: 11:52 P.M. Out:" % GameState.reporter_name())   # each signs the book in their own hand
 	return "\n".join(out)
 
