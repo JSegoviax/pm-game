@@ -559,6 +559,8 @@ The audit went through every camera, screen and route. The bodies, the items, th
 - **Rule change: the lift needs its fuse.** The lift to the lab is dead until its fuse goes in, and the fuse is in a box on the Basement Stairs, past the Records Room. So the road to the lab runs through the whole house, where before the chapel's half was enough. Pulling it puts the lower stairs out. Once in, it stays in for every reporter after. A compound that has already been below keeps its lift, and there's a breaker at the bottom for anyone who comes in by the grounds. `main._fuse_box`, `next_lead.gd`, test `test_lift_fuse.gd`.
 - **Play change: the grounds have a keeper.** Most nights a Listener, eyes bound, keeps one of the garden rooms. `main._spawn_groundskeeper`, test `test_groundskeeper.gd`.
 
+v0.9.49: planning the cameras no longer writes "size is negative" to the log for things thinner than 4 cm. The Deck build with the new look, the movement and the robe fix is this version.
+
 Look at the whole compound with `tests/render_cameras.gd`. Before and after in `pm-renders/design-audit/`.
 
 ## Debug menu (playtesting only)

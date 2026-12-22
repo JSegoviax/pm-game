@@ -3546,8 +3546,9 @@ func _lens_near(index: Dictionary, at: Vector3, reach: float) -> Array:
 ## camera sits inside something.
 func lens_blocked(cam: Camera3D, reach := LENS_NEAR) -> float:
 	var at := cam.global_position
-	for box in _lens_near(_lens_solids, at, 0.0):
-		if (box as AABB).grow(-0.02).has_point(at):
+	for box: AABB in _lens_near(_lens_solids, at, 0.0):
+		# Nothing thinner than 4 cm (a poster, a stain, a pane) has an inside to be in
+		if minf(box.size.x, minf(box.size.y, box.size.z)) > 0.04 and box.grow(-0.02).has_point(at):
 			return 1.0
 	var near := _lens_near(_lens_cells, at, reach)
 	if near.is_empty():
