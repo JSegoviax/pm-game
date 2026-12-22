@@ -87,8 +87,31 @@ const INFIRMARY_LOCK := {
 }
 
 ## Below the infirmary
-const LIFT_DOWN := {"prompt": "Ride the lift down", "style": "lift", "ride": "The lift groans down for a long time. The air gets colder."}
-const LIFT_UP := {"prompt": "Ride the lift up", "style": "lift", "ride": "The lift climbs. You can smell the tonic again."}
+## The lift is dead until its fuse is back in. The fuse hangs in the box on the Basement Stairs, so
+## the way down to the lab runs through the whole house first, not just the chapel's side of it.
+const LOCK_LIFT := "lift_powered"
+const LIFT_DOWN := {
+	"key": "lift_fuse",
+	"flag": LOCK_LIFT,
+	"label": "the lift",
+	"prompt": "Ride the lift down",
+	"examine": "Examine lift",
+	"text": "The button does nothing. The fuse holder beside it is empty. A brass plate: LIFT 1. FUSES KEPT ON THE BASEMENT STAIRS.",
+	"used": "You push the fuse home. Something heavy shudders under the floor, and the cage lights up.",
+	"before": "The fuse is still in its holder. Someone got this running before you.",
+	"style": "lift",
+	"ride": "The lift groans down for a long time. The air gets colder.",
+}
+## Coming the other way, in by the grounds, there's a breaker at the bottom.
+const LIFT_UP := {
+	"bar": "Throw the breaker",
+	"flag": LOCK_LIFT,
+	"label": "the lift",
+	"prompt": "Ride the lift up",
+	"text": "You throw the breaker by the cage. The lights in it stutter and hold. The lift runs from down here.",
+	"style": "lift",
+	"ride": "The lift climbs. You can smell the tonic again.",
+}
 const LOCK_MONITOR := "door_monitor_open"
 const LOCK_CRYPT := "door_crypt_open"
 const LOCK_GATE := "gate_open"
@@ -386,6 +409,7 @@ func _start(mode: String) -> void:
 	lore.name = "Lore"
 	lore.main = self
 	add_child(lore)
+	_settle_lift()
 	_build_foyer()
 	_build_hallway()
 	_build_records_room()
@@ -2176,7 +2200,7 @@ func _build_stairs() -> void:
 		D.box(room, Vector3(0.12, 0.05, 0.03), Vector3(-0.6 + i * 0.13, -1.2 + (i % 2) * 0.02, -5.94), D.mat("steel"), Vector3(0, 0, 0.35 * (1 - 2 * (i % 2))))
 	D.box(room, Vector3(0.14, 0.16, 0.06), Vector3(0.0, -1.34, -5.9), D.mat("brass"))
 	_light(room, Vector3(0, 3.0, 2.5), Color(1.0, 0.8, 0.55), 1.3, 7.0, true)
-	_light(room, Vector3(0, 0.6, -2.0), Color(1.0, 0.75, 0.5), 0.7, 5.0)
+	_fuse_box(room, _light(room, Vector3(0, 0.6, -2.0), Color(1.0, 0.75, 0.5), 0.7, 5.0))
 	_light(room, Vector3(0, -1.0, -6.9), Color(0.9, 0.3, 0.2), 0.9, 5.0)
 
 	# From beside the gate, looking up the stairs at whoever comes down
@@ -2215,6 +2239,49 @@ func _front_door(foyer: Node3D) -> void:
 
 ## The gate is chained from the far side, in the lab's cold storage. Once someone has lifted the
 ## chain off over there, it's a shortcut between the Records Room and the lab for every reporter.
+## The fuse box halfway down, and the lamp it feeds: LIFT 1's fuse is the one still in it. Pull it
+## and the lower stairs go dark, tonight and for every reporter after.
+const FUSE_AT := Vector3(-1.9, 0.16, -2.75)
+var _fuse_lamp: OmniLight3D
+
+func _fuse_box(room: Node3D, lamp: OmniLight3D) -> void:
+	_fuse_lamp = lamp
+	var steel := D.mat("steel", Vector2(1, 1), Color(0.46, 0.50, 0.47))
+	var dark := D.mat("steel_dark")
+	var at := Vector3(-1.94, 0.14, -2.75)
+	D.box(room, Vector3(0.10, 0.62, 0.52), at, steel)
+	D.box(room, Vector3(0.02, 0.50, 0.40), at + Vector3(0.045, 0, 0), dark)
+	D.box(room, Vector3(0.40, 0.60, 0.02), at + Vector3(0.24, 0, 0.27), steel, Vector3(0, 0.35, 0))   # its door, hanging open
+	for i in 3:
+		# The other two holders are empty, their clips sprung
+		for y in [-0.10, 0.10]:
+			D.box(room, Vector3(0.03, 0.03, 0.05), at + Vector3(0.06, y, -0.13 + i * 0.13), D.mat("brass"))
+	D.cyl(room, 0.025, 3.4, at + Vector3(0.0, 2.0, 0.12), dark, 5)
+	if GameState.world(LOCK_LIFT) or GameState.flags.get("picked_lift_fuse", false):
+		lamp.light_energy = 0.0
+		return
+	_pickup("lift_fuse", STAIRS + FUSE_AT, Vector3(PI / 2, 0, PI / 2))
+
+
+## The lift counts as running in a compound that has already been below, and where the night starts
+## with every door the story opened.
+func _settle_lift() -> void:
+	if GameState.mode in ["long_night", "randomizer", "overturned"] or awake() or GameState.last_edition != "" \
+			or MAP_SCRIPT.mapped("Lab Corridor"):
+		GameState.remember(LOCK_LIFT)
+
+
+## The lamp on the lower stairs dies with the fuse, and what's past the gate hears it.
+func _fuse_pulled() -> void:
+	if is_instance_valid(_fuse_lamp):
+		_flicker_lights = _flicker_lights.filter(func(f) -> bool: return f.light != _fuse_lamp)
+		_fuse_lamp.light_energy = 0.0
+	Sfx.play("unlock", -2.0)
+	await get_tree().create_timer(1.4, false).timeout
+	if story and _room == "Basement Stairs" and not GameState.world(LOCK_GATE):
+		story.trigger("moment", {"room": "Basement Stairs", "name": "gate_reached"})
+
+
 func _stairs_gate() -> void:
 	if GameState.world(LOCK_GATE):
 		_travel(COLD + Vector3(-2.9, 0.05, -1.5), -PI / 2, "Cold Storage")
@@ -4315,7 +4382,7 @@ func _door_prompt(d: Dictionary) -> String:
 	if d.has("puzzle") and not GameState.world(d.flag):
 		return d.puzzle_prompt.call()
 	if d.has("key") and not GameState.world(d.flag):
-		return "Use " + GameState.item_name(d.key) if GameState.has_item(d.key) else "Examine door"
+		return "Use " + GameState.item_name(d.key) if GameState.has_item(d.key) else str(d.get("examine", "Examine door"))
 	if d.has("bar") and not GameState.world(d.flag):
 		return str(d.bar)
 	return str(d.get("prompt", "Open door"))
@@ -4341,14 +4408,14 @@ func _use_door(d: Dictionary) -> void:
 			GameState.remember(d.flag)  # the compound remembers: it stays unlocked for every reporter
 			GameState.log_event("opened", {"what": d.label})
 			_rouse(2 if d.flag == LOCK_INFIRMARY else 1, "unlocked " + d.label)
-			hud.show_message("You used the %s. The door is unlocked." % GameState.item_name(d.key), 3.0)
+			hud.show_message(str(d.get("used", "You used the %s. The door is unlocked." % GameState.item_name(d.key))), 3.0)
 		else:
 			hud.show_message(d.text, 4.0)
 		return
 	if d.has("key") and not GameState.flags.get("through_" + d.flag, false):
 		GameState.flags["through_" + d.flag] = true
 		if GameState.meta.reporter > 1 and GameState.events.filter(func(e) -> bool: return e.type == "opened").is_empty():
-			hud.show_message("The lock hangs open. Someone came through here before you.", 3.0)
+			hud.show_message(str(d.get("before", "The lock hangs open. Someone came through here before you.")), 3.0)
 			_busy = true
 			player.frozen = true
 			await get_tree().create_timer(1.5, false).timeout
@@ -4520,6 +4587,10 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 	GameState.log_event("pickup", {"id": id})
 	interactables.erase(entry)
 	node.queue_free()
+	if id == "lift_fuse":
+		hud.show_message("You twist the fuse out of its clips. The lights below you go out.", 3.0)
+		_fuse_pulled()
+		return
 	var said := ""
 	if spare_gun and id == "shotgun":
 		said = "You already have a shotgun. You break this one open and take its two shells."

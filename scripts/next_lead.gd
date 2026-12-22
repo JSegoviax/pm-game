@@ -5,7 +5,7 @@ extends RefCounted
 ## it can never fall behind. It says "below" or "upstairs" when the next step is on the other floor,
 ## so the reporter knows when to go back.
 ##
-## The order is the road through the compound: into the Infirmary, down the lift, the trial's
+## The order is the road through the compound: into the Infirmary, the lift's fuse, down the lift, the trial's
 ## evidence, the iron key, proof of who he is, the three seals, sending it home, then him.
 ## The words are `lead.next.*` lines in data/story/lines.json.
 
@@ -36,6 +36,15 @@ static func next(main: Node) -> Dictionary:
 			if GameState.world("hymns_set"):
 				return _at("lead.next.reliquary", "Chapel")
 			return _at("lead.next.hymns", "Chapel")
+		if not GameState.world("lift_powered"):
+			# The lift wants its fuse, and that's at the far end of the house
+			if GameState.has_item("lift_fuse"):
+				return _at("lead.next.fuse_in", "Infirmary")
+			if not GameState.world("door_records_open"):
+				if GameState.has_item("key_east"):
+					return _at("lead.next.records_door", "Records Room")
+				return _at("lead.next.records_key", "East Hallway")
+			return _at("lead.next.fuse", "Basement Stairs")
 		return _at("lead.next.lift", "Infirmary")
 	# The trial's evidence
 	if not _have("lead_trial"):

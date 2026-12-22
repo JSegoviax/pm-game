@@ -171,6 +171,7 @@ func _initialize() -> void:
 	check(str(main._layout) == before, "a paused night rebuilds the same layouts")
 
 	# 4. The lift: down from the infirmary and back
+	gs.remember("lift_powered")   # its fuse has a test of its own (tests/test_lift_fuse.gd)
 	var lift = find(main, "Infirmary", "Ride the lift")
 	check(lift != null, "the infirmary has a lift")
 	if lift != null:
