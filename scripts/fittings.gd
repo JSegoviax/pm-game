@@ -24,6 +24,7 @@ const MOON := Color(0.52, 0.66, 1.0)
 var main: Node3D
 var _meshes: Array = []             # [box in the world] of everything standing in the compound
 var _later: Array = []
+var _decay := 1.0                   # how far gone the room being fitted out is (regions.gd DECAY)
 
 
 func _init(m: Node3D) -> void:
@@ -81,6 +82,7 @@ func dress(room: Node3D) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([str(room.name), GameState.night_seed])
 	var key: String = room.get_meta("wall_key")
+	_decay = room.get_meta("decay", 1.0)
 	var walls: Array[Wall] = _walls(room, half, key)
 	if room.get_meta("open_air", false):
 		for w in walls:
@@ -93,6 +95,7 @@ func dress(room: Node3D) -> void:
 		_stone(room, walls, half, key, r)
 	elif key != "wall_hedge":
 		_timber(room, walls, half, key, r)
+	room.set_meta("walls", walls)   # and what is on them, for a sign that has to move (lettering.gd settle)
 	_later.append([room, walls, half, key, r])
 
 
@@ -187,7 +190,7 @@ func _house(room: Node3D, walls: Array[Wall], half: Vector2, key: String, r: Ran
 		_bar(w, 3.81, 0.10, 0.075, plaster)
 		_bar(w, 3.735, 0.035, 0.045, wood)
 		if not dark:
-			_bar(w, 3.04, 0.055, 0.04, wood)
+			_bar(w, 3.34, 0.055, 0.04, wood)   # clear of the door lamps and the curtains, so it runs unbroken
 		if key not in ["wall_dorm", "wall_lounge", "wall_sanctum"]:
 			_bar(w, DADO, 0.05, 0.05, wood)
 			_bar(w, 0.13, 0.26, 0.035, wood)
@@ -210,10 +213,10 @@ func _house(room: Node3D, walls: Array[Wall], half: Vector2, key: String, r: Ran
 			if not is_nan(x):
 				var key_: String = ["portrait", "painting_a", "painting_b", "painting_c", "portrait"][r.randi() % 5]
 				var size := Vector2(0.62, 0.84) if key_ == "portrait" or key_ == "painting_a" else Vector2(0.98, 0.7)
-				# One in four has slipped on its nail
+				# Further in, one in four has slipped on its nail
 				var hang := Node3D.new()
 				hang.position = Vector3(x, 2.12, 0.03)
-				hang.rotation.z = r.randf_range(0.05, 0.14) * (1 if r.randf() < 0.5 else -1) if r.randf() < 0.25 else 0.0
+				hang.rotation.z = r.randf_range(0.05, 0.14) * (1 if r.randf() < 0.5 else -1) if r.randf() < 0.25 and _decay > 0.4 else 0.0
 				w.node.add_child(hang)
 				P.picture(hang, Vector3.ZERO, size, key_, Vector3(0, 0, 1))
 				w.take(x - 0.65, x + 0.65, 1.5, 2.7)
@@ -241,9 +244,9 @@ func _window(room: Node3D, w: Wall, x: float, r: RandomNumberGenerator) -> void:
 	D.box(w.node, Vector3(WIDE + 0.32, 0.12, 0.11), Vector3(x, HIGH + 0.05, 0.055), wood)
 	D.box(w.node, Vector3(WIDE + 0.36, 0.07, 0.17), Vector3(x, LOW - 0.03, 0.085), wood)
 	D.box(w.node, Vector3(WIDE, 0.06, 0.05), Vector3(x, mid, 0.03), wood)       # where the sashes meet
-	# Curtains, in folds; sometimes one has come off half its rings
+	# Curtains, in folds; further in, sometimes one has come off half its rings
 	var cloth := D.mat("velvet", Vector2(1, 1), Color(0.55, 0.42, 0.42))
-	var torn := r.randi() % 5
+	var torn := r.randi() % 5 if _decay > 0.4 else 5
 	for s in [-1.0, 1.0]:
 		var drop := tall + 0.36
 		for i in 4:
@@ -448,11 +451,16 @@ func _outside(w: Wall, r: RandomNumberGenerator) -> void:
 const MARKS := ["damp", "mold", "blood", "drag", "hands", "dust", "tear", "web", "scorch", "leaves", "ivy", "damp2"]
 
 var _st: SurfaceTool
+var _marked := 0
 
 
 func _wear(room: Node3D, walls: Array[Wall], half: Vector2, key: String, r: RandomNumberGenerator) -> void:
+	# As many marks as the room is worn: none in the front rooms, a stain or two behind them
+	var decay: float = room.get_meta("decay", 1.0)
 	_st = SurfaceTool.new()
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_marked = 0
+	var share := clampf((decay - 0.15) / 0.65, 0.0, 1.25)
 	var open: bool = room.get_meta("open_air", false)
 	var into := room.global_transform.affine_inverse()
 	for w in walls:
@@ -469,7 +477,9 @@ func _wear(room: Node3D, walls: Array[Wall], half: Vector2, key: String, r: Rand
 			bits = ["damp", "mold", "scorch"]
 		else:
 			bits = ["damp", "mold"]
-		for i in int(1 + w.long / 4.0):
+		if decay < 0.5 and not open:
+			bits = ["damp", "damp2"]   # it starts with the damp
+		for i in _some((1 + int(w.long / 4.0)) * share, r):
 			if bits.is_empty():
 				break
 			var kind: String = bits[r.randi() % bits.size()]
@@ -490,7 +500,7 @@ func _wear(room: Node3D, walls: Array[Wall], half: Vector2, key: String, r: Rand
 			if kind == "tear" and not w.clear(x - size.x / 2.0, x + size.x / 2.0, y - size.y / 2.0, y + size.y / 2.0):
 				continue
 			_mark(kind, xf * Transform3D(Basis(), Vector3(x, y, 0.012 + 0.002 * i)), size, r.randf() < 0.5)
-		if not open and r.randf() < 0.75:
+		if not open and r.randf() < 0.75 * share:
 			var s := r.randf_range(0.7, 1.3)
 			var left := r.randf() < 0.5
 			_mark("web", xf * Transform3D(Basis(), Vector3((-1 if left else 1) * (w.long / 2.0 - s / 2.0), 3.72 - s / 2.0, 0.05)), Vector2(s, s), not left)
@@ -503,22 +513,25 @@ func _wear(room: Node3D, walls: Array[Wall], half: Vector2, key: String, r: Rand
 		floor_bits = ["damp", "blood", "drag", "mold"]
 	elif key in STONE:
 		floor_bits = ["damp", "mold", "drag"]
-	for i in int(2 + half.x * half.y / 7.0):
+	if decay < 0.5 and not open:
+		floor_bits = ["dust", "dust", "damp"]
+	for i in (int(2 + half.x * half.y / 7.0) if open else _some((2 + half.x * half.y / 7.0) * share, r)):
 		var kind: String = floor_bits[r.randi() % floor_bits.size()]
 		if kind in ["blood", "drag"] and r.randf() < 0.6:
 			kind = "damp"
 		var s := r.randf_range(1.0, 2.2)
 		var p := Vector3(r.randf_range(-half.x + s * 0.5, half.x - s * 0.5), 0.012 + 0.0015 * i, r.randf_range(-half.y + s * 0.5, half.y - s * 0.5))
 		_mark(kind, Transform3D(Basis(Vector3.UP, r.randf() * TAU) * flat, p), Vector2(s, s), false)
-	_st.generate_tangents()
-	var mi := MeshInstance3D.new()
-	mi.name = "Wear"
-	mi.mesh = _st.commit()
-	mi.material_override = _marks_mat()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	room.add_child(mi)
+	if _marked > 0:
+		_st.generate_tangents()
+		var mi := MeshInstance3D.new()
+		mi.name = "Wear"
+		mi.mesh = _st.commit()
+		mi.material_override = _marks_mat()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		room.add_child(mi)
 	# Standing water, where there's water about
-	if room.get_meta("floor_key", "") in ["floor_water", "floor_mud", "floor_crypt", "floor_stone", "floor_gravel", "floor_cold"]:
+	if (decay > 0.3 or open) and room.get_meta("floor_key", "") in ["floor_water", "floor_mud", "floor_crypt", "floor_stone", "floor_gravel", "floor_cold"]:
 		_st = SurfaceTool.new()
 		_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in int(1 + half.x * half.y / 9.0):
@@ -533,7 +546,13 @@ func _wear(room: Node3D, walls: Array[Wall], half: Vector2, key: String, r: Rand
 		room.add_child(pool)
 
 
+## A number of marks for a share that isn't whole: 1.3 is one, and three times in ten a second.
+static func _some(n: float, r: RandomNumberGenerator) -> int:
+	return int(n) + (1 if r.randf() < n - int(n) else 0)
+
+
 func _mark(kind: String, xf: Transform3D, size: Vector2, flip: bool) -> void:
+	_marked += 1
 	var i := MARKS.find(kind)
 	_quad(xf, size, Rect2((i % 4) / 4.0, (i / 4) / 3.0, 0.25, 1.0 / 3.0).grow(-0.002), flip)
 

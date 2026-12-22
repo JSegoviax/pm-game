@@ -1249,8 +1249,7 @@ func _mount_wall(id: String, kind: String, c: Dictionary, r: RandomNumberGenerat
 	var prompt := "Read"
 	match kind:
 		"plaque":
-			D.box(node, Vector3(0.34, 0.2, 0.02), Vector3(0, 0, 0.0), D.mat("brass", Vector2(0.34, 0.2), Color.WHITE, 0.35))
-			D.box(node, Vector3(0.28, 0.14, 0.004), Vector3(0, 0, 0.012), D.mat("plaque", Vector2(0.28, 0.14), Color.WHITE, 0.3))
+			P.W.plate(node, Vector3.ZERO, Vector3(0, 0, 1), {"portrait_plaque": ["SILAS", "ASHGROVE"], "gallery_label": ["THE FIRST", "EIGHT"]}.get(id, ["READ"]), 0.013)
 		"scratch":
 			var dark := D.flat(Color(0.12, 0.1, 0.09))
 			for i in 6:
@@ -1338,7 +1337,7 @@ func _build(kind: String, style: String, base: Vector3, n: Vector3, room: String
 			D.box(root, Vector3(0.7, 0.12, 0.3), Vector3(0, 0.06, 0), stone)
 			D.box(root, Vector3(0.55, 0.62, 0.14), Vector3(0, 0.43, 0), stone)
 			D.cyl(root, 0.275, 0.14, Vector3(0, 0.74, 0), stone, 8, -1.0, Vector3(PI / 2, 0, 0))
-			D.box(root, Vector3(0.36, 0.22, 0.01), Vector3(0, 0.5, 0.072), D.mat("plaque", Vector2(0.36, 0.22), Color(0.6, 0.6, 0.58), 0.25))
+			P.W.plate(root, Vector3(0, 0.52, 0.07), Vector3(0, 0, 1), ["LENORE"], 0.0115, "stone")
 		"trunk":
 			var leather := D.mat("leather")
 			D.box(root, Vector3(size.x, size.y - 0.12, size.z), Vector3(0, (size.y - 0.12) / 2, 0), leather)

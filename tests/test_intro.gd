@@ -109,6 +109,8 @@ func _initialize() -> void:
 	check(main.get_viewport().get_camera_3d() != null and not main.has_node("Intro"), "the intro is gone and a room's camera has the screen")
 	check(gs.clock_time() == "11:52 P.M." or gs.clock_time().begins_with("11:52"), "the night opens at 11:52 (%s)" % gs.clock_time())
 	check(main._room == "Foyer", "the night opens in the Foyer (%s)" % main._room)
+	check(_drive_frames > 10 and _worst_skid < 3.0, "the car points where it's going (%.1f degrees off at worst, over %d frames)" % [_worst_skid, _drive_frames])
+	check(_lantern_near > 0.45, "the gate's lantern hangs clear of the member's head (%.2f m)" % _lantern_near)
 	main.queue_free()
 	await physics_frame
 
@@ -143,10 +145,26 @@ func _initialize() -> void:
 # The intro frees itself; what it showed is kept here as it goes
 var _last_shots: Array = []
 var _last_skipped := false
+# How far the car's nose was off the way it moved, at worst, and how near the lantern came to the
+# member's head
+var _worst_skid := 0.0
+var _drive_frames := 0
+var _car_was := Vector3.INF
+var _lantern_near := INF
 
 func _process(_delta: float) -> bool:
 	var intro = root.find_child("Intro", true, false)
 	if intro:
 		_last_shots = intro.shots.duplicate()
 		_last_skipped = intro.skipped
+		if is_instance_valid(intro._car):
+			var went: Vector3 = intro._car.global_position - _car_was
+			# A jump of more than a metre is a cut to another stretch of road
+			if _car_was != Vector3.INF and went.length() > 0.005 and went.length() < 1.0:
+				_drive_frames += 1
+				_worst_skid = maxf(_worst_skid, rad_to_deg((-intro._car.global_basis.z).angle_to(went)))
+			_car_was = intro._car.global_position
+		var lamp: Node3D = intro.find_child("Lantern", true, false)
+		if lamp and is_instance_valid(intro._member):
+			_lantern_near = minf(_lantern_near, lamp.global_position.distance_to(intro._member.head_node.global_position))
 	return false
