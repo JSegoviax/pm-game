@@ -45,7 +45,9 @@ func before_test() -> void:
 		r.say_line = func(_t): pass
 		r.set_physics_process(false)
 		r.set_process(false)
-		r.global_position += Vector3(0, -50, 0)
+		# Far off to the side as well as down: the game picks the nearest prompt on the flat, so
+		# someone straight below a door could still take its button (seed 3137742956)
+		r.global_position += Vector3(5000, -50, 0)
 	if main.keeper:
 		main.keeper.set_physics_process(false)
 		main.keeper.set_process(false)
