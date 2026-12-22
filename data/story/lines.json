@@ -3709,6 +3709,150 @@
       "once": false,
       "text": "The Keeper will hunt you to the gate. Safe rooms still hold him off.",
       "note": "While the Keeper hunts: where, and what ends his stretch (scripts/next_lead.gd keeper_text), on the map and the item screen. One line on the map."
+    },
+    {
+      "id": "stringer.over_him",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Down the hall, someone is crouched over a man in a raincoat."
+    },
+    {
+      "id": "stringer.turns_head",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "He stops. Slowly, he turns his head."
+    },
+    {
+      "id": "stringer.reporter.breathing",
+      "speaker": "reporter",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Get away from him! Is he breathing?\""
+    },
+    {
+      "id": "stringer.ames.breathing",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Not for some time.\""
+    },
+    {
+      "id": "stringer.stands",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "{He} gets up and wipes {his} hands down {his} robe."
+    },
+    {
+      "id": "stringer.who.1",
+      "speaker": "reporter",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Who is he? What happened to him?\""
+    },
+    {
+      "id": "stringer.who.2",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"A guest. He came on Friday. He wouldn't sign the book, and he wouldn't take his cup.\""
+    },
+    {
+      "id": "stringer.who.3",
+      "speaker": "reporter",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"That's not what I asked. This man is dead.\""
+    },
+    {
+      "id": "stringer.who.4",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"He's resting. I'm Brother Ames. I keep the books here. I'll see that he's looked after.\""
+    },
+    {
+      "id": "stringer.badge.1",
+      "speaker": "reporter",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"He has a Courier badge. He's our stringer. We sent him here on Friday.\""
+    },
+    {
+      "id": "stringer.badge.2",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Your paper always sends someone. He never signed, so I never counted him.\""
+    },
+    {
+      "id": "stringer.badge.3",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"You signed. That makes you the first.\""
+    },
+    {
+      "id": "stringer.badge.4",
+      "speaker": "reporter",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I'm going to print what you did to him.\""
+    },
+    {
+      "id": "stringer.badge.5",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Father hopes you will.\""
+    },
+    {
+      "id": "stringer.again.1",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Go on through. I'll see to him.\""
+    },
+    {
+      "id": "stringer.not_there",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The man in the raincoat is gone. The runner is wet where he lay."
+    },
+    {
+      "id": "stringer.gone.1",
+      "speaker": "reporter",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Where is he? The man who was lying here.\""
+    },
+    {
+      "id": "stringer.gone.2",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"There's been nobody here tonight but you and me. The rain gets in.\""
     }
   ]
 }

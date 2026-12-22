@@ -22,6 +22,29 @@
       "test": "tests/test_story_slice.gd"
     },
     {
+      "id": "S01_the_man_in_the_raincoat",
+      "purpose": "reveal",
+      "note": "Reporter 1 walks into the East Hallway: Brother Ames is down on one knee over a man on the floor. He stops, turns his head, and gets up (scripts/stringer.gd).",
+      "anchor": {
+        "story_room": "East Hallway"
+      },
+      "trigger": "room_entered",
+      "repeat": "once_per_reporter",
+      "when": {
+        "reporter_is": 1
+      },
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "The man is still there until the reporter leaves the hall; then he is taken away.",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "stringer"
+        }
+      ],
+      "test": "tests/test_stringer.gd"
+    },
+    {
       "id": "R02_nobodys_in_a_hurry",
       "purpose": "teach",
       "note": "The first room with a calm member, once per reporter. A member crosses with a tray of cups, says something almost normal, and walks on.",

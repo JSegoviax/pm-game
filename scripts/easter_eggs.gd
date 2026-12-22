@@ -65,7 +65,7 @@ const DOCUMENTS := {
 	},
 	"stringer": {
 		"title": "The man on the floor",
-		"text": "A man in a raincoat, face down on the runner. He's been here a while.\n\nThe press badge on his lapel reads THE COURIER. STRINGER.\n\nThe office sent someone before you. Nobody mentioned it.",
+		"text": "A man in a raincoat, face down on the runner. He's been here a while.\n\nThe press badge on his lapel reads THE COURIER. STRINGER.\n\nHe's the one who went out on Friday, and never filed.",
 	},
 	"subject_zero": {
 		"title": "A specimen jar",
@@ -118,6 +118,9 @@ func roll() -> void:
 
 
 ## The room dressing. Runs before the rooms are merged into a few meshes.
+const STRINGER := preload("res://scripts/stringer.gd")
+var stringer: Node   # the man in the East Hallway, reporter 1's first night
+
 func build() -> void:
 	register_files()
 	_build_keepers_log()
@@ -139,7 +142,10 @@ func spawn() -> void:
 	_spawn_letter_opener()
 	if found("thirteen_bells") and not GameState.is_sent("lead_congregation"):
 		main._pickup("lead_congregation", _clock_drawer())
-	_first_turn()
+	stringer = STRINGER.new()
+	stringer.main = main
+	add_child(stringer)
+	stringer.build()
 	_observer_aside()
 	_spawn_drop()
 	_spawn_satchel()
@@ -238,52 +244,6 @@ func _build_keepers_log() -> void:
 			_read("keepers_log"))
 
 
-## Reporter 1's first night: the stringer the Courier sent first, and someone bent over him.
-func _first_turn() -> void:
-	if int(GameState.meta.reporter) != 1:
-		return
-	var hall = null
-	for r in main.residents:
-		if is_instance_valid(r) and r.resident_id == "hall":
-			hall = r
-	if hall == null:
-		return
-	var fwd: Vector3 = -hall.global_transform.basis.z
-	fwd.y = 0
-	fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3(0, 0, -1)
-	# In front of him, unless that's in front of a door: then the body would take the door's prompt
-	var at := Vector3.ZERO
-	var clear := -1.0
-	for turn: float in [0.0, PI, PI / 2, -PI / 2]:
-		var spot: Vector3 = hall.global_position + fwd.rotated(Vector3.UP, turn) * 0.9
-		spot.x = clampf(spot.x, main.HALL.x - 1.2, main.HALL.x + 1.2)
-		spot.z = clampf(spot.z, main.HALL.z - 6.5, main.HALL.z + 6.0)
-		spot.y = main.HALL.y
-		var gap := INF
-		for d in main.doors:
-			gap = minf(gap, spot.distance_to(d.pos + d.inward * 1.0))
-		if gap > clear + 0.01:
-			at = spot
-			clear = gap
-		if gap >= 1.5:
-			break
-	var body := MODEL.new()
-	body.name = "Stringer"
-	main.add_child(body)
-	body.build_reporter(0)
-	body.global_position = at + Vector3(0, 0.32, 0)
-	body.rotation = Vector3(-PI / 2, D.yaw_to(fwd), 0)
-	main._blob(body, 0.5)
-	# The usual first look is replaced by this one
-	GameState.flags["seen_east_hallway"] = true
-	GameState.flags["egg_first_turn_due"] = true
-	_add("stringer", at, 1.3,
-		func() -> String: return "Examine the body",
-		func() -> void:
-			find("first_turn")
-			_read("stringer"))
-
-
 ## Called when the reporter walks into a room.
 func on_room(room: String) -> void:
 	GameState.remember("seen_" + room.to_snake_case())
@@ -292,11 +252,8 @@ func on_room(room: String) -> void:
 		_story_pos = main.player.global_position
 	if room == press_room and press_state == "armed":
 		_start_press()
-	if room == "East Hallway" and GameState.flags.get("egg_first_turn_due", false):
-		GameState.flags.erase("egg_first_turn_due")
-		await get_tree().create_timer(2.2, false).timeout
-		main.hud.show_message("Someone is crouched at the end of the hall, over a man in a raincoat. He stops. Slowly, he turns his head.", 5.0)
-		find("first_turn")
+	if stringer != null:
+		stringer.on_room(room)
 
 
 # ---------------------------------------------------------------- Little Ashgroves
