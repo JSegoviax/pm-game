@@ -3898,6 +3898,30 @@ func _spawn_wanderers() -> void:
 		var c := {"id": "wander_" + str(info.id), "kind": kind, "room": name_, "threshold": int(spec.get("threshold", 1)),
 			"turn": (spec.get("turn_she", "") if she else spec.get("turn", "")), "she": she}
 		_spawn_resident(c, spot[0], spot[1])
+	if not awake():
+		_spawn_groundskeeper(names)
+
+
+## The grounds had nobody in them you needed to fear until the whole compound was roused, for nine
+## or ten rooms. Most nights now, one of their garden rooms has a Listener in it: a groundskeeper
+## with his eyes bound. Gravel is loud. Drawn from a stream of its own, so nothing else moves.
+const GROUNDSKEEPER_CHANCE := 0.7
+
+func _spawn_groundskeeper(names: Array) -> void:
+	var here := GameState.rng("groundskeeper").randf() < GROUNDSKEEPER_CHANCE
+	var spots := []
+	for name_ in names:
+		var info: Dictionary = random_rooms[name_]
+		if info.region != "grounds" or info.has("annex_of") or "combat" not in info.tags or "safe" in info.tags:
+			continue
+		if residents.any(func(r) -> bool: return (_bounds[name_] as AABB).has_point(r.global_position + Vector3(0, 0.5, 0))):
+			continue   # one at a time: he shares a yard with nobody
+		for s in _spots.get(name_, []):
+			spots.append([name_, s])
+	var at = GameState.pick("groundskeeper", spots)
+	if not here or at == null:
+		return
+	_spawn_resident({"id": "groundskeeper", "kind": "listener", "room": at[0], "threshold": 0, "turn": ""}, at[1][0], at[1][1])
 
 
 func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
