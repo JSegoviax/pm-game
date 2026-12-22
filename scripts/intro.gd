@@ -24,6 +24,7 @@ const STORY := preload("res://scripts/story_events.gd")
 const ORIGIN := Vector3(-400, 0, -400)
 const ROAD := Vector3(60, 0, 0)     # from ORIGIN
 const GATE := Vector3(140, 0, 0)    # from ORIGIN
+const LANE := 1.25                  # the middle of the right-hand lane
 
 ## The lines of Nell's letter the opening reads out, in order. Each is part of the letter itself.
 const LETTER := [
@@ -147,7 +148,7 @@ func _newsroom_full() -> void:
 	await _say(_line("intro.newsroom.fellowship"))
 	await _say(_line("intro.newsroom.founder"))
 	await _say(_line("intro.newsroom.perennial"))
-	_shot("corkboard", Vector3(1.7, 1.55, -2.6), Vector3(2.6, 1.55, -3.95))
+	_shot("corkboard", Vector3(2.35, 1.62, -2.2), Vector3(2.86, 1.58, -3.95))
 	await _say(_line("intro.newsroom.penn"))
 	await _say(_line("intro.newsroom.river"))
 	_on_reporter()
@@ -199,7 +200,7 @@ func _road() -> void:
 	if skipped:
 		return
 	var r := ORIGIN + ROAD
-	_drive(r + Vector3(0.9, 0, 6), r + Vector3(0.9, 0, -20), 17.0)
+	_drive(r + Vector3(LANE, 0, 6), r + Vector3(LANE, 0, -20), 17.0)
 	_follow_car = true
 	hud.fade(0.0, 1.2)
 	hud.show_caption(_line("intro.road.caption"), 3.5)
@@ -214,13 +215,14 @@ func _road() -> void:
 	# The guardrail: a newer stretch where a car went through, years ago
 	_follow_car = false
 	_shot("guardrail", r + Vector3(-2.6, 0.7, -38.0), r + Vector3(0.0, 0.8, -29.0))
-	_drive(r + Vector3(0.9, 0, -14), r + Vector3(0.9, 0, -50), 7.0)
+	_drive(r + Vector3(LANE, 0, -14), r + Vector3(LANE, 0, -50), 7.0)
 	hud.show_message("")
 	hud.show_message(_line("intro.road.radio.write"), 4.0)
 	await _wait(4.2)
 	hud.show_message("")
-	_shot("road_sign", r + Vector3(1.4, 1.5, -58.6), r + Vector3(3.8, 1.85, -63.0))
-	_drive(r + Vector3(0.9, 0, -44), r + Vector3(0.9, 0, -76), 6.0)
+	# Square on to the board and close, so all four lines can be read
+	_shot("road_sign", r + Vector3(3.0, 1.5, -57.9), r + Vector3(3.75, 1.72, -63.0), 40.0)
+	_drive(r + Vector3(LANE, 0, -44), r + Vector3(LANE, 0, -76), 6.0)
 	await _wait(1.6)
 	hud.show_caption(_line("intro.road.sign"), 4.0)
 	await _wait(4.4)
@@ -450,6 +452,8 @@ func _finish_steps() -> void:
 
 func _drive(from: Vector3, to: Vector3, seconds: float) -> void:
 	_driving = {"from": from, "to": to, "seconds": seconds, "t": 0.0}
+	# It points where it is going (it was left turned the way it parks at the gate)
+	_car.rotation.y = atan2(from.x - to.x, from.z - to.z)
 
 
 func _process(delta: float) -> void:
@@ -508,19 +512,18 @@ func _build() -> void:
 
 
 func _build_newsroom(r: Node3D) -> void:
-	# The room: 10 by 8, under fluorescent tubes, the night desk's lamps on and everyone else gone
-	D.box(r, Vector3(10, 0.1, 8), Vector3(0, -0.05, 0), D.mat("floor_records", Vector2(10, 8)))
-	D.box(r, Vector3(10, 0.1, 8), Vector3(0, 3.25, 0), D.mat("ceil_plaster", Vector2(10, 8)))
-	var wall := D.mat("wall_dorm", Vector2(10, 3.2))
+	# The room: 10 by 8, under fluorescent tubes. A working paper, painted and swept: nothing in
+	# here is cracked, stained or peeling. That is for the compound.
+	D.box(r, Vector3(10, 0.1, 8), Vector3(0, -0.05, 0), D.mat("floor_office", Vector2(2, 2)))
+	D.box(r, Vector3(10, 0.1, 8), Vector3(0, 3.25, 0), D.mat("ceil_office", Vector2(2, 2)))
+	var wall := D.mat("wall_office", Vector2(2, 3.2))
 	D.box(r, Vector3(10, 3.2, 0.1), Vector3(0, 1.6, -4.05), wall)
 	D.box(r, Vector3(10, 3.2, 0.1), Vector3(0, 1.6, 4.05), wall)
-	D.box(r, Vector3(0.1, 3.2, 8), Vector3(-5.05, 1.6, 0), D.mat("wall_dorm", Vector2(8, 3.2)))
-	D.box(r, Vector3(0.1, 3.2, 8), Vector3(5.05, 1.6, 0), D.mat("wall_dorm", Vector2(8, 3.2)))
-	P.sign(r, Vector3(-0.6, 2.55, -3.99), "sign_courier", 0.32, Vector3(0, 0, 1))
-	# Night windows on the street side
-	for z in [-2.0, 1.0]:
-		D.box(r, Vector3(0.04, 1.3, 1.6), Vector3(4.99, 1.7, z), D.flat(Color(0.04, 0.06, 0.12)))
-		D.box(r, Vector3(0.06, 0.08, 1.7), Vector3(4.98, 1.7, z), D.mat("wood_dark"))
+	D.box(r, Vector3(0.1, 3.2, 8), Vector3(-5.05, 1.6, 0), wall)
+	D.box(r, Vector3(0.1, 3.2, 8), Vector3(5.05, 1.6, 0), wall)
+	P.sign(r, Vector3(-0.2, 2.52, -3.97), "sign_courier", 0.51, Vector3(0, 0, 1))
+	D.box(r, Vector3(3.46, 0.57, 0.02), Vector3(-0.2, 2.52, -3.99), D.mat("wood_dark"))
+	_office_things(r)
 	# Frank's desk, the letter under his lamp
 	P.desk(r, Vector3(0, 0, -1.6), Vector3(1.7, 0.76, 0.85), "wood", Vector3(0, 0, -1))
 	P.papers(r, Vector3(0.15, 0.76, -1.52), 0.12, "note")
@@ -543,17 +546,19 @@ func _build_newsroom(r: Node3D) -> void:
 	chair.position = Vector3(0, 0, -2.45)
 	r.add_child(chair)
 	P.chair(chair)
-	# The rest of the desks, typewriters under covers of dark
+	# The rest of the desks: a typewriter, copy, a lamp and a telephone on each, a chair behind it
 	for x in [-3.0, 3.0]:
 		for z in [0.6, 2.4]:
 			P.desk(r, Vector3(x, 0, z), Vector3(1.4, 0.76, 0.8), "wood", Vector3(0, 0, -1))
 			P.typewriter(r, Vector3(x, 0.76, z), Vector3(0, 0, 1))
 			P.papers(r, Vector3(x + 0.5, 0.76, z + 0.1), 0.4)
-	# The corkboard: Walter Penn's photograph and the clippings about the river
-	D.box(r, Vector3(1.5, 1.0, 0.04), Vector3(2.6, 1.55, -3.98), D.flat(Color(0.45, 0.32, 0.18)))
-	P.picture(r, Vector3(2.3, 1.62, -3.94), Vector2(0.32, 0.42), "portrait", Vector3(0, 0, 1), "wood_dark")
-	D.decal(r, Vector2(0.4, 0.5), Vector3(2.95, 1.55, -3.95), D.mat("newspaper", Vector2(0.4, 0.5)))
-	D.decal(r, Vector2(0.22, 0.28), Vector3(2.75, 1.25, -3.945), D.mat("note", Vector2(0.22, 0.28)))
+			P.papers(r, Vector3(x + 0.46, 0.775, z - 0.12), -0.2, "newspapers")
+			_telephone(r, Vector3(x - 0.5, 0.76, z - 0.12))
+			var seat := Node3D.new()
+			seat.position = Vector3(x, 0, z + 0.82)
+			r.add_child(seat)
+			P.chair(seat)
+	_corkboard(r, Vector3(2.9, 1.58, -3.98))
 	# The wire room behind glass, the machine that the compound's line prints on
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.55, 0.70, 0.72, 0.18)
@@ -565,7 +570,7 @@ func _build_newsroom(r: Node3D) -> void:
 	D.box(r, Vector3(2.5, 0.1, 0.1), Vector3(-3.8, 3.0, -2.0), D.mat("wood_dark"))
 	P.table(r, Vector3(-3.9, 0, -3.2), Vector3(1.2, 0.75, 0.6))
 	P.telex(r, Vector3(-3.9, 0.75, -3.2), Vector3(0, 0, 1))
-	P.sign(r, Vector3(-3.8, 2.6, -1.97), "sign_wire", 0.22, Vector3(0, 0, 1))
+	P.W.plate(r, Vector3(-3.8, 2.62, -1.96), Vector3(0, 0, 1), ["WIRE ROOM"], 0.024, "enamel")
 	var wire := OmniLight3D.new()
 	wire.position = Vector3(-3.8, 2.2, -3.0)
 	wire.light_color = Color(0.75, 0.95, 0.80)
@@ -577,9 +582,9 @@ func _build_newsroom(r: Node3D) -> void:
 		P.fluoro(r, Vector3(x, 3.17, 0.5), true)
 		var l := OmniLight3D.new()
 		l.position = Vector3(x, 2.8, 0.5)
-		l.light_color = Color(0.92, 0.96, 0.88)
-		l.light_energy = 0.7
-		l.omni_range = 6.0
+		l.light_color = Color(0.96, 0.97, 0.90)
+		l.light_energy = 1.35
+		l.omni_range = 7.5
 		r.add_child(l)
 	var key := OmniLight3D.new()
 	key.position = Vector3(0.3, 2.2, -0.6)
@@ -600,10 +605,98 @@ func _build_newsroom(r: Node3D) -> void:
 	_reporter.global_position = ORIGIN + Vector3(0.1, 0, -0.55)
 
 
+## What a town newspaper keeps along its walls: files, bound volumes, the coats, the clock, and the
+## street outside the windows.
+func _office_things(r: Node3D) -> void:
+	# Night windows on the street side: Front Street's lit shops through half-drawn blinds
+	var night := D.flat(Color(0.05, 0.07, 0.14), 0.5)
+	var wood := D.mat("wood_dark")
+	var slat := D.flat(Color(0.74, 0.71, 0.60))
+	for z in [-2.0, 1.0]:
+		D.box(r, Vector3(0.04, 1.3, 1.6), Vector3(4.99, 1.75, z), night)
+		D.box(r, Vector3(0.05, 0.42, 1.6), Vector3(4.985, 1.32, z), D.flat(Color(0.07, 0.07, 0.09)))   # the roofs across the way
+		for w: Array in [[-0.5, 1.36, Color(1.0, 0.78, 0.42)], [-0.12, 1.26, Color(1.0, 0.70, 0.36)], [0.46, 1.38, Color(0.85, 0.90, 0.70)]]:
+			D.box(r, Vector3(0.05, 0.14, 0.18), Vector3(4.98, w[1], z + w[0]), D.flat(w[2], 0.9))
+		for y in [1.06, 2.44]:
+			D.box(r, Vector3(0.10, 0.09, 1.82), Vector3(4.96, y, z), wood)
+		for s in [-0.86, 0.0, 0.86]:
+			D.box(r, Vector3(0.08, 1.4, 0.07 if s != 0.0 else 0.04), Vector3(4.965, 1.75, z + s), wood)
+		for i in 9:
+			D.box(r, Vector3(0.05, 0.012, 1.56), Vector3(4.93, 2.36 - i * 0.06, z), slat, Vector3(0, 0, 0.5))
+	# The clock, and it goes: a quarter to eleven, near enough
+	var face := Vector3(4.92, 2.72, -0.5)
+	D.cyl(r, 0.23, 0.05, face, D.mat("wood_dark"), 12, -1.0, Vector3(0, 0, PI / 2))
+	D.cyl(r, 0.19, 0.06, face, D.flat(Color(0.90, 0.88, 0.80), 0.15), 12, -1.0, Vector3(0, 0, PI / 2))
+	for hand: Array in [[TAU * (10.0 + 40.0 / 60.0) / 12.0, 0.10, 0.026], [TAU * 40.0 / 60.0, 0.15, 0.016]]:
+		var way := Vector3(0, cos(hand[0]), sin(hand[0]))
+		D.box(r, Vector3(0.01, hand[1], hand[2]), face + Vector3(-0.036, 0, 0) + way * hand[1] / 2.0, D.flat(Color(0.05, 0.05, 0.05)), Vector3(hand[0], 0, 0))
+	# Files behind the desks, and the bound volumes over them
+	for x in [-3.2, -2.55, 3.4]:
+		P.filing(r, Vector3(x, 0.66, 3.7), Vector3(0.6, 1.32, 0.55), Vector3(0, 0, -1))
+	P.shelves(r, Vector3(-4.78, 1.1, 1.5), Vector3(0.42, 2.2, 2.6), Vector3(1, 0, 0), "ledgers", "wood")
+	P.shelves(r, Vector3(1.0, 1.1, 3.78), Vector3(2.4, 2.2, 0.42), Vector3(0, 0, -1), "ledgers", "wood")
+	for i in 3:
+		D.box(r, Vector3(0.42, 0.22 + 0.1 * i, 0.32), Vector3(4.55, 0.11 + 0.05 * i, 2.6 + i * 0.42), D.mat("newspapers", Vector2(0.42, 0.32)))
+	# The front pages they're proud of, framed by the files
+	for x in [-1.75, -0.85]:
+		P.picture(r, Vector3(x, 1.8, 3.98), Vector2(0.62, 0.82), "newspaper", Vector3(0, 0, -1), "wood_dark")
+	P.picture(r, Vector3(-4.98, 1.75, -0.7), Vector2(0.62, 0.82), "newspaper", Vector3(1, 0, 0), "wood_dark")
+	# The coats, by the street door
+	D.cyl(r, 0.03, 1.8, Vector3(4.6, 0.9, -3.5), wood, 6)
+	D.cyl(r, 0.24, 0.05, Vector3(4.6, 0.03, -3.5), wood, 6)
+	D.cyl(r, 0.22, 0.95, Vector3(4.6, 1.22, -3.44), D.flat(Color(0.22, 0.20, 0.17)), 6, 0.09)
+	D.cyl(r, 0.13, 0.12, Vector3(4.6, 1.82, -3.5), D.flat(Color(0.28, 0.25, 0.20)), 8, 0.10)
+	D.cyl(r, 0.21, 0.02, Vector3(4.6, 1.76, -3.5), D.flat(Color(0.28, 0.25, 0.20)), 8)
+	# A wastebasket by Frank's desk, with a day's drafts in it
+	D.cyl(r, 0.13, 0.36, Vector3(1.15, 0.18, -1.75), D.mat("steel_dark"), 8, 0.17)
+	D.cyl(r, 0.13, 0.06, Vector3(1.15, 0.37, -1.75), D.mat("paper"), 5, 0.05, Vector3(0.2, 0, 0.1))
+
+
+## A black desk telephone, its dial toward the typist.
+func _telephone(r: Node3D, at: Vector3) -> void:
+	var black := D.mat("plastic_black")
+	D.box(r, Vector3(0.19, 0.08, 0.18), at + Vector3(0, 0.04, 0), black)
+	D.cyl(r, 0.055, 0.02, at + Vector3(0, 0.09, 0.03), D.flat(Color(0.78, 0.76, 0.68)), 8, -1.0, Vector3(0.45, 0, 0))
+	D.box(r, Vector3(0.24, 0.04, 0.05), at + Vector3(0, 0.125, -0.05), black)
+	for s in [-0.1, 0.1]:
+		D.box(r, Vector3(0.05, 0.05, 0.06), at + Vector3(s, 0.10, -0.05), black)
+
+
+## The desk's corkboard: cork in a wooden frame, Walter Penn's staff photograph, the cuttings about
+## him, and red string from pin to pin. `at` is its middle, on the wall behind Frank.
+func _corkboard(r: Node3D, at: Vector3) -> void:
+	const WIDE := 1.9
+	const HIGH := 1.24
+	D.box(r, Vector3(WIDE, HIGH, 0.03), at + Vector3(0, 0, 0.0), D.mat("cork"))
+	var frame := D.mat("wood")
+	for s in [-1.0, 1.0]:
+		D.box(r, Vector3(WIDE + 0.14, 0.07, 0.07), at + Vector3(0, s * (HIGH / 2 + 0.02), 0.015), frame)
+		D.box(r, Vector3(0.07, HIGH, 0.07), at + Vector3(s * (WIDE / 2 + 0.035), 0, 0.015), frame)
+	var pins: Array[Vector3] = []
+	# [picture, size, where on the board, tilt]
+	for c: Array in [["photo_penn", Vector2(0.45, 0.60), Vector2(-0.62, 0.14), 0.03],
+			["clip_missing", Vector2(0.40, 0.48), Vector2(-0.08, 0.30), -0.05],
+			["clip_river", Vector2(0.50, 0.58), Vector2(0.55, 0.20), 0.04],
+			["clip_hour", Vector2(0.44, 0.32), Vector2(-0.02, -0.36), 0.05]]:
+		var size: Vector2 = c[1]
+		var middle := at + Vector3(c[2].x, c[2].y, 0.022)
+		D.decal(r, size, middle, D.mat(c[0], size), Vector3(0, 0, c[3]))
+		pins.append(middle + Vector3(-sin(c[3]), cos(c[3]), 0) * (size.y / 2 - 0.025) + Vector3(0, 0, 0.012))
+	P.W.plate(r, at + Vector3(0.62, -0.38, 0.02), Vector3(0, 0, 1), ["WHO GETS", "OUT?"], 0.0085, "card")
+	pins.append(at + Vector3(0.62, -0.31, 0.034))
+	var string := D.flat(Color(0.62, 0.05, 0.05))
+	for pair: Array in [[0, 1], [1, 2], [1, 3], [2, 4]]:
+		var a: Vector3 = pins[pair[0]]
+		var b: Vector3 = pins[pair[1]]
+		D.box(r, Vector3(a.distance_to(b), 0.007, 0.004), (a + b) / 2.0 + Vector3(0, 0, 0.004), string, Vector3(0, 0, atan2(b.y - a.y, b.x - a.x)))
+	for i in pins.size():
+		D.cyl(r, 0.014, 0.025, pins[i] + Vector3(0, 0, 0.006), D.flat([Color(0.80, 0.10, 0.08), Color(0.90, 0.75, 0.15), Color(0.10, 0.30, 0.60)][i % 3]), 6, 0.010, Vector3(PI / 2, 0, 0))
+
+
 func _build_road(r: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1993
-	D.box(r, Vector3(60, 0.1, 110), Vector3(0, -0.06, -40), D.mat("floor_grass", Vector2(60, 110)))
+	D.box(r, Vector3(60, 0.1, 110), Vector3(0, -0.06, -40), D.mat("floor_grass", Vector2(2, 2)))
 	D.box(r, Vector3(5.0, 0.04, 110), Vector3(0, 0.0, -40), D.flat(Color(0.11, 0.11, 0.12)))
 	var paint := D.flat(Color(0.75, 0.66, 0.30))
 	var z := 10.0
@@ -611,13 +704,13 @@ func _build_road(r: Node3D) -> void:
 		D.box(r, Vector3(0.12, 0.05, 1.6), Vector3(0, 0.01, z), paint)
 		z -= 4.0
 	# The river, down the bank on the left
-	D.box(r, Vector3(16, 0.05, 40), Vector3(-14.0, -0.5, -30), D.mat("floor_water", Vector2(16, 40), Color.WHITE, 0.2))
-	D.box(r, Vector3(5, 0.8, 40), Vector3(-5.5, -0.3, -30), D.mat("floor_mud", Vector2(5, 40)), Vector3(0, 0, 0.16))
+	D.box(r, Vector3(16, 0.05, 40), Vector3(-14.0, -0.5, -30), D.mat("floor_water", Vector2(2, 2), Color.WHITE, 0.2))
+	D.box(r, Vector3(5, 0.8, 40), Vector3(-5.5, -0.3, -30), D.mat("floor_mud", Vector2(2, 2)), Vector3(0, 0, 0.16))
 	# The guardrail along the bank, and the newer stretch where a car once went through
 	for i in 16:
 		var gz := -18.0 - i * 1.5
 		var newer := gz < -27.0 and gz > -33.0
-		var m := D.flat(Color(0.72, 0.74, 0.76)) if newer else D.mat("steel_dark")
+		var m := D.flat(Color(0.72, 0.74, 0.76)) if newer else D.flat(Color(0.33, 0.32, 0.30))
 		D.box(r, Vector3(0.08, 0.6, 0.08), Vector3(-2.9, 0.3, gz), D.mat("wood_old"))
 		D.box(r, Vector3(0.06, 0.25, 1.55), Vector3(-2.85, 0.55, gz - 0.75), m)
 	# Pines, close and dark
@@ -628,14 +721,16 @@ func _build_road(r: Node3D) -> void:
 			x = -rng.randf_range(21.0, 28.0)   # the river keeps that bank clear
 		var pz := rng.randf_range(-92.0, 14.0)
 		_pine(r, Vector3(x, 0, pz), rng.randf_range(4.0, 8.5))
-	# The sign at the turn
+	# The sign at the turn: one painted board on two posts that stand behind it
 	var s := Vector3(3.8, 0, -63.0)
+	var turn := Node3D.new()
+	turn.position = s
+	turn.rotation.y = -0.10   # square on to the road
+	r.add_child(turn)
 	for x in [-1.1, 1.1]:
-		D.box(r, Vector3(0.12, 1.6, 0.12), s + Vector3(x, 0.8, 0), D.mat("wood_old"))
-	D.box(r, Vector3(2.8, 1.0, 0.08), s + Vector3(0, 1.9, 0), D.flat(Color(0.86, 0.84, 0.76)))
-	P.sign(r, s + Vector3(0, 2.15, 0.05), "sign_lisle", 0.28, Vector3(0, 0, 1))
-	P.sign(r, s + Vector3(0, 1.82, 0.05), "sign_fellowship", 0.22, Vector3(0, 0, 1))
-	P.sign(r, s + Vector3(0, 1.56, 0.05), "sign_welcome", 0.18, Vector3(0, 0, 1))
+		D.box(turn, Vector3(0.14, 2.75, 0.12), Vector3(x, 1.375, -0.11), D.mat("wood_old"))
+	D.box(turn, Vector3(3.0, 1.773, 0.08), Vector3(0, 1.78, 0), D.flat(Color(0.10, 0.19, 0.12)))
+	P.sign(turn, Vector3(0, 1.78, 0.045), "sign_lisle", 1.773, Vector3(0, 0, 1))
 	# Moonlight along the road (no shadows: a few soft lights, the PlayStation way)
 	for mz in [0.0, -14.0, -30.0, -46.0]:
 		var m := OmniLight3D.new()
@@ -645,10 +740,10 @@ func _build_road(r: Node3D) -> void:
 		m.omni_range = 16.0
 		r.add_child(m)
 	var moon := OmniLight3D.new()
-	moon.position = s + Vector3(-2.0, 3.0, 3.0)
-	moon.light_color = Color(0.70, 0.75, 0.95)
-	moon.light_energy = 0.8
-	moon.omni_range = 7.0
+	moon.position = s + Vector3(-1.2, 2.6, 4.2)
+	moon.light_color = Color(0.86, 0.88, 0.95)
+	moon.light_energy = 1.7
+	moon.omni_range = 7.5
 	r.add_child(moon)
 
 
@@ -660,14 +755,14 @@ func _pine(r: Node3D, at: Vector3, h: float) -> void:
 
 
 func _build_gate(r: Node3D) -> void:
-	D.box(r, Vector3(50, 0.1, 70), Vector3(0, -0.06, -20), D.mat("floor_grass", Vector2(50, 70)))
-	D.box(r, Vector3(4.0, 0.04, 70), Vector3(0, 0.0, -20), D.mat("floor_gravel", Vector2(4, 70)))
+	D.box(r, Vector3(50, 0.1, 70), Vector3(0, -0.06, -20), D.mat("floor_grass", Vector2(2, 2)))
+	D.box(r, Vector3(4.0, 0.04, 70), Vector3(0, 0.0, -20), D.mat("floor_gravel", Vector2(2, 2)))
 	# The wall and the stone posts
-	var stone := D.mat("wall_stairs", Vector2(16, 2.2))
+	var stone := D.mat("wall_stairs", Vector2(2, 4))
 	D.box(r, Vector3(16, 2.2, 0.5), Vector3(-10.0, 1.1, 0), stone)
 	D.box(r, Vector3(16, 2.2, 0.5), Vector3(10.0, 1.1, 0), stone)
 	for x in [-2.2, 2.2]:
-		D.box(r, Vector3(0.8, 3.0, 0.8), Vector3(x, 1.5, 0), D.mat("stone", Vector2(0.8, 3)))
+		D.box(r, Vector3(0.8, 3.0, 0.8), Vector3(x, 1.5, 0), D.mat("stone"))
 		D.box(r, Vector3(1.0, 0.2, 1.0), Vector3(x, 3.1, 0), D.mat("stone_dark"))
 	# The gates: two iron leaves, open tonight (they shut behind the reporter)
 	_gate_l = _gate_leaf(r, Vector3(-1.8, 0, 0), 1.0)
@@ -679,13 +774,8 @@ func _build_gate(r: Node3D) -> void:
 	D.box(r, Vector3(0.12, 1.0, 0.12), lec + Vector3(0, 0.5, 0), D.mat("wood_dark"))
 	D.box(r, Vector3(0.55, 0.06, 0.42), lec + Vector3(0, 1.02, 0), D.mat("wood_dark"), Vector3(0.25, 0, 0))
 	P.book_open(r, lec + Vector3(0, 1.05, 0), 0.0)
-	var lantern := OmniLight3D.new()
-	lantern.position = Vector3(2.6, 1.6, 0.8)
-	lantern.light_color = Color(1.0, 0.72, 0.40)
-	lantern.light_energy = 1.6
-	lantern.omni_range = 6.0
-	r.add_child(lantern)
-	D.box(r, Vector3(0.14, 0.2, 0.14), Vector3(2.6, 1.45, 0.75), D.flat(Color(1.0, 0.78, 0.45), 1.6))
+	# The lantern hangs from an iron arm on the gatepost, over the book and clear of the member's head
+	_lantern(r, Vector3(1.72, 2.2, 0.86))
 	_member = MODEL.new()
 	_member.build_kind("member", "gate")
 	_member.position = Vector3(2.55, 0, 0.75)
@@ -716,6 +806,28 @@ func _build_gate(r: Node3D) -> void:
 		_pine(r, Vector3(x, 0, rng.randf_range(-34.0, -4.0)), rng.randf_range(4.0, 8.0))
 
 
+## A lit lantern hung from an arm on the gatepost behind it. `at` is the middle of its glass.
+func _lantern(r: Node3D, at: Vector3) -> void:
+	var iron := D.mat("iron")
+	var top := at + Vector3(0, 0.36, 0)
+	D.box(r, Vector3(0.05, 0.05, top.z - 0.38), Vector3(at.x + 0.12, top.y, (top.z + 0.40) / 2.0), iron, Vector3(0, -0.24, 0))
+	D.box(r, Vector3(0.12, 0.26, 0.04), Vector3(at.x + 0.18, top.y - 0.06, 0.42), iron)
+	D.box(r, Vector3(0.02, 0.18, 0.02), at + Vector3(0, 0.27, 0), iron)
+	D.cyl(r, 0.13, 0.09, at + Vector3(0, 0.155, 0), iron, 4, 0.03, Vector3(0, PI / 4, 0))
+	D.box(r, Vector3(0.18, 0.03, 0.18), at - Vector3(0, 0.115, 0), iron)
+	for x in [-0.075, 0.075]:
+		for z in [-0.075, 0.075]:
+			D.box(r, Vector3(0.018, 0.22, 0.018), at + Vector3(x, 0, z), iron)
+	D.box(r, Vector3(0.12, 0.2, 0.12), at, D.flat(Color(1.0, 0.78, 0.45), 1.6))
+	var light := OmniLight3D.new()
+	light.name = "Lantern"
+	light.position = at + Vector3(0, -0.02, 0.05)
+	light.light_color = Color(1.0, 0.72, 0.40)
+	light.light_energy = 1.7
+	light.omni_range = 6.0
+	r.add_child(light)
+
+
 func _gate_leaf(r: Node3D, hinge: Vector3, dir: float) -> Node3D:
 	var leaf := Node3D.new()
 	leaf.position = hinge
@@ -740,6 +852,7 @@ func _build_car() -> Node3D:
 	D.box(car, Vector3(1.8, 0.55, 4.7), Vector3(0, 0.6, 0), paint)
 	D.box(car, Vector3(1.62, 0.5, 2.3), Vector3(0, 1.12, 0.25), paint)
 	D.box(car, Vector3(1.64, 0.38, 2.0), Vector3(0, 1.12, 0.25), glass)
+	D.box(car, Vector3(1.4, 0.36, 2.34), Vector3(0, 1.13, 0.25), glass)   # the windscreen and the back window
 	D.box(car, Vector3(1.84, 0.12, 0.12), Vector3(0, 0.42, -2.36), chrome)
 	D.box(car, Vector3(1.84, 0.12, 0.12), Vector3(0, 0.42, 2.36), chrome)
 	for x in [-0.6, 0.6]:

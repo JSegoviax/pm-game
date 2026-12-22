@@ -324,7 +324,7 @@ static func build_generator_room(m: Node3D, room: Node3D, v: String, c: Dictiona
 	# conduit to a panel on the north wall
 	D.box(room, Vector3(1.2, 1.4, 0.2), Vector3(2.6, 1.6, -3.88), D.mat("steel_dark"))
 	D.box(room, Vector3(0.08, 1.4, 0.08), Vector3(2.6, 3.0, -3.88), D.mat("steel"))
-	P.stencil(room, Vector3(2.6, 1.6, -3.77), "stencil_staff", Vector3(0, 0, 1), 0.055)
+	P.sign(room, Vector3(2.6, 1.6, -3.77), "sign_staff", 0.4, Vector3(0, 0, 1), 0.034)
 	for d: Vector3 in [Vector3(-3.2, 0, -3.2), Vector3(-2.5, 0, -3.4)]:
 		m._solid(room, Vector3(0.6, 0.9, 0.6), d + Vector3(0, 0.45, 0))
 		D.cyl(room, 0.3, 0.9, d + Vector3(0, 0.45, 0), D.mat("painted_green" if d.x < -3.0 else "steel_dark"), 8)
@@ -468,7 +468,7 @@ static func build_security_office(m: Node3D, room: Node3D, v: String, c: Diction
 		m.tpl_mark(c, "key", desk + Vector3(-0.45, 0.83, 0.15))
 		P.mug(room, desk + Vector3(0.5, 0.8, 0.1))
 	# key tags on a board by the door
-	P.sign(room, Vector3(1.2, 1.7, 2.47), "key_tag", 0.4, Vector3(0, 0, -1))
+	P.W.plate(room, Vector3(1.2, 1.7, 2.47), Vector3(0, 0, -1), ["KEYS"], 0.03, "enamel")
 	P.clock(room, Vector3(2.47, 2.9, -1.4), Vector3(-1, 0, 0))
 	m._light(room, desk + Vector3(0, 2.0, 0) + front * 0.4, WARM, 1.5, 6.0)
 	m._light(room, Vector3(1.0, 3.2, 1.0), Color(1.0, 0.85, 0.65), 0.5, 5.0)
