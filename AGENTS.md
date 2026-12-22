@@ -18,6 +18,7 @@ P.M. (Postmortem) is a PS1-style survival horror game. It ships on Steam for Win
 - Enemies: `resident.gd`, `listener.gd`, `tireless.gd`, `keeper.gd`, and the endgame Kept (`penitent.gd`, `mimic.gd`, `choir_pack.gd`, `shepherd.gd`).
 - Play log: `play_log.gd` (autoload `PlayLog`), one readable file per session in `~/PMLogs` (see `docs/play-log.md`). New things the player does should go through `GameState.log_event` so the log sees them.
 - Movement: `anim_clips.gd` (the clip library), `character_model.gd` `animate()`/`play()`, the per-weapon table `ARMS` in `player.gd`, the gaits in `resident.gd`. Tools: `tools/anim/`.
+- Looks: `dressing.gd` (materials, shapes, merging), `props.gd` (furniture), `fittings.gd` (moldings, windows, pipes, wear), `shade.gd` (baked corner shade), `air.gd` + `scripts/shaders/` (light cones, dust, the film pass).
 - UI: `hud.gd`, `inventory_ui.gd`, `menus.gd`, `map_screen.gd`. Story files: `lore.gd`, and their pictures: `file_art.gd` (every file has a drawing of its own; a new file needs a `_f_<id>` drawing and a `KIND` entry there, or `tests/test_file_art.gd` fails). Steam: `steam_service.gd`, `achievements.gd`.
 - Scripted events: `story_events.gd` (one per night, `main.story`) runs the events in `data/story/events.json` and the lines in `data/story/lines.json`. New story beats and lines go in those files, not in main.gd; `docs/story-events.md` has the format, and `tests/test_story_events.gd` validates them.
 
@@ -25,7 +26,8 @@ P.M. (Postmortem) is a PS1-style survival horror game. It ships on Steam for Win
 
 - **Saving is only at a typewriter.** In Jaime's words: "Saving is only on type writer. Maybe end game can introduce saves but not before." Don't add autosaves, checkpoints or save menus.
 - Every night comes from its seed, so a paused night comes back the same. New randomness must draw from the night's seeded streams in `GameState`, not from `randi()`.
-- Keep the PS1 look: chunky flat-shaded meshes, low-res textures painted in code, fixed cameras.
+- Keep the PS1 look: chunky flat-shaded meshes, low-res textures, fixed cameras, the dithered 15-bit picture. Textures are painted by our own Python in `tools/textures` and kept in `data/tex` (64 texels a metre, with a relief map). To add or change one: edit `library.py` and its painter, run `python3 tools/textures/paint.py <name>` and `python3 tools/textures/imports.py`, then import. Don't bring in textures from outside.
+- A room's builder places what matters (furniture, signs, item spots). `fittings.gd` then fills the bare stretches of its walls, `shade.gd` darkens its corners and `air.gd` adds lit air; none of them needs calling from a room.
 - People are built in `character_model.gd`: one skinned body and a head on a 15 bone rig, a 128x128 texture painted in code, 2 draw calls each. Pose them through the model's nodes (`hips`, `chest`, `arm_l`, `shin_r`, `hand_r`, ...), not the bones. Things worn go on with `wear`/`wear_on_head`, things held with `hold_item`, so they follow the body. Don't make standing people move every frame (see `idle_life` and `idle_fps`): it makes the room's shadows redraw.
 - People move with authored clips (`scripts/anim_clips.gd`, `data/anim/clips.bin`), not sums: `gait` for getting about, `stance` for a pose held, `play()` for one action. The bodies stay code-built; only the motion is baked from outside files (CC0), which are not in the repository. `docs/animation.md` says where they come from and how to add one. A new action means a clip, not a tween of the whole body.
 

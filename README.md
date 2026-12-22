@@ -514,6 +514,23 @@ Until now every movement was a sum in code: legs and arms swung on sine waves, a
 
 Tests: `test_animation`, `test_characters`. Film: `tests/render_animation.gd`; before and after in `pm-renders/animation/`.
 
+## A new look, a new road to the lab (v0.9.46)
+
+Jaime, 22 Dec 2026: "run an audit with on all design and improve 10x." "please build all changes if there is room for improvement."
+
+The audit went through every camera, screen and route. The bodies, the items, the files and the puzzles held up. The rooms didn't: 16 painted dots a metre, bare box walls, flat light, and cameras that often gave a third of the frame to the nearest wall.
+
+- **Every surface repainted.** 147 textures at 64 dots a metre (four times as fine each way), each with a relief map so lamps catch the edges of boards, bricks and tiles, and each saying how it takes light: wet stone shines, plaster doesn't. They are painted by the Python in `tools/textures` (`python3 tools/textures/paint.py`, then `imports.py` for new ones) and kept in `data/tex`. Nothing comes from outside. `dressing.tex`, `dressing.mat`.
+- **Shade that costs nothing.** As a room's pieces are folded together, corners, the feet of walls and the floor round furniture are darkened in the mesh's own colours. `shade.gd`.
+- **Air and film.** A cone of lit air under every ceiling light, moonlight through the windows with the panes lying on the floor, drifting dust, bloom on bulbs and flames, a filmic curve so white walls don't burn out, and a last pass that grades each part of the compound, darkens the edges and dithers to the PlayStation's 15-bit colour. The edges close in red when the reporter is badly hurt. `air.gd`, `scripts/shaders/`.
+- **Rooms with a builder.** Cornices, picture rails, pilasters, curtained windows and radiators in the house; ducts, pipes, valves and fuse boards in the lab; piers, ribs, roots and rubble in the crypt; posts and braces in the sheds; damp, mold, torn paper, cobwebs, leaves and ivy where they'd be. It fills only the gaps on a wall, so it never covers a door, a sign or a shelf. All looks, no collision. `fittings.gd`.
+- **Cameras that look at the room.** The planner marks an angle down for whatever crowds the lens, walls included, tries a lower height too, and is quicker about it. `main._crowding`, `main._plan_box`.
+- **The title and the map.** A painted title: the compound at 11:52 under a full moon, and the reporter at its gate. The map is ink on an old survey sheet, each room in its own shape and its region's colour, drawn as large as what's been surveyed allows.
+- **Rule change: the lift needs its fuse.** The lift to the lab is dead until its fuse goes in, and the fuse is in a box on the Basement Stairs, past the Records Room. So the road to the lab runs through the whole house, where before the chapel's half was enough. Pulling it puts the lower stairs out. Once in, it stays in for every reporter after. A compound that has already been below keeps its lift, and there's a breaker at the bottom for anyone who comes in by the grounds. `main._fuse_box`, `next_lead.gd`, test `test_lift_fuse.gd`.
+- **Play change: the grounds have a keeper.** Most nights a Listener, eyes bound, keeps one of the garden rooms. `main._spawn_groundskeeper`, test `test_groundskeeper.gd`.
+
+Look at the whole compound with `tests/render_cameras.gd`. Before and after in `pm-renders/design-audit/`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
@@ -589,6 +606,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall
 - [x] **Real animation (v0.9.45):** people move with authored clips on the game's own bodies: a real walk and run, the weapon in the reporter's hand, swings, shots, reloads, blows taken and a fall; the Kept shamble, claw and reel
+- [x] **A new look, a new road to the lab (v0.9.46):** every surface repainted with relief, baked shade, lit air, moldings and pipes in every room, better camera angles, a painted title and an inked map; the lift needs a fuse from the far side of the house, and a Listener walks the grounds
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
