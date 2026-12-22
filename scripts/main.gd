@@ -3172,11 +3172,11 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 				continue
 			var key := [room, spot, aim]
 			if not _shot_marks.has(key):
-				_shot_marks[key] = [_crowding(probe, room), _in_frame(probe, room_pts)]
+				_shot_marks[key] = [-1.0, _in_frame(probe, room_pts)]
 			var mark: Array = _shot_marks[key]
-			var look: float = mark[0] * -14.0 + spot.distance_to(box.get_center()) * 0.05
+			var look: float = spot.distance_to(box.get_center()) * 0.05
 			look += 0.9 if low and hall else (-0.8 if low else 0.0)
-			shots.append([most * 10.0 + mark[1] * 3.0 + look, look, probe.global_transform])
+			shots.append([most * 10.0 + mark[1] * 3.0 + look, look, probe.global_transform, mark])
 	shots.sort_custom(func(x, y) -> bool: return x[0] > y[0])
 	var best: Camera3D = null
 	var best_cov := -1.0
@@ -3186,12 +3186,18 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 		if s[0] <= best_score:
 			break
 		probe.global_transform = s[2]
+		# What crowds the lens is looked at only now, for the angles that could still win
+		if s[3][0] < 0.0:
+			s[3][0] = _crowding(probe, room)
+		var crowd: float = s[3][0] * 14.0
+		if s[0] - crowd <= best_score:
+			continue
 		# Mostly: keep the reporter on screen here. Then: a picture worth looking at, showing as
 		# much of the room as possible.
 		var cov := _coverage(probe, pts)
-		var score: float = cov * 10.0 + _coverage(probe, room_pts) * 3.0 + s[1]
+		var score: float = cov * 10.0 + _coverage(probe, room_pts) * 3.0 + s[1] - crowd
 		if cov < COVER_NEEDED:
-			score -= 4.0
+			score -= 4.0 + (COVER_NEEDED - cov) * 40.0   # losing the reporter is worse than any wall
 		# Never through a pipe or a beam, unless every spot is (then the least covered one)
 		if not lens_clear(probe):
 			score -= 100.0 + (lens_blocked(probe) + lens_blocked(probe, LENS_MID)) * 10.0
@@ -3264,13 +3270,21 @@ func _ensure_door_views(only := {}) -> void:
 				# isn't half wall
 				var facing: float = (c - (d.pos as Vector3)).normalized().dot(d.inward)
 				var low: bool = c.y - _bounds[room].position.y < 4.0
-				shots.append([c.distance_to(d.pos) * 0.5 + facing * 2.0 - _crowding(probe, room) * 16.0 - (0.8 if low else 0.0), probe.global_transform])
+				shots.append([c.distance_to(d.pos) * 0.5 + facing * 2.0 - (0.8 if low else 0.0), probe.global_transform])
 		shots.sort_custom(func(x, y) -> bool: return x[0] > y[0])
+		var best_at := Transform3D()
+		var best_mark := -INF
 		for s: Array in shots:
-			probe.global_transform = s[1]
-			if _door_visible(probe, d, stand) and _coverage(probe, pts) >= COVER_NEEDED and lens_clear(probe):
-				best = probe
+			if s[0] <= best_mark:
 				break
+			probe.global_transform = s[1]
+			var mark: float = s[0] - _crowding(probe, room) * 16.0
+			if mark > best_mark and _door_visible(probe, d, stand) and _coverage(probe, pts) >= COVER_NEEDED and lens_clear(probe):
+				best_mark = mark
+				best_at = s[1]
+				best = probe
+		if best != null:
+			best.global_transform = best_at
 		if best == null:
 			probe.queue_free()
 			push_warning("No camera can see the door to %s" % d.to_room)
