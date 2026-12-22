@@ -84,6 +84,7 @@ var _fallen := false    # the last blow landed: the body is on the floor
 ## in reach. The head goes to it. `mark_point`: what the raised weapon is on.
 var interest := Vector3.INF
 var mark_point := Vector3.INF
+var cold := false       # in the cold store: arms in, shivering, for as long as they stand still
 var _low_mark := 0.0    # a blow or a shot into something on the floor: the aim stays down this long
 var _uses := 0          # swings so far, so no two running are the same
 var _hurt_gait := ""    # how badly they walk just now (condition())
@@ -133,8 +134,9 @@ func _animate(delta: float, waiting := false) -> void:
 	# Backing away: going against the way the body faces
 	_body.backing = moving and velocity.dot(-global_basis.z) < -0.1
 	_walk += delta * speed * _body.stride_rate(_run)
-	if health > 0 and _hurt_gait != condition():
-		_walk_hurt(condition())
+	var how := condition() + (" cold" if cold else "")
+	if health > 0 and _hurt_gait != how:
+		_walk_hurt(how)
 	var arm: Dictionary = ARMS.get(_shown, {})
 	_body.stance = str(arm.get("ready", "")) if aiming else ""
 	var act: String = _body.playing()
@@ -163,7 +165,7 @@ func _attend(delta: float, moving: bool) -> void:
 		var beat := fmod(_still_for, 13.0)
 		if beat > 5.0 and beat < 6.6 or beat > 7.4 and beat < 9.2:
 			on = to_global(Vector3(-2.2 if beat < 7.0 else 2.4, 1.35, -1.6))
-		if _still_for > 21.0 and _shown == "" and condition() == "Fine":
+		if _still_for > 21.0 and _shown == "" and condition() == "Fine" and not cold:
 			_still_for = 0.0
 			_fidgets += 1
 			_body.play("idle_shake", {"fade": 0.4, "out": 0.5})
@@ -175,10 +177,12 @@ func _attend(delta: float, moving: bool) -> void:
 func _walk_hurt(how: String) -> void:
 	_hurt_gait = how
 	var g: Dictionary = _body.GAIT.duplicate()
-	if how == "Caution":
+	if cold and condition() != "Danger":
+		g.idle = "shiver"
+	if condition() == "Caution":
 		g.slump = 0.07
 		g.breath = 1.35
-	elif how == "Danger":
+	elif condition() == "Danger":
 		g.idle = "idle_hurt"
 		g.slump = 0.15
 		g.limp = 0.55

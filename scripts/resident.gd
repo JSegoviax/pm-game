@@ -180,6 +180,12 @@ func _process(delta: float) -> void:
 	if moving:
 		# The stride keeps pace with the floor (an event walking them somewhere moves them itself)
 		_walk += delta * (stroll_speed if strolling else maxf(speed, 0.3)) * _body.stride_rate(run)
+	if state == State.ASLEEP and _in_bed:
+		# Asleep, and breathing, while you're in there to see it: a few times a second is enough
+		_breath += delta * 1.5
+		if _breath - _breath_shown > 0.15 and target != null and bounds.has_point(target.global_position + Vector3(0, 0.5, 0)):
+			_breath_shown = _breath
+			_bed_pose(0.0)
 	if not in_bed_pose():
 		_body.animate(_walk, moving, carrying or reaching, delta, run)
 
@@ -199,10 +205,11 @@ const RUN_FROM := 1.9      # metres a second: above this the walk starts to beco
 const IDLE_FPS := 30.0      # how often someone standing in the room you're in shifts and breathes
 ## How the ones who are still themselves stand and walk: [idle, walk] pairs, one picked per
 ## resident (by their id, so the same person stands the same way every night).
-const CALM := [["idle", "walk"], ["idle_subtle", "walk_formal"], ["idle_listen", "walk_relaxed"], ["idle_subtle", "walk"]]
-## And the turned: a hunched shamble, arms reaching, a drunk's stagger, a limp.
+const CALM := [["idle", "walk"], ["idle_subtle", "walk_formal"], ["idle_listen", "walk_relaxed"], ["idle_fold", "walk"], ["idle_subtle", "walk"]]
+## And the turned: a hunched shamble, arms reaching, a drunk's stagger, bent
+## double, a limp.
 const SHAMBLES := [["zombie_idle_2", "zombie_walk"], ["zombie_idle_2", "zombie_walk_3"], ["zombie_idle_2", "drunk_walk"],
-	["zombie_idle_2", "walk_injured"]]
+	["zombie_idle_2", "zombie_walk_2"], ["zombie_idle_2", "walk_injured"]]
 ## The clip of a blow taken, by what it was taken from (hit_pose).
 const HIT_CLIPS := {"": "hit_chest", "blunt": "hit_head", "blade": "hit_chest", "shot": "hit_chest", "blast": "hit_head"}
 ## And how they stand while it wears off: swaying on their feet, or bent over a hole in them.
@@ -222,7 +229,7 @@ func _set_gait(turned: bool) -> void:
 	var pair: Array = SHAMBLES[pick % SHAMBLES.size()] if turned else CALM[pick % CALM.size()]
 	_body.gait = _body.GAIT.duplicate()
 	_body.gait.idle = pair[0]
-	_body.gait.walk = pair[1]
+	_body.gait.walk = "walk_female" if she and not turned and pair[1] == "walk" else pair[1]
 	_body.gait.stretch = 1.0 if turned else 1.2
 	if turned:
 		_body.gait.run = "zombie_run"
@@ -618,6 +625,9 @@ func _wake() -> void:
 
 ## Up from the bed: limbs back to the walk's control.
 func _bed_pose_clear() -> void:
+	if _body.has_method("take_over"):
+		_body.take_over(0.35)   # out of the pose it stood up in, not out of a blank one
+		return
 	for n in [_body.leg_l, _body.leg_r, _body.shin_l, _body.shin_r, _body.arm_l, _body.arm_r]:
 		if n != null:
 			(n as Node3D).rotation = Vector3.ZERO
@@ -704,8 +714,38 @@ func _bed_pose(t: float, roll := 0.0) -> void:
 	for shin in [_body.shin_l, _body.shin_r]:
 		if shin != null:
 			(shin as Node3D).rotation = Vector3(knee, 0, 0)
-	for arm: Node3D in [_body.arm_l, _body.arm_r]:
-		arm.rotation = Vector3.ZERO
+	if not _body.has_method("take_over"):
+		for arm: Node3D in [_body.arm_l, _body.arm_r]:
+			arm.rotation = Vector3.ZERO
+		return
+	# The rest of them: asleep with a hand on the chest and the head to one side; then propped on
+	# both arms; then bowed on the edge of the bed, hands on the knees; then up
+	var key := {lie: 0, sit: 1, edge: 2, stand: 3}
+	var side := 1.0 if absi(hash(resident_id)) % 2 == 0 else -1.0
+	for limb: String in BED_KEYS:
+		var ways: Array = BED_KEYS[limb]
+		var turned: Vector3 = (ways[key[a]] as Vector3).lerp(ways[key[b]], u)
+		# The hand on the chest is the right for some and the left for others
+		var name_ := limb
+		if side < 0.0:
+			turned = Vector3(turned.x, -turned.y, -turned.z)
+			name_ = limb.replace("_l", "_#").replace("_r", "_l").replace("_#", "_r")
+		(_body.get(name_) as Node3D).rotation = turned
+	if t <= 0.0:
+		_body.chest.rotation.x += 0.035 * sin(_breath)
+		_body.head_node.rotation.x -= 0.02 * sin(_breath)
+
+
+## Arms, head and chest through _bed_pose: asleep, sitting up, on the edge, standing.
+const BED_KEYS := {
+	"chest": [Vector3(0.03, 0, 0), Vector3(-0.30, 0, 0), Vector3(-0.28, 0, 0), Vector3(-0.05, 0, 0)],
+	"head_node": [Vector3(-0.10, 0.55, 0), Vector3(-0.25, 0.1, 0), Vector3(-0.45, 0.0, 0), Vector3(-0.15, 0, 0)],
+	"arm_l": [Vector3(0.06, 0, -0.16), Vector3(-0.32, 0, -0.22), Vector3(0.30, 0, -0.16), Vector3(0.10, 0, -0.08)],
+	"fore_l": [Vector3(0.20, 0, 0), Vector3(0.15, 0, 0), Vector3(0.75, 0, 0), Vector3(0.25, 0, 0)],
+	"arm_r": [Vector3(0.20, 0, 0.12), Vector3(-0.32, 0, 0.22), Vector3(0.35, 0, 0.16), Vector3(0.10, 0, 0.08)],
+	"fore_r": [Vector3(1.45, 1.30, 0), Vector3(0.15, 0, 0), Vector3(0.70, 0, 0), Vector3(0.25, 0, 0)]}
+var _breath := 0.0
+var _breath_shown := 0.0
 
 
 ## The top of whatever is drawn under `p` and marked as something a body lies on (the steps of the
@@ -1055,7 +1095,7 @@ func _physics_process(delta: float) -> void:
 				_warned = true
 				if target_here:
 					spoke.emit("On the floor, a hand closes. Then opens.", 3.0)
-			if _timer <= RISE_WARNING:
+			if _timer <= RISE_WARNING and _fall <= 0.0:
 				if _bed_down:
 					_bed_pose(0.0, sin(_timer * 30.0) * 0.05)
 				else:

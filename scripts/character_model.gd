@@ -1602,6 +1602,15 @@ func stand_clear() -> void:
 		_source = "floor"
 
 
+## Whoever posed the nodes by hand is done: animate() goes on from there, over `seconds`.
+func take_over(seconds := 0.3) -> void:
+	_ready_poses()
+	_freeze(seconds, ALL, true)
+	_source = "by hand"
+	_act_source = ""
+	_feet_live = false
+
+
 ## 0 standing .. 1 flat on the floor, from where the hips are (for whoever needs to know).
 func floor_amount() -> float:
 	if hips == null:

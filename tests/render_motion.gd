@@ -246,10 +246,10 @@ func _kept(kind: String) -> void:
 		r.start_asleep()
 		await _shoot(2.0)
 		r.target = prey
-		prey.position = Vector3(0.4, 0, 1.3)
-		await _shoot(1.6)
-		prey.position = Vector3(2.0, 0, 3.4)
+		prey.position = Vector3(0.4, 0, 1.05)
 		await _shoot(3.4)
+		prey.position = Vector3(2.0, 0, 3.4)
+		await _shoot(2.6)
 	else:
 		if kind != "tireless":
 			r.target = prey
@@ -335,6 +335,7 @@ func _ingame(what: String) -> void:
 			_release()
 			await _shoot(0.6)
 			r.start_hostile()
+			r.hp = 40
 			await _shoot(1.2)
 			Input.action_press("aim")
 			await _shoot(0.8)

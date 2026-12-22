@@ -3873,6 +3873,7 @@ func _physics_process(delta: float) -> void:
 ## the nearest of the Kept in sight, standing or on the floor. Anything still on its feet comes
 ## before a body.
 func _attention() -> void:
+	player.cold = _room == "Cold Storage"
 	player.interest = Vector3.INF
 	if marked != null and is_instance_valid(marked):
 		player.mark_point = marked.global_position + Vector3(0, 0.2 if _shot_finishes(marked) else _head_height(marked) * 0.68, 0)
