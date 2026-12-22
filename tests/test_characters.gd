@@ -30,7 +30,7 @@ func _initialize() -> void:
 		# Two meshes each; the reporter's notebook is a third, so it can be put away for a weapon
 		var want := 3 if k == "reporter" else 2
 		check(meshes.size() == want and limbs and joints and m.has_node("Rig") and m.has_node("Head"), "%s: one skinned body and a head on a rig with knees and elbows, in %d meshes" % [k, meshes.size()])
-		check(m.hand_l != null and m.hand_r != null and (m.get_node("Rig") as Skeleton3D).get_bone_count() == 15, "%s: 15 bones, a wrist on each hand" % k)
+		check(m.hand_l != null and m.hand_r != null and (m.get_node("Rig") as Skeleton3D).get_bone_count() == 16, "%s: 16 bones, a wrist on each hand and a jaw" % k)
 		var tris: int = m.triangle_count()
 		check(tris > 150 and tris <= MAX_TRIS, "%s: %d triangles" % [k, tris])
 		var aabb: AABB = m.posed_aabb()

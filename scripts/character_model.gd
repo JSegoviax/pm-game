@@ -3,7 +3,7 @@ extends Node3D
 ## small skeleton, wrapped in a tiny texture painted here, pixel by pixel.
 ##
 ## The body is a handful of lofted tubes (torso, limbs, head, skirt) plus blocks for the hard things
-## people wear and carry, skinned to thirteen bones, so knees, elbows, waist and neck bend without
+## people wear and carry, skinned to sixteen bones, so knees, elbows, waist and neck bend without
 ## gaps. Each person has one 128x128 texture of their own (face, cloth, hair, shoes) and one material,
 ## and is two meshes: the body, and the head from the jaw up (so a shotgun can take it). Two draw
 ## calls a person.
@@ -86,9 +86,11 @@ const B_SHIN_R := 11
 const B_FOOT_R := 12
 const B_HAND_L := 13
 const B_HAND_R := 14
-const BONES := 15
+const BONES := 15     # what a clip moves
+const B_JAW := 15     # and one more no clip knows about: the chin (scripts/face.gd)
 
 const CLIPS := preload("res://scripts/anim_clips.gd")
+const FACE := preload("res://scripts/face.gd")
 ## The clips a body gets about with (scripts/anim_clips.gd). "stretch": how much longer its
 ## stride is taken to be than the clip's own, so a brisk walk doesn't turn into a scurry.
 const GAIT := {"idle": "idle", "walk": "walk", "run": "run", "back": "walk_back", "stretch": 1.2}
@@ -116,6 +118,9 @@ var shin_l: Node3D   # shin, from the knee
 var shin_r: Node3D
 var foot_l: Node3D   # shoe, from the ankle
 var foot_r: Node3D
+var jaw: Node3D
+## The mouth, the eyelids and the brows (scripts/face.gd). Null for a body with no painted face.
+var face: FACE
 
 var _parts := {}     # mesh name -> its triangles so far (see _part)
 var _bent := {}      # arms that hold something in front of the body stay bent
@@ -149,6 +154,7 @@ var _torso_done := false
 var _v_low := -1     # where the V of a coat's neck ends, in rows of the torso's cloth
 var _v_half := 0
 var _head_skin := Color.WHITE
+var _face_args: Array = []   # skin, brows, turned, half the grin: for the face once it's painted
 var _split_head := true   # the head (from the jaw up) is a mesh of its own, so a shotgun can take it
 var _img: Image
 var _rig: Skeleton3D
@@ -488,14 +494,11 @@ func build_kind(what: String, seed_text := "", she := false) -> void:
 			var slacks := Color(0.24, 0.22, 0.20)
 			_legs(slacks, Color(0.18, 0.10, 0.06))
 			_torso(shirt, slacks)
-			_shell(shirt, 0.012)
-			_belt(Color(0.12, 0.08, 0.05), _hip_y + 0.12)
-			# The tie, pulled loose: the knot sits low and a little to one side
-			_box("body", Vector3(0.015, _shoulder_y - 0.08, _surface_z(_shoulder_y - 0.08) - 0.012), Vector3(0.05, 0.045, 0.02), Color(0.40, 0.12, 0.10))
-			_front_strip(Color(0.40, 0.12, 0.10), _shoulder_y - 0.36, 0.04, -0.006)
+			_belt(Color(0.12, 0.08, 0.05), _hip_y + 0.10)
 			# Braces over the shoulders
 			for x in [-0.09, 0.09]:
 				_skirt_panel(x * _w, 0.025, _hip_y + 0.12, _shoulder_y + 0.02, Color(0.30, 0.12, 0.10), 0.004)
+			_open_collar(shirt, skin, Color(0.40, 0.12, 0.10))
 			_arms(shirt, skin, false, 1.0, true)   # sleeves rolled to the elbow
 			_head_and_face(skin, Color(0.62, 0.60, 0.56), false, "mustache", 0.3)
 			_hair("balding", Color(0.70, 0.69, 0.66))
@@ -550,6 +553,7 @@ func animate(phase: float, moving: bool, reach := false, delta := 0.016, run := 
 		return
 	_still = false
 	_follow_carrier(delta)
+	_face_tick(delta, near)
 	var go := _go * _go * (3.0 - 2.0 * _go)
 	var r := clampf(run, 0.0, 1.0) if moving else 0.0
 	var flip: bool = gait.get("mirror", false)
@@ -666,6 +670,78 @@ func animate(phase: float, moving: bool, reach := false, delta := 0.016, run := 
 	hips.position = _rest[B_HIPS] + hip * _h
 	if quiet:
 		_still = true
+
+
+## The face, the jaw under it, and what a voice does to the rest of the body (_live).
+func _face_tick(delta: float, near: bool) -> void:
+	if face == null:
+		return
+	if not near and not face.speaking():
+		if _voice > 0.0 or face.shape != "" or face.open > 0.0:
+			_shut_face()
+		return
+	var was: String = face.shape
+	if face.tick(delta) and face.shape != was:
+		var flat := get_node_or_null("NoSmile") as Node3D
+		if flat != null:
+			flat.visible = face.shape == "" and has_head()
+	_put_jaw()
+	_voice = move_toward(_voice, 1.0 if face.speaking() else 0.0, delta * 3.0)
+	_beat = lerpf(_beat, face.stress, 1.0 - exp(-delta * 15.0))
+	if _nod >= 0.0:
+		_nod += delta * 1.9
+		if _nod >= _nods:
+			_nod = -1.0
+
+
+func _put_jaw() -> void:
+	jaw.rotation.x = -0.09 * face.open
+	jaw.position = _rest[B_JAW] - _rest[B_HEAD] + Vector3(0, -0.018 * _h * face.open, 0)
+
+
+## The mouth shut and the eyes open, at once: a body going down, or one nobody can see any more.
+func _shut_face() -> void:
+	if face == null:
+		return
+	face.settle()
+	_voice = 0.0
+	_beat = 0.0
+	_nod = -1.0
+	_put_jaw()
+
+
+var _voice := 0.0      # 0 quiet .. 1 speaking
+var _beat := 0.0       # the stress of a word, as the head takes it
+var _nod := -1.0       # nodding along: how far through, in nods
+var _nods := 1
+
+
+## Says a line: the mouth goes with the words, and the head with the mouth. Only what stands
+## between quote marks is said. Returns how long it takes, in seconds.
+func speak(text: String) -> float:
+	_still = false
+	return face.speak(text) if face != null and has_head() else 0.0
+
+
+func hush() -> void:
+	if face != null:
+		face.hush()
+
+
+func speaking() -> bool:
+	return face != null and face.speaking()
+
+
+## Someone listening nods along.
+func nod(times := 1) -> void:
+	_nod = 0.0
+	_nods = times
+	_still = false
+
+
+## The next change of idle, stance or carry takes this long, instead of the usual moment.
+func ease_next(seconds: float) -> void:
+	_fade_time = seconds
 
 
 ## The bones a clip played with "parts" takes over.
@@ -867,6 +943,17 @@ func _live(hip: Vector3, delta: float, near: bool, walking: bool) -> Vector3:
 		qc = Quaternion(Vector3.UP, _look.x * 0.22 * part) * qc
 		var on := Quaternion(Vector3.UP, _look.x) * Quaternion(Vector3.RIGHT, _look.y)
 		qn = qn.slerp(on, part * 0.85)
+	if _voice > 0.0 or _nod >= 0.0:
+		# A voice moves the head: down on the beat of a word, round and over between them. The
+		# shoulders go a little of the way with it.
+		var v := _voice * _voice * (3.0 - 2.0 * _voice)
+		var t := _clock + _quirk
+		var down := (0.10 * _beat + 0.025 * sin(t * 2.3)) * v
+		if _nod >= 0.0:
+			down += 0.13 * pow(sin(PI * fposmod(_nod, 1.0)), 2.0)
+		var turn := (0.075 * sin(t * 1.31) + 0.045 * sin(t * 2.17 + 1.0)) * v
+		qn = qn * Quaternion.from_euler(Vector3(-down, turn, 0.05 * sin(t * 0.93 + 2.0) * v))
+		qc = Quaternion.from_euler(Vector3(-0.022 * _beat * v, turn * 0.3, 0.0)) * qc
 	_pose[B_CHEST] = qh.inverse() * qc
 	_pose[B_HEAD] = qc.inverse() * qn
 	if lag.length_squared() > 0.00001:
@@ -1282,6 +1369,8 @@ func floor_pose(t: float, style := "push", twitch := 0.0) -> void:
 	_act = {}
 	_source = "floor"
 	_act_source = ""
+	if face != null and (face.shape != "" or face.lids != 0 or face.open > 0.0 or face.speaking()):
+		_shut_face()
 	hand_l.quaternion = Quaternion.IDENTITY
 	hand_r.quaternion = Quaternion.IDENTITY
 	var keys := _floor_keys(style)
@@ -1367,6 +1456,7 @@ func start_fall(clip: String, span: Vector2, mirror := false) -> void:
 		var slack := _lie_of(RESTS[clip][0], RESTS[clip][1], mirror)
 		slack.hip = Vector3(_lie.hip.x, slack.hip.y, _lie.hip.z)
 		_lie = slack
+	_shut_face()
 	_posed = true
 	_still = false
 	_act = {}
@@ -1838,6 +1928,8 @@ func _begin(h: float, w: float) -> void:
 	_fade = 1.0
 	_still = false
 	_held = null
+	face = null
+	_face_args = []
 	stance = ""
 	carry = {}
 	second_grip = Vector3.INF
@@ -1886,6 +1978,7 @@ func _make_rig() -> void:
 	var wrist := -0.565 * _h if _elbow() > -0.35 * _h else _elbow() * 1.9
 	hand_l = _bone("HandL", fore_l, Vector3(-sx, sy + wrist, 0))
 	hand_r = _bone("HandR", fore_r, Vector3(sx, sy + wrist, 0))
+	jaw = _bone("Jaw", head_node, _head + Vector3(0, -0.015, 0.02))
 	arm_l.rotation.z = -0.05
 	arm_r.rotation.z = 0.05
 
@@ -2098,11 +2191,11 @@ func _skirt(color: Color, hem: float, flare: float) -> void:
 	]
 	rings[1]["legs"] = 0.15
 	if long > 0.45:
-		var mid := _ring(lerpf(top, hem, 0.64), lerpf(rx0, rx1, 0.8), 0.11 * lerpf(1.0, flare, 0.8), 0.11 * lerpf(1.0, flare, 0.8), 0.005, [B_HIPS, 1.0], 0.64)
-		mid["legs"] = 0.45
+		var mid := _ring(lerpf(top, hem, 0.64), lerpf(rx0, rx1, 0.8), 0.11 * lerpf(1.0, flare, 0.8) + 0.008, 0.11 * lerpf(1.0, flare, 0.8), 0.005, [B_HIPS, 1.0], 0.64)
+		mid["legs"] = 0.6
 		rings.append(mid)
-	var last := _ring(hem, rx1, 0.11 * flare, 0.11 * flare, 0.005, [B_HIPS, 1.0], 1.0)
-	last["legs"] = lerpf(0.2, 0.62, long)
+	var last := _ring(hem, rx1, 0.11 * flare + (0.010 if long > 0.45 else 0.0), 0.11 * flare, 0.005, [B_HIPS, 1.0], 1.0)
+	last["legs"] = lerpf(0.2, 0.92, long)   # the cloth goes with the knee under it, or the knee comes through
 	if hem < _hip_y + _knee() - 0.05:
 		# A long robe's hem goes with the shins, so it lies along them when they kneel
 		last["legs"] = 0.85
@@ -2216,6 +2309,36 @@ func _belt(color: Color, y: float, height := 0.05) -> void:
 	_shade(R_TORSO, 0, r + rows - 1, 63, r + rows - 1, 0.25)
 	_pr(R_TORSO, 30, r, 33, r + rows - 1, color.lightened(0.35))
 	_pr(R_TORSO, 31, r, 32, r + rows - 2, color.darkened(0.3))
+
+
+## A shirt worn all day: the top button undone, the points of the collar lying flat, and the tie
+## pulled loose, its knot low and a little to one side (`tie` with no alpha: none).
+func _open_collar(shirt: Color, skin: Color, tie: Color) -> void:
+	var R := R_TORSO
+	for y in range(0, 9):
+		var half := maxi(0, roundi((8.0 - y) * 0.55))
+		_pr(R, 32 - half, y, 31 + half, y, skin.darkened(0.10 + 0.012 * y))
+		# The collar's two points, turned down along the opening, with their shadow under them
+		for side in [-1, 1]:
+			for i in 4:
+				var x: int = 32 + side * (half + i + 1) - (1 if side > 0 else 0)
+				if i < 3 - (y / 4):
+					_pp(R, x, y, shirt.lightened(0.10))
+				elif i == 3 - (y / 4):
+					_pp(R, x, y, shirt.darkened(0.30))
+	if tie.a <= 0.0:
+		_shade(R, 32, 9, 32, 30, 0.12)
+		for y in range(11, 30, 4):
+			_pp(R, 32, y, shirt.darkened(0.45))
+		return
+	var end := _torso_row(_hip_y + 0.17)
+	for y in range(12, end + 1):
+		# The blade, widening on its way down to a blunt point
+		var wide := 0 if y < 19 or y == end else 1
+		_pr(R, 31 - wide, y, 32 + wide, y, tie if y % 6 != 0 else tie.lightened(0.14))
+		_pp(R, 32 + wide, y, tie.darkened(0.22))
+	_pr(R, 31, 9, 32, 11, tie.lightened(0.10))       # the knot
+	_pr(R, 31, 12, 32, 12, tie.darkened(0.35))
 
 
 ## A collar standing round the neck.
@@ -2348,6 +2471,7 @@ func _head_and_face(skin: Color, brow_c: Color, turned: bool, facial_hair: Strin
 	if turned:
 		s = skin.lerp(TURNED_GREY, 0.45).darkened(0.05)
 	_head_skin = s
+	_face_args = [s, brow_c, turned, roundi(6.0 * grin) + 1 if turned and grin > 0.0 else 0]
 	var hc := _head
 	var R := R_HEAD
 	_paint_hair_swatch(brow_c)
@@ -2449,6 +2573,8 @@ func _head_and_face(skin: Color, brow_c: Color, turned: bool, facial_hair: Strin
 		_ring(hc.y + 0.086, 0.086, 0.090, 0.100, 0.002, b),
 		_ring(hc.y + 0.112, 0.054, 0.054, 0.066, 0.004, b),
 	]
+	rings[0]["jaw"] = 1.0     # the chin goes with the jaw; the line of the mouth is just above it
+	rings[1]["jaw"] = 0.9
 	for ring: Dictionary in rings:
 		ring["z"] = float(ring["z"]) + hc.z
 		ring["v"] = clampf((hc.y + 0.118 - float(ring["y"])) / 0.253, 0.0, 1.0)
@@ -2459,7 +2585,17 @@ func _head_and_face(skin: Color, brow_c: Color, turned: bool, facial_hair: Strin
 		_box("head", hc + Vector3(x, 0.0, 0.012), Vector3(0.018, 0.052, 0.034), s.darkened(0.10), Vector2(0.8, 0.8))
 	if facial_hair == "beard":
 		_box_rect = R_HAIR
-		_box("head", hc + Vector3(0, -0.185, -0.060), Vector3(0.11, 0.13, 0.07), Color.WHITE, Vector2(1.35, 1.4))
+		# It hangs from the chin and goes with it: full at the jaw, thinning to a blunt end
+		var j := [B_JAW, 1.0]
+		_tube("head", Vector3.ZERO, [
+			_ring(hc.y - 0.098, 0.060, 0.090, 0.010, hc.z - 0.008, j, 0.0),
+			_ring(hc.y - 0.140, 0.061, 0.088, 0.000, hc.z - 0.014, j),
+			_ring(hc.y - 0.190, 0.049, 0.062, 0.006, hc.z - 0.028, j),
+			_ring(hc.y - 0.232, 0.026, 0.028, 0.004, hc.z - 0.044, j, 1.0),
+		].map(func(ring: Dictionary) -> Dictionary:
+			if float(ring["v"]) < 0.0:
+				ring["v"] = 0.4 if float(ring["y"]) > hc.y - 0.15 else 0.75
+			return ring), 7, R_HAIR, Color.WHITE, 3, 0.9)
 		_box_rect = R_WHITE
 
 
@@ -2507,9 +2643,15 @@ func _hair(style: String, c: Color) -> void:
 			return
 		"balding":
 			_paint_scalp(c, 1.0, false)
-			_box_rect = R_HAIR
-			_box("head", hc + Vector3(0, 0.02, 0.060), Vector3(0.205, 0.09, 0.11), Color.WHITE, Vector2(0.9, 0.9))
-			_box_rect = R_WHITE
+			# What's left of it: a fringe round the back, from one ear to the other (the front of the
+			# ring is inside the skull)
+			var back := [B_HEAD, 1.0]
+			_tube("head", Vector3.ZERO, [
+				_ring(hc.y - 0.066, 0.088, 0.02, 0.070, hc.z + 0.034, back, 1.0),
+				_ring(hc.y - 0.020, 0.103, 0.02, 0.090, hc.z + 0.034, back, 0.7),
+				_ring(hc.y + 0.030, 0.105, 0.02, 0.092, hc.z + 0.034, back, 0.35),
+				_ring(hc.y + 0.058, 0.094, 0.02, 0.080, hc.z + 0.034, back, 0.1),
+			], 10, R_HAIR, Color.WHITE, 3, 0.9)
 			return
 	_paint_scalp(c, 1.0)
 	# Every other style starts with a cap of hair over the top and back of the head
@@ -2796,6 +2938,11 @@ func _tube(g: String, origin: Vector3, rings: Array, sides: int, rect: Rect2i, t
 					out.append(B_SHIN_R if shins else B_LEG_R)
 					out.append(legs * (1.0 - left))
 				w = out
+			if ring.has("jaw"):
+				# The front of the ring goes with the jaw, the nape stays with the skull
+				var on := float(ring["jaw"]) * smoothstep(0.30, 0.75, (1.0 - cos(a)) * 0.5)
+				if on > 0.0:
+					w = [B_HEAD, 1.0 - on, B_JAW, on]
 			wts.append(w)
 	# Smooth normals from the surface itself
 	var nor: Array[Vector3] = []
@@ -3003,6 +3150,9 @@ func _finish() -> void:
 		if _parts.has(g):
 			_mesh(_parts[g], {"head": "Head", "book": "Book"}.get(g, "Mesh"))
 	_parts = {}
+	if not _face_args.is_empty():
+		face = FACE.new()
+		face.setup(_img, char_texture, _face_args[0], _face_args[1], _face_args[2], _face_args[3], _quirk)
 	sync()
 
 
@@ -3036,12 +3186,17 @@ func _mesh(part: Dictionary, mesh_name: String) -> MeshInstance3D:
 func stop_smiling() -> void:
 	if get_node_or_null("NoSmile") != null or not bool(look.get("turned", false)):
 		return
+	if face != null:
+		face.settle()
 	var R := R_HEAD
 	_pr(R, 23, 26, 40, 33, _head_skin)
 	_shade(R, 24, 27, 39, 27, 0.06)
 	_pr(R, 29, 28, 34, 28, Color(0.22, 0.07, 0.07))
 	_shade(R, 30, 30, 33, 30, 0.08)
 	char_texture.update(_img)
+	if face != null:
+		face.smile = false
+		face.at_rest()
 	_parts = {}
 	_target = "nosmile"
 	_force_bone = B_HEAD
