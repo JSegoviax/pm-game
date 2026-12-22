@@ -191,7 +191,9 @@ func _initialize() -> void:
 	gs.remove_item("lamp_oil")
 	gs.remove_item("fire_axe")
 	check(main._resident_prompt(mim) == "Stomp the body", "close up you can stomp it (%s)" % main._resident_prompt(mim))
-	await secs(0.2)
+	for i in 60:   # in steps of the game, not seconds: a busy machine runs few of them in 0.2 s
+		if main.hud._message.text.contains("breath"): break
+		await physics_frame
 	check(main.hud._message.text.contains("breath"), "and you hear it hold its breath (%s / %s)" % [main.hud._message.text, mim.state])
 	var away: Vector3 = mim.bounds.get_center() - mim.global_position   # into the room, not into a wall
 	away.y = 0.0
