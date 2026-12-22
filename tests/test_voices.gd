@@ -170,6 +170,21 @@ func _initialize() -> void:
 
 	# --- what they carry goes when they turn
 	check(hall._things.has("ledger"), "Brother Ames has his ledger")
+	# --- and costs the Deck next to nothing: anything that moves and casts a shadow has every light
+	# in the room draw its shadows again
+	var heavy := []
+	for r in main.residents:
+		for k in r._things:
+			var parts: Array = r._things[k].find_children("*", "GeometryInstance3D", true, false)
+			if parts.size() > 1 or parts.any(func(v) -> bool: return v.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF):
+				heavy.append("%s %s" % [r.resident_id, k])
+	check(heavy.is_empty(), "what people hold is one mesh each and casts no shadow %s" % [heavy])
+	var turning := hall.rotation.y as float
+	for i in 90:
+		hall._face(Vector3(0.3, 0, 1), 0.016)
+	turning = hall.rotation.y
+	hall._face(Vector3(0.3, 0, 1), 0.016)
+	check(turning == hall.rotation.y, "and somebody who has turned to you stops turning")
 	hall.start_hostile()
 	await frames(4)
 	check(hall._things.is_empty(), "and drops it when he turns")

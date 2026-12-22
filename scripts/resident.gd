@@ -1454,6 +1454,8 @@ func _face(dir: Vector3, weight: float) -> void:
 	if dir.length() < 0.01:
 		return
 	var want := atan2(-dir.x, -dir.z)
+	if absf(angle_difference(rotation.y, want)) < 0.01:
+		return   # there: turning that never quite ends has the room's shadows drawn again every frame
 	rotation.y = lerp_angle(rotation.y, want, clampf(weight * TURN_RATE, 0.0, 1.0))
 
 

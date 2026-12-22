@@ -158,4 +158,38 @@ static func thing(what: String) -> Node3D:
 		"candle":
 			n.add_child(_part(Vector3(0.026, 0.17, 0.026), Vector3.ZERO, Color(0.88, 0.84, 0.74)))
 			n.add_child(_part(Vector3(0.006, 0.02, 0.006), Vector3(0, 0.095, 0), Color(0.12, 0.10, 0.09)))
+	return _one(n)
+
+
+## The parts of a thing as one mesh that casts no shadow. It moves with the hand, and anything that
+## moves and casts one makes every light in the room draw its shadows again, each frame.
+static func _one(n: Node3D) -> Node3D:
+	var v := PackedVector3Array()
+	var norm := PackedVector3Array()
+	var tint := PackedColorArray()
+	var idx := PackedInt32Array()
+	for m: MeshInstance3D in n.get_children():
+		var a := m.mesh.surface_get_arrays(0)
+		var base := v.size()
+		v.append_array(m.transform * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		for d: Vector3 in a[Mesh.ARRAY_NORMAL]:
+			norm.append(m.transform.basis * d)
+			tint.append((m.material_override as StandardMaterial3D).albedo_color)
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			idx.append(base + i)
+		n.remove_child(m)
+		m.free()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = norm
+	arrays[Mesh.ARRAY_COLOR] = tint
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var one := MeshInstance3D.new()
+	one.mesh = mesh
+	one.material_override = D._plain_mat()
+	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(one)
 	return n

@@ -81,7 +81,9 @@ get there. **Run it again after `bake_clips.gd`**, which writes the file from sc
   (somebody is after you) never moves the camera.
 - **What the lines say they do** (`scripts/tells.gd`). "He writes something in the ledger without
   looking at the page" has to be there to be seen: `ACTS` gives each such line a clip, a look or both,
-  and `give` puts the ledger, the rake or the candle in their hands. A new talk line that says somebody
+  and `give` puts the ledger, the rake or the candle in their hands. A thing is one mesh with no shadow
+  of its own: anything that moves with a hand and casts one has every light in the room draw its shadows
+  again, every frame (that was 100 draw calls more in some rooms). A new talk line that says somebody
   does something wants a row there; the same test lists the ones without.
 
 ## How the game plays them
