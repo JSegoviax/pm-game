@@ -62,13 +62,14 @@ func _initialize() -> void:
 		marked[id] = 0
 	var first_missing := {}
 	# The spec asks for 50 seeds. That takes about half an hour, past CI's 25 minutes a test, so CI
-	# walks the first 12 and the full 50 are run by hand before a merge (SLICE_SEEDS=50, the default).
+	# walks the first 12 and the full 50 are run by hand before a merge (SLICE_SEEDS=50, the default; SLICE_FROM=13 SLICE_SEEDS=13 is a part).
 	var seeds := 50
 	if OS.get_environment("SLICE_SEEDS") != "":
 		seeds = int(OS.get_environment("SLICE_SEEDS"))
 	elif OS.get_environment("GITHUB_ACTIONS") != "":
 		seeds = 12
-	for k in seeds:
+	var first := int(OS.get_environment("SLICE_FROM"))   # so the 50 can be split over a few runs at once
+	for k in range(first, first + seeds):
 		gs.reset_all(); gs.tutorial_seen = true
 		gs.force_seed = 2000 + k * 7919
 		gs.pending = "night"
