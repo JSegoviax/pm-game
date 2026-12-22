@@ -19,7 +19,7 @@ extends Node3D
 
 ## Everyone the game can build.
 const KINDS := ["reporter", "member", "benefactor", "worshipper", "nurse", "sleeper", "subject",
-	"observer", "choir", "founder", "editor"]
+	"observer", "choir", "founder", "editor", "staff"]
 
 const SKIN_TONES := [
 	Color(0.96, 0.82, 0.70), Color(0.90, 0.72, 0.58), Color(0.80, 0.60, 0.45),
@@ -503,6 +503,30 @@ func build_kind(what: String, seed_text := "", she := false) -> void:
 			_head_and_face(skin, Color(0.62, 0.60, 0.56), false, "mustache", 0.3)
 			_hair("balding", Color(0.70, 0.69, 0.66))
 			_glasses(Color(0.10, 0.08, 0.06))
+		"staff":
+			# The Courier's night desk (the intro): people at work, coats off, at the end of a long day
+			_begin(h, w)
+			turned = false
+			var shirt: Color = [Color(0.80, 0.80, 0.76), Color(0.58, 0.68, 0.78), Color(0.78, 0.72, 0.56), Color(0.70, 0.56, 0.54)][r.randi_range(0, 3)]
+			var slacks: Color = TROUSERS[r.randi_range(0, 4)]
+			var over: Color = [Color(0.30, 0.34, 0.26), Color(0.42, 0.26, 0.20), Color(0.24, 0.28, 0.38), Color(0.46, 0.40, 0.30)][r.randi_range(0, 3)]
+			_legs(slacks, Color(0.16, 0.10, 0.07))
+			_torso(shirt, slacks)
+			if she or r.randf() < 0.35:
+				# A cardigan, open down the front
+				_shell(over, 0.010)
+				_skirt(over, _hip_y - 0.04, 1.04)
+				_front_strip(shirt, _shoulder_y - 0.30, 0.075)
+				_skirt_panel(0.0, 0.03, _hip_y - 0.04, _hip_y + 0.10, shirt.darkened(0.05))
+				_arms(over, skin, true)
+			else:
+				_belt(Color(0.10, 0.07, 0.05), _hip_y + 0.10)
+				_open_collar(shirt, skin, [Color(0.16, 0.22, 0.34), Color(0.44, 0.30, 0.10), Color(0, 0, 0, 0)][r.randi_range(0, 2)])
+				_arms(shirt, skin, false, 1.0, true)
+			_head_and_face(skin, hair_c, false, "none" if she else ["none", "none", "mustache", "stubble"][r.randi_range(0, 3)])
+			_hair(hair, hair_c)
+			if r.randf() < 0.4:
+				_glasses(Color(0.08, 0.07, 0.06))
 	look.skin = skin
 	look.turned = turned
 	_finish()
@@ -726,6 +750,26 @@ func speak(text: String) -> float:
 func hush() -> void:
 	if face != null:
 		face.hush()
+
+
+## Has a sheet of paper in the right hand, held up to be read (someone built with nothing in it).
+func hold_paper(on := true) -> void:
+	drop_item()
+	if not on:
+		return
+	var sheet := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.21, 0.28, 0.006)
+	sheet.mesh = box
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.90, 0.88, 0.80)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	sheet.material_override = m
+	var holder := Node3D.new()
+	holder.add_child(sheet)
+	sheet.position = Vector3(-0.07, -0.05, -0.12)
+	sheet.rotation = Vector3(-1.05, 0.0, 0.0)
+	hold_item(holder, Transform3D(Basis.IDENTITY, Vector3(0, -0.06 * _h, 0)))
 
 
 func speaking() -> bool:

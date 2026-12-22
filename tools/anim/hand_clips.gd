@@ -1,0 +1,221 @@
+extends SceneTree
+## Clips nobody has recorded for us, posed by hand and written into data/anim/clips.bin beside the
+## baked ones: people at a desk, and the reporter taking notes.
+##   godot --headless --path . -s tools/anim/hand_clips.gd
+## Run it again after tools/anim/bake_clips.gd, which writes the file from scratch.
+##
+## Each clip is a function of time that says where the hips are, how the trunk and the head are
+## turned, and where each hand goes; the arms are bent to get there (character_model.gd
+## _reach_for), as an animator would with a hand pinned to a key. They are made on a body of
+## height 1, like the rest. Clips with sounds of their own keep the moments of them ("taps").
+##
+##   desk_type    typing at the desk in front of them, a line at a time, with the carriage thrown back
+##   desk_phone   the receiver at the right ear, the left hand making notes
+##   note_take    the left arm writing in a notebook the right one holds up
+
+const FPS := 24.0
+const PATH := "res://data/anim/clips.bin"
+const TRACKS := 15
+const SEAT := -0.335     # how far the hips come down onto a chair (seat 0.475 m up)
+
+var m: Node3D
+var q: Array[Quaternion] = []
+var gq: Array[Quaternion] = []
+var gp: Array[Vector3] = []
+
+
+func _initialize() -> void:
+	await process_frame
+	m = load("res://scripts/character_model.gd").new()
+	root.add_child(m)
+	m.build_kind("observer")     # the one kind who is exactly 1 high
+	m._ready_poses()
+	var bytes := FileAccess.get_file_as_bytes(PATH)
+	var head_len := bytes.decode_u32(4)
+	var head: Dictionary = JSON.parse_string(bytes.slice(8, 8 + head_len).get_string_from_utf8())
+	var old := bytes.slice(8 + head_len).to_float32_array()
+	var data := PackedFloat32Array()
+	var index := {}
+	var per := TRACKS * 4 + 3
+	for name_: String in head.clips:
+		if name_ in ["desk_type", "desk_phone", "note_take"]:
+			continue
+		var c: Dictionary = head.clips[name_]
+		var at := int(c.at)
+		c.at = data.size()
+		c.frames = int(c.frames)
+		data.append_array(old.slice(at, at + int(c.frames) * per))
+		index[name_] = c
+	_keys()
+	for spec: Array in [["desk_type", 9.0, _type], ["desk_phone", 8.0, _phone], ["note_take", 4.0, _note]]:
+		var frames := int(round(float(spec[1]) * FPS))
+		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": true, "stride": 0.0, "hit": 0.0}
+		if spec[0] == "desk_type":
+			entry["taps"] = taps.map(func(t: Array) -> float: return snappedf(t[0], 0.001))
+			entry["bell"] = BELL
+		for f in frames:
+			var hip: Vector3 = (spec[2] as Callable).call(f / FPS)
+			for i in TRACKS:
+				var a := q[i].normalized()
+				data.append_array(PackedFloat32Array([a.x, a.y, a.z, a.w]))
+			data.append_array(PackedFloat32Array([hip.x, hip.y, hip.z]))
+		index[spec[0]] = entry
+		print("%-12s %3d frames" % [spec[0], frames])
+	var out := JSON.stringify({"tracks": TRACKS, "clips": index}).to_utf8_buffer()
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	f.store_buffer("PMA1".to_ascii_buffer())
+	f.store_32(out.size())
+	f.store_buffer(out)
+	f.store_buffer(data.to_byte_array())
+	f.close()
+	print("wrote %s: %d clips, %d KB" % [PATH, index.size(), (data.size() * 4 + out.size()) / 1024])
+	quit()
+
+
+# ---------------------------------------------------------------- posing
+
+func _start(hip: Vector3, hips: Vector3, chest: Vector3, head: Vector3) -> void:
+	q.resize(TRACKS)
+	for i in TRACKS:
+		q[i] = Quaternion.IDENTITY
+	q[m.B_HIPS] = Quaternion.from_euler(hips)
+	q[m.B_CHEST] = Quaternion.from_euler(chest)
+	q[m.B_HEAD] = Quaternion.from_euler(head)
+	for left in [true, false]:
+		# Arms start out bent in front, elbows down and a little out: _hand takes them from there
+		var s := -1.0 if left else 1.0
+		q[m.B_ARM_L if left else m.B_ARM_R] = Quaternion.from_euler(Vector3(0.35, 0.0, s * 0.16))
+		q[m.B_FORE_L if left else m.B_FORE_R] = Quaternion.from_euler(Vector3(1.2, 0.0, 0.0))
+	_places(hip)
+
+
+func _places(hip: Vector3) -> void:
+	for i in TRACKS:
+		m._pose[i] = q[i]
+	m._pose_places(hip)
+
+
+## Sitting: the thighs out along the seat, the shins down, the feet flat, one a little ahead.
+func _sit(spread := 0.10) -> void:
+	for left in [true, false]:
+		var s := -1.0 if left else 1.0
+		var leg: int = m.B_LEG_L if left else m.B_LEG_R
+		var hips_inv := q[m.B_HIPS].inverse()
+		var ahead := 0.10 if left else -0.04
+		var thigh := Quaternion.from_euler(Vector3(1.46, -s * spread, 0.0))
+		q[leg] = hips_inv * thigh
+		var shin := Quaternion.from_euler(Vector3(ahead, -s * spread, 0.0))
+		q[leg + 1] = thigh.inverse() * shin
+		q[leg + 2] = shin.inverse() * Quaternion.from_euler(Vector3(0.0, -s * spread, 0.0))
+
+
+## A wrist to `at` (in the model's own space), the fingers along `fingers` and the back of the
+## hand toward `back`.
+func _hand(left: bool, at: Vector3, fingers: Vector3, back: Vector3, hip: Vector3) -> void:
+	_places(hip)
+	var arm: int = m.B_ARM_L if left else m.B_ARM_R
+	var fore: int = m.B_FORE_L if left else m.B_FORE_R
+	var hand: int = m.B_HAND_L if left else m.B_HAND_R
+	m._reach_for(m._gp[arm], m._gq[arm], m._gq[fore], m._rest[fore] - m._rest[arm], m._rest[hand] - m._rest[fore], at, 1.0)
+	var chest: Quaternion = m._gq[m.B_CHEST]
+	q[arm] = chest.inverse() * m._solved[0]
+	q[fore] = (m._solved[0] as Quaternion).inverse() * m._solved[1]
+	# The hand's own space: fingers down (-y), the back of it outward (-x on the left, +x on the right)
+	var y := -fingers.normalized()
+	var x := back * (-1.0 if left else 1.0)
+	x = (x - y * x.dot(y)).normalized()
+	var turned := Basis(x, y, x.cross(y)).get_rotation_quaternion()
+	q[hand] = (m._solved[1] as Quaternion).inverse() * turned
+
+
+static func _bump(t: float, at: float, up: float, down: float) -> float:
+	if t < at - up or t > at + down:
+		return 0.0
+	return smoothstep(at - up, at, t) if t < at else 1.0 - smoothstep(at, at + down, t)
+
+
+# ---------------------------------------------------------------- typing
+
+const BELL := 7.05        # the end of the line: the bell, and the hand goes up to the carriage
+var taps: Array = []      # [when, left hand?, how far along the keys]
+
+
+func _keys() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1964
+	var t := 0.25
+	var left := false
+	while t < BELL - 0.1:
+		taps.append([t, left, r.randf_range(-0.04, 0.04)])
+		left = not left if r.randf() < 0.78 else left
+		t += r.randf_range(0.10, 0.19)
+		if r.randf() < 0.14:
+			t += r.randf_range(0.18, 0.42)    # the end of a word, or a thought
+	t = 8.35
+	while t < 8.9:
+		taps.append([t, left, r.randf_range(-0.04, 0.04)])
+		left = not left
+		t += r.randf_range(0.12, 0.18)
+
+
+func _type(t: float) -> Vector3:
+	var over := smoothstep(BELL + 0.05, BELL + 0.35, t) * (1.0 - smoothstep(BELL + 0.75, BELL + 1.15, t))   # the left hand off the keys
+	var push := smoothstep(BELL + 0.38, BELL + 0.70, t)
+	var notes := smoothstep(2.6, 2.9, t) * (1.0 - smoothstep(3.7, 4.0, t)) + smoothstep(5.2, 5.5, t) * (1.0 - smoothstep(6.0, 6.3, t))
+	var breath := 0.008 * sin(TAU * t / 3.0)
+	var hip := Vector3(0, SEAT, 0)
+	var nod := 0.0
+	var drop := [0.0, 0.0]
+	var along := [0.0, 0.0]
+	for k: Array in taps:
+		var i := 0 if k[1] else 1
+		var b := _bump(t, k[0], 0.075, 0.07)
+		drop[i] = maxf(drop[i], b)
+		nod = maxf(nod, b)
+		var near := _bump(t, k[0], 0.16, 0.16)
+		along[i] = lerpf(along[i], k[2], near)
+	_start(hip, Vector3(-0.10, 0, 0), Vector3(-0.17 + breath, 0.05 * over - 0.05 * notes, 0.03 * over),
+		Vector3(-0.20 - 0.10 * notes - 0.012 * nod, -0.42 * notes + 0.16 * over + 0.05 * sin(TAU * t / 9.0), 0.0))
+	_sit()
+	var keys_l := Vector3(-0.085 + along[0], 0.945 - 0.022 * drop[0], -0.335)
+	var lever := Vector3(-0.27 + 0.20 * push, 1.03, -0.42)
+	var at_l := keys_l.lerp(lever, over) + Vector3(0, 0.05 * sin(PI * over), 0)
+	_hand(true, at_l, Vector3(0.18, -0.42, -1.0).lerp(Vector3(0.9, -0.05, -0.7), over), Vector3(-0.1, 1, 0).lerp(Vector3(-0.8, 0.5, -0.3), over), hip)
+	_hand(false, Vector3(0.085 + along[1], 0.945 - 0.022 * drop[1], -0.335), Vector3(-0.18, -0.42, -1.0), Vector3(0.1, 1, 0), hip)
+	return hip
+
+
+# ---------------------------------------------------------------- on the telephone
+
+func _phone(t: float) -> Vector3:
+	var hip := Vector3(0, SEAT, 0)
+	var w := TAU * t / 8.0
+	var write := smoothstep(1.2, 1.6, t) * (1.0 - smoothstep(4.4, 4.9, t))
+	var nod := _bump(t, 5.4, 0.18, 0.25) + _bump(t, 6.1, 0.18, 0.28) * 0.7
+	_start(hip, Vector3(-0.04, 0, 0), Vector3(-0.10 - 0.06 * write + 0.01 * sin(w * 2.0), 0.10 * sin(w), -0.03),
+		Vector3(-0.05 - 0.26 * write - 0.12 * nod, 0.16 * sin(w + 0.8) * (1.0 - write), -0.14))
+	_sit(0.16)
+	# The receiver: the hand by the ear, going wherever the head goes
+	var head: Transform3D = Transform3D(Basis(m._gq[m.B_HEAD]), m._gp[m.B_HEAD])
+	_places(hip)
+	head = Transform3D(Basis(m._gq[m.B_HEAD]), m._gp[m.B_HEAD])
+	_hand(false, head * Vector3(0.150, 0.045, -0.035), Vector3(-0.16, 1.0, 0.10), Vector3(1, 0.1, 0.0), hip)
+	var scribble := Vector3(0.012 * sin(t * 21.0) + 0.05 * fposmod(t, 1.6) / 1.6, 0.006 * absf(sin(t * 16.0)), 0.008 * sin(t * 13.0))
+	var rest := Vector3(-0.24, 0.86, -0.33) + Vector3(0.015 * sin(w), 0.0, 0.0)
+	_hand(true, rest.lerp(Vector3(-0.13, 0.865, -0.36) + scribble, write), Vector3(0.45, -0.25, -1.0), Vector3(-0.3, 1, 0), hip)
+	return hip
+
+
+# ---------------------------------------------------------------- making a note (the left arm only)
+
+func _note(t: float) -> Vector3:
+	var hip := Vector3.ZERO
+	_start(hip, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+	# The notebook stands where the bent right arm holds it (character_model.gd _bend_arm)
+	var line := fposmod(t, 2.0)
+	var writing := 1.0 - smoothstep(1.45, 1.6, line)
+	var at := Vector3(0.050 + 0.050 * minf(line / 1.45, 1.0) * writing + 0.05 * smoothstep(1.6, 1.95, line) * 0.0, 1.075, -0.355)
+	at += Vector3(0.006 * sin(t * 23.0), 0.008 * sin(t * 17.0), 0.004 * sin(t * 29.0)) * writing
+	at += Vector3(-0.02, 0.0, 0.02) * (1.0 - writing)
+	_hand(true, at, Vector3(0.75, 0.15, -0.55), Vector3(-0.4, 0.2, -1.0), hip)
+	return hip

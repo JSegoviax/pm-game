@@ -75,6 +75,11 @@ static func mark(clip: String, key: String, fallback := 0.0) -> float:
 	return float(_clips[clip].get(key, fallback)) if has(clip) else fallback
 
 
+## The moments a clip keeps for its sounds: the keys of a typewriter going down ("taps").
+static func marks(clip: String, key: String) -> Array:
+	return _clips[clip].get(key, []) if has(clip) else []
+
+
 ## The pose `t` seconds into a clip, written into `out` (TRACKS quaternions): returns where the
 ## hips are, off their standing place, for a body of height 1. Looping clips wrap; the others hold
 ## their first or last frame. `tracks`: 13 leaves the hands out. `mirror`: left for right.
