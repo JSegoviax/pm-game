@@ -32,6 +32,7 @@ enum State { IDLE, TALKING, STALKING, WINDUP, LUNGE, RECOVER, STUNNED, ASLEEP, S
 
 const MODEL := preload("res://scripts/character_model.gd")
 const Voices := preload("res://scripts/voices.gd")
+const Tells := preload("res://scripts/tells.gd")
 ## Blocks a body on the floor lies on top of, where they stand above what the feet walk on: the
 ## basement steps, drawn on a smooth ramp (main.gd _build_stairs). Each has meta "lie_half", its
 ## half size. Anywhere else a body lies on the floor it fell on.
@@ -199,6 +200,8 @@ func _process(delta: float) -> void:
 func live_on(delta: float) -> void:
 	if state not in [State.IDLE, State.TALKING] or in_bed_pose() or not _body.has_method("play"):
 		return
+	if state == State.TALKING and not praying and target != null and is_instance_valid(target):
+		_face((target.global_position - global_position) * Vector3(1, 0, 1), delta)   # round to whoever is talking to them
 	_anim_tick()
 	_body.animate(_walk, false, carrying or reaching, delta)
 
@@ -212,6 +215,125 @@ func speak(line: String) -> void:
 		_body.hush()
 	else:
 		_body.speak(line)
+		if not _things.is_empty() and Voices.spoken(line):
+			# Hands full: the free one makes the point
+			var left := _things.has("rake")
+			_body.play("offer", {"parts": "left" if left else "right", "mirror": left, "fade": 0.3, "out": 0.4, "speed": 1.25})
+
+
+# ---------------------------------------------------------------- what the lines say they do (tells.gd)
+
+var praying := false        # down on their knees with their back to you, till they get up
+var home_yaw := 0.0         # the way they were facing before you came in
+var _things := {}           # what they have in their hands: name -> node
+var _holds := {}            # and how the arms hold it (character_model.gd carry)
+var _pose_for := ""
+var _pose_end := 0.0
+var _glance_end := 0.0
+
+
+## Puts something in their hands: "ledger" (and its pen), "rake" or "candle".
+func give(what: String) -> void:
+	if not _body.has_method("play") or _things.has(what):
+		return
+	match what:
+		"ledger":
+			_things["ledger"] = Tells.thing("ledger")
+			_body.hand_l.add_child(_things.ledger)
+			_things["pen"] = Tells.thing("pen")
+			_body.hand_r.add_child(_things.pen)
+			_holds = {"idle": "book_hold", "parts": "arms"}
+		"rake":
+			_things["rake"] = Tells.thing("rake")
+			_body.hand_r.add_child(_things.rake)
+			_holds = {"idle": "pole_hold", "parts": "right"}
+		"paper":
+			_things["paper"] = Tells.thing("paper")
+			_body.hand_l.add_child(_things.paper)
+			_holds = {"idle": "book_hold", "parts": "arms"}
+			eyes_to = global_position + Vector3(-sin(rotation.y) * 0.45, 1.0, -cos(rotation.y) * 0.45)
+		"candle":
+			_things["candle"] = Tells.thing("candle")
+			_body.hand_r.add_child(_things.candle)
+	_body._still = false
+
+
+## Whatever was in their hands is on the floor: they've turned, or gone down.
+func _drop_things(gone := false) -> void:
+	for k in _things:
+		var n: Node3D = _things[k]
+		if not is_instance_valid(n):
+			continue
+		if k in ["ledger", "rake"] and not gone and is_inside_tree() and get_parent() != null:
+			var at := n.global_position
+			n.get_parent().remove_child(n)
+			get_parent().add_child(n)
+			n.rotation = Vector3(0, rotation.y + 0.6, PI / 2 if k == "ledger" else 0.0)
+			n.global_position = Vector3(at.x, global_position.y + 0.025, at.z)
+			for v in n.find_children("*", "VisualInstance3D", true, false):
+				(v as VisualInstance3D).layers = _body_layers()
+		else:
+			n.queue_free()
+	_things = {}
+	_holds = {}
+
+
+## Father Ashgrove folds the Courier away, and looks up.
+func put_paper_down() -> void:
+	if not _things.has("paper"):
+		return
+	_body.play("page_turn", {"parts": "right", "fade": 0.2, "out": 0.4})
+	glance(eyes_to, 1.6)
+	await get_tree().create_timer(1.2).timeout
+	if _things.has("paper"):
+		_body.ease_next(0.6)
+		_drop_things(true)
+
+
+func _body_layers() -> int:
+	for v in _body.find_children("*", "VisualInstance3D", true, false):
+		return (v as VisualInstance3D).layers
+	return 1
+
+
+## Eyes on something for a moment, and back to you.
+func glance(at: Vector3, seconds: float) -> void:
+	eyes_to = at
+	_glance_end = _body._clock + seconds
+
+
+func pose_for(clip: String, seconds: float) -> void:
+	if not _things.is_empty():
+		return
+	_pose_for = clip
+	_pose_end = _body._clock + seconds
+	_body.ease_next(0.4)
+
+
+## On their knees, their back to the room.
+func start_praying() -> void:
+	if not _body.has_method("play"):
+		return
+	praying = true
+	eyes_off = true
+	_body.gait.idle = "pray"
+
+
+func stand_up() -> void:
+	if not praying:
+		return
+	praying = false
+	eyes_off = false
+	_body.ease_next(1.3)
+	_set_gait(false)
+
+
+## Raking the same patch, until you stop talking to them.
+func rake_on() -> void:
+	if _things.has("rake") and _body.gait.idle != "pole_work":
+		_body.ease_next(0.5)
+		_body.gait.idle = "pole_work"
+		_holds = {}
 
 
 # ---------------------------------------------------------------- how they move
@@ -238,6 +360,9 @@ var _gesturing := false
 func _set_gait(turned: bool) -> void:
 	if not _body.has_method("play"):
 		return
+	if turned:
+		praying = false
+		_drop_things()
 	# The members don't blink, and nobody does once they've turned
 	_body.face.blinks = not turned and kind != "member"
 	_shambling = turned
@@ -344,11 +469,22 @@ func _anim_tick() -> void:
 	if eyes_to != Vector3.INF and here:
 		_body.look_at_point = eyes_to
 	# Hands go with what they're saying, and come down when it's said
-	var talks_now: bool = _body.speaking() and not kneels() and not carrying
+	var talks_now: bool = _body.speaking() and not kneels() and not praying and not carrying
 	if talks_now != _gesturing:
 		_gesturing = talks_now
 		_body.ease_next(0.45)
-	_body.carry = {"idle": "idle_talk", "parts": "arms"} if _gesturing else {}
+	if _pose_for != "" and _body._clock > _pose_end:
+		_pose_for = ""
+		_body.ease_next(0.4)
+	if _glance_end > 0.0 and _body._clock > _glance_end:
+		_glance_end = 0.0
+		eyes_to = Vector3.INF
+	if _things.is_empty() or _shambling:
+		_body.carry = {"idle": "idle_talk", "parts": "arms"} if _gesturing else {}
+	else:
+		_body.carry = _holds
+	if _pose_for != "":
+		_body.carry = {"idle": _pose_for, "parts": "arms"}
 	_body.face.singing = kind == "choir" and here and state in [State.IDLE, State.TALKING]
 	_turning_tick()
 	if state == _anim_state:
@@ -1021,6 +1157,12 @@ func engage(by_player: bool) -> void:
 	if state != State.IDLE:
 		return
 	state = State.TALKING
+	if _body.has_method("play") and _body.gait.idle == "pole_work":   # leaves off raking to talk
+		_body.ease_next(0.5)
+		_set_gait(false)
+		_holds = {"idle": "pole_hold", "parts": "right"}
+	if not praying or by_player:
+		eyes_off = false   # they know you're there now
 	# The talk lines in data/story/lines.json: a question and an answer the first time, something
 	# shorter after, and never the same words twice running (story_events.gd, chat())
 	var say: PackedStringArray = chat.call(self, "talk" if by_player else "notice") if chat.is_valid() else PackedStringArray()
@@ -1189,7 +1331,7 @@ func _physics_process(delta: float) -> void:
 				_face(to_target, delta * 0.8)
 		State.IDLE:
 			# Once he's spoken (or if he never does), he watches you go by.
-			if (_talked or lines.is_empty()) and target_here and dist < TALK_RANGE * 1.5:
+			if (_talked or lines.is_empty()) and target_here and dist < TALK_RANGE * 1.5 and not praying:
 				_face(to_target, delta * 0.3)
 			# Once the compound is awake, nobody stops to talk first.
 			if target_here and dist < NOTICE_RANGE and not _talked and not lines.is_empty() and fury <= 1.0:
@@ -1198,7 +1340,8 @@ func _physics_process(delta: float) -> void:
 				spoke.emit(_turn_words(), 2.5)
 				_turn()
 		State.TALKING:
-			_face(to_target, delta * 0.6)
+			if not praying:
+				_face(to_target, delta * 0.6)
 		State.STALKING:
 			if target_here:
 				var way := _way_round(to_target.normalized(), dist, delta)

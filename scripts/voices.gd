@@ -30,7 +30,7 @@ const NAMES := {
 	"ashgrove_speakers": ["Voice on the speakers", "Father Ashgrove", []],
 	"founder": ["Old man at the desk", "Father Ashgrove", []],
 	"june": ["Subject Thirteen", "June Hadley", ["June Hadley."]],
-	"former": "Figure in a raincoat", "shepherd": "Woman with the lantern",
+	"former": "Someone in a wet coat", "shepherd": "Woman with the lantern",
 }
 
 

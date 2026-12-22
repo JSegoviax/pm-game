@@ -22,6 +22,8 @@ var fill: OmniLight3D         # a little light on the face, from beside the lens
 var on := false
 var side := 0.0               # which side of the two this talk is seen from (0: not picked yet)
 var _quiet := 0
+var _knees := false           # on their knees when it was taken
+var _low := false
 var _pair := []               # who the shot is of, and who they're talking to
 
 
@@ -34,8 +36,10 @@ func _init() -> void:
 ## (Father Ashgrove's conversation is held in a menu).
 func show_talk(who: Node3D, to: Node3D, low := false) -> void:
 	_quiet = 0
-	if on and _pair == [who, to]:
+	if on and _pair == [who, to] and _knees == (who.get("praying") == true):
 		return
+	_knees = who.get("praying") == true
+	_low = low
 	var head := _head(who)
 	var room_cam: Camera3D = null
 	if main._current_zone >= 0 and main._current_zone < main.zones.size():
@@ -44,6 +48,8 @@ func show_talk(who: Node3D, to: Node3D, low := false) -> void:
 		return
 	var way := (_head(to) - head) * Vector3(1, 0, 1)
 	way = way.normalized() if way.length() > 0.1 else -who.global_basis.z
+	if who.get("praying") == true:
+		way = -who.global_basis.z   # they don't turn round: from in front of them, then
 	# From the side the room's camera is on, seen from the two of them
 	var first := side
 	if first == 0.0:
@@ -81,6 +87,8 @@ func let_go() -> void:
 func _process(_delta: float) -> void:
 	if not on:
 		return
+	if not _pair.is_empty() and is_instance_valid(_pair[0]) and _knees != (_pair[0].get("praying") == true):
+		show_talk(_pair[0], _pair[1], _low)   # they've got up
 	_quiet += 1
 	if _quiet > WAIT and not (main.hud.talking or main.hud._choice_active):
 		let_go()

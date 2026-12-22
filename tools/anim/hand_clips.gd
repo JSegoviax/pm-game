@@ -17,6 +17,12 @@ extends SceneTree
 ##   crouch_over  down on one knee over a man on the floor, both hands busy in his coat
 ##   crouch_still still down there, the hands stopped where they were
 ##   crouch_rise  up off that knee, and the hands wiped down the front (once, not a loop)
+##   book_hold    a ledger open on the left forearm, a pen in the right hand (arms)
+##   book_write   a line written in it (once, arms);  page_turn  the right hand turns a leaf (once, arms;
+##                mirrored, the left hand does something small to what the right one holds)
+##   point_up     the right hand points at the ceiling, thinks again, and points at the floor (once)
+##   pin_touch    the right hand to the lapel, a thumb over the pin (once)
+##   pole_hold    a rake stood upright in the right hand (arms);  pole_work  raking with it, both hands
 ##   note_take    the left arm writing in a notebook the right one holds up
 
 const FPS := 24.0
@@ -44,7 +50,8 @@ func _initialize() -> void:
 	var index := {}
 	var per := TRACKS * 4 + 3
 	for name_: String in head.clips:
-		if name_ in ["desk_type", "desk_phone", "desk_lean", "desk_tap", "offer", "note_take", "crouch_over", "crouch_still", "crouch_rise"]:
+		if name_ in ["desk_type", "desk_phone", "desk_lean", "desk_tap", "offer", "note_take", "crouch_over", "crouch_still", "crouch_rise",
+				"book_hold", "book_write", "page_turn", "point_up", "pin_touch", "pole_hold", "pole_work"]:
 			continue
 		var c: Dictionary = head.clips[name_]
 		var at := int(c.at)
@@ -54,9 +61,11 @@ func _initialize() -> void:
 		index[name_] = c
 	_keys()
 	for spec: Array in [["desk_type", 9.0, _type], ["desk_phone", 8.0, _phone], ["desk_lean", 8.0, _lean], ["desk_tap", 6.0, _tap], ["offer", 3.4, _offer], ["note_take", 4.0, _note],
-			["crouch_over", 7.0, _crouch], ["crouch_still", 4.0, _still], ["crouch_rise", 3.8, _rise]]:
+			["crouch_over", 7.0, _crouch], ["crouch_still", 4.0, _still], ["crouch_rise", 3.8, _rise],
+			["book_hold", 5.0, _book_hold], ["book_write", 3.2, _book_write], ["page_turn", 1.7, _page], ["point_up", 3.4, _point],
+			["pin_touch", 2.2, _pin], ["pole_hold", 5.0, _pole_hold], ["pole_work", 2.6, _pole_work]]:
 		var frames := int(round(float(spec[1]) * FPS))
-		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": not spec[0] in ["offer", "crouch_rise"], "stride": 0.0, "hit": 0.0}
+		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": not spec[0] in ["offer", "crouch_rise", "book_write", "page_turn", "point_up", "pin_touch"], "stride": 0.0, "hit": 0.0}
 		if spec[0] == "desk_type":
 			entry["taps"] = taps.map(func(t: Array) -> float: return snappedf(t[0], 0.001))
 			entry["bell"] = BELL
@@ -355,4 +364,98 @@ func _rise(t: float) -> Vector3:
 		at = at.lerp(front, wipe)
 		_hand(left, at, Vector3(-s * 0.2, -0.75, -0.8).lerp(Vector3(0, -1.0, -0.06), up).lerp(Vector3(-s * 0.35, -1.0, -0.05), wipe),
 			Vector3(s * 0.4, 0.7, -0.3).lerp(Vector3(s, 0, 0), up).lerp(Vector3(s * 0.3, 0.1, -1.0), wipe), hip)
+	return hip
+
+
+# ---------------------------------------------------------------- small things, for what the lines say they do
+
+const REST_L := Vector3(-0.25, 0.79, -0.04)
+const REST_R := Vector3(0.25, 0.79, -0.04)
+const DOWN := Vector3(0.0, -1.0, -0.06)
+
+func _plain(lean := 0.0) -> Vector3:
+	var hip := Vector3.ZERO
+	_start(hip, Vector3.ZERO, Vector3(-lean, 0, 0), Vector3.ZERO)
+	_stand()
+	return hip
+
+
+## The left arm under the open ledger.
+func _ledger(hip: Vector3, breath: float) -> void:
+	_hand(true, Vector3(-0.07, 1.035 + breath, -0.33), Vector3(0.55, 0.05, -1.0), Vector3(-0.15, -1.0, -0.05), hip)
+
+
+func _book_hold(t: float) -> Vector3:
+	var hip := _plain()
+	var b := 0.004 * sin(TAU * t / 5.0)
+	_ledger(hip, b)
+	_hand(false, Vector3(0.15, 1.10 + b, -0.30), Vector3(-0.60, -0.35, -0.7), Vector3(0.5, 0.8, -0.2), hip)
+	return hip
+
+
+func _book_write(t: float) -> Vector3:
+	var hip := _plain()
+	_ledger(hip, 0.0)
+	var on := smoothstep(0.0, 0.35, t) * (1.0 - smoothstep(2.75, 3.15, t))
+	var along := clampf((t - 0.35) / 2.3, 0.0, 1.0)
+	var at := Vector3(-0.02 + 0.10 * along, 1.095, -0.36) + Vector3(0.005 * sin(t * 23.0), 0.004 * absf(sin(t * 17.0)), 0.007 * sin(t * 19.0))
+	_hand(false, Vector3(0.15, 1.10, -0.30).lerp(at, on), Vector3(-0.60, -0.35, -0.7).lerp(Vector3(-0.55, -0.55, -0.7), on), Vector3(0.5, 0.8, -0.2), hip)
+	return hip
+
+
+func _page(t: float) -> Vector3:
+	var hip := _plain()
+	_ledger(hip, 0.0)
+	var on := smoothstep(0.0, 0.4, t) * (1.0 - smoothstep(1.25, 1.65, t))
+	var over := smoothstep(0.45, 1.05, t)
+	var at := Vector3(0.10 - 0.20 * over, 1.085 + 0.09 * sin(PI * over), -0.37)
+	_hand(false, Vector3(0.15, 1.10, -0.30).lerp(at, on), Vector3(-0.60, -0.35, -0.7).lerp(Vector3(-0.75, -0.15, -0.7), on), Vector3(0.5, 0.8, -0.2), hip)
+	return hip
+
+
+func _point(t: float) -> Vector3:
+	var hip := _plain()
+	var up := smoothstep(0.0, 0.55, t) * (1.0 - smoothstep(1.45, 1.95, t))
+	var low := smoothstep(1.45, 1.95, t) * (1.0 - smoothstep(2.75, 3.35, t))
+	_hand(true, REST_L, DOWN, Vector3(-1, 0, 0), hip)
+	var at := REST_R.lerp(Vector3(0.20, 1.46, -0.30), up).lerp(Vector3(0.20, 0.98, -0.40), low)
+	var fingers := DOWN.lerp(Vector3(-0.05, 1.0, -0.30), up).lerp(Vector3(0.0, -1.0, -0.45), low)
+	_hand(false, at, fingers, Vector3(1, 0, 0).lerp(Vector3(0.9, 0.0, -0.3), up), hip)
+	return hip
+
+
+func _pin(t: float) -> Vector3:
+	var hip := _plain()
+	_hand(true, REST_L, DOWN, Vector3(-1, 0, 0), hip)
+	var on := smoothstep(0.0, 0.5, t) * (1.0 - smoothstep(1.6, 2.15, t))
+	var rub := 0.012 * sin(t * 13.0) * on
+	_hand(false, REST_R.lerp(Vector3(0.20, 1.27 + rub, -0.215), on), DOWN.lerp(Vector3(-0.75, 0.55, 0.05), on), Vector3(1, 0, 0).lerp(Vector3(0.15, 0.2, -1.0), on), hip)
+	return hip
+
+
+## A pole gripped upright runs along the hand's own z.
+func _pole_hold(t: float) -> Vector3:
+	var hip := _plain()
+	var b := 0.004 * sin(TAU * t / 5.0)
+	_hand(true, REST_L, DOWN, Vector3(-1, 0, 0), hip)
+	_hand(false, Vector3(0.29, 1.07 + b, -0.25), Vector3(-0.25, 0.05, -1.0), Vector3(1, 0, -0.25), hip)
+	return hip
+
+
+func _pole_work(t: float) -> Vector3:
+	var w := TAU * t / 2.6
+	var pull := 0.5 - 0.5 * cos(w)          # 0 reached out, 1 drawn back
+	var lift := maxf(0.0, -sin(w)) * 0.05   # off the ground on the way out
+	var hip := Vector3(0, -0.035, 0.03 * pull)
+	_start(hip, Vector3(-0.16 + 0.05 * pull, -0.10, 0), Vector3(-0.24 + 0.12 * pull, -0.10 + 0.08 * pull, 0), Vector3(-0.12, 0.10, 0))
+	_stand(0.0)
+	# The pole slopes down and away; the right hand has the top of it, the left is lower down
+	var top := Vector3(0.13, 0.98 + lift, -0.16 + 0.10 * pull)
+	var along := Vector3(-0.10, -0.86 - 0.05 * pull, -0.55 + 0.16 * pull).normalized()
+	for left in [false, true]:
+		# The pole is held to run along the hand's z, whatever way it slopes
+		var f := Vector3(0.75 if left else -0.75, -0.2, -0.35)
+		f = (f - along * f.dot(along)).normalized()
+		var x := (-f).cross(along)
+		_hand(left, top + along * (0.36 if left else 0.0) + Vector3(0.0, 0.0, 0.03), f, -x if left else x, hip)
 	return hip

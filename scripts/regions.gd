@@ -54,7 +54,7 @@ const ENEMIES := {
 	"lab": {"kind": "nurse", "chance": 0.45, "corridor_bonus": 0.15, "threshold": 2,
 		"turn": "\"You're not on the rota.\"", "turn_she": "\"It's time for your dose.\""},
 	"grounds": {"kind": "member", "chance": 0.4, "corridor_bonus": 0.2, "threshold": 1,
-		"turn": "He puts the rake down.", "turn_she": "She puts the shears down."},
+		"turn": "He puts the rake down.", "turn_she": "She puts the rake down."},
 	"crypt": {"kind": "worshipper", "chance": 0.5, "corridor_bonus": 0.15, "threshold": 2,
 		"turn": "He stops counting.", "turn_she": "She stops counting."},
 }

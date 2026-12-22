@@ -15,6 +15,7 @@ extends Node
 const D := preload("res://scripts/dressing.gd")
 const MODEL := preload("res://scripts/character_model.gd")
 const FITTINGS := preload("res://scripts/fittings.gd")
+const Tells := preload("res://scripts/tells.gd")
 const Voices := preload("res://scripts/voices.gd")
 
 ## Ames down on his knee and the man in front of him, from the middle of the hall: on the runner,
@@ -29,6 +30,7 @@ var main: Node3D
 var ames: Node3D
 var body: Node3D
 var _entry := {}
+var _ledger: Node3D
 
 
 func build() -> void:
@@ -51,6 +53,13 @@ func build() -> void:
 	ames.global_position = main.HALL + OVER + (Vector3.ZERO if state == "" else Vector3(-BACK, 0, 0))
 	ames._talked = true         # what there is to say, the reporter asks
 	ames.occupied = state != "gone"
+	if state != "gone":
+		# He has put his ledger down on the runner: his hands are full of the man's coat
+		ames._drop_things(true)
+		_ledger = Tells.thing("ledger")
+		main.add_child(_ledger)
+		_ledger.global_position = main.HALL + OVER + Vector3(-0.35, -0.02, 0.85)
+		_ledger.rotation = Vector3(0, 0.5, PI / 2)
 	ames.chat = _chat
 	if state == "":
 		ames.held_until = INF
@@ -263,5 +272,10 @@ func _take_away() -> void:
 		main.eggs.entries.erase("stringer")
 		body.queue_free()
 		body = null
+	if _ledger != null:
+		_ledger.queue_free()
+		_ledger = null
 	if is_instance_valid(ames):
 		ames.occupied = false
+		if not ames.is_hostile():
+			ames.give("ledger")

@@ -30,6 +30,7 @@ const AWAKE_DOWN_TIME := 22.0
 const AWAKE_CALM := ["benefactor", "observer"]
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const Voices := preload("res://scripts/voices.gd")
+const Tells := preload("res://scripts/tells.gd")
 const INVENTORY_SCRIPT := preload("res://scripts/inventory_ui.gd")
 const BOX_SCRIPT := preload("res://scripts/box_ui.gd")
 const MENUS_SCRIPT := preload("res://scripts/menus.gd")
@@ -4029,7 +4030,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 			r.talk_lines = PackedStringArray(_observer_lines())
 		"reporter":
 			var prev := int(GameState.meta.reporter) - 1
-			r.lines = PackedStringArray(["Someone in a wet raincoat stands very still. A press badge on the lapel: THE COURIER."])
+			r.lines = PackedStringArray(["Someone in a wet coat stands very still. A press badge on the lapel: THE COURIER."])
 			r.talk_lines = PackedStringArray([
 				"You: \"I'm with the Courier.\"",
 				"\"So was I.\" The badge reads REPORTER %d." % prev,
@@ -4044,6 +4045,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	Recorder.placed["resident_" + c.id] = "%s (%.1f, %.1f)" % [c.room, pos.x, pos.z]
 	r.target = player
 	r.bounds = _bounds[c.room]
+	r.home_yaw = yaw
 	r.spoke.connect(func(line: String, seconds: float) -> void: hud.show_message(line, seconds, r))
 	r.say_line = func(line: String, who: Variant = r) -> void: await _say(line, false, who)
 	r.react = func(who: Node, how: String) -> String: return story.react(who, how) if story else ""
@@ -4076,12 +4078,35 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 		r.start_asleep()
 	elif c.get("kneel", false):
 		r.start_kneeling()
+	_give_things(r, c)
 
 	_add_interactable(
 		func() -> Vector3: return r.global_position,
 		r.TALK_RANGE,
 		func() -> String: return _resident_prompt(r),
 		func() -> void: _resident_action(r))
+
+
+## What the talk lines say they're holding and doing (tells.gd): Brother Ames has his ledger, the
+## ones out in the grounds a rake, and the ones who pray are on their knees with a candle.
+func _give_things(r: Node3D, c: Dictionary) -> void:
+	if r.state != r.State.IDLE or not r.has_method("give"):
+		return
+	match str(c.kind):
+		"member":
+			if c.id == "hall":
+				r.give("ledger")
+				r.eyes_off = true   # facing the wall till you come up to him
+			elif random_rooms.has(c.room) and str(random_rooms[c.room].get("region", "")) == "grounds":
+				r.give("rake")
+		"choir":
+			r.eyes_off = true   # nobody turns to look, till you speak to them
+		"founder":
+			if not GameState.flags.get("met_founder", false):
+				r.give("paper")
+		"worshipper":
+			r.start_praying()
+			r.give("candle")
 
 
 # ---------------------------------------------------------------- loop
@@ -4236,8 +4261,12 @@ func _voice(who: Variant, line: String) -> void:
 	if is_instance_valid(_talker):
 		_talker.speak("")
 	_talker = null
+	if who is Node3D and is_instance_valid(who) and line != "" and who.has_method("glance"):
+		Tells.act.call_deferred(who, line)   # after the mouth: some of them only move their lips
 	if line == "" or not Voices.spoken(line):
-		if line != "" and talk_camera.on:
+		if line != "" and _busy and get_tree().paused and player != null and who is Node3D and is_instance_valid(who):
+			talk_camera.show_talk(who, player)   # what they do, not what they say: close enough to see it
+		elif line != "" and talk_camera.on:
 			talk_camera.hold()
 		return
 	if who is Node and is_instance_valid(who) and who.has_method("speak"):
@@ -4502,7 +4531,7 @@ func lights_dip() -> void:
 
 ## The first time you walk into a room each night, a line about it.
 const FIRST_LOOK := {
-	"East Hallway": [2.2, "Someone is standing at the end of the hall. Facing the wall.", 3.5],
+	"East Hallway": [2.2, "Someone is standing down the hall. Facing the wall.", 3.5],
 	"Records Room": [2.2, "Warm light. A typewriter. For the first time tonight, it's quiet.", 4.0],
 	"Lab Corridor": [1.0, "White tile. Clean light. Nothing upstairs looked like this.", 3.5],
 	"Monitor Room": [1.5, "Every screen shows a room you've been in tonight. One of them shows you.", 4.0],
@@ -4534,6 +4563,8 @@ func _on_room_entered(room: String) -> void:
 		if not GameState.flags.get(flag, false):
 			GameState.flags[flag] = true
 			var look: Array = FIRST_LOOK[room]
+			if room == "East Hallway" and not residents.any(func(r) -> bool: return is_instance_valid(r) and r.resident_id == "hall" and r.can_talk() and r.home_room == room):
+				return   # nobody stands there tonight
 			await get_tree().create_timer(float(look[0]), false).timeout
 			hud.show_message(look[1], float(look[2]))
 
@@ -6678,6 +6709,7 @@ func _founder_talk(r: Node3D) -> void:
 	if not GameState.flags.get("met_founder", false):
 		GameState.flags["met_founder"] = true
 		GameState.remember("knows_founder")
+		r.put_paper_down()
 		var open := "An old man in a black cassock is reading the Courier at his desk, close to the candle, one finger moving under the lines. His hands are spotted and perfectly steady. He folds the paper in half, and in half again, before he looks up.\n\n\"Number %d. Sit down, child. I have read every word your colleagues sent home.\"" % int(GameState.meta.reporter)
 		var said: Array = GameState.briefing()
 		if not said.is_empty():

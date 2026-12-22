@@ -29,6 +29,7 @@ const SHAPES := {"a": ["open", 1.0], "e": ["wide", 0.55], "i": ["wide", 0.5], "y
 
 var blinks := true       # false: the members, who "haven't blinked once"
 var singing := false     # a mouth that never stops: the choir
+var closed := false      # eyes shut, and they stay shut
 var smile := false       # the wide fixed grin of the turned: it opens, but it never goes
 var open := 0.0          # how far the jaw is down just now, 0 to 1
 var stress := 0.0        # a beat of the voice, dying away: the head and hands go with it
@@ -93,6 +94,18 @@ func speak(text: String) -> float:
 	stresses = 0
 	_len = float(_line[-1][0]) if not _line.is_empty() else 0.0
 	return _len
+
+
+## Leaves something on the face for good: `at` is a list of points on the head's patch of the
+## texture (the mouth is about (32, 28), the eyes (27, 15) and (36, 15)).
+func stain(at: Array, color: Color) -> void:
+	for p: Vector2i in at:
+		_img.set_pixelv(R.position + p, color)
+		for part: Array in [[MOUTH, _mouths], [EYES, _eyes]]:
+			if (part[0] as Rect2i).has_point(p):
+				for im: Image in part[1].values():
+					im.set_pixelv(p - (part[0] as Rect2i).position, color)
+	_tex.update(_img)
 
 
 func hush() -> void:
@@ -265,6 +278,8 @@ func tick(delta: float) -> bool:
 			if _blink > 0.17:
 				_blink = -1.0
 				want_lids = 0
+	if closed:
+		want_lids = 2
 	if want == shape and want_lids == lids and want_brow == brow:
 		return false
 	_show(want, want_lids, want_brow)
