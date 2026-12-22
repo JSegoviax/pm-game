@@ -72,6 +72,7 @@ for _age, _a in AGES:
     add("wall_dorm_" + _age, lambda k="wall_dorm_" + _age, a=_a: plaster(k, (0.52, 0.48, 0.38), (0.30, 0.20, 0.13), 1.35, age=a), rough=0.95, spec=0.15, **WALL)
     add("wall_lounge_" + _age, lambda k="wall_lounge_" + _age, a=_a: panelled(k, (0.44, 0.29, 0.17), (0.62, 0.54, 0.38), age=a), rough=0.6, spec=0.35, **WALL)
     add("ceil_plaster_" + _age, lambda k="ceil_plaster_" + _age, a=_a: ceiling_plaster(k, (0.60, 0.54, 0.43), 1, age=a), rough=1.0, spec=0.05, **FLOOR)
+    add("ceil_plaster_dark_" + _age, lambda k="ceil_plaster_dark_" + _age, a=_a: ceiling_plaster(k, (0.40, 0.35, 0.29), 1, age=a), rough=1.0, spec=0.05, **FLOOR)
 add("floor_foyer_kept", lambda: planks("floor_foyer_kept", (0.40, 0.245, 0.135), 0.16, age=0.0), rough=0.42, spec=0.5, **FLOOR)
 add("floor_hall_kept", lambda: planks("floor_hall_kept", (0.35, 0.215, 0.12), 0.14, age=0.0), rough=0.45, spec=0.5, **FLOOR)
 add("floor_records_kept", lambda: planks("floor_records_kept", (0.42, 0.265, 0.15), 0.16, age=0.0), rough=0.5, spec=0.45, **FLOOR)

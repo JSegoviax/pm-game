@@ -468,7 +468,7 @@ static func build_security_office(m: Node3D, room: Node3D, v: String, c: Diction
 		m.tpl_mark(c, "key", desk + Vector3(-0.45, 0.83, 0.15))
 		P.mug(room, desk + Vector3(0.5, 0.8, 0.1))
 	# key tags on a board by the door
-	P.W.plate(room, Vector3(1.2, 1.7, 2.47), Vector3(0, 0, -1), ["KEYS"], 0.03, "enamel")
+	P.W.plate(room, Vector3(1.75, 1.7, 2.47), Vector3(0, 0, -1), ["KEYS"], 0.03, "enamel")
 	P.clock(room, Vector3(2.47, 2.9, -1.4), Vector3(-1, 0, 0))
 	m._light(room, desk + Vector3(0, 2.0, 0) + front * 0.4, WARM, 1.5, 6.0)
 	m._light(room, Vector3(1.0, 3.2, 1.0), Color(1.0, 0.85, 0.65), 0.5, 5.0)

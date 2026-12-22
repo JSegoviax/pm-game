@@ -576,13 +576,18 @@ static func sign(p: Node3D, pos: Vector3, key: String, height: float, front: Vec
 	if PAINTED.has(key):
 		var words: Array = PAINTED[key][0]
 		var half := W.measure(words, Vector2i.ONE).y * letter / 2.0
-		W.paint(p, Vector3(pos.x, clampf(pos.y, 0.9 + half, 3.62 - half), pos.z), front, words, letter, PAINTED[key][1])
+		# Low enough for the cameras, or right up over a door
+		var y := pos.y if pos.y >= 3.25 else clampf(pos.y, 0.9 + half, 3.42 - half)
+		W.paint(p, Vector3(pos.x, y, pos.z), front, words, letter, PAINTED[key][1], true)
 		return
 	if key == "label_tonic":
-		W.plate(p, pos, front, ["TONIC"], maxf(0.028, height / 15.0), "tonic")
+		W.plate(p, pos, front, ["TONIC"], maxf(0.036, height / 15.0), "tonic", Vector2.ZERO, Vector2i(4, 3), true)
 		return
 	if key == "poster":
-		height = maxf(height, 1.15)   # LIVE ON has to carry across the room
+		height = maxf(height, 1.4)   # LIVE ON has to carry across the room
 	var t := D.sign_size(key)
 	var size := Vector2(height * t.x / t.y, height)
+	if key == "poster":
+		D.decal(W.holder(p, pos, front, size, height * 0.0264, ["LIVE", "ON"], true), size, Vector3.ZERO, D.mat(key, size))
+		return
 	D.decal(p, size, pos, D.mat(key, size), Vector3(0, _yaw(front), 0))

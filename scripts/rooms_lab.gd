@@ -126,7 +126,7 @@ static func build_mixing_vats(m: Node3D, room: Node3D, v: String, c: Dictionary)
 		D.cyl(room, 0.08, 1.0, at + Vector3(0, 3.1, 0), D.mat("steel_dark"), 6)
 	m._solid(room, Vector3(1.2, 0.6, 1.0), Vector3(0, 0.3, -2.5))
 	D.box(room, Vector3(1.2, 0.6, 1.0), Vector3(0, 0.3, -2.5), D.mat("steel_dark"))
-	P.sign(room, Vector3(0, 2.4, -4.97), "sign_staff", 0.4, Vector3(0, 0, 1))
+	P.sign(room, Vector3(0, 2.9, -4.97), "sign_staff", 0.4, Vector3(0, 0, 1))
 	if v == "brewing":
 		m._light(room, Vector3(0, 2.7, -2.5), GREEN, 1.1, 7.0)
 		m._light(room, Vector3(0, 3.3, 1.5), FLUORO, 0.8, 8.0)
@@ -409,7 +409,7 @@ static func build_decontamination_corridor(m: Node3D, room: Node3D, v: String, c
 	else:
 		# Sealed: a sheet over the floor, the far tube dead
 		D.box(room, Vector3(1.6, 0.02, 1.8), Vector3(-0.2, 0.01, 2.2), D.mat("sheet_lab"), Vector3(0, 0.2, 0))
-		P.sign(room, Vector3(0, 3.3, -4.97), "sign_cold", 0.4, Vector3(0, 0, 1))
+		P.W.paint(room, Vector3(0, 3.36, -4.97), Vector3(0, 0, 1), ["COLD ROOM"], 0.045, Color(0.04, 0.10, 0.26))
 		m._light(room, Vector3(0, 3.3, -2.5), DIM, 0.8, 7.0, true)
 		m.tpl_mark(c, "sheet", Vector3(-0.3, 0.06, 2.4))
 	m.tpl_mark(c, "floor", Vector3(-0.9, 0.06, -4.2))

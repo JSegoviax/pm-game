@@ -173,6 +173,34 @@
 ],
 "spec": 0.05
 },
+"ceil_plaster_dark_aging": {
+"avg": [
+0.319,
+0.264,
+0.21
+],
+"n": 1,
+"rough": 1.0,
+"span": [
+2,
+2
+],
+"spec": 0.05
+},
+"ceil_plaster_dark_kept": {
+"avg": [
+0.332,
+0.278,
+0.225
+],
+"n": 1,
+"rough": 1.0,
+"span": [
+2,
+2
+],
+"spec": 0.05
+},
 "ceil_plaster_kept": {
 "avg": [
 0.481,
