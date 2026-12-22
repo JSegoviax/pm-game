@@ -4,7 +4,7 @@
     python3 tools/textures/paint.py            every texture
     python3 tools/textures/paint.py wall_ door  only the ones whose names contain these
 
-Needs numpy, scipy and Pillow. Nothing is downloaded or traced: every texture is made by the
+Needs numpy and Pillow. Nothing is downloaded or traced: every texture is made by the
 code in this folder, so it is the project's own, and a change here can be repainted at any time.
 `catalog.json` tells the game (scripts/dressing.gd) how much ground each one covers and how it
 takes the light.
@@ -40,7 +40,7 @@ def one(key):
     g = spec.get("gain", 1.0)
     small[..., :3] = np.clip(small[..., :3] * g, 0, 1)
     Image.fromarray((small * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, key + ".png"), optimize=True)
-    entry = {k: spec[k] for k in ("span", "size", "rough", "spec", "metal", "bump") if k in spec}
+    entry = {k: spec[k] for k in ("span", "size", "text", "rough", "spec", "metal", "bump") if k in spec}
     if ht is not None and spec.get("normal", True):
         n = normal_map(shrink(ht, f), spec.get("deep", 1.0) / f * 1.0)
         Image.fromarray((n * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, key + "_n.png"), optimize=True)

@@ -400,6 +400,12 @@ func _donor_drawer_spot() -> Vector3:
 
 func _build_donor_wall() -> void:
 	var room := _room("WelcomeHall")
+	# Tonight's five on the board, one to a line: surnames, as big as the board allows
+	var face := Vector3(-4.93, 2.5, -1.4)
+	for i in donor.wall.size():
+		var surname := str(donor.wall[i]).get_slice(" ", str(donor.wall[i]).get_slice_count(" ") - 1).to_upper()
+		P.W.plate(room, face + Vector3(0, 0.60 - i * 0.355, 0), Vector3(1, 0, 0), [surname], 0.038, "brass", Vector2(2.5, 0.0), Vector2i(4, 1))
+	P.W.paint(room, face + Vector3(0, 1.0, 0), Vector3(1, 0, 0), ["THE CIRCLE"], 0.05, Color(0.90, 0.72, 0.30))
 	# The drawer under the plaques: shut until the wall is pressed right
 	var drawer := Node3D.new()
 	main.add_child(drawer)

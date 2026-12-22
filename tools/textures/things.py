@@ -725,35 +725,6 @@ def landscape(key):
     return frame_edge(varnish(img, r), 4), None
 
 
-def plaque(key, h, w, lines, big=False):
-    r = rng(key)
-    H, W = h * SS, w * SS
-    y, x = grid(H, W)
-    img = mul(fill(H, W, (0.80, 0.61, 0.24)), 0.76 + 0.26 * fbm(r, H, W, 50, 4) + 0.22 * noise(r, H, W, 1.8, (0.7, 20)))
-    sd = box_sdf(y, x, 0, 0, H, W, 3)
-    ht = 14 * smooth(sd, 0, 7) - 4 * smooth(sd, 11, 14) * (1 if big else 0)
-    if big:
-        for a in (0.10, 0.90):
-            for b in (0.06, 0.94):
-                d = np.hypot(y - a * H, x - b * W)
-                img = np.where((d < 5)[..., None], fill(H, W, (0.30, 0.22, 0.09)), img)
-                ht = np.where(d < 5, 18 - d, ht)
-    m = np.zeros((H, W))
-    for i, (a, b, t) in enumerate(lines):
-        x0, x1 = 0.5 - t / 2, 0.5 + t / 2
-        q = x0
-        while q < x1:
-            n = r.uniform(0.05, 0.13)
-            m = np.maximum(m, (y > a * H) & (y < b * H) & (x > q * W) & (x < min(q + n, x1) * W) & (((x / W - q) * 60 % 2) < 1.45))
-            q += n + 0.02
-    img = lerp(img, fill(H, W, (0.07, 0.04, 0.015)), m * 0.97)
-    ht -= m * 6
-    tar = smooth(fbm(r, H, W, 40, 5), 0.55, 0.95)
-    img = lerp(img, img * col(0.55, 0.60, 0.50), tar * 0.3)
-    img = ao(img, ht, 5, 0.05)
-    return relief(img, ht, 0.13), ht
-
-
 def crt(key, rec):
     r = rng(key)
     H, W = 72 * SS, 96 * SS
@@ -877,75 +848,123 @@ def sigil(key, plate):
     return np.dstack([np.clip(paint, 0, 1), on]), None
 
 
-def sign(key, text, bg, fg, h, w, font=SANS, box=(0.05, 0.18, 0.95, 0.82), wear=0.5, border=True):
+def heavy(H, W, text, box, font=SERIF, weight=0.0):
+    """Lettering to be read from far off: `fit`, with every stroke fattened by `weight` of the
+    line's height, so the thin ones survive being shown a few pixels tall."""
+    m = fit(H, W, text, box, font)
+    if weight:
+        s = weight * (box[3] - box[1]) * H
+        m = smooth(blur(m, s), 0.18, 0.42)
+    return m
+
+
+def nameboard(key, h, w, bg, lines, frame=None, grain=0.10, gilt=False):
+    """A sign-painter's board: a sound coat of paint, a moulding round it and bold lettering.
+    `lines`: (text, box, colour, font, weight)."""
     r = rng(key)
     H, W = h * SS, w * SS
     y, x = grid(H, W)
-    img = mul(fill(H, W, bg), 0.80 + 0.26 * fbm(r, H, W, 60, 4))
-    e = np.minimum(np.minimum(x, W - x), np.minimum(y, H - y))
-    if border:
-        img = lerp(img, fill(H, W, fg), (np.abs(e - 9) < 2.0) * 0.8)
-    img = lerp(img, fill(H, W, fg), fit(H, W, text, box, font) * 0.94)
-    f = fbm(r, H, W, 40, 6) + 0.12 * (1 - smooth(e, 0, 20))
-    img = lerp(img, mul(fill(H, W, (0.33, 0.18, 0.09)), 0.5 + 0.8 * fbm(r, H, W, 7, 2)), smooth(f, 0.90 - 0.1 * wear, 0.94 - 0.1 * wear))
-    for cy, cx in ((0.5, 0.025), (0.5, 0.975)):
-        d = np.hypot(y - cy * H, x - cx * W)
-        img = np.where((d < 5)[..., None], fill(H, W, (0.3, 0.28, 0.25)), img)
-    img = lerp(img, img * col(0.62, 0.52, 0.38), runs(r, H, W, 6, int(0.9 * H), 0, 4) * 0.5)
-    return mul(img, 0.6 + 0.4 * smooth(e, 0, 6)), None
+    img = mul(fill(H, W, bg), 1 - grain + 2 * grain * fbm(r, H, W, 50, 4, (0.6, 2.4)))
+    for text, box, tone, font, weight in lines:
+        m = heavy(H, W, text, box, font, weight)
+        c = fill(H, W, tone)
+        if gilt:   # gold leaf: brighter along the top of each letter
+            c = mul(c, 1.12 - 0.34 * np.clip((y / H - box[1]) / (box[3] - box[1]), 0, 1))
+        img = lerp(img * (1 - 0.45 * np.roll(m, (SS, SS), (0, 1)))[..., None] if gilt else img, c, m)
+    if frame is not None:
+        e = np.minimum(np.minimum(x, W - x), np.minimum(y, H - y)) / SS
+        lit = np.where((x < y * W / H) == (x < W - y * W / H), 0.85, np.where(y < H / 2, 1.25, 0.6))
+        img = np.where((e < 4)[..., None], fill(H, W, frame) * (lit * (0.75 + 0.35 * np.sin(np.clip(e / 4, 0, 1) * np.pi)))[..., None], img)
+        img = np.where((np.abs(e - 5.5) < 0.8)[..., None], img * 0.55, img)
+    return img, None
 
 
-def stencil(key, lines, fg, texel=6):
-    """Letters sprayed through a stencil: gaps in the strokes, thin paint. `texel` is how many
-    pixels stand where the old 3x5 letters had one, so the sign's size in metres is unchanged."""
+def cork(key):
+    """Corkboard: pressed granules, light and dark, with the odd old pin hole."""
     r = rng(key)
-    cols = max(len(s) for s in lines) * 4 - 1
-    rows = len(lines) * 6 - 1
-    H, W = rows * texel, cols * texel
-    k = 2
-    m = np.zeros((H * k, W * k))
-    for i, s in enumerate(lines):
-        n = (len(s) * 4 - 1) / cols
-        box = (0.5 - n / 2, (i * 6) / rows, 0.5 + n / 2, (i * 6 + 5) / rows)
-        f = ImageFont.truetype(SANS, 200)
-        l, t, r_, b = f.getbbox(s)
-        im = Image.new("L", (r_ - l, b - t), 0)
-        ImageDraw.Draw(im).text((-l, -t), s, fill=255, font=f)
-        im = im.resize((max(1, int((box[2] - box[0]) * W * k)), int((box[3] - box[1]) * H * k)), Image.LANCZOS)
-        a = np.asarray(im, float) / 255
-        # the bridges that hold a stencil together
-        bw = im.size[0] / len(s)
-        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-        if texel > 3:   # small letters are read from far off: whole strokes, no wear
-            a = a * ~((np.abs((xx % bw) - bw * 0.46) < texel * k * 0.08))
-        x0, y0 = int(box[0] * W * k), int(box[1] * H * k)
-        m[y0:y0 + a.shape[0], x0:x0 + a.shape[1]] = np.maximum(m[y0:y0 + a.shape[0], x0:x0 + a.shape[1]], a)
-    worn = fbm(r, H * k, W * k, 30 * texel / 16, 6)
-    m = m * (worn < 0.90) if texel > 3 else (m > 0.45) * 1.0
-    img = mul(fill(H * k, W * k, fg), 0.72 + 0.4 * fbm(r, H * k, W * k, 24, 4))
-    return np.dstack([np.clip(img, 0, 1), m]), None
+    H = W = 64 * SS
+    img = mul(fill(H, W, (0.60, 0.42, 0.25)), 0.88 + 0.22 * fbm(r, H, W, 60, 4))
+    n = noise(r, H, W, 9)
+    img = lerp(img, img * col(0.62, 0.55, 0.48), smooth(n, 0.66, 0.80) * 0.8)
+    img = lerp(img, img * col(1.32, 1.30, 1.22), smooth(noise(r, H, W, 8), 0.70, 0.84) * 0.8)
+    img = lerp(img, img * 0.35, smooth(noise(r, H, W, 4), 0.96, 1.0) * 0.9)
+    return img, noise(r, H, W, 6) * 3
+
+
+def press_photo(key):
+    """Walter Penn's staff photograph, 1964: a black and white print of a young man in a hat, with
+    a white border and his name on the strip below."""
+    r = rng(key)
+    H, W = 128 * SS, 96 * SS
+    y, x = grid(H, W)
+    img = mul(fill(H, W, (0.62, 0.62, 0.62)), 0.75 + 0.35 * fbm(r, H, W, 160, 3))
+    s = 0.225 * H
+    cx, cy = 0.5 * W, 0.44 * H
+    img = lerp(img, img * 1.35, np.exp(-(((x - cx * 0.6) / (0.5 * W)) ** 2 + ((y - cy) / (0.4 * H)) ** 2)))
+    img = shoulders(img, cx, cy, s, (0.16, 0.16, 0.17), (0.86, 0.86, 0.86), r)
+    img = head(img, r, cx, cy, s, (0.74, 0.74, 0.74), hair=(0.10, 0.10, 0.10), smile=0.12, sunk=0.35)
+    u, v = (x - cx) / s, (y - cy) / s
+    tie = (np.abs(u) < 0.10 + 0.05 * (v - 1.2)) & (v > 1.12)
+    img = np.where(tie[..., None], fill(H, W, (0.10, 0.10, 0.11)), img)
+    # a trilby, tipped a little
+    q = v + 0.07 * u
+    brim = np.hypot(u / 1.22, (q + 0.60) / 0.13) < 1
+    crown = (np.abs(u) < 0.80 - 0.16 * np.clip(-q - 0.6, 0, 1)) & (q < -0.60) & (q > -1.28 + 0.10 * np.cos(u * 5))
+    band = crown & (q > -0.82)
+    img = np.where(crown[..., None], fill(H, W, (0.36, 0.36, 0.37)) * (1.15 - 0.35 * (u + 0.8) / 1.6)[..., None], img)
+    img = np.where(band[..., None], fill(H, W, (0.09, 0.09, 0.09)), img)
+    img = np.where(brim[..., None], fill(H, W, (0.30, 0.30, 0.31)) * (1.1 - 0.5 * smooth(q, -0.66, -0.48))[..., None], img)
+    img = mul(img, 1 - 0.32 * np.exp(-((q + 0.40) / 0.12) ** 2) * (np.abs(u) < 0.75))   # its shadow on his forehead
+    img = np.clip(img.mean(2, keepdims=True) * col(1.02, 1.0, 0.95)[None, None], 0, 1)
+    img = mul(img, 0.94 + 0.12 * noise(r, H, W, 3))
+    e = np.minimum(np.minimum(x, W - x), np.minimum(y, H * 0.86 - y))
+    img = np.where((e < 5 * SS)[..., None], fill(H, W, (0.88, 0.86, 0.80)), img)
+    img = lerp(img, fill(H, W, (0.10, 0.10, 0.16)), fit(H, W, "W. PENN  1964", (0.10, 0.875, 0.90, 0.955), SANS))
+    return img, None
+
+
+def clipping(key, head_, h, w, picture=False):
+    """A cutting from the Courier: a headline big enough to read, columns under it."""
+    r = rng(key)
+    H, W = h * SS, w * SS
+    y, x = grid(H, W)
+    img = mul(fill(H, W, (0.78, 0.74, 0.62)), 0.88 + 0.16 * fbm(r, H, W, 50, 4))
+    ink = (0.10, 0.09, 0.10)
+    n = len(head_)
+    for i, t in enumerate(head_):
+        img = lerp(img, fill(H, W, ink), heavy(H, W, t, (0.07, 0.11 + 0.15 * i, 0.93, 0.23 + 0.15 * i), SERIF, 0.03))
+    top = 0.15 + 0.15 * n
+    left = 0.07
+    if picture:
+        p = (x > 0.07 * W) & (x < 0.55 * W) & (y > top * H) & (y < (top + 0.34) * H)
+        water = 0.5 + 0.5 * np.sin(y / H * 90 + 3 * noise(r, H, W, 20))
+        ph = np.where(y / H < top + 0.15, 0.62 - 0.4 * (noise(r, H, W, 14) > 0.5), 0.22 + 0.25 * water)
+        img = np.where(p[..., None], fill(H, W, (1, 0.98, 0.92)) * ph[..., None], img)
+        img = write_lines(img, r, 0.60, top, 0.93, 0.94, max(5, int(0.10 * h)), ink, amt=0.55)
+        img = write_lines(img, r, 0.07, top + 0.38, 0.55, 0.94, max(3, int(0.05 * h)), ink, amt=0.55)
+    else:
+        for a, b in ((0.07, 0.47), (0.53, 0.93)):
+            img = write_lines(img, r, a, top, b, 0.94, max(5, int(0.10 * h)), ink, amt=0.55)
+    return img, None
 
 
 def poster(key):
+    """Perennial's poster: the seedling, and LIVE ON in letters that carry across a room."""
     r = rng(key)
     H, W = 120 * SS, 80 * SS
     y, x = grid(H, W)
-    img = mul(fill(H, W, (0.76, 0.71, 0.56)), 0.80 + 0.26 * fbm(r, H, W, 90, 5))
-    green = np.array([0.14, 0.33, 0.19])
-    d = np.hypot(x - 0.5 * W, y - 0.36 * H)
-    ang = np.arctan2(y - 0.36 * H, x - 0.5 * W)
-    rays = (np.sin(ang * 14) > 0) & (d > 0.31 * W) & (d < 0.47 * W)
-    img = lerp(img, fill(H, W, (0.66, 0.52, 0.22)), rays * 0.5)
-    img = lerp(img, fill(H, W, green), 1 - smooth(d, 0.30 * W, 0.308 * W))
-    s = 0.60 * W / 32
-    img = lerp(img, fill(H, W, (0.80, 0.76, 0.62)), seedling((x - 0.5 * W) / s * 1.15, (y - 0.36 * H) / s * 1.15))
-    img = lerp(img, fill(H, W, green), fit(H, W, "LIVE ON", (0.12, 0.64, 0.88, 0.76), SERIF))
-    img = lerp(img, fill(H, W, (0.44, 0.10, 0.07)), fit(H, W, "PERENNIAL", (0.12, 0.80, 0.88, 0.87), SERIF))
-    img = lerp(img, fill(H, W, green), fit(H, W, "ONE SPOON, EVERY NIGHT", (0.14, 0.90, 0.86, 0.935), SANS))
+    img = mul(fill(H, W, (0.80, 0.75, 0.60)), 0.88 + 0.16 * fbm(r, H, W, 90, 5))
+    green = np.array([0.10, 0.29, 0.15])
+    cy = 0.24
+    d = np.hypot(x - 0.5 * W, y - cy * H)
+    img = lerp(img, fill(H, W, green), 1 - smooth(d, 0.29 * W, 0.298 * W))
+    s = 0.56 * W / 32
+    img = lerp(img, fill(H, W, (0.86, 0.82, 0.68)), seedling((x - 0.5 * W) / s * 1.15, (y - cy * H) / s * 1.15))
+    img = lerp(img, fill(H, W, green), heavy(H, W, "LIVE", (0.08, 0.47, 0.92, 0.655), SANS, 0.02))
+    img = lerp(img, fill(H, W, green), heavy(H, W, "ON", (0.20, 0.685, 0.80, 0.865), SANS, 0.02))
+    img = lerp(img, fill(H, W, (0.46, 0.08, 0.06)), fit(H, W, "PERENNIAL", (0.10, 0.89, 0.90, 0.955), SANS))
     for c in (H / 2,):
-        img = mul(img, 1 - 0.22 * np.exp(-((y - c) / 3) ** 2))
-    img = mul(img, 1 - 0.18 * np.exp(-((x - W / 2) / 3) ** 2))
-    img = lerp(img, img * col(0.66, 0.52, 0.34), stains(r, H, W, 4, 0.1 * W, 0.4 * W) * 0.6)
+        img = mul(img, 1 - 0.14 * np.exp(-((y - c) / 3) ** 2))
     e = np.minimum(np.minimum(x, W - x), np.minimum(y, H - y))
     return mul(img, 0.7 + 0.3 * smooth(e, 0, 16)), None
 

@@ -6,6 +6,15 @@ M = 64 * SS          # one metre
 W4 = 4 * M
 
 
+# `age`: how far gone a surface is. 1 is the deepest rooms (stains, runs, cracks, plaster off the
+# lath), 0 is a room somebody dusts. The dice fall the same way whatever the age, so a wall's
+# pattern doesn't change between them, only its wear.
+
+def born(key):
+    """The name a surface's dice are seeded with: its own, without how it has aged."""
+    return key.removesuffix("_kept").removesuffix("_aging")
+
+
 def dirt_down(img, amount, start=0.55, tone=(0.42, 0.36, 0.28)):
     """Grime gathers toward the floor."""
     h = img.shape[0]
@@ -107,8 +116,8 @@ def crown(r, h, w, tone, img, ht, deep=0.26):
     return np.where(on[..., None], c, img), np.where(on, z, ht)
 
 
-def estate(key, paper, motif, wood, crown_tone, gilt=0.0, stripes=False):
-    r = rng(key)
+def estate(key, paper, motif, wood, crown_tone, gilt=0.0, stripes=False, age=1.0):
+    r = rng(born(key))
     h = w = W4
     y, x = grid(h, w)
     base = fbm(r, h, w, 180, 5)
@@ -122,17 +131,17 @@ def estate(key, paper, motif, wood, crown_tone, gilt=0.0, stripes=False):
     img = mul(img, 0.86 + 0.22 * base + 0.08 * (fine - 0.5))
     # each drop of paper has aged a little differently, and its seam has lifted
     drop = np.floor(x / (M * 0.5)).astype(int)
-    tone = 1 + (r.random(9)[drop % 8] - 0.5) * 0.07
+    tone = 1 + (r.random(9)[drop % 8] - 0.5) * 0.07 * age
     img = mul(img, tone)
     seam = np.exp(-((x % (M * 0.5)) / 2.2) ** 2)
     ht = fig * 1.2 + seam * 2.0 + (fine - 0.5) * 0.8
     # damp: brown tide marks from the ceiling, dark runs
-    wet = stains(r, h, w, 7, 0.25 * M, 0.75 * M) * smooth(1 - y / h, 0.35, 0.95)
-    rim = np.clip(1 - np.abs(wet - 0.30) / 0.10, 0, 1) * (wet > 0.05)
+    wet = stains(r, h, w, 7, 0.25 * M, 0.75 * M) * smooth(1 - y / h, 0.35, 0.95) * age
+    rim = np.clip(1 - np.abs(wet - 0.30) / 0.10, 0, 1) * (wet > 0.05) * age
     img = lerp(img, img * col(0.72, 0.62, 0.48), wet * 0.75)
     img = lerp(img, img * col(0.55, 0.42, 0.28), rim * 0.5)
     ru = runs(r, h, w, 16, int(2.0 * M), int(0.24 * M), 5)
-    img = lerp(img, img * col(0.58, 0.50, 0.40), ru * 0.65)
+    img = lerp(img, img * col(0.58, 0.50, 0.40), ru * 0.65 * age)
     # smoke and hands above the rail
     y0 = h - int(1.18 * M)
     img = mul(img, 1 - 0.24 * smooth(y, y0 - 0.8 * M, y0) - 0.20 * (1 - smooth(y, 0.2 * M, 1.1 * M)))
@@ -141,7 +150,7 @@ def estate(key, paper, motif, wood, crown_tone, gilt=0.0, stripes=False):
     img = ao(img, ht, 9, 0.05)
     img = ao(img, ht, 26, 0.022)
     img = relief(img, ht, 0.11)
-    img = dirt_down(img, 0.55, 0.86)
+    img = dirt_down(img, 0.15 + 0.40 * age, 0.86)
     if gilt:
         pass
     return img, ht
@@ -275,35 +284,38 @@ def rock(key, tone):
 
 # ------------------------------------------------------------------ plaster, tile, boards
 
-def plaster(key, paint, wood, rail):
+def plaster(key, paint, wood, rail, age=1.0, dado=(0.60, 0.62, 0.58)):
     """Old paint over plaster, blown off in places, a darker dado and a thin rail."""
-    r = rng(key)
+    r = rng(born(key))
     h = w = W4
     y, x = grid(h, w)
     big = fbm(r, h, w, 220, 5)
     trowel = fbm(r, h, w, 40, 4, (0.6, 1.8))
     top = h - int(rail * M)
-    img = mul(fill(h, w, paint), 0.78 + 0.30 * big + 0.10 * trowel)
-    low = mul(fill(h, w, np.asarray(paint) * col(0.60, 0.62, 0.58)), 0.80 + 0.28 * big + 0.1 * trowel)
+    img = mul(fill(h, w, paint), 0.78 + 0.12 * (1 - age) + (0.12 + 0.18 * age) * big + 0.10 * trowel)
+    low = mul(fill(h, w, np.asarray(paint) * col(*dado)), 0.80 + 0.12 * (1 - age) + (0.10 + 0.18 * age) * big + 0.1 * trowel)
     img = np.where((y > top)[..., None], low, img)
-    ht = trowel * 5
+    ht = trowel * (1.5 + 3.5 * age)
     # blown paint: pale plaster under a dark lip
     f = fbm(r, h, w, 120, 6) + 0.10 * smooth(y / h, 0.55, 1.0) + 0.06 * (1 - smooth(y / h, 0, 0.25))
-    off = smooth(f, 0.735, 0.755)
-    lip = np.clip(1 - np.abs(f - 0.745) / 0.014, 0, 1)
+    cut = 0.745 + 0.30 * (1 - age)   # less of the paint has blown on a younger wall
+    off = smooth(f, cut - 0.01, cut + 0.01) * (age > 0)
+    lip = np.clip(1 - np.abs(f - cut) / 0.014, 0, 1) * (age > 0)
     raw = mul(fill(h, w, (0.50, 0.46, 0.38)), 0.72 + 0.5 * fbm(r, h, w, 14, 4))
     img = lerp(img, raw, off)
     img = mul(img, 1 - 0.35 * lip)
     ht = ht - off * 7
     ck = np.zeros((h, w))
-    for _ in range(5):
-        ck = np.maximum(ck, crack(r, h, w, int(r.uniform(0.8, 2.4) * M), wander=0.8, branch=0.012))
+    for k in range(5):
+        c = crack(r, h, w, int(r.uniform(0.8, 2.4) * M), wander=0.8, branch=0.012)
+        if k < round(5 * age ** 1.5):
+            ck = np.maximum(ck, c)
     img = mul(img, 1 - 0.6 * ck)
     ht = ht - ck * 5
     wet = stains(r, h, w, 6, 0.3 * M, 0.9 * M) * (1 - smooth(y / h, 0.25, 0.75))
-    img = lerp(img, img * col(0.62, 0.54, 0.40), wet * 0.7)
+    img = lerp(img, img * col(0.62, 0.54, 0.40), wet * 0.7 * age)
     ru = runs(r, h, w, 22, int(2.6 * M), 0, 6)
-    img = lerp(img, img * col(0.52, 0.48, 0.40), ru * 0.75)
+    img = lerp(img, img * col(0.52, 0.48, 0.40), ru * 0.75 * age)
     # rail and skirting
     t = (y - top) / (0.07 * M)
     g = woodgrain(r, h, w, True, 26)
@@ -316,7 +328,7 @@ def plaster(key, paint, wood, rail):
     ht = np.where(sk, 14, ht)
     img = ao(img, ht, 12, 0.03)
     img = relief(img, ht, 0.12)
-    img = dirt_down(img, 0.6, 0.80)
+    img = dirt_down(img, 0.15 + 0.45 * age, 0.80)
     return img, ht
 
 
@@ -415,9 +427,9 @@ def acoustic(key):
     return img, ht
 
 
-def panelled(key, wood, upper, boards=0.125, frieze=0.78, deco=True):
+def panelled(key, wood, upper, boards=0.125, frieze=0.78, deco=True, age=1.0):
     """Tongue-and-groove to the picture rail, a papered or painted frieze above."""
-    r = rng(key)
+    r = rng(born(key))
     h = w = W4
     y, x = grid(h, w)
     b = boards * M
@@ -441,7 +453,7 @@ def panelled(key, wood, upper, boards=0.125, frieze=0.78, deco=True):
         fg = damask(h, w, M * 0.5)
         c = mul(c, 1 - 0.18 * fg)
     ru = runs(r, h, w, 14, int(1.2 * M), 0, 7)
-    c = lerp(c, c * col(0.58, 0.48, 0.34), ru * 0.8)
+    c = lerp(c, c * col(0.58, 0.48, 0.34), ru * 0.8 * age)
     img = np.where(fr[..., None], c, img)
     ht = np.where(fr, 2, ht)
     gx = woodgrain(r, h, w, True, 26)
@@ -454,7 +466,7 @@ def panelled(key, wood, upper, boards=0.125, frieze=0.78, deco=True):
     img = ao(img, ht, 10, 0.035)
     img = relief(img, ht, 0.11)
     img = mul(img, 0.86 + 0.24 * fbm(r, h, w, 260, 4))
-    img = dirt_down(img, 0.55, 0.82)
+    img = dirt_down(img, 0.15 + 0.40 * age, 0.82)
     return img, ht
 
 
@@ -500,8 +512,8 @@ def hedge(key):
 
 # ------------------------------------------------------------------ floors
 
-def planks(key, tone, wide=0.16, along_x=True, gap=4, nails=True, worn=0.5, vary=0.17, polish=0.0):
-    r = rng(key)
+def planks(key, tone, wide=0.16, along_x=True, gap=4, nails=True, worn=0.5, vary=0.17, polish=0.0, age=1.0):
+    r = rng(born(key))
     h = w = W4
     y, x = grid(h, w)
     rows = int(round(4 / wide / 2) * 2)
@@ -544,11 +556,11 @@ def planks(key, tone, wide=0.16, along_x=True, gap=4, nails=True, worn=0.5, vary
     img = mul(img, 0.78 + 0.34 * big)
     pale = smooth(fbm(r, h, w, 150, 4), 0.55, 0.9)
     grey = img.mean(2, keepdims=True) * col(1.10, 1.02, 0.92)[None, None]
-    img = lerp(img, grey * 1.12, pale * worn * 0.6)
+    img = lerp(img, grey * 1.12, pale * worn * 0.6 * age)
     st = stains(r, h, w, 6, 0.10 * M, 0.45 * M)
-    img = lerp(img, img * 0.42, st * 0.7)
+    img = lerp(img, img * 0.42, st * 0.7 * age)
     scr = smooth(noise(r, h, w, 1.6, (0.8, 22)), 0.90, 0.99)
-    img = mul(img, 1 + 0.22 * scr)
+    img = mul(img, 1 + 0.22 * scr * age)
     img = ao(img, ht, 5, 0.05)
     img = relief(img, ht, 0.10)
     if not along_x:
@@ -620,7 +632,7 @@ def checker(key, a, b, size=0.5):
     return img, ht
 
 
-def tiles_floor(key, base, size=0.25, grout=0.5, vary=0.07, dirt=0.7, chips=False, rnd=4, odd=None):
+def tiles_floor(key, base, size=0.25, grout=0.5, vary=0.07, dirt=0.7, chips=False, rnd=4, odd=None, stain=1.0):
     r = rng(key)
     h = w = W4
     y, x = grid(h, w)
@@ -643,7 +655,7 @@ def tiles_floor(key, base, size=0.25, grout=0.5, vary=0.07, dirt=0.7, chips=Fals
     walk = fbm(r, h, w, 190, 5)
     img = lerp(img, img * col(0.60, 0.55, 0.44), smooth(walk, 0.4, 0.95) * dirt)
     st = stains(r, h, w, 7, 0.08 * M, 0.4 * M)
-    img = lerp(img, img * col(0.50, 0.44, 0.34), st * 0.7)
+    img = lerp(img, img * col(0.50, 0.44, 0.34), st * 0.7 * stain)
     scuff = smooth(noise(r, h, w, 2.0, (0.9, 14)), 0.88, 0.99)
     img = mul(img, 1 - 0.22 * scuff)
     img = relief(img, ht, 0.08)
@@ -670,8 +682,8 @@ def rubber(key):
     return img, ht
 
 
-def carpet(key, base, gold, kind="lattice"):
-    r = rng(key)
+def carpet(key, base, gold, kind="lattice", age=1.0):
+    r = rng(born(key))
     h = w = W4
     y, x = grid(h, w)
     s = M
@@ -694,21 +706,21 @@ def carpet(key, base, gold, kind="lattice"):
     img = mul(img, 0.72 + 0.5 * pile)
     wear = smooth(fbm(r, h, w, 170, 5), 0.5, 0.95)
     g = img.mean(2, keepdims=True)
-    img = lerp(img, img * 0.75 + g * 0.35, wear * 0.7)
+    img = lerp(img, img * 0.75 + g * 0.35, wear * 0.7 * age)
     st = stains(r, h, w, 6, 0.12 * M, 0.5 * M)
-    img = lerp(img, img * 0.45, st * 0.7)
+    img = lerp(img, img * 0.45, st * 0.7 * age)
     img = mul(img, 0.84 + 0.26 * fbm(r, h, w, 240, 4))
     return img, pile * 4 + f * 2
 
 
-def shag(key, base):
-    r = rng(key)
+def shag(key, base, age=1.0):
+    r = rng(born(key))
     h = w = W4
     pile = noise(r, h, w, 6, (1.6, 1.0))
     p2 = noise(r, h, w, 14)
     img = mul(fill(h, w, base), 0.45 + 0.62 * pile + 0.28 * p2)
     st = stains(r, h, w, 8, 0.15 * M, 0.6 * M)
-    img = lerp(img, img * 0.45, st * 0.65)
+    img = lerp(img, img * 0.45, st * 0.65 * age)
     img = mul(img, 0.80 + 0.32 * fbm(r, h, w, 220, 4))
     ht = pile * 12
     return relief(img, ht, 0.05), ht
@@ -816,22 +828,24 @@ def water(key, deep=(0.045, 0.065, 0.062)):
 
 # ------------------------------------------------------------------ ceilings
 
-def ceiling_plaster(key, tone, beam):
-    r = rng(key)
+def ceiling_plaster(key, tone, beam, age=1.0):
+    r = rng(born(key))
     h = w = W4
     y, x = grid(h, w)
     big = fbm(r, h, w, 240, 5)
-    img = mul(fill(h, w, tone), 0.76 + 0.34 * big + 0.08 * fbm(r, h, w, 14, 3))
+    img = mul(fill(h, w, tone), 0.76 + 0.14 * (1 - age) + (0.14 + 0.20 * age) * big + 0.08 * fbm(r, h, w, 14, 3))
     ht = fbm(r, h, w, 40, 4) * 4
     wet = stains(r, h, w, 6, 0.3 * M, 0.9 * M)
     rim = np.clip(1 - np.abs(wet - 0.28) / 0.09, 0, 1) * (wet > 0.04)
-    img = lerp(img, img * col(0.72, 0.60, 0.42), wet * 0.7)
-    img = lerp(img, img * col(0.55, 0.40, 0.24), rim * 0.55)
+    img = lerp(img, img * col(0.72, 0.60, 0.42), wet * 0.7 * age)
+    img = lerp(img, img * col(0.55, 0.40, 0.24), rim * 0.55 * age)
     ck = np.zeros((h, w))
-    for _ in range(7):
-        ck = np.maximum(ck, crack(r, h, w, int(r.uniform(1, 3) * M), wander=0.7, down=0.0, branch=0.015))
+    for k in range(7):
+        c = crack(r, h, w, int(r.uniform(1, 3) * M), wander=0.7, down=0.0, branch=0.015)
+        if k < round(7 * age ** 1.5):
+            ck = np.maximum(ck, c)
     img = mul(img, 1 - 0.5 * ck)
-    fl = smooth(fbm(r, h, w, 80, 6), 0.80, 0.82)
+    fl = smooth(fbm(r, h, w, 80, 6), 0.80, 0.82) * (age > 0.7)   # holes down to the lath: the deep rooms only
     lath = mul(fill(h, w, (0.24, 0.17, 0.11)), 0.5 + 0.6 * ((y % 14) < 10) * woodgrain(r, h, w, True, 20))
     img = lerp(img, lath, fl)
     ht -= fl * 10
@@ -848,8 +862,8 @@ def ceiling_plaster(key, tone, beam):
     return img, ht
 
 
-def ceiling_drop(key):
-    r = rng(key)
+def ceiling_drop(key, age=1.0):
+    r = rng(born(key))
     h = w = W4
     y, x = grid(h, w)
     s = M
@@ -857,7 +871,7 @@ def ceiling_drop(key):
     e = np.minimum(np.minimum(tx, s - tx), np.minimum(ty, s - ty))
     ids = (np.floor(y / s) * 5 + np.floor(x / s)).astype(int) % 23
     worm = smooth(fbm(r, h, w, 9, 3, (1, 1.5)), 0.70, 0.84)
-    img = mul(fill(h, w, (0.74, 0.74, 0.69)), (1 + r.uniform(-0.10, 0.04, 23)[ids]) * (1 - 0.32 * worm))
+    img = mul(fill(h, w, (0.74, 0.74, 0.69)), (1 + r.uniform(-0.10, 0.04, 23)[ids] * (0.35 + 0.65 * age)) * (1 - (0.12 + 0.20 * age) * worm))
     ht = 6 - worm * 4
     bar = e < 6
     img = np.where(bar[..., None], fill(h, w, (0.60, 0.61, 0.60)), img)
@@ -865,9 +879,9 @@ def ceiling_drop(key):
     img = mul(img, 1 - 0.55 * np.exp(-((e - 8) / 5) ** 2) * (e >= 6))
     wet = stains(r, h, w, 5, 0.3 * M, 0.8 * M)
     rim = np.clip(1 - np.abs(wet - 0.28) / 0.09, 0, 1) * (wet > 0.04)
-    img = lerp(img, img * col(0.74, 0.62, 0.42), wet * 0.65)
-    img = lerp(img, img * col(0.58, 0.42, 0.25), rim * 0.6)
-    gone = ids == 9
+    img = lerp(img, img * col(0.74, 0.62, 0.42), wet * 0.65 * age)
+    img = lerp(img, img * col(0.58, 0.42, 0.25), rim * 0.6 * age)
+    gone = (ids == 9) & (age > 0.7)
     img = np.where((gone & ~bar)[..., None], img * 0.07, img)
     img = relief(img, ht, 0.08)
     return img, ht

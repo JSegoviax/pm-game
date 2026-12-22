@@ -4,6 +4,7 @@
 extends RefCounted
 
 const D := preload("res://scripts/dressing.gd")
+const W := preload("res://scripts/lettering.gd")
 
 
 static func _m(key: String, tile := Vector2(1, 1)) -> StandardMaterial3D:
@@ -560,33 +561,33 @@ static func autopsy(p: Node3D, pos: Vector3, size: Vector3) -> void:
 		D.box(p, Vector3(0.02, 0.01, 0.15), pos + Vector3(size.x / 2 - 0.03 + i * 0.06, size.y + 0.115, -size.z / 2 + 0.3), _m("steel_dark"))
 
 
-## Words stencilled on a wall, big enough to read through the room's cameras: sized by the
-## painted pixel (0.1 m), not by a height, so each letter is 0.3 m by 0.5 m. `pos` is the middle,
-## `front` into the room. Texture keys: dressing.gd "stencil_*".
-const STENCIL_TEXEL := 0.1
-static func stencil(p: Node3D, pos: Vector3, key: String, front: Vector3, texel := STENCIL_TEXEL) -> void:
-	var size := D.sign_size(key) * texel
-	D.decal(p, size, pos + front * 0.006, D.painted_on(key, size), Vector3(0, _yaw(front), 0))
+## Words painted on a wall, big enough to read through the room's cameras: `letter` is one pixel of
+## the letters, in metres (lettering.gd), so at 0.06 each is 0.3 m by 0.42 m.
+const PAINTED := {
+	"sign_staff": [["STAFF", "ONLY"], Color(0.86, 0.83, 0.72)],
+	"sign_cold": [["COLD", "ROOM"], Color(0.04, 0.10, 0.26)],
+	"sign_trial": [["TRIAL 7"], Color(0.03, 0.24, 0.10)],
+}
+const LETTER := 0.06
 
-
-## A sign on the wall. `front` into the room.
-## Word signs are stencilled on the wall in letters half a metre tall (see stencil): a small
-## enamel plate can't be read at 320x240, whatever is written on it.
-const SIGN_STENCILS := {"sign_staff": "stencil_staff", "sign_cold": "stencil_cold", "sign_trial": "stencil_trial"}
-
-static func sign(p: Node3D, pos: Vector3, key: String, height: float, front: Vector3) -> void:
-	if SIGN_STENCILS.has(key):
-		var st: String = SIGN_STENCILS[key]
-		var half := D.sign_size(st).y * STENCIL_TEXEL / 2.0
-		stencil(p, Vector3(pos.x, clampf(pos.y, 0.9 + half, 3.85 - half), pos.z), st, front)
+## A sign on the wall. `front` into the room. Words go through lettering.gd, sized by their letters:
+## a small enamel plate can't be read at 320x240, whatever is written on it.
+static func sign(p: Node3D, pos: Vector3, key: String, height: float, front: Vector3, letter := LETTER) -> void:
+	if PAINTED.has(key):
+		var words: Array = PAINTED[key][0]
+		var half := W.measure(words, Vector2i.ONE).y * letter / 2.0
+		# Low enough for the cameras, or right up over a door
+		var y := pos.y if pos.y >= 3.25 else clampf(pos.y, 0.9 + half, 3.42 - half)
+		W.paint(p, Vector3(pos.x, y, pos.z), front, words, letter, PAINTED[key][1], true)
 		return
-	if key == "plaque":
-		# A brass plate you can tell is a brass plate: bevelled, screwed on at the corners, standing
-		# off the wall, and never smaller than 44 cm tall.
-		var ph := maxf(height, 0.44)
-		var psize := Vector2(ph * 24.0 / 14.0, ph)
-		D.box(p, Vector3(psize.x, psize.y, 0.04), pos, D.self_lit("plaque_big", psize, 0.4), Vector3(0, _yaw(front), 0))
+	if key == "label_tonic":
+		W.plate(p, pos, front, ["TONIC"], maxf(0.036, height / 15.0), "tonic", Vector2.ZERO, Vector2i(4, 3), true)
 		return
+	if key == "poster":
+		height = maxf(height, 1.4)   # LIVE ON has to carry across the room
 	var t := D.sign_size(key)
 	var size := Vector2(height * t.x / t.y, height)
+	if key == "poster":
+		D.decal(W.holder(p, pos, front, size, height * 0.0264, ["LIVE", "ON"], true), size, Vector3.ZERO, D.mat(key, size))
+		return
 	D.decal(p, size, pos, D.mat(key, size), Vector3(0, _yaw(front), 0))

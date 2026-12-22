@@ -563,7 +563,13 @@ v0.9.49: planning the cameras no longer writes "size is negative" to the log for
 
 Look at the whole compound with `tests/render_cameras.gd`. Before and after in `pm-renders/design-audit/`.
 
-## Always 11:52 (v0.9.50)
+### Clean at the front, ruined at the back (v0.9.50)
+
+- **Wear follows the way in.** Every room has a wear of its own, from 0 (well kept) to 1 (falling apart), in `DECAY` in `scripts/regions.gd`. The Foyer and the Welcome Hall are kept for visitors: sound walls, no stains, chairs on their feet. It creeps in from the East Hallway on, and the lab and the crypt are the worst. Random rooms take theirs from where they sit tonight. It picks the painted wall, floor and ceiling (`_kept`, `_aging` or the worn one, all from one painter in `tools/textures`), and how many stains, cracks, torn curtains and crooked pictures `fittings.gd` hangs. Once the compound turns over, everything is ruined again. `tests/test_decay.gd` checks it.
+- **Signs you can read.** `scripts/lettering.gd` makes every plate, painted word and board from its letters: the size of the sign follows the size of the words, so they never blur. When a room's cameras can't read a sign where it hangs, it moves to a stretch of wall where they can. `tests/test_signs.gd` measures every sign in a night from its room's own cameras.
+- **The intro.** The Lisle Courier is a working newspaper office, with a cork board, its pins, and Walter Penn's own photograph. The Courier's sign and the Lisle Springs road sign are drawn sharp. The car points down the road, and the gate's lantern hangs from the gatepost.
+
+## Always 11:52 (v0.9.51)
 
 Jaime, 22 Dec 2026: "Do clocks move or are they stuck? Is it always the quiet hour?" "Yes, always 11:52." "Make sure to review dialogue, lore, and story to make sure this is applied everywhere."
 

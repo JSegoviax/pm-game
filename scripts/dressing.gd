@@ -31,7 +31,7 @@ static func mat(key: String, tile := Vector2(1, 1), tint := Color.WHITE, glow :=
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = tex(key)
 	m.albedo_color = tint
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if info.has("size") or key in LETTERED else FILTER
+	m.texture_filter = LETTERING if info.has("text") else FILTER
 	m.uv1_scale = Vector3(1.0 / (tile.x * float(span[0])), 1.0 / (tile.y * float(span[1])), 1.0)
 	m.vertex_color_use_as_albedo = true   # the shading merge() lays in corners and at the floor
 	m.roughness = float(info.get("rough", 1.0))
@@ -58,13 +58,26 @@ static func mat(key: String, tile := Vector2(1, 1), tint := Color.WHITE, glow :=
 const FILTER := BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
 
 
-## Words to read from across a room never come from the smaller copies: those melt the letters.
-const LETTERED := ["plaque", "plaque_big", "cornerstone"]
+## Words to read from across a room are shrunk smoothly. Picked texel by texel, a letter shown
+## five pixels tall loses whichever of its strokes fall between them.
+const LETTERING := BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+
+## A surface as worn as its room is: 0 is a room somebody dusts, 1 is one nobody has kept for
+## years. Only the house's papers, plaster and floors come in younger copies (tools/textures/
+## library.py AGES); the rest look the same everywhere.
+static func aged(key: String, decay: float) -> String:
+	if decay < 0.28 and not about(key + "_kept").is_empty():
+		return key + "_kept"
+	if decay < 0.62 and not about(key + "_aging").is_empty():
+		return key + "_aging"
+	return key
 
 
 ## What catalog.json says about a texture: "span" (how many tiles' worth of ground one copy
 ## covers), "rough", "spec", "metal" (how it takes light), "n" (it has a relief map), "avg"
-## (its average colour) and "size" (for lettering: how big it hangs, in the sign's own units).
+## (its average colour), "text" (it has words on it) and "size" (how big it hangs, in the units
+## props.gd hangs it by).
 static func about(key: String) -> Dictionary:
 	if _catalog.is_empty():
 		_catalog = JSON.parse_string(FileAccess.get_file_as_string(TEX_DIR + "catalog.json"))
@@ -76,7 +89,7 @@ static func average(key: String) -> Color:
 	return Color(c[0], c[1], c[2])
 
 
-## How big a sign or a line of stencilled letters is, in the units props.gd hangs it by.
+## How big a picture hung as a sign is, in the units props.gd hangs it by.
 static func sign_size(key: String) -> Vector2:
 	var t := tex(key)
 	var s: Array = about(key).get("size", [t.get_width(), t.get_height()])
@@ -269,19 +282,6 @@ static func self_lit(key: String, tile := Vector2(1, 1), energy := 1.0) -> Stand
 	m.emission = Color.BLACK
 	m.emission_texture = m.albedo_texture
 	m.emission_energy_multiplier = energy
-	m.set_meta("tiled", true)
-	_mats[k] = m
-	return m
-
-
-## Paint with see-through gaps, fitted to a face of `size` metres (stencilled letters on a wall).
-static func painted_on(key: String, size: Vector2) -> StandardMaterial3D:
-	var k := "paint|%s|%.3f|%.3f" % [key, size.x, size.y]
-	if _mats.has(k):
-		return _mats[k]
-	var m := mat(key, size).duplicate() as StandardMaterial3D
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.alpha_scissor_threshold = 0.5
 	m.set_meta("tiled", true)
 	_mats[k] = m
 	return m
