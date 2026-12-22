@@ -35,6 +35,7 @@ func _ready() -> void:
 	if not from_cache:
 		_build_all()
 		_build_creatures()
+		_build_desk()
 		_save_cache()
 	build_ms = Time.get_ticks_msec() - t0
 
@@ -176,6 +177,34 @@ func play_at(name: String, at: Vector3, volume_db := 0.0, pitch := 1.0, behind :
 
 func has(name: String) -> bool:
 	return _sounds.has(name)
+
+
+## One take of a sound, for something that plays it on a player of its own (the newsroom's typists,
+## who would use up everybody else's voices).
+func take(name: String, i := 0) -> AudioStreamWAV:
+	return _sounds[name][posmod(i, _sounds[name].size())] if _sounds.has(name) else null
+
+
+## Somebody else's typing, across a room: single keys, the bell at the end of a line and the
+## carriage thrown back. Last of all, so the sounds before it come out as they always have.
+func _build_desk() -> void:
+	_takes("type_key", 5, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.07)
+		_noise(b, 0.0, 0.022, 1100.0, 4200.0 + 350.0 * i, 0.8, 7.0)
+		_tone(b, 0.0, 0.035, 420.0 + 35.0 * i, 330.0, 0.5, 7.0)
+		_noise(b, 0.030, 0.015, 700.0, 2400.0, 0.25, 7.0)     # and back up
+		return _wav(b, 0.42))
+	_takes("type_bell", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.7)
+		_tone(b, 0.0, 0.65, 2150.0, 2150.0, 0.5, 3.0)
+		return _wav(b, 0.22))
+	_takes("type_return", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.45)
+		for k in 14:
+			_noise(b, k * 0.021, 0.012, 1400.0, 4600.0, 0.35, 6.0)
+		_tone(b, 0.31, 0.08, 210.0, 130.0, 0.9, 7.0)
+		_noise(b, 0.31, 0.05, 300.0, 2600.0, 0.7, 7.0)
+		return _wav(b, 0.42))
 
 
 func play(name: String, volume_db := 0.0, pitch := 1.0, bus := "SFX") -> void:

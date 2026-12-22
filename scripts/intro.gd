@@ -54,7 +54,8 @@ var _member: Node3D
 var _car: Node3D
 var _gate_l: Node3D
 var _gate_r: Node3D
-var _walk := 0.0
+var _from := ""             # who says the line on the screen (a speaker of lines.json)
+var _staff: Array = []      # the night desk: {m: model, does: what they're at, ...}
 var _stepping: Array = []   # [model, from, to, seconds, t]
 var _driving := {}          # {"from": Vector3, "to": Vector3, "seconds": float, "t": float}
 
@@ -139,6 +140,7 @@ func _newsroom_full() -> void:
 	await _wait(3.6)
 	_finish_steps()
 	_reporter.rotation.y = 0.0
+	_frank_reads = false
 	_on_frank()
 	await _say(_line("intro.newsroom.sit"))
 	_on_reporter()
@@ -146,6 +148,7 @@ func _newsroom_full() -> void:
 	_on_frank()
 	await _say(_line("intro.newsroom.job"))
 	await _say(_line("intro.newsroom.fellowship"))
+	_on_frank_mid()
 	await _say(_line("intro.newsroom.founder"))
 	await _say(_line("intro.newsroom.perennial"))
 	_shot("corkboard", Vector3(2.35, 1.62, -2.2), Vector3(2.86, 1.58, -3.95))
@@ -153,8 +156,9 @@ func _newsroom_full() -> void:
 	await _say(_line("intro.newsroom.river"))
 	_on_reporter()
 	await _say(_line("intro.newsroom.why_now"))
-	_on_frank()
+	_on_frank_mid()
 	await _say(_line("intro.newsroom.open_evening"))
+	_on_frank()
 	await _say(_line("intro.newsroom.called"))
 	_shot("wire_room", Vector3(-1.6, 1.6, -0.8), Vector3(-4.0, 1.0, -3.0))
 	await _say(_line("intro.newsroom.wire"))
@@ -164,7 +168,7 @@ func _newsroom_full() -> void:
 	await _say(_line("intro.newsroom.mission"))
 	await _press_pass()
 	await _say(_line("intro.newsroom.files"))
-	_shot("frank_close", Vector3(0.05, 1.62, -1.35), Vector3(0.0, 1.62, -2.3))
+	_shot("frank_close", Vector3(0.10, 1.46, -1.05), Vector3(0.0, 1.34, -2.3), 44.0)
 	await _say(_line("intro.newsroom.come_back"))
 	await _fade_out()
 
@@ -172,6 +176,7 @@ func _newsroom_full() -> void:
 func _newsroom_short() -> void:
 	if skipped:
 		return
+	_frank_reads = false
 	_reporter.global_position = ORIGIN + Vector3(0.1, 0, -0.55)
 	_shot("newsroom_wide", Vector3(1.6, 2.4, 3.2), Vector3(-0.2, 1.0, -1.6))
 	hud.set_black(true)
@@ -191,7 +196,7 @@ func _newsroom_short() -> void:
 		briefed = true
 	_on_frank()
 	await _say(_line("intro.newsroom.short.wire"))
-	_shot("frank_close", Vector3(0.05, 1.62, -1.35), Vector3(0.0, 1.62, -2.3))
+	_shot("frank_close", Vector3(0.10, 1.46, -1.05), Vector3(0.0, 1.34, -2.3), 44.0)
 	await _say(_line("intro.newsroom.come_back"))
 	await _fade_out()
 
@@ -241,6 +246,7 @@ func _gate_full() -> void:
 	_on_member()
 	await _say(_line("intro.gate.number"))
 	await _say(_line("intro.gate.straight_up"))
+	_on_member_close()
 	await _say(_line("intro.gate.cup"))
 	await _walk_in()
 
@@ -331,7 +337,7 @@ func _press_pass() -> void:
 # ---------------------------------------------------------------- shots and waits
 
 var _follow_car := false
-const NEWSROOM_SHOTS := ["letter", "newsroom_wide", "corkboard", "wire_room", "frank_close", "frank", "reporter"]
+const NEWSROOM_SHOTS := ["letter", "newsroom_wide", "corkboard", "wire_room", "frank_close", "frank_mid", "frank", "reporter"]
 
 func _shot(name: String, at: Vector3, look: Vector3, fov := 52.0) -> void:
 	shots.append(name)
@@ -343,12 +349,17 @@ func _shot(name: String, at: Vector3, look: Vector3, fov := 52.0) -> void:
 
 func _on_frank() -> void:
 	if shots.is_empty() or shots[-1] != "frank":
-		_shot("frank", Vector3(0.55, 1.55, -0.2), Vector3(-0.05, 1.45, -2.3))
+		_shot("frank", Vector3(0.80, 1.66, -0.02), Vector3(-0.16, 1.36, -2.3), 42.0)
+
+
+## Closer in on him, over the desk: near enough to see what a line costs him.
+func _on_frank_mid() -> void:
+	_shot("frank_mid", Vector3(-0.50, 1.50, -0.95), Vector3(0.02, 1.38, -2.3), 46.0)
 
 
 func _on_reporter() -> void:
 	var p := _reporter.global_position - ORIGIN
-	_shot("reporter", Vector3(-0.55, 1.7, -2.0), Vector3(p.x, 1.45, p.z))
+	_shot("reporter", Vector3(-0.62, 1.62, -1.85), Vector3(p.x + 0.12, 1.40, p.z), 48.0)
 
 
 func _on_member() -> void:
@@ -360,8 +371,18 @@ func _on_member() -> void:
 		_cam.look_at(g + Vector3(1.9, 1.4, 1.2), Vector3.UP)
 
 
-## The next line of the line table, filled in for tonight.
+## The member's face, for the last thing they say.
+func _on_member_close() -> void:
+	var g := ORIGIN + GATE
+	shots.append("member_close")
+	_cam.fov = 40.0
+	_cam.global_position = g + Vector3(1.42, 1.62, 1.95)
+	_cam.look_at(g + Vector3(2.50, 1.50, 0.78), Vector3.UP)
+
+
+## The next line of the line table, filled in for tonight. Whose line it is stays in `_from`.
 func _line(id: String) -> String:
+	_from = _story.whose(id) if _story else ""
 	return _story.line(id) if _story else ""
 
 
@@ -370,12 +391,14 @@ func _say(text: String, letter := false) -> void:
 	if skipped or text == "":
 		return
 	hud.show_message(text, 0.0)
+	_voice(_from if not letter else "", text)
 	if letter:
 		hud.show_caption(text, 0.0)   # Nell's own words, typed out in brass
 	hud.set_prompt("[{interact}] Continue    [{pause}] Skip")
 	await _press()
 	hud.show_message("")
 	hud.set_prompt("")
+	_voice("", "")
 
 
 func _press() -> void:
@@ -465,7 +488,7 @@ func _process(delta: float) -> void:
 	if menu and not _menu_down:
 		_menu_at = Engine.get_process_frames()
 	_menu_down = menu
-	_walk += delta * 7.0
+	_live(delta)
 	for s in _stepping.duplicate():
 		s[4] += delta
 		var k: float = clampf(s[4] / s[3], 0.0, 1.0)
@@ -485,6 +508,224 @@ func _process(delta: float) -> void:
 		if _follow_car and _cam:
 			_cam.global_position = _car.position + Vector3(-1.6, 2.2, 6.2)
 			_cam.look_at(_car.position + Vector3(0.4, 0.9, -6.0), Vector3.UP)
+
+
+# ---------------------------------------------------------------- the people
+#
+# Everybody in the intro is alive from the first frame: they breathe, look at whoever is talking,
+# blink, and say their own lines (character_model.gd speak). How each line is said is in MANNER.
+
+## How Frank carries himself through a line: a clip he holds while he says it (docs/animation.md).
+## Anything not named here is said with his hands.
+const MANNER := {
+	"intro.newsroom.sit": "desk_lean", "intro.newsroom.job": "idle_talk", "intro.newsroom.fellowship": "desk_lean",
+	"intro.newsroom.founder": "idle_fold", "intro.newsroom.perennial": "idle_talk", "intro.newsroom.open_evening": "desk_tap",
+	"intro.newsroom.called": "idle_talk", "intro.newsroom.mission": "desk_tap", "intro.newsroom.come_back": "desk_lean",
+	"intro.newsroom.short.gone": "desk_lean", "intro.newsroom.short.others": "desk_lean", "intro.newsroom.short.read": "desk_tap",
+	"intro.newsroom.short.wire": "idle_talk",
+}
+var _last_line := ""
+var _frank_reads := true     # his head in the letter, till the reporter gets to the desk
+var _clock := 0.0
+var _hush := 0.0             # how far the room's noise is held down for a voice
+
+
+func _speaker() -> Node3D:
+	return {"editor": _frank, "reporter": _reporter, "gatekeeper": _member}.get(_from, null) as Node3D
+
+
+## Whoever says `text` starts saying it, and whoever they're talking to starts to listen.
+## With no `from`, the talk stops.
+func _voice(from: String, text: String) -> void:
+	for m: Node3D in [_frank, _reporter, _member]:
+		if m != null:
+			m.hush()
+	if from == "" or text == "":
+		_settle()
+		return
+	_from = from
+	var who := _speaker()
+	if who == null:
+		return
+	who.speak(text)
+	match from:
+		"editor":
+			_hold(_frank, str(MANNER.get(_story.last_id, "idle_talk")))
+			_reporter.carry = {"idle": "note_take", "parts": "left"} if text.length() > 44 else {}
+		"reporter":
+			_hold(_frank, "idle_listen")
+			_reporter.carry = {"idle": "idle_talk", "parts": "left"}
+		"gatekeeper":
+			_hold(_member, "idle_subtle")
+			if _story.last_id in ["intro.gate.sign", "intro.gate.short.evening"]:
+				_member.play("offer", {"fade": 0.3, "out": 0.4})
+
+
+## The line has been said: hands come down, and the listener takes it in with a nod.
+func _settle() -> void:
+	if _reporter != null and _from == "editor":
+		_reporter.nod(1)
+	if _reporter != null:
+		_reporter.ease_next(0.5)
+		_reporter.carry = {}
+
+
+func _hold(m: Node3D, clip: String) -> void:
+	if m.gait.idle == clip:
+		return
+	m.ease_next(0.55)
+	m.gait.idle = clip
+
+
+## Everyone who isn't walking somewhere, every frame.
+func _live(delta: float) -> void:
+	_clock += delta
+	if _frank == null:
+		return
+	for m: Node3D in [_frank, _reporter, _member]:
+		if not _stepping.any(func(s) -> bool: return s[0] == m):
+			m.animate(0.0, false, false, delta)
+	# Eyes: on each other, with a look down at the letter or the notebook now and then
+	var letter := ORIGIN + Vector3(0.15, 0.76, -1.52)
+	var glance := fmod(_clock, 11.0)
+	_frank.look_at_point = letter if _frank_reads or glance > 9.9 else _reporter.head_point()
+	if _reporter.global_position.x < ORIGIN.x + 50.0:
+		var noting: bool = _reporter.carry.get("idle", "") == "note_take"
+		_reporter.look_at_point = _reporter.to_global(Vector3(0.05, 0.98, -0.42)) if noting and fmod(_clock, 3.4) < 2.1 else _frank.head_point()
+	elif not _stepping.any(func(s) -> bool: return s[0] == _reporter):
+		_reporter.look_at_point = _member.head_point()
+	else:
+		_reporter.look_at_point = Vector3.INF
+	_member.look_at_point = _reporter.head_point()   # and never anywhere else
+	_hush = move_toward(_hush, 1.0 if _frank.speaking() or _reporter.speaking() else 0.0, delta * 2.5)
+	_staff_tick(delta)
+
+
+## The night desk (Jaime, v0.9.49: "This is a news paper not a rundown building. There should be
+## other people inside as well, maybe typing"): two at their typewriters, one on the telephone,
+## one watching the wire, and one carrying copy across the room behind Frank.
+func _build_staff(r: Node3D) -> void:
+	for at: Array in [["type", "hallam", false, Vector3(3.0, 0, 0.6), 0.0], ["phone", "ruiz", true, Vector3(3.0, 0, 2.4), 2.0],
+			["type", "okafor", true, Vector3(-3.0, 0, 0.6), 4.3]]:
+		var m := MODEL.new()
+		m.build_kind("staff", at[1], at[2])
+		m.position = at[3] + Vector3(0, 0, 0.50)
+		r.add_child(m)
+		m.idle_life = true
+		m.gait.idle = "desk_type" if at[0] == "type" else "desk_phone"
+		var one := {"m": m, "does": at[0], "t": float(at[4]), "tap": 0, "home": m.position}
+		m._quirk = 0.0
+		m._clock = float(at[4])
+		if at[0] == "type":
+			var ear := AudioStreamPlayer.new()
+			ear.bus = "SFX"
+			add_child(ear)
+			one["ear"] = ear
+			one["far"] = -13.0 if at[3].x > 0.0 else -16.0
+			one["pitch"] = 1.0 if at[3].x > 0.0 else 0.88
+		else:
+			m.hold_item(_receiver(), Transform3D(Basis.from_euler(Vector3(0.1, 0, 0)), Vector3(-0.035, -0.045, 0.0)))
+		# The space for their knees, in the back of the desk
+		D.box(r, Vector3(0.62, 0.62, 0.02), at[3] + Vector3(0, 0.33, 0.392), D.flat(Color(0.03, 0.02, 0.02)))
+		_staff.append(one)
+	var wire := MODEL.new()
+	wire.build_kind("staff", "lindqvist")
+	wire.position = Vector3(-4.45, 0, -2.62)
+	wire.rotation.y = -0.75
+	r.add_child(wire)
+	wire.idle_life = true
+	wire.gait.idle = "idle_listen"
+	_staff.append({"m": wire, "does": "wire", "t": 0.0})
+	var runner := MODEL.new()
+	runner.build_kind("staff", "teller", true)
+	runner.position = Vector3(1.45, 0, -3.34)
+	r.add_child(runner)
+	runner.idle_life = true
+	runner.hold_paper()
+	runner.carry = {"idle": "rifle_carry", "parts": "right"}
+	_staff.append({"m": runner, "does": "run", "t": 0.0, "phase": 0.0, "leg": 0, "wait": 1.0})
+
+
+func _receiver() -> Node3D:
+	var black := D.flat(Color(0.05, 0.05, 0.055))
+	var n := Node3D.new()
+	D.box(n, Vector3(0.028, 0.19, 0.030), Vector3.ZERO, black)
+	for y in [-0.085, 0.085]:
+		D.box(n, Vector3(0.050, 0.045, 0.048), Vector3(-0.018, y, 0), black)
+	return n
+
+
+## Where the one with the copy goes, and how long they stop there: along behind Frank to the wire
+## room and back, but never in front of the board, which has a shot to itself.
+const RUN := [[Vector3(-1.75, 0, -3.30), 7.0], [Vector3(1.45, 0, -3.34), 9.0]]
+## What the one on the telephone says, a few words at a time. Nobody hears it.
+const CALL := ["\"Uh huh.\"", "\"And how is that spelled?\"", "\"No, tonight. For the morning.\"", "\"Go on.\"", "\"Could you say that again, slower?\""]
+
+func _staff_tick(delta: float) -> void:
+	if _staff.is_empty() or _reporter.global_position.x > ORIGIN.x + 50.0:
+		return   # the newsroom is behind them
+	for one: Dictionary in _staff:
+		var m: Node3D = one.m
+		one.t += delta
+		match one.does:
+			"type":
+				_type_sounds(one)
+				m.animate(0.0, false, false, delta)
+			"phone":
+				if not m.speaking() and fmod(one.t, 5.0) < delta:
+					m.speak(CALL[int(one.t / 5.0) % CALL.size()])
+				m.animate(0.0, false, false, delta)
+			"wire":
+				# On the machine, and now and then over at Frank
+				m.look_at_point = _frank.head_point() if fmod(one.t, 17.0) > 13.5 else ORIGIN + Vector3(-3.9, 1.15, -3.3)
+				m.animate(0.0, false, false, delta)
+			"run":
+				var to: Array = RUN[one.leg]
+				var way: Vector3 = to[0] - m.position
+				way.y = 0.0
+				var moving: bool = one.wait <= 0.0 and way.length() > 0.05
+				if moving:
+					var turn := atan2(-way.x, -way.z)
+					m.rotation.y = lerp_angle(m.rotation.y, turn, 1.0 - exp(-delta * 7.0))
+					m.position += way.normalized() * minf(way.length(), 1.15 * delta)
+					one.phase += 1.15 * delta * m.stride_rate()
+				elif one.wait <= 0.0:
+					one.wait = to[1]
+					one.leg = (int(one.leg) + 1) % RUN.size()
+				else:
+					one.wait -= delta
+				m.look_at_point = Vector3.INF if moving else m.to_global(Vector3(0.10, 1.05, -0.45))   # reading it over
+				m.animate(one.phase, moving, false, delta)
+
+
+## Each key as it goes down, at the back of the room; quieter still under a voice.
+func _type_sounds(one: Dictionary) -> void:
+	var ear: AudioStreamPlayer = one.ear
+	var len_ := MODEL.CLIPS.length("desk_type")
+	var now := fmod(one.t, len_)
+	if now < float(one.get("was", 0.0)):
+		one.tap = 0
+		one.back = false
+		one.bell = false
+	one.was = now
+	var taps: Array = MODEL.CLIPS.marks("desk_type", "taps")
+	var bell := MODEL.CLIPS.mark("desk_type", "bell")
+	var what := ""
+	while int(one.tap) < taps.size() and now >= float(taps[one.tap]):
+		what = "type_key"
+		one.tap = int(one.tap) + 1
+	if now >= bell and not one.get("bell", false):
+		one.bell = true
+		what = "type_bell"
+	if now >= bell + 0.40 and not one.get("back", false):
+		one.back = true
+		what = "type_return"
+	if what == "" or skipped:
+		return
+	ear.stream = Sfx.take(what, int(one.tap) * 7)
+	ear.pitch_scale = float(one.pitch) * (1.0 + 0.03 * sin(float(one.tap) * 2.4))
+	ear.volume_db = float(one.far) - 7.0 * _hush + 2.0 * sin(float(one.tap) * 1.7)
+	ear.play()
 
 
 # ---------------------------------------------------------------- the sets
@@ -543,7 +784,8 @@ func _build_newsroom(r: Node3D) -> void:
 	r.add_child(spot)
 	spot.look_at(r.global_position + Vector3(0.15, 0.76, -1.52), Vector3.FORWARD)
 	var chair := Node3D.new()
-	chair.position = Vector3(0, 0, -2.45)
+	chair.position = Vector3(0.72, 0, -2.62)   # pushed back when he got up, still half turned to the desk
+	chair.rotation.y = PI + 0.7
 	r.add_child(chair)
 	P.chair(chair)
 	# The rest of the desks: a typewriter, copy, a lamp and a telephone on each, a chair behind it
@@ -555,7 +797,7 @@ func _build_newsroom(r: Node3D) -> void:
 			P.papers(r, Vector3(x + 0.46, 0.775, z - 0.12), -0.2, "newspapers")
 			_telephone(r, Vector3(x - 0.5, 0.76, z - 0.12))
 			var seat := Node3D.new()
-			seat.position = Vector3(x, 0, z + 0.82)
+			seat.position = Vector3(x, 0, z + (0.82 if x < 0.0 and z > 1.0 else 0.60))   # pulled in, where someone sits (_build_staff)
 			r.add_child(seat)
 			P.chair(seat)
 	_corkboard(r, Vector3(2.9, 1.58, -3.98))
@@ -603,6 +845,10 @@ func _build_newsroom(r: Node3D) -> void:
 	_reporter.position = Vector3(0.1, 0, -0.55)
 	add_child(_reporter)
 	_reporter.global_position = ORIGIN + Vector3(0.1, 0, -0.55)
+	_frank.idle_life = true
+	_frank.gait.idle = "desk_lean"
+	_reporter.idle_life = true
+	_build_staff(r)
 
 
 ## What a town newspaper keeps along its walls: files, bound volumes, the coats, the clock, and the
@@ -781,6 +1027,9 @@ func _build_gate(r: Node3D) -> void:
 	_member.position = Vector3(2.55, 0, 0.75)
 	_member.rotation.y = 2.32   # turned to the visitor coming up the drive
 	r.add_child(_member)
+	_member.idle_life = true
+	_member.gait.idle = "idle_subtle"
+	_member.face.blinks = false   # they don't, any of them
 	# The compound, up the drive: the house, its lit windows, the chapel's bell tower
 	var dark := D.flat(Color(0.10, 0.10, 0.12))
 	var lit := D.flat(Color(1.0, 0.80, 0.50), 1.3)

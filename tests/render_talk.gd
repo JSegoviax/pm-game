@@ -90,7 +90,7 @@ func _intro(what: String) -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	_film = false
 	root.add_child(main)
-	var wanted := ["gate_wide", "member", "gate_book", "gate_walk"] if what == "gate" else ["newsroom_wide", "frank", "reporter", "corkboard", "wire_room", "frank_close"]
+	var wanted := ["gate_wide", "member", "member_close", "gate_book", "gate_walk"] if what == "gate" else ["newsroom_wide", "frank", "frank_mid", "reporter", "corkboard", "wire_room", "frank_close"]
 	for i in 100000:
 		await _step()
 		var intro := main.get_node_or_null("Intro")
@@ -109,7 +109,7 @@ func _intro(what: String) -> void:
 			await _read(main.hud)
 		elif intro.shots[-1] in ["gate_book"] and i % 60 == 0:
 			await _tap()
-		elif intro.shots[-1] == "frank" and i % 60 == 0 and str(main.hud._message.text) == "":
+		elif intro.shots[-1] in ["frank", "frank_mid"] and i % 60 == 0 and str(main.hud._message.text) == "":
 			await _tap()   # the press pass
 	_film = false
 	main.queue_free()

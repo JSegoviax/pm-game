@@ -164,7 +164,7 @@ static func timeline(text: String) -> Array:
 		var digit := c >= "0" and c <= "9"
 		var what: Array = SHAPES.get(c, ["part", 0.18])
 		if digit:
-			what = [["open", "wide", "round"][int(c) % 3], 0.7]
+			what = [["round", "open", "round", "wide", "open", "wide", "part", "open", "wide", "wide"][int(c)], 0.7]
 		# A beat falls on the first vowel of a word of some length
 		var beat := 1 if digit or (c in "aeiou" and word <= 3 and _word_length(low, i) >= 4 and not _beat_in_word(out, t, word)) else 0
 		var wait := LETTER * (3.2 if digit else 1.0)
@@ -180,6 +180,8 @@ static func timeline(text: String) -> Array:
 		out.append([t, what[0], what[1], beat, 1 if asking else 0])
 		held = t
 		t += wait
+		if digit:
+			out.append([t - wait * 0.4, "part", 0.15, 0, 1 if asking else 0])   # said as a word: open, and to
 	if not said:
 		return []
 	out.append([t + 0.05, "", 0.0, 0, 0])

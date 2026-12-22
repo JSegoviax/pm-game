@@ -11,6 +11,9 @@ extends SceneTree
 ##
 ##   desk_type    typing at the desk in front of them, a line at a time, with the carriage thrown back
 ##   desk_phone   the receiver at the right ear, the left hand making notes
+##   desk_lean    standing, both hands flat on the desk in front, the weight going from one to the other
+##   desk_tap     one hand on the desk, the other driving a point home on it, then thrown open
+##   offer        the right hand held out, palm up: there, if you would (once, not a loop)
 ##   note_take    the left arm writing in a notebook the right one holds up
 
 const FPS := 24.0
@@ -38,7 +41,7 @@ func _initialize() -> void:
 	var index := {}
 	var per := TRACKS * 4 + 3
 	for name_: String in head.clips:
-		if name_ in ["desk_type", "desk_phone", "note_take"]:
+		if name_ in ["desk_type", "desk_phone", "desk_lean", "desk_tap", "offer", "note_take"]:
 			continue
 		var c: Dictionary = head.clips[name_]
 		var at := int(c.at)
@@ -47,9 +50,9 @@ func _initialize() -> void:
 		data.append_array(old.slice(at, at + int(c.frames) * per))
 		index[name_] = c
 	_keys()
-	for spec: Array in [["desk_type", 9.0, _type], ["desk_phone", 8.0, _phone], ["note_take", 4.0, _note]]:
+	for spec: Array in [["desk_type", 9.0, _type], ["desk_phone", 8.0, _phone], ["desk_lean", 8.0, _lean], ["desk_tap", 6.0, _tap], ["offer", 3.4, _offer], ["note_take", 4.0, _note]]:
 		var frames := int(round(float(spec[1]) * FPS))
-		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": true, "stride": 0.0, "hit": 0.0}
+		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": spec[0] != "offer", "stride": 0.0, "hit": 0.0}
 		if spec[0] == "desk_type":
 			entry["taps"] = taps.map(func(t: Array) -> float: return snappedf(t[0], 0.001))
 			entry["bell"] = BELL
@@ -203,6 +206,65 @@ func _phone(t: float) -> Vector3:
 	var scribble := Vector3(0.012 * sin(t * 21.0) + 0.05 * fposmod(t, 1.6) / 1.6, 0.006 * absf(sin(t * 16.0)), 0.008 * sin(t * 13.0))
 	var rest := Vector3(-0.24, 0.86, -0.33) + Vector3(0.015 * sin(w), 0.0, 0.0)
 	_hand(true, rest.lerp(Vector3(-0.13, 0.865, -0.36) + scribble, write), Vector3(0.45, -0.25, -1.0), Vector3(-0.3, 1, 0), hip)
+	return hip
+
+
+# ---------------------------------------------------------------- on their feet, at a desk
+
+const TOP := 0.775       # a desk's top, and how far in front its edge is
+const EDGE := -0.27
+
+## Standing with the feet apart and the knees a little soft.
+func _stand(sway := 0.0) -> void:
+	for left in [true, false]:
+		var s := -1.0 if left else 1.0
+		var leg: int = m.B_LEG_L if left else m.B_LEG_R
+		var hips_inv := q[m.B_HIPS].inverse()
+		var soft := 0.05 + maxf(0.0, s * sway) * 1.6
+		var thigh := Quaternion.from_euler(Vector3(soft + 0.02, -s * 0.10, s * 0.055 - sway))
+		q[leg] = hips_inv * thigh
+		var shin := Quaternion.from_euler(Vector3(-soft, -s * 0.10, s * 0.055 - sway))
+		q[leg + 1] = thigh.inverse() * shin
+		q[leg + 2] = shin.inverse() * Quaternion.from_euler(Vector3(0.0, -s * 0.16, 0.0))
+
+
+func _lean(t: float) -> Vector3:
+	var w := TAU * t / 8.0
+	var hip := Vector3(0.022 * sin(w), -0.020 - 0.004 * cos(w * 2.0), 0.055)
+	_start(hip, Vector3(-0.20, 0.03 * sin(w), 0.0), Vector3(-0.26 + 0.012 * sin(w * 3.0), 0.05 * sin(w), -0.035 * sin(w)),
+		Vector3(0.40 + 0.02 * sin(w * 2.0 + 1.0), -0.04 * sin(w), 0.03 * sin(w)))
+	_stand(0.022 * sin(w))
+	for left in [true, false]:
+		var s := -1.0 if left else 1.0
+		_hand(left, Vector3(s * 0.31, TOP + 0.045, EDGE - 0.10), Vector3(s * 0.25, -0.25, -1.0), Vector3(0, 1, 0), hip)
+	return hip
+
+
+func _tap(t: float) -> Vector3:
+	var w := TAU * t / 6.0
+	var down := 0.0
+	for at: float in [0.55, 0.95, 1.40, 3.35, 3.75]:
+		down = maxf(down, _bump(t, at, 0.16, 0.13))
+	var open := smoothstep(1.75, 2.10, t) * (1.0 - smoothstep(2.65, 3.05, t)) + smoothstep(4.10, 4.45, t) * (1.0 - smoothstep(5.2, 5.75, t))
+	var hip := Vector3(-0.030, -0.014, 0.035)
+	_start(hip, Vector3(-0.13, -0.04, 0.0), Vector3(-0.20 - 0.03 * down + 0.05 * open, 0.10 - 0.16 * open, 0.05),
+		Vector3(0.24 - 0.05 * down, -0.06 + 0.12 * open, -0.03 + 0.02 * sin(w)))
+	_stand(-0.03)
+	_hand(true, Vector3(-0.30, TOP + 0.045, EDGE - 0.10), Vector3(-0.25, -0.25, -1.0), Vector3(0, 1, 0), hip)
+	var over := Vector3(0.12, TOP + 0.17 - 0.095 * down, EDGE - 0.14)
+	var wide := Vector3(0.36, 1.05 + 0.02 * sin(w * 3.0), -0.30)
+	_hand(false, over.lerp(wide, open), Vector3(-0.15, -0.75, -1.0).lerp(Vector3(0.45, 0.15, -1.0), open), Vector3(0.3, 1, -0.4).lerp(Vector3(0.2, -1.0, 0.1), open), hip)
+	return hip
+
+
+func _offer(t: float) -> Vector3:
+	var out := smoothstep(0.0, 0.75, t) * (1.0 - smoothstep(2.4, 3.3, t))
+	var hip := Vector3(0.012 * out, -0.004 * out, 0)
+	_start(hip, Vector3(-0.03 * out, 0, 0), Vector3(-0.08 * out, -0.10 * out, 0.0), Vector3(-0.20 * out, -0.10 * out, 0.0))
+	_stand(0.012 * out)
+	_hand(true, Vector3(-0.25, 0.79, -0.04), Vector3(0.0, -1.0, -0.06), Vector3(-1, 0, 0), hip)
+	_hand(false, Vector3(0.25, 0.79, -0.04).lerp(Vector3(0.21, 1.04, -0.40), out), Vector3(0.0, -1.0, -0.06).lerp(Vector3(-0.05, -0.10, -1.0), out),
+		Vector3(1, 0, 0).lerp(Vector3(0.35, -1.0, 0.0), out), hip)
 	return hip
 
 

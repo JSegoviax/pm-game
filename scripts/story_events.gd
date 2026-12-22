@@ -310,7 +310,23 @@ func line(key: String, ctx := {}) -> String:
 		best = ties[GameState.rng("lines").randi_range(0, ties.size() - 1)]
 	if bool(best.get("once", false)):
 		mem.lines[str(best.id)] = true
+	last_id = str(best.get("id", ""))
+	last_speaker = str(best.get("speaker", ""))
 	return _fill(str(best.get("text", "")), ctx)
+
+
+## The line line() last gave, and whose it is (a speaker of lines.json).
+var last_id := ""
+var last_speaker := ""
+
+
+## Whose line `key` is, without saying it: the speaker of the first line of that name.
+func whose(key: String) -> String:
+	for l in lines:
+		var id := str(l.get("id", ""))
+		if id == key or id.begins_with(key + "."):
+			return str(l.get("speaker", ""))
+	return ""
 
 
 ## Fills a line's {placeholders} from the compound's memory.
