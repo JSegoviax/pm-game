@@ -7,7 +7,7 @@ extends Node
 ##
 ##   refuge     the typewriter rooms: a slow, sad tune that says you're safe for now
 ##   bed_*      each area's ground: the old house upstairs, the lab's hum, the crypt's deep stone
-##   tex_*      each area's noises: creaks and knocks, drips and ticking, whispers
+##   tex_*      each area's noises: creaks and knocks, drips and cooling pipes, whispers
 ##   unease     a cluster of strings that leans in as the night gets worse
 ##   pulse      a slow drum, when something in the room could come for you
 ##   drive      toms and a bass line, when something is coming for you
@@ -809,8 +809,8 @@ class Synth:
 
 	func tex_lab() -> PackedFloat32Array:
 		var b := buf()
-		for k in 16:   # a clock on the wall
-			drum(b, k * 1.0, 0.05, 2400.0 if k % 2 == 0 else 1900.0, 1800.0, 0.05, 0.25, 2500.0, 7000.0)
+		for k in 11:   # the coolant pipes ticking, never in time: the clocks in here are stopped
+			drum(b, rng.randf_range(0.0, LOOP), 0.05, 2400.0 if k % 2 == 0 else 1900.0, 1800.0, 0.05, 0.25, 2500.0, 7000.0)
 		for k in 9:   # drips
 			var t := rng.randf_range(0.0, LOOP)
 			var f := rng.randf_range(1300.0, 2100.0)

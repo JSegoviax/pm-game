@@ -87,7 +87,7 @@ func _status() -> String:
 		"Condition: %s" % main.player.condition(),
 	]
 	if GameState.mode == "long_night":
-		lines.append("The Long Night: it's %s. Dawn in about %d minutes." % [main.endgame.hour_name(), ceili(maxf(0.0, 960.0 - GameState.night_time) / 60.0)])
+		lines.append("The Long Night: the last bell was %s. Dawn is about %d minutes away." % [main.endgame.hour_name(), ceili(maxf(0.0, 960.0 - GameState.night_time) / 60.0)])
 	elif GameState.mode == "hardcore":
 		lines.append("Ink ribbons: %d" % GameState.ribbons)
 	elif GameState.mode == "overturned":

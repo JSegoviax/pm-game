@@ -3885,7 +3885,7 @@ const CAST := [
 
 const TALK := {
 	"member": {
-		"notice": ["\"Visiting hours ended at eleven. Everyone's downstairs for the meeting.\"", "He keeps smiling. He hasn't blinked once."],
+		"notice": ["\"Visiting hours ended when the clocks did. Everyone's downstairs for the meeting.\"", "He keeps smiling. He hasn't blinked once."],
 		"talk": ["\"Excuse me. I'm with the Courier. I'm looking for whoever's in charge.\"", "He turns around slowly. \"Everyone is in charge. Everyone is downstairs.\"", "\"You should be downstairs too. Don't go into the Records Room.\" He hasn't blinked once."],
 	},
 	"benefactor": {
@@ -3893,7 +3893,7 @@ const TALK := {
 		"talk": ["\"You're not a member. You're certainly not one of us.\" He straightens a gold pin.", "\"We don't take the general tonic, you understand. Ours is drawn by hand.\"", "\"The Founder dines with us on Sundays. He's looking wonderfully well.\""],
 	},
 	"worshipper": {
-		"notice": ["She's kneeling toward the altar, whispering a count. She doesn't stop.", "\"It's nearly the Quiet Hour. You should kneel.\""],
+		"notice": ["She's kneeling toward the altar, whispering a count. She doesn't stop.", "\"It's the Quiet Hour. You should kneel.\""],
 		"talk": ["\"Excuse me. Who's in charge here?\"", "\"He is.\" She points at the speakers without looking up. \"He'll speak soon.\"", "\"You should kneel.\" She's standing now."],
 	},
 	"nurse": {
@@ -6398,8 +6398,8 @@ func _on_player_died() -> void:
 			var rest := put_to_rest()
 			hud.paper_next()
 			await hud.choose("THE LONG NIGHT", ["Back to the title"], false,
-				"%s didn't see the dawn. They held out until %s, %s, and were last seen in the %s.\n\nPut to rest: %d of %d Kept.\nLongest so far: until %s." % [
-					_who(summary), hour, GameState.clock_time(), _room, rest.x, rest.y, ENDGAME_SCRIPT.hour_at(best).name])
+				"%s didn't see the dawn. They held out until the bell for %s, %s in, and were last seen in the %s.\n\nPut to rest: %d of %d Kept.\nLongest so far: until %s." % [
+					_who(summary), hour, GameState.minutes_of(float(summary.time)), _room, rest.x, rest.y, ENDGAME_SCRIPT.hour_at(best).name])
 			GameState.pending = ""
 		"unbroken":
 			var pages := _post_mortem_pages(summary)
@@ -6457,10 +6457,9 @@ func _post_mortem_text(s: Dictionary) -> String:
 ## list of lines ("" for a gap); _show_pages splits a page that's too long for the screen.
 func _post_mortem_pages(s: Dictionary) -> Array:
 	var t := float(s.get("time", 0.0))
-	var mins := int(t / 60.0)
 	var room := str(s.get("cause", "")).trim_prefix("caught in ").trim_prefix("the ")
-	var tonight := [_pm("press.pm.missing", {"name": _who(s), "room": room, "clock": GameState.clock_at(t),
-		"minutes": "less than a minute" if mins < 1 else ("a minute" if mins == 1 else "%d minutes" % mins)}), ""]
+	var tonight := [_pm("press.pm.missing", {"name": _who(s), "room": room, "clock": GameState.clock_time(),
+		"minutes": GameState.minutes_of(t)}), ""]
 	# What reached the office tonight, and what each piece showed
 	var sent_ids: Array = s.get("sent_ids", _lead_ids(s.get("sent", [])))
 	if (s.get("sent", []) as Array).is_empty():
@@ -6618,9 +6617,8 @@ func _observer_lines() -> Array:
 	var hist: Array = GameState.meta.history
 	if not hist.is_empty():
 		var last: Dictionary = hist[-1]
-		var mins := int(float(last.get("time", 0.0)) / 60.0)
 		var where := str(last.get("cause", "")).trim_prefix("caught in ")
-		out.append("\"Number %d lasted %d %s. Last seen: %s. I wrote it up. I write all of them up.\"" % [int(last.get("reporter", n - 1)), mins, "minute" if mins == 1 else "minutes", where])
+		out.append("\"Number %d lasted %s on the tape. Last seen: %s. I wrote it up. I write all of them up.\"" % [int(last.get("reporter", n - 1)), GameState.minutes_of(float(last.get("time", 0.0))), where])
 	out.append("\"I ran the trial for Perennial. Then I took the tonic myself. Now I only watch.\"")
 	out.append("\"Trial Seven was endurance. They never tire now. We keep them in Cold Storage. Mostly.\"")
 	out.append("\"If anyone printed what's on these tapes, nobody would buy another bottle.\" He doesn't seem worried.")

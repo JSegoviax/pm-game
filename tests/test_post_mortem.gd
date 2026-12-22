@@ -3,7 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path . -s tests/test_post_mortem.gd
 ##
 ## The post-mortem is two pages from the office. Tonight: who went missing, where and at what time
-## on the compound's clock, what reached the office and what each piece showed, what went with
+## by the office's clock, what reached the office and what each piece showed, what went with
 ## them (and that the next reporter may find it), what's left open. The story so far: what
 ## everything sent home adds up to (tying leads together), the still-unknown questions (where to
 ## look, never a puzzle's answer), the board, the reporters lost. A page too long for the screen
@@ -57,7 +57,7 @@ func _initialize() -> void:
 	var p1 := "\n".join(pages[0].blocks)
 	var p2 := "\n".join(pages[1].blocks)
 	print(p1 + "\n----\n" + p2)
-	check(p1.begins_with("%s went missing in the Boathouse at 12:14 A.M., 22 minutes in." % me), "who, where, and the time on the compound's clock (not minutes:seconds)")
+	check(p1.begins_with("%s went missing in the Boathouse at 11:52 P.M.: 22 minutes by our clock, none by theirs." % me), "who and where, the stopped clock, and how long the office says it was")
 	check(p1.contains("What went well: Batch label and Consent form reached the office."), "what reached the office tonight")
 	check(p1.contains("- The tonic is bottled here in two grades") and p1.contains("- Perennial Biosciences is testing the tonic on members"), "and what each piece showed")
 	check(p1.contains("What didn't: Note with numbers never left their pocket."), "what never left their pocket")

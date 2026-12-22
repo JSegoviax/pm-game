@@ -569,6 +569,18 @@ Look at the whole compound with `tests/render_cameras.gd`. Before and after in `
 - **Signs you can read.** `scripts/lettering.gd` makes every plate, painted word and board from its letters: the size of the sign follows the size of the words, so they never blur. When a room's cameras can't read a sign where it hangs, it moves to a stretch of wall where they can. `tests/test_signs.gd` measures every sign in a night from its room's own cameras.
 - **The intro.** The Lisle Courier is a working newspaper office, with a cork board, its pins, and Walter Penn's own photograph. The Courier's sign and the Lisle Springs road sign are drawn sharp. The car points down the road, and the gate's lantern hangs from the gatepost.
 
+## Always 11:52 (v0.9.51)
+
+Jaime, 22 Dec 2026: "Do clocks move or are they stuck? Is it always the quiet hour?" "Yes, always 11:52." "Make sure to review dialogue, lore, and story to make sure this is applied everywhere."
+
+- **One rule for time.** Inside the compound it's always 11:52, so it's always the Quiet Hour. Time runs only outside: the newsroom, the road, the gate, the Courier's front pages. `docs/story-events.md` ("The time") says how to write for it.
+- **The clocks stand still on every screen:** the item screen, the pause menu, the wires home. The post-mortem gives both: "went missing in the Boathouse at 11:52 P.M.: 22 minutes by our clock, none by theirs."
+- **The wall clocks say it too.** Their picture had its hands at a quarter to three in every room; it's repainted at 11:52. The lab's background noise had a clock ticking in it; now it's the coolant pipes.
+- **Rules for visitors, rewritten** so a first-time player learns the clocks are stopped, why it's the Quiet Hour, what a red lamp means and who the sleepers are.
+- **Every line read, and the ones that moved the time changed:** the front desk log (11:52 against every entry), the Observer's log, the gate book, the bell-ringer's card, the Book of Hours, members who said the Quiet Hour was nearly here or that visiting hours ended at eleven, and the bell-ringer's confession.
+
+`test_stopped_clocks` reads every string in the game for a time of day other than 11:52, or an hour that has passed or is coming.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
@@ -676,6 +688,7 @@ godot --headless --path . -s tests/test_puzzles.gd
 godot --headless --path . -s tests/test_endgame.gd
 godot --headless --path . -s tests/test_enemies.gd
 godot --headless --path . -s tests/test_lore.gd
+godot --headless --path . -s tests/test_stopped_clocks.gd
 godot --headless --path . -s tests/test_file_art.gd
 godot --headless --path . -s tests/test_easter_eggs.gd
 godot --headless --path . -s tests/test_shotgun.gd
