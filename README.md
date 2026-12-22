@@ -534,6 +534,16 @@ Everyone was filmed again from scratch, close up and through the game's own came
 
 Tests: `test_movement`, `test_animation`, `test_weapon_hits`. Film: `tests/render_motion.gd`; side by side with v0.9.45 in `pm-renders/animation-2/`. How it works: `docs/animation.md`.
 
+### Bodies stay in one piece (v0.9.48)
+
+A black oval showed by the feet of robed bodies in the new falls, and after the shotgun it lay on the floor on its own. It was the dark inside of the robe: it hung from the hips while the hem went with the shins, so it stayed behind whenever the legs lifted. (It had been that way since the robes were made; the new falls lift the legs, so they showed it.)
+
+- **Robes, coats and gowns** have a real lining now, from the hem up, on the same bones as the cloth. The lower buttons of Father Ashgrove's cassock, which came off the same way, are on the cloth.
+- **The shotgun's fall** ended as the body hit the floor, with the feet and a hand still in the air. It goes slack now.
+- **What's in their hands lies flat.** The Observer lay propped 10 cm off the floor on the edge of their clipboard, and a reporter on their notebook.
+
+Test: `test_movement` bends every body through every fall, lie and way up, and fails if any part of it (a shoe, a lining, a button) comes away from what it touched, or a hand or foot is left in the air.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.

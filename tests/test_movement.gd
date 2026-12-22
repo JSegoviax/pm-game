@@ -51,6 +51,7 @@ func _initialize() -> void:
 	prey.position = Vector3(0, 0, -9)
 
 	await _falls(prey)
+	await _in_one_piece()
 	await _feet()
 	await _eyes()
 	await _reporter()
@@ -124,6 +125,117 @@ func _falls(prey: CharacterBody3D) -> void:
 	check(r._fall_way == "kneel", "with their back to a wall they go down in front of it (%s)" % r._fall_way)
 	wall.queue_free()
 	r.queue_free()
+
+
+# --- nothing comes off a body
+
+const CREATURE := preload("res://scripts/creature_model.gd")
+const LOOSE := 0.10      # how much further from its neighbour a part may get as the body bends
+
+## Every separate part of a body (a shoe, a robe's lining, a button) and the other parts it touches
+## when it stands: for each of those the corners nearest it, [[corner, its nearest there, how far], ...].
+func _touching(pts: PackedVector3Array) -> Array:
+	var root_of := range(pts.size())
+	var find := func(i: int) -> int:
+		while root_of[i] != i:
+			root_of[i] = root_of[root_of[i]]
+			i = root_of[i]
+		return i
+	var at := {}
+	for i in pts.size():
+		var key := Vector3i((pts[i] * 20000.0).round())
+		if at.has(key):
+			root_of[find.call(i)] = find.call(at[key])
+		else:
+			at[key] = i
+	for t in range(0, pts.size() - 2, 3):   # the three corners of a triangle belong together
+		root_of[find.call(t + 1)] = find.call(t)
+		root_of[find.call(t + 2)] = find.call(t)
+	var parts := {}
+	for i: int in at.values():
+		var r: int = find.call(i)
+		if not parts.has(r):
+			parts[r] = []
+		parts[r].append(i)
+	var out := []
+	for r: int in parts:
+		var beside := []
+		for other: int in parts:
+			if other == r:
+				continue
+			var pairs := []
+			for i: int in parts[r]:
+				var best := INF
+				var who := -1
+				for j: int in parts[other]:
+					var d := pts[i].distance_squared_to(pts[j])
+					if d < best:
+						best = d
+						who = j
+				pairs.append([i, who, sqrt(best)])
+			pairs.sort_custom(func(a, b): return a[2] < b[2])
+			if pairs[0][2] < 0.09:
+				beside.append(pairs.slice(0, maxi(1, pairs.size() / 2)))
+		if not beside.is_empty():
+			out.append(beside)
+	return out
+
+
+## The most any part has come away: how far it is, further than when it stood, from whichever of
+## the parts it touched it is still nearest to (a shoe leaves the other shoe, but not its own leg).
+func _come_away(pts: PackedVector3Array, parts: Array) -> float:
+	var worst := 0.0
+	for beside: Array in parts:
+		var least := INF
+		for pairs: Array in beside:
+			var sum := 0.0
+			for p: Array in pairs:
+				sum += maxf(0.0, pts[p[0]].distance_to(pts[p[1]]) - float(p[2]))
+			least = minf(least, sum / pairs.size())
+		worst = maxf(worst, least)
+	return worst
+
+
+func _in_one_piece() -> void:
+	var falls: Dictionary = load("res://scripts/resident.gd").FALLS
+	for kind: String in MODEL.KINDS + ["keeper"]:
+		var m: Node3D = (CREATURE if kind == "keeper" else MODEL).new()
+		root.add_child(m)
+		if kind == "keeper":
+			m.build_keeper()
+		elif kind == "reporter":
+			m.build_reporter(8)
+		else:
+			m.build_kind(kind, "a", kind in ["nurse", "worshipper"])
+		var parts := _touching(m.posed_points())
+		var worst := 0.0
+		var when := ""
+		var feet := 0.0
+		var hands := 0.0
+		for way: String in ["back", "spin", "kneel", "blown"]:
+			m.start_fall(falls[way][0], falls[way][1])
+			for u in [0.3, 0.5, 0.7, 0.85, 1.0]:
+				m.fall_at(u)
+				var off := _come_away(m.posed_points(), parts)
+				if off > worst:
+					worst = off
+					when = "%s, %d%% down" % [way, int(u * 100)]
+			feet = maxf(feet, maxf(m.foot_l.global_position.y, m.foot_r.global_position.y) / m._h)
+			hands = maxf(hands, maxf(m.hand_l.global_position.y, m.hand_r.global_position.y) / m._h)
+		for style in ["push", "pike", "kneel"]:
+			for t in [0.0, 0.3, 0.6]:
+				m._lie = {}
+				m.floor_pose(t, style)
+				if t == 0.0:
+					feet = maxf(feet, maxf(m.foot_l.global_position.y, m.foot_r.global_position.y) / m._h)
+				var off := _come_away(m.posed_points(), parts)
+				if off > worst:
+					worst = off
+					when = "%s, %d%% up" % [style, int(t * 100)]
+		check(worst < LOOSE, "%s: nothing comes off as they fall, lie and get up (%.2f m at most, %s)" % [kind, worst, when])
+		check(feet < 0.32 and hands < 0.40, "%s: and no foot or hand is left in the air (%.2f, %.2f m)" % [kind, feet, hands])
+		m.queue_free()
+		await frames(1)
 
 
 # --- feet that stay where they're put

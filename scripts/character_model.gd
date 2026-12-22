@@ -466,7 +466,10 @@ func build_kind(what: String, seed_text := "", she := false) -> void:
 			# The buttons down the cassock, the white tab of his collar and Perennial's ring
 			var y := _shoulder_y - 0.06
 			while y > 0.12:
-				_box("body", Vector3(0, y, _surface_z(y) - 0.008), Vector3(0.018, 0.018, 0.012), Color(0.20, 0.20, 0.22))
+				if y > _skirt_top:
+					_box("body", Vector3(0, y, _surface_z(y) - 0.008), Vector3(0.018, 0.018, 0.012), Color(0.20, 0.20, 0.22))
+				else:
+					_skirt_panel(0.0, 0.01, y - 0.004, y + 0.004, Color(0.20, 0.20, 0.22))   # on the cloth, so they go where it goes
 				y -= 0.09
 			_collar(black.lightened(0.05))
 			_box("body", Vector3(0, _shoulder_y + 0.04, -0.06), Vector3(0.045, 0.035, 0.01), Color(0.97, 0.97, 0.97))
@@ -1343,6 +1346,11 @@ const PAST := {B_HEAD: Vector3(0, 0.12, 0), B_HAND_L: Vector3(0, -0.10, 0), B_HA
 	B_FOOT_L: Vector3(0, -0.06, -0.12), B_FOOT_R: Vector3(0, -0.06, -0.12)}
 
 
+## Falls whose clip stops as they land, limbs still in the air: how they come to rest after it
+## ([clip, the moment of it they lie as, how much of the fall the first clip takes]).
+const RESTS := {"fall_blown": ["fall_back", 2.10, 0.62]}
+
+
 ## Starts a fall that follows `clip` from `span.x` to `span.y` seconds of it: fall_at() takes it there.
 func start_fall(clip: String, span: Vector2, mirror := false) -> void:
 	if hips == null or not CLIPS.has(clip):
@@ -1355,6 +1363,10 @@ func start_fall(clip: String, span: Vector2, mirror := false) -> void:
 	_fall_span = span
 	_fall_flip = mirror
 	_lie = _lie_of(clip, span.y, mirror)
+	if RESTS.has(clip):
+		var slack := _lie_of(RESTS[clip][0], RESTS[clip][1], mirror)
+		slack.hip = Vector3(_lie.hip.x, slack.hip.y, _lie.hip.z)
+		_lie = slack
 	_posed = true
 	_still = false
 	_act = {}
@@ -1382,6 +1394,7 @@ func _lie_of(clip: String, at: float, mirror: bool) -> Dictionary:
 	var was_at := hips.position
 	var place := _rest[B_HIPS] + hip * _h
 	_put(q, place)
+	_lay_held_flat(q)
 	var low := INF
 	for p in posed_points():
 		low = minf(low, p.y)
@@ -1391,6 +1404,44 @@ func _lie_of(clip: String, at: float, mirror: bool) -> Dictionary:
 	# Face down if the front of the chest looks at the floor
 	var front := ((q[B_HIPS] * q[B_CHEST]) * Vector3.FORWARD).y < 0.0
 	return {"q": q, "hip": place, "front": front}
+
+
+## What someone lying down still has in a hand (a clipboard, a notebook) lies flat by them, the
+## forearm rolled over with it; on its edge it held the whole body up off the floor.
+func _lay_held_flat(q: Array[Quaternion]) -> void:
+	for fore: int in _in_hand:
+		var mi := get_node_or_null(str(_in_hand[fore][0])) as MeshInstance3D
+		if mi == null or not mi.visible:
+			continue
+		var was := q[fore]
+		var best := -INF
+		for step in range(-9, 10):
+			var roll := deg_to_rad(15.0 * step)
+			var turned := was * Quaternion(Vector3.UP, roll)
+			_nodes[fore].quaternion = turned
+			_pose_bone(fore)
+			var low := INF
+			for at: Vector3 in _in_hand[fore][1]:
+				low = minf(low, (_bone_now * at).y)
+			low -= absf(roll) * 0.01   # no further than it has to
+			if low > best:
+				best = low
+				q[fore] = turned
+		_nodes[fore].quaternion = q[fore]
+
+
+var _in_hand := {}    # forearm: [the mesh it is part of, its corners], for what is built into a hand
+var _bone_now := Transform3D.IDENTITY
+
+
+## Where bone `b` takes a corner of the body, with the nodes as they are.
+func _pose_bone(b: int) -> void:
+	var t := Transform3D.IDENTITY
+	var n: Node3D = _nodes[b]
+	while n != self:
+		t = n.transform * t
+		n = n.get_parent()
+	_bone_now = t * _skin.get_bind_pose(b)
 
 
 func _put(q: Array[Quaternion], at: Vector3) -> void:
@@ -1404,11 +1455,20 @@ func fall_at(u: float) -> void:
 	if _fall_clip == "" or _lie.is_empty():
 		return
 	u = clampf(u, 0.0, 1.0)
-	var hip := CLIPS.sample(_fall_clip, lerpf(_fall_span.x, _fall_span.y, u), _pose, BONES, _fall_flip)
-	var w := smoothstep(0.0, 0.22, u)
+	var part := float(RESTS[_fall_clip][2]) if RESTS.has(_fall_clip) else 1.0
+	var c := minf(u / part, 1.0)
+	var hip := CLIPS.sample(_fall_clip, lerpf(_fall_span.x, _fall_span.y, c), _pose, BONES, _fall_flip)
+	var w := smoothstep(0.0, 0.22, c)
 	for i in BONES:
 		_pose[i] = _from[i].slerp(_pose[i], w)
 	hip = _from_hip.lerp(hip, w)
+	for b: int in _in_hand:
+		_pose[b] = _pose[b].slerp(_lie.q[b], smoothstep(0.55, 1.0, u))
+	if u > part:
+		var slack := smoothstep(part, 1.0, u)
+		for i in BONES:
+			_pose[i] = _pose[i].slerp(_lie.q[i], slack)
+		hip = hip.lerp(((_lie.hip as Vector3) - _rest[B_HIPS]) / _h, slack)
 	_lay(_rest[B_HIPS] + hip * _h, u)
 
 
@@ -1762,6 +1822,7 @@ func _begin(h: float, w: float) -> void:
 	_parts = {}
 	_bent = {}
 	_bent_rot = {}
+	_in_hand = {}
 	_unbend = {}
 	_floor_cache = {}
 	_swing = 1.0
@@ -2007,6 +2068,8 @@ func _torso_shading() -> void:
 	_shade(R, 20, 2, 43, 4, -0.05)   # light on the shoulders
 
 
+const LINING := 0.004   # how far inside a skirt's cloth its lining is
+
 ## A coat's or robe's skirt from the waist down to `hem`.
 func _skirt(color: Color, hem: float, flare: float) -> void:
 	var top := _hip_y + 0.10
@@ -2046,8 +2109,17 @@ func _skirt(color: Color, hem: float, flare: float) -> void:
 		last["shins"] = true
 	rings.append(last)
 	_tube("body", Vector3.ZERO, rings, 10, R, Color.WHITE, 0, 0.8)
-	# Dark inside the hem, so you don't see through to the room
-	_tube("body", Vector3.ZERO, [_ring(hem + 0.004, rx1 - 0.004, 0.11 * flare - 0.004, 0.11 * flare - 0.004, 0.005, [B_HIPS, 1.0], 0.5)], 10, R_WHITE, color.darkened(0.75), 2, 0.8)
+	# Dark inside, so you don't see through to the room: a lining from the hem up to the ring above
+	# it, closed there. It hangs from the same bones as the cloth it lines, so it goes where that
+	# goes; carried by the hips alone it stayed behind when the legs lifted (tests/test_movement.gd)
+	var lining := []
+	for ring: Dictionary in [rings[rings.size() - 1], rings[rings.size() - 2]]:
+		var in_it := ring.duplicate()
+		for k in ["rx", "rzf", "rzb"]:
+			in_it[k] = float(ring[k]) - LINING
+		in_it["v"] = 0.5
+		lining.append(in_it)
+	_tube("body", Vector3.ZERO, lining, 10, R_WHITE, color.darkened(0.75), 2, 0.8, true)
 
 
 ## A darker band at the bottom of a robe: the hem drags on the floor.
@@ -2681,8 +2753,9 @@ func _set_v(rings: Array) -> void:
 
 ## A lofted tube: rings of `sides` points, skinned to their bones, smooth-shaded, wrapped in the
 ## patch `rect` of the atlas (the seam runs down the back, the middle of the patch is the front).
-## `caps`: 1 closes the first ring, 2 the last. `power` below 1 squares the rings off.
-func _tube(g: String, origin: Vector3, rings: Array, sides: int, rect: Rect2i, tint := Color.WHITE, caps := 3, power := 1.0) -> void:
+## `caps`: 1 closes the first ring, 2 the last. `power` below 1 squares the rings off. `inside`: seen
+## from within (a lining).
+func _tube(g: String, origin: Vector3, rings: Array, sides: int, rect: Rect2i, tint := Color.WHITE, caps := 3, power := 1.0, inside := false) -> void:
 	var p := _part(g)
 	var cols := sides + 1
 	var n_rings := rings.size()
@@ -2739,7 +2812,7 @@ func _tube(g: String, origin: Vector3, rings: Array, sides: int, rect: Rect2i, t
 				var cr := pu.cross(pv)
 				if cr.length() > 1e-9:
 					n = cr if cr.dot(out) >= 0.0 else -cr
-			nor.append(n.normalized() if n.length() > 1e-9 else Vector3.UP)
+			nor.append((n.normalized() if n.length() > 1e-9 else Vector3.UP) * (-1.0 if inside else 1.0))
 	var mesh_g := "head" if g == "head" else "body"
 	if _target != "":
 		mesh_g = _target
@@ -2756,12 +2829,19 @@ func _tube(g: String, origin: Vector3, rings: Array, sides: int, rect: Rect2i, t
 		var away := Vector3.DOWN if cap == 1 else Vector3.UP
 		if n_rings > 1:
 			away = (ctr[j] - ctr[1 if cap == 1 else n_rings - 2]).normalized()
-		elif rect == R_WHITE and caps == 2:
-			away = Vector3.DOWN
+		if inside:
+			away = -away
 		var mid := Vector3.ZERO
+		var sum := {}   # the middle goes with the whole ring, so a cap on two legs doesn't tear
 		for i in sides:
 			mid += pos[j * cols + i]
+			var w: Array = wts[j * cols + i]
+			for k in range(0, w.size(), 2):
+				sum[w[k]] = float(sum.get(w[k], 0.0)) + float(w[k + 1]) / float(sides)
 		mid /= float(sides)
+		var mid_w := []
+		for b: int in sum:
+			mid_w.append_array([b, sum[b]])
 		for i in sides:
 			var a := j * cols + i
 			var b := j * cols + i + 1
@@ -2770,7 +2850,7 @@ func _tube(g: String, origin: Vector3, rings: Array, sides: int, rect: Rect2i, t
 			var order := [0, 1, 2] if gn.dot(away) <= 0.0 else [0, 2, 1]
 			var ns := [nor[a].lerp(away, 0.5).normalized(), nor[b].lerp(away, 0.5).normalized(), away]
 			var us := [uvs[a], uvs[b], (uvs[a] + uvs[b]) * 0.5]
-			var ws := [wts[a], wts[b], wts[a]]
+			var ws := [wts[a], wts[b], mid_w]
 			for o in order:
 				_vert(p, tri[o], ns[o], tint, us[o], ws[o])
 
@@ -2871,6 +2951,11 @@ func _box(g: String, c: Vector3, size: Vector3, col: Color, top := Vector2.ONE, 
 		for t in tris:
 			for i: int in t:
 				_vert(p, pts[i], n, col, corner[i] / float(ATLAS), bones)
+	if _held_item:
+		if not _in_hand.has(bone):
+			_in_hand[bone] = [{"head": "Head", "book": "Book"}.get(mesh_g, "Mesh"), q]
+		else:
+			_in_hand[bone][1].append_array(q)
 	return {"group": mesh_g, "from": start, "to": int(p.v.size())}
 
 

@@ -84,6 +84,13 @@ swings is `BLOWS` in `resident.gd`.
 / `fall_at` take the body down and leave it lying as the clip ends; `_settle` then moves the resident
 under where the body came to rest, so it gets up from there. Face down, it gets up by the hand-keyed
 `floor_pose()`, which knows about stairs and rugs; on its back, by a clip (`RISES`).
+A clip that stops as the body lands names how it goes slack in `RESTS` (character_model.gd), and what
+is built into a hand is rolled flat under it (`_lay_held_flat`), or the body would lie propped on its edge.
+
+**Anything added to a body goes on the bones of what it touches.** The skirt of a robe follows the
+thighs and the shins, so a thing on it has to as well: paint it on with `_skirt_panel`, or give a ring
+the same `legs` and `shins` as the cloth. A block below the waist goes with the hips and comes off when
+the legs lift. `tests/test_movement.gd` checks every kind for it.
 
 While a line or a pick-up holds the game (`get_tree().paused`), `paused_life.gd` keeps the reporter and
 the calm animated (`main.gd` `_live_on`). The pause menu and full screens stop everyone.

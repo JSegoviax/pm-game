@@ -845,7 +845,7 @@ const FALLS := {
 	"back": ["fall_back", Vector2(0.80, 2.10), 0.85],      # the legs go and it sits down hard, then flat
 	"spin": ["fall_spin", Vector2(0.14, 1.60), 0.85],      # turned right round, and down on its face
 	"kneel": ["fall_kneel", Vector2(1.60, 3.95), 0.95],    # onto the knees, holds there, and over
-	"blown": ["fall_blown", Vector2(0.03, 0.50), 0.60],    # off its feet
+	"blown": ["fall_blown", Vector2(0.03, 0.50), 0.95],    # off its feet, and slack once it lands
 	"beast": ["beast_death", Vector2(0.10, 1.30), 0.75],   # the Tireless: over itself and onto its back
 }
 ## What each weapon does to someone it finishes, from in front: one of these, by turns.
