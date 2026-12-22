@@ -246,6 +246,19 @@ func gesture(clip: String, speed := 1.0) -> void:
 	_body.play(clip, {"parts": "upper", "speed": speed, "fade": 0.12, "out": 0.25})
 
 
+## A hand out to a door, there before the screen has gone dark (`fade` seconds).
+func try_door(fade: float) -> void:
+	if health <= 0 or _body.whole_action():
+		return
+	_body.play("interact", {"parts": "upper", "land": [0.72, clampf(fade * 0.7, 0.12, 0.3)], "fade": 0.08, "out": 0.25})
+
+
+## Somewhere else now, the far side of a door: whatever the hands were doing is over.
+func settle() -> void:
+	if health > 0:
+		_body.stop(0.0)
+
+
 ## Reaching for something that lies at `p`: down to the floor for it, or out over a table.
 func reach_for(p: Vector3) -> void:
 	if health <= 0 or _body.playing() != "":

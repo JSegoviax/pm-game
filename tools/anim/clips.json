@@ -45,7 +45,6 @@
 		"pick_table": {"file": "pickup-table"},
 		"pick_floor": {"file": "pick-up"},
 		"interact": {"file": "interact"},
-		"open_door": {"file": "open-door"},
 		"consume": {"file": "consume"},
 		"pour": {"file": "fixing-kneeling"},
 		"dizzy": {"file": "dizzy", "loop": true},

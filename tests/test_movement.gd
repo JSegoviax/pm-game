@@ -288,6 +288,16 @@ func _reporter() -> void:
 		low = minf(low, minf(b.hand_l.global_position.y, b.hand_r.global_position.y))
 	check(low < 0.55, "for something on the floor they get down to it (a hand %.2f m up)" % low)
 	await frames(60)
+	# A hand to the door before the light's gone
+	var reach := -INF
+	p.try_door(0.2)
+	for i in 14:
+		await frames(1)
+		reach = maxf(reach, maxf(-p.to_local(b.hand_l.global_position).z, -p.to_local(b.hand_r.global_position).z))
+	check(reach > 0.42, "a hand goes out to a door before the screen is dark (%.2f m ahead)" % reach)
+	p.settle()
+	check(b.playing() == "", "and it's done with on the other side")
+	await frames(20)
 	# While the game waits on a line the body goes on breathing, and stays where it is
 	p.process_mode = Node.PROCESS_MODE_DISABLED
 	var chest: Vector3 = b.chest.global_position

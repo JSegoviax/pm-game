@@ -16,7 +16,7 @@ code-built bodies. The bodies, their textures and the rig are still made in code
   human clips were made by Quaternius (the Universal Animation Library, also CC0). No credit is
   required (the game's credits don't name them yet; that's Jaime's call).
 - The clip files are **not in this repository**. Only what the baker makes from them is:
-  `data/anim/clips.bin` (about 750 KB for 66 clips).
+  `data/anim/clips.bin` (about 750 KB for 65 clips).
 
 ## How a clip gets into the game
 

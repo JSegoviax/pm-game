@@ -4234,14 +4234,15 @@ func _use_door(d: Dictionary) -> void:
 func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	_busy = true
 	player.frozen = true
-	if line == "":
-		player.gesture("open_door", 1.6)   # a hand to it as the light goes
 	var beat := door_beat(_room, room_name, line != "")
+	if line == "":
+		player.try_door(float(beat.fade))   # a hand to it as the light goes
 	await hud.fade(1.0, beat.fade).finished
 	await get_tree().create_timer(beat.hold, false).timeout
 	player.global_position = to
 	player.face(yaw)
 	player.velocity = Vector3.ZERO
+	player.settle()
 	clear_doorway(room_name, to)
 	_update_camera(true)
 	await hud.fade(0.0, beat.fade).finished

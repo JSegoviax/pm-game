@@ -57,7 +57,7 @@ func _initialize() -> void:
 	for k in MODEL.RISES:
 		want.append(MODEL.RISES[k][0])
 	want.append_array(["dizzy", "zombie_scratch", "zombie_run", "slam_two", "swing_two", "pray", "kneel", "walk_large",
-		"blast_two", "consume", "pick_table", "pick_floor", "open_door", "pour", "shiver", "idle_shake", "idle_talk", "idle_hurt",
+		"blast_two", "consume", "pick_table", "pick_floor", "interact", "pour", "shiver", "idle_shake", "idle_talk", "idle_hurt",
 		"walk_female", "beast_idle", "beast_sneak", "beast_walk", "beast_run", "beast_bow", "beast_shake", "beast_death"])
 	var missing: Array = want.filter(func(c) -> bool: return not CLIPS.has(c))
 	check(missing.is_empty(), "every clip the game asks for is in the file (missing: %s)" % str(missing))
