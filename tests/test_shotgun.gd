@@ -208,7 +208,9 @@ func _initialize() -> void:
 	b.global_position = p.global_position + Vector3(-0.9, -0.05, 0)
 	b.damage(5, p.global_position)
 	await frames(60)
-	check(main._resident_prompt(b) == "Burn the body", "oil still comes first")
+	p.global_position = b.global_position + Vector3(0.9, 0.05, 0)   # it was thrown to the very edge of reach: step up to it
+	await frames(2)
+	check(b.is_down() and main._resident_prompt(b) == "Burn the body", "oil still comes first")
 
 	# 5. A paused night keeps the shells and what's loaded
 	gs.add_item("shells")

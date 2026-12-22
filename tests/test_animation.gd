@@ -241,8 +241,12 @@ func _initialize() -> void:
 	for w: String in arms:
 		gs.equipped = w
 		await frames(3)
+		await process_frame   # on a busy machine three physics frames can pass between two pictures
+		await process_frame
 		var item: Node3D = body.held_item()
-		var meshes := item.find_children("*", "MeshInstance3D", true, false) if item != null else []
+		var meshes: Array[Node] = []
+		if item != null:
+			meshes = item.find_children("*", "MeshInstance3D", true, false)
 		if item == null or meshes.size() != 1 or (meshes[0] as MeshInstance3D).mesh.get_surface_count() != 1 or item.get_parent() != body.hand_r:
 			held_ok = false
 			print("  not held properly: ", w)
