@@ -639,6 +639,15 @@ func _build_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.45
 	env.tonemap_white = 6.0
+	# Bulbs, flames and lit windows bloom a little into the dark round them
+	env.glow_enabled = true
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 0.92
+	for i in 7:
+		env.set_glow_level(i, 1.0 if i in [1, 2] else (0.6 if i == 3 else 0.0))
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

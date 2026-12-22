@@ -152,11 +152,11 @@ def window(key, lit):
 def water_night(key):
     r = rng(key)
     h = w = 256 * 2
-    n = fbm(r, h, w, 70, 5, (0.35, 2.2))
-    f = noise(r, h, w, 6, (0.5, 4))
+    n = fbm(r, h, w, 44, 5, (0.45, 1.8))
+    f = noise(r, h, w, 4, (0.6, 2.6))
     img = lerp(fill(h, w, (0.016, 0.026, 0.034)), fill(h, w, (0.070, 0.095, 0.105)), n * 0.8)
     gl = smooth(n + 0.35 * f, 0.98, 1.18)
-    return img + mul(fill(h, w, (0.38, 0.42, 0.44)), gl * 0.7), None
+    return img + mul(fill(h, w, (0.24, 0.29, 0.33)), gl * 0.6), None
 
 
 def ground_night(key):

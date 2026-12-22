@@ -32,7 +32,7 @@ add("wall_monitor", lambda: acoustic("wall_monitor"), rough=0.95, spec=0.15, **W
 add("wall_lounge", lambda: panelled("wall_lounge", (0.44, 0.29, 0.17), (0.62, 0.54, 0.38)), rough=0.6, spec=0.35, **WALL)
 add("wall_sanctum", lambda: panelled("wall_sanctum", (0.27, 0.14, 0.085), (0.38, 0.08, 0.075), 0.25), rough=0.45, spec=0.45, **WALL)
 add("wall_boards", lambda: boards_wall("wall_boards", (0.37, 0.33, 0.27)), rough=0.95, spec=0.15, **WALL)
-add("wall_hedge", lambda: hedge("wall_hedge"), rough=0.8, spec=0.25, **WALL)
+add("wall_hedge", lambda: hedge("wall_hedge"), gain=1.45, rough=0.8, spec=0.25, **WALL)
 
 add("floor_foyer", lambda: planks("floor_foyer", (0.40, 0.245, 0.135), 0.16), rough=0.42, spec=0.5, **FLOOR)
 add("floor_hall", lambda: planks("floor_hall", (0.35, 0.215, 0.12), 0.14), rough=0.45, spec=0.5, **FLOOR)
@@ -52,7 +52,7 @@ add("floor_stone", lambda: concrete("floor_stone", (0.44, 0.42, 0.375)), rough=0
 add("floor_mud", lambda: concrete("floor_mud", (0.29, 0.21, 0.135), 0, stony=0.7), rough=0.5, spec=0.5, **FLOOR)
 add("floor_grass", lambda: grass("floor_grass", (0.17, 0.235, 0.10)), rough=0.9, spec=0.2, **FLOOR)
 add("floor_gravel", lambda: gravel("floor_gravel", (0.50, 0.465, 0.41)), rough=0.7, spec=0.3, **FLOOR)
-add("floor_water", lambda: water("floor_water"), rough=0.08, spec=0.9, **FLOOR)
+add("floor_water", lambda: water("floor_water"), gain=1.9, rough=0.12, spec=0.9, **FLOOR)
 add("dock_top", lambda: concrete("dock_top", (0.50, 0.48, 0.44), 5, joints=2.0), rough=0.7, spec=0.3, **FLOOR)
 
 add("ceil_plaster", lambda: ceiling_plaster("ceil_plaster", (0.60, 0.54, 0.43), 1), rough=1.0, spec=0.05, **FLOOR)
