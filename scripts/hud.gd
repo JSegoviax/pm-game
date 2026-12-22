@@ -713,17 +713,21 @@ func _layout_menu() -> void:
 		var help_y := scr.y - 18.0
 		# The name, its line, the tagline and the options sit together in the middle
 		var rows := mini(n, _menu_rows.size())
-		var block := 48.0 + 14.0 + 10.0 + sh + 14.0 + rows * row_h
-		var ty := maxf(10.0, floorf((help_y - 8.0 - block) / 2.0))
+		# A 4:3 screen after an ending has a long tagline and eight options: close the gaps up for it
+		var tight := 48.0 + 24.0 + sh + 14.0 + rows * row_h > help_y - 16.0
+		var under := 62.0 if tight else 72.0
+		var gap := 8.0 if tight else 14.0
+		var block := under + sh + gap + rows * row_h
+		var ty := maxf(4.0 if tight else 10.0, floorf((help_y - 8.0 - block) / 2.0))
 		_menu_title.position = Vector2(left, ty)
 		_menu_title.size = Vector2(sw, 48)
 		_menu_logo_line.text = "P O S T M O R T E M"
 		_menu_logo_line.position = Vector2(left + 2.0, ty + 48)
 		_menu_logo_line.size = Vector2(sw, 11)
-		_menu_sub.position = Vector2(left + 2.0, ty + 72)
+		_menu_sub.position = Vector2(left + 2.0, ty + under)
 		_menu_sub.size = Vector2(sw, sh)
 		_menu_sub.max_lines_visible = -1
-		var oy := ty + 72 + sh + 14.0
+		var oy := ty + under + sh + gap
 		_menu_fit = clampi(int((help_y - 6.0 - oy) / row_h), 1, rows)
 		_menu_layout = {"x": left - 6.0, "w": 160.0, "y": oy, "help_y": help_y, "help_x": left - 6.0, "help_w": 160.0}
 	else:
@@ -808,7 +812,7 @@ func _layout_menu() -> void:
 		_menu_sub.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_menu_help.position = Vector2(_menu_layout.help_x, _menu_layout.help_y)
 	_menu_help.size = Vector2(_menu_layout.help_w, 12)
-	_menu_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _menu_big else HORIZONTAL_ALIGNMENT_CENTER
+	_menu_help.align = HORIZONTAL_ALIGNMENT_LEFT if _menu_big else HORIZONTAL_ALIGNMENT_CENTER
 	if _menu_big:
 		_menu_help.position.x += 8.0
 	_refresh_menu()

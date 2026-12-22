@@ -169,6 +169,8 @@ func _initialize() -> void:
 	for col in 9:
 		for row in 6:
 			big["%d,%d" % [col, row]] = {"col": col, "row": row, "size": Vector2(12, 12), "box": AABB()}
+	for n in big:
+		m.mark(n)   # the plan is sized to what's been surveyed: here, all of it
 	m._fit(big)
 	var area: Rect2 = m.plan_area()
 	var inside := true

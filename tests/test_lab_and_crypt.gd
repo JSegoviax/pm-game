@@ -176,6 +176,7 @@ func _initialize() -> void:
 	check(lift != null, "the infirmary has a lift")
 	if lift != null:
 		await use(main, lift)
+		await frames(120)   # the first ride also has a line about who got it running
 		check(main._room == "Lab Corridor", "the lift goes down to the lab (%s)" % main._room)
 		var up = find(main, "Lab Corridor", "Ride the lift")
 		if up != null:
