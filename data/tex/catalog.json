@@ -398,12 +398,12 @@
 0.402
 ],
 "n": 1,
-"rough": 0.25,
+"rough": 0.5,
 "span": [
 2,
 2
 ],
-"spec": 0.65
+"spec": 0.4
 },
 "floor_crypt": {
 "avg": [

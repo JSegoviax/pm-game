@@ -45,7 +45,7 @@ add("floor_chapel", lambda: flagstones("floor_chapel", (0.46, 0.43, 0.37)), roug
 add("floor_crypt", lambda: flagstones("floor_crypt", (0.35, 0.32, 0.275), moss=0.6), rough=0.34, spec=0.6, **FLOOR)
 add("floor_infirmary", lambda: checker("floor_infirmary", (0.68, 0.69, 0.60), (0.16, 0.24, 0.20)), rough=0.3, spec=0.55, **FLOOR)
 add("floor_lab", lambda: tiles_floor("floor_lab", (0.66, 0.66, 0.58), 0.5, 0.45, 0.10, 0.75, chips=True, rnd=2, odd=(0.42, 0.50, 0.44)), rough=0.35, spec=0.5, **FLOOR)
-add("floor_cold", lambda: tiles_floor("floor_cold", (0.62, 0.67, 0.68), 0.125, 0.45), rough=0.25, spec=0.65, **FLOOR)
+add("floor_cold", lambda: tiles_floor("floor_cold", (0.62, 0.67, 0.68), 0.125, 0.45), rough=0.5, spec=0.4, **FLOOR)
 add("floor_monitor", lambda: rubber("floor_monitor"), rough=0.45, spec=0.45, **FLOOR)
 add("floor_lounge", lambda: shag("floor_lounge", (0.46, 0.33, 0.19)), rough=1.0, spec=0.05, **FLOOR)
 add("floor_stone", lambda: concrete("floor_stone", (0.44, 0.42, 0.375)), rough=0.6, spec=0.4, **FLOOR)

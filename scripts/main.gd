@@ -1834,8 +1834,8 @@ func _build_hallway() -> void:
 	for z in [-6.0, -4.5, -1.0, 1.5]:
 		P.sconce(hall, Vector3(-1.97, 2.0, z), Vector3(1, 0, 0))
 
-	_light(hall, Vector3(0, 3.3, 4.0), Color(1.0, 0.78, 0.5), 1.2, 6.5).set_meta("key", true)
-	_light(hall, Vector3(0, 3.3, -4.5), Color(0.9, 0.95, 1.0), 0.6, 6.0, true)
+	_light(hall, Vector3(0, 3.3, 4.0), Color(1.0, 0.78, 0.5), 1.8, 7.5).set_meta("key", true)
+	_light(hall, Vector3(0, 3.3, -4.5), Color(0.9, 0.95, 1.0), 1.1, 7.0, true)
 
 	# The long way down: from the floor at the far end, so the hall looks as long as it feels
 	# and the dormitory door is a dark gap on the way.
@@ -1973,8 +1973,8 @@ func _build_welcome_hall() -> void:
 	D.box(room, Vector3(0.7, 0.06, 0.5), lectern + Vector3(0, 1.05, 0), D.mat("wood"), Vector3(-0.2, 0, 0))
 	D.box(room, Vector3(0.7, 0.04, 0.04), lectern + Vector3(0, 1.0, 0.25), D.mat("wood"))
 
-	_light(room, Vector3(0, 3.6, 0), Color(1.0, 0.8, 0.48), 2.0, 10.0).set_meta("key", true)
-	_light(room, Vector3(-4.0, 2.2, -2.0), Color(1.0, 0.75, 0.45), 0.65, 5.0, true)
+	_light(room, Vector3(0, 3.6, 0), Color(1.0, 0.8, 0.48), 2.9, 11.5).set_meta("key", true)
+	_light(room, Vector3(-4.0, 2.2, -2.0), Color(1.0, 0.75, 0.45), 1.0, 6.0, true)
 
 	# Coming in: from the floor in the far corner, along the carpet. The door you came by and
 	# the chapel's doors are both in the frame, and the room is bigger than you are.
