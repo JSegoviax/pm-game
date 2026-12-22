@@ -293,6 +293,7 @@ func beat_tray(_s: Dictionary, ctx: Dictionary) -> void:
 	if r == null:
 		return
 	GameState.flags["story_tray_member"] = r.resident_id
+	r._drop_things(true)   # both hands for the tray: he has left his ledger, or his rake, somewhere
 	if r.get_node_or_null("Tray") == null:
 		tray(r)
 	r.carrying = true

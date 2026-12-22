@@ -83,7 +83,15 @@ func _initialize() -> void:
 		go(main, main.START_POS)
 		await until(main, func() -> bool: return gs.flags.get("watch_stopped", false) and not s.beats.cutting() and s._running == "", 900)
 		marks["R01_the_threshold"] = gs.flags.get("watch_stopped", false) and gs.flags.get("front_lamp_red", false)
-		# R02: the East Hallway's member is calm and comes by with the tray
+		# R02: the East Hallway's member is calm and comes by with the tray. On the first night that's
+		# after the man in the raincoat (tests/test_stringer.gd): here he has been and gone.
+		gs.flags["stringer"] = "gone"
+		gs.flags["stringer_told"] = true
+		s._tonight()["S01_the_man_in_the_raincoat"] = gs.night_time
+		if main.eggs.stringer.ames != null:
+			main.eggs.stringer.ames.occupied = false
+			main.eggs.stringer._let_go()
+			main.eggs.stringer._take_away()
 		go(main, main.HALL + Vector3(0, 0.05, 0))
 		await until(main, func() -> bool: return s.fired_tonight("R02_nobodys_in_a_hurry") and s._running == "", 900)
 		marks["R02_nobodys_in_a_hurry"] = str(gs.flags.get("story_tray_member", "")) != "" and (said(gs, "cup") or said(gs, "morning")

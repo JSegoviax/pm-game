@@ -477,6 +477,9 @@ func chat_pool(sp: String, part: String, ctx := {}) -> Array:
 ## been, and never the one they said last time. Drawn from the night's "chat" stream.
 func _chat_pick(r: Node, part: String, ctx: Dictionary) -> Dictionary:
 	var pool := chat_pool(speaker_of(r), part, ctx)
+	if r.get("carrying"):   # a tray in both hands: nothing about the book he hasn't got
+		var free := pool.filter(func(l) -> bool: return not (str(l.text).contains("ledger") or str(l.text).contains("straightens a pen")))
+		pool = free if not free.is_empty() else pool
 	if pool.is_empty():
 		return {}
 	var said: Dictionary = _chat_said.get(str(r.get("resident_id")), {})

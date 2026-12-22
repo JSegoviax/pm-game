@@ -55,7 +55,7 @@ func build() -> void:
 	ames.rotation.y = -PI / 2   # side on to the hall, over him
 	ames.global_position = main.HALL + OVER + (Vector3.ZERO if state == "" else Vector3(-BACK, 0, 0))
 	ames._talked = true         # what there is to say, the reporter asks
-	ames.occupied = state != "gone"
+	ames.occupied = not GameState.flags.get("stringer_told", false)   # no tray of cups (R02) till all this is over
 	if state != "gone":
 		# He has put his ledger down on the runner: his hands are full of the man's coat
 		ames._drop_things(true)
@@ -267,6 +267,8 @@ func on_room(room: String) -> void:
 		if main._room == room and not GameState.flags.get("stringer_told", false):
 			GameState.flags["stringer_told"] = true
 			main.hud.show_message(main.story.line("stringer.not_there"), 4.5)
+			if is_instance_valid(ames):
+				ames.occupied = false
 
 
 func _take_away() -> void:
@@ -278,7 +280,5 @@ func _take_away() -> void:
 	if _ledger != null:
 		_ledger.queue_free()
 		_ledger = null
-	if is_instance_valid(ames):
-		ames.occupied = false
-		if not ames.is_hostile():
-			ames.give("ledger")
+	if is_instance_valid(ames) and not ames.is_hostile():
+		ames.give("ledger")

@@ -103,7 +103,8 @@ func _initialize() -> void:
 
 	s.on_room("Foyer")
 	check(gs.flags.stringer == "gone" and s.body == null and main.has_node("WetPatch"), "leave the hall, and he's gone, all but the wet")
-	check(ames._things.has("ledger") and not ames.occupied, "and Ames has his ledger back")
+	check(ames._things.has("ledger"), "and Ames has his ledger back")
+	check(main.story.beats.calm("member", "East Hallway") == null, "and doesn't come by with a tray of cups before it's over")
 	s.on_room("East Hallway")
 	var told := false
 	for i in 60 * 8:
@@ -114,6 +115,16 @@ func _initialize() -> void:
 	check(str(denied).contains("nobody here tonight"), "and Ames says there was never anybody %s" % [denied])
 	var usual := await ask(main, ames)
 	check(not str(usual).contains("nobody here tonight") and not usual.is_empty(), "after that he's back to his own talk %s" % [usual])
+	check(main.story.beats.calm("member", "East Hallway") == ames, "and the tray of cups can come by another time")
+	await main.story.beats.beat_tray({}, {"room": "East Hallway"})
+	check(ames.has_node("Tray") and ames._things.is_empty(), "with both hands on it, and no ledger")
+	var book := []
+	for i in 14:
+		for l in main.story.chat(ames, "talk"):
+			if str(l).contains("ledger"):
+				book.append(l)
+		ames.talks += 1
+	check(book.is_empty(), "so nothing he says is about a book he isn't holding %s" % [book])
 	await gone(main)
 
 	# Shot at while he's down there
