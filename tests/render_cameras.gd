@@ -2,7 +2,8 @@ extends SceneTree
 ## Pictures through every fixed camera in tonight's compound, story rooms and random rooms alike,
 ## at the game's 320x240, saved as contact sheets (4 x 3 a sheet) with a list of which camera is where.
 ## Good for sweeping the whole game for anything that looks wrong. Needs a screen (or a virtual one):
-##   godot --path . --rendering-driver opengl3 -s tests/render_cameras.gd -- <output folder> [seed]
+##   godot --path . --rendering-driver opengl3 -s tests/render_cameras.gd -- <output folder> [seed] [rooms]
+## `rooms` is a comma-separated list of room names, to look at just those, at the Deck's own shape
 ## Erases the save, like the other tests.
 
 const COLS := 4
@@ -33,9 +34,13 @@ func _initialize() -> void:
 	var sheet: Image = null
 	var sheet_n := 0
 	var zones: Array = main.zones
+	var only := args[2].split(",") if args.size() > 2 else PackedStringArray()
+	if not only.is_empty():
+		zones = zones.filter(func(z) -> bool: return z.room in only)
 	for i in zones.size():
 		var cam: Camera3D = zones[i].camera
 		cam.make_current()
+		main.AIR.grade(main._film, main.story.region_of(zones[i].room))
 		for f in 4:
 			await process_frame
 		await RenderingServer.frame_post_draw

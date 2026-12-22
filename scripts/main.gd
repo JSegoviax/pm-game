@@ -46,6 +46,7 @@ const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://
 	preload("res://scripts/rooms_crypt.gd")]
 const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
 const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
+const AIR := preload("res://scripts/air.gd")
 const OUTDOORS := preload("res://scripts/outdoors.gd")   # what stands over an open-air room's walls
 
 const WALL_H := 4.0
@@ -411,6 +412,7 @@ func _start(mode: String) -> void:
 		finds.build()   # before the pickups, so nothing lands on a find; before the survey, for its pages
 	lore.survey()   # where the dressing stands, for the files' places, before it's merged
 	_lens_index()   # and for the cameras, so none ends up with a pipe or a beam over its lens
+	_fill_air()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
 		if c is Node3D and c.has_meta("half"):
@@ -602,14 +604,43 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.01, 0.01, 0.015)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.40, 0.40, 0.46)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_color = Color(0.42, 0.42, 0.50)
+	env.ambient_light_energy = 0.7
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.05, 0.05, 0.07)
 	env.fog_density = 0.03
+	# A filmic curve, so a lamp's glare on a white wall rolls off instead of burning out
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.3
+	env.tonemap_white = 6.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	_film = AIR.film(self)
+
+
+var _film: ShaderMaterial
+var _lamps: Array = []   # every ceiling light, for the lit air under it: [room, position, colour, flickers]
+
+## Lit air under the ceiling lights, and dust. Built after the cameras have learnt what stands in
+## front of them, since nobody needs a camera to keep clear of a sunbeam.
+func _fill_air() -> void:
+	for a: Array in _lamps:
+		var room: Node3D = a[0]
+		var at: Vector3 = a[1]
+		match str(room.get_meta("fixture", "pendant")):
+			"fluoro":
+				AIR.cone(room, Vector3(at.x, WALL_H - 0.1, at.z), 0.5, 1.7, 3.2, a[2], 0.10)
+			"pendant":
+				AIR.cone(room, Vector3(at.x, WALL_H - 0.52, at.z), 0.24, 1.5, 2.9, a[2], 0.17)
+	for room in get_children():
+		if not (room is Node3D and room.has_meta("half")):
+			continue
+		var half: Vector2 = room.get_meta("half")
+		var r := RandomNumberGenerator.new()
+		r.seed = hash(room.name)   # looks only, so it stays off the night's own dice
+		var tone := Color(0.62, 0.70, 0.85) if room.get_meta("open_air", false) else Color(1.0, 0.90, 0.72)
+		AIR.dust(room, half, clampi(int(half.x * half.y * 1.6), 14, 60), tone, r)
 
 
 func _mat(color: Color, noisy := false) -> StandardMaterial3D:
@@ -631,12 +662,12 @@ func _mat(color: Color, noisy := false) -> StandardMaterial3D:
 	return m
 
 
-func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide := true) -> Node3D:
+func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, collide := true, step := 0.0) -> Node3D:
 	var body: Node3D = StaticBody3D.new() if collide else Node3D.new()
 	body.position = pos
 	parent.add_child(body)
 	var mi := MeshInstance3D.new()
-	mi.mesh = D.cuboid(size)
+	mi.mesh = D.cuboid(size, step)
 	mi.material_override = mat
 	body.add_child(mi)
 	if collide:
@@ -695,6 +726,9 @@ func _solid(parent: Node3D, size: Vector3, pos: Vector3, yaw := 0.0) -> StaticBo
 	return body
 
 
+const SHADE_STEP := 0.5   # how finely a wall or floor is cut up, so its corners can be shaded (shade.gd)
+
+
 ## A room: floor, walls, ceiling and a baseboard. The keys name dressing.gd textures; a wall
 ## texture covers 2 m across and the full 4 m height, a floor texture 2 m square.
 ## `fixture` is what hangs over the room's ceiling lights: "pendant", "fluoro" or "none".
@@ -709,7 +743,7 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	add_child(room)
 	var floor_mat := D.mat(floor_key, Vector2(2, 2))
 	var wall_mat := D.mat(wall_key, Vector2(2, WALL_H))
-	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, -0.1, 0), floor_mat).set_meta("lens_shell", true)
+	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, -0.1, 0), floor_mat, true, SHADE_STEP).set_meta("lens_shell", true)
 	# A dark baseboard marks where every wall meets the floor.
 	var base := D.flat((wall_mat.get_meta("base_color") as Color) * 0.35)
 	var bx := size_x / 2.0 - 0.02
@@ -729,7 +763,7 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 		room.set_meta("open_air_edges", kind)
 		OUTDOORS.build(room, size_x, size_z, wall_key, edges)   # the yards and gardens: no ceiling
 	else:
-		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false).set_meta("lens_shell", true)
+		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(ceil_key, Vector2(2, 2)), false, SHADE_STEP).set_meta("lens_shell", true)
 	var building_mat := D.mat(str(edges.get("building_wall", wall_key)), Vector2(2, WALL_H))
 	for sd: Array in sides:
 		var k: String = kind[sd[0]]
@@ -743,7 +777,7 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 		elif k == "building":
 			m = building_mat
 		_box(room, sd[3], sd[4], D.flat((m.get_meta("base_color") as Color) * 0.35) if m != wall_mat else base, false)
-		_box(room, sd[1], sd[2], m).set_meta("lens_shell", true)
+		_box(room, sd[1], sd[2], m, true, SHADE_STEP).set_meta("lens_shell", true)
 	return room
 
 
@@ -826,6 +860,8 @@ func _light(room: Node3D, pos: Vector3, color: Color, energy: float, range_: flo
 	l.shadow_enabled = true   # until _key_lights picks the one that keeps them
 	room.add_child(l)
 	_fixture(room, pos)
+	if pos.y >= 2.9 and room.has_meta("half") and not room.get_meta("open_air", false):
+		_lamps.append([room, pos, color, flicker])
 	if flicker:
 		_flicker_lights.append({"light": l, "base": energy, "t": randf() * 10.0})
 	return l
@@ -2072,6 +2108,7 @@ func _build_stairs() -> void:
 	room.name = "BasementStairs"
 	room.position = STAIRS
 	room.set_meta("half", Vector2(2.0, 4.0))
+	room.set_meta("sunk", true)
 	room.set_meta("fixture", "pendant")
 	add_child(room)
 	var stone := D.mat("floor_stone", Vector2(2, 2))
@@ -2119,7 +2156,7 @@ func _build_stairs() -> void:
 	D.box(room, Vector3(0.14, 0.16, 0.06), Vector3(0.0, -1.34, -5.9), D.mat("brass"))
 	_light(room, Vector3(0, 3.0, 2.5), Color(1.0, 0.8, 0.55), 1.3, 7.0, true)
 	_light(room, Vector3(0, 0.6, -2.0), Color(1.0, 0.75, 0.5), 0.7, 5.0)
-	_light(room, Vector3(0, -1.0, -6.9), Color(0.9, 0.3, 0.2), 0.5, 4.0)
+	_light(room, Vector3(0, -1.0, -6.9), Color(0.9, 0.3, 0.2), 0.9, 5.0)
 
 	# From beside the gate, looking up the stairs at whoever comes down
 	var cam := _camera(room, Vector3(1.6, -0.6, -6.3), Vector3(-0.3, 0.4, 2.5), 62.0)
@@ -3785,6 +3822,8 @@ func _physics_process(delta: float) -> void:
 	if not _started:
 		return
 	_update_feeds(delta)
+	var well := float(player.health) / float(player.MAX_HEALTH)
+	_film.set_shader_parameter("hurt", smoothstep(0.5, 0.1, well))
 
 	# Grace moments: while the reporter can't move (a line on screen, a door, a scripted hold)
 	# nobody may hit them, and for a moment after
@@ -3980,6 +4019,8 @@ func _update_camera(force := false) -> void:
 				if zones[i].room != _room:
 					var left := _room
 					_room = zones[i].room
+					if story:
+						AIR.grade(_film, story.region_of(_room))
 					if _started:
 						if left != "" and story:
 							story.trigger("room_exited", {"room": left, "to": _room})
