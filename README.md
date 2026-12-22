@@ -514,6 +514,26 @@ Until now every movement was a sum in code: legs and arms swung on sine waves, a
 
 Tests: `test_animation`, `test_characters`. Film: `tests/render_animation.gd`; before and after in `pm-renders/animation/`.
 
+## Movement, second pass (v0.9.46)
+
+Jaime, 22 Dec 2026: "please rerun what you did again, this time with the new opus 5.6 model." "please build all changes if there is room for improvement."
+
+Everyone was filmed again from scratch, close up and through the game's own cameras. The clips, the walk and the run held up. What sat on top of them didn't: every body fell the same way in under half a second, a hit was a small lean of the whole body like a board, most weapons weren't really raised, the Keeper's arm went up and stayed up, and the Tireless was still moved by sums.
+
+- **Weapons are up when they're up.** Aim raises the pipe and the axe over the shoulder in both hands, the sabre in front, the letter opener at the ready. The left hand stays on whatever takes two. The gun follows who it's on, and comes down onto a body on the floor. Two swings running are two different swings. Between fights the shotgun and the axe are carried across the body and the revolver is held low.
+- **Falls.** What struck them and from where decides it: the shotgun takes them off their feet, a blade brings them to their knees and over, a round sits them down backwards or spins them round, a blow from behind puts them on their face. With a wall behind them they go down in front of it. They lie how they landed and get up from there: over onto a hand and up, or an arm first, out of the floor.
+- **Hits.** The trunk takes the blow and springs back, the head and the arms follow it, and the feet step to stay under it.
+- **Feet stay put.** A planted foot holds its place on the floor through a turn, a shove and a stride, and stands on the steps that are drawn, not on the ramp under them.
+- **Eyes.** The reporter looks at whoever is near and at what can be picked up; the Kept watch you across the room long before they speak. The Listener, who can't see, turns an ear one way and then the other.
+- **Being hurt shows.** At Caution a hand goes to the ribs. In Danger the reporter stands bent over and limps, no slower than before. In Cold Storage they shiver.
+- **The Tireless** goes on all fours with an animal's gait (the fox of the same CC0 set, fitted to its long arms): a gallop, flat to the floor before it leaps, stretched out in the air, a skid and a shake of the head after a miss. Put down, it goes over onto its back; getting up, it rolls straight back onto all fours.
+- **The Keeper** brings the ring of keys down with both hands and all his weight, and carries it in front of him again.
+- **The Kept.** Each kind has two blows of its own, some from either side, where all of them shared one, and there is a fifth way to shamble, bent double. The moment they turn goes through them in jerks. Sleepers breathe with a hand on the chest, push themselves up and sit bowed on the edge of the bed.
+- **Small things.** A hand gets to an item before its screen comes up, and goes down to the floor for one that's there. Oil is poured from a crouch, and the axe comes down for a body on the floor. While a line is on the screen the reporter and the calm go on breathing, and whoever is speaking uses their hands.
+- **Cost.** Draw calls are unchanged (the most in any room is 153 of the 210 allowed). A moving body takes about 0.06 ms of the processor a frame where it took 0.02 on the machine that builds the game; a handful of people is still well under a millisecond.
+
+Tests: `test_movement`, `test_animation`, `test_weapon_hits`. Film: `tests/render_motion.gd`; side by side with v0.9.45 in `pm-renders/animation-2/`. How it works: `docs/animation.md`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
@@ -589,6 +609,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall
 - [x] **Real animation (v0.9.45):** people move with authored clips on the game's own bodies: a real walk and run, the weapon in the reporter's hand, swings, shots, reloads, blows taken and a fall; the Kept shamble, claw and reel
+- [x] **Movement, second pass (v0.9.46):** weapons truly raised and held in both hands, falls and hits that depend on what struck and from where, feet that stay planted, heads that follow you, a hurt walk, the Tireless on all fours, the Keeper's blow
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 

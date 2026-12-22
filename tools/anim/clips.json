@@ -47,7 +47,6 @@
 		"interact": {"file": "interact"},
 		"open_door": {"file": "open-door"},
 		"consume": {"file": "consume"},
-		"type": {"file": "sitting-writing", "loop": true},
 		"pour": {"file": "fixing-kneeling"},
 		"dizzy": {"file": "dizzy", "loop": true},
 		"kneel": {"file": "kneel"},

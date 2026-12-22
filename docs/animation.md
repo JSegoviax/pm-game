@@ -8,13 +8,15 @@ code-built bodies. The bodies, their textures and the rig are still made in code
 
 - **Source:** the human animation set of Mesh2Motion, an open source animation tool:
   `https://github.com/Mesh2Motion/mesh2motion-app`, folder `static/assets/human/animations`
-  (taken at commit `342da14`, 29 Nov 2026). 250 clips on a 66 bone skeleton.
+  (taken at commit `342da14`, 29 Nov 2026). 250 clips on a 66 bone skeleton. The Tireless's
+  clips are the same repository's fox, `static/assets/fox/animations`, put in a `fox` folder
+  beside the others.
 - **Licence:** CC0 (public domain). The repository's README says "The art assets (3d models,
   rigs, animations) are all licensed under CC0", and it carries `LICENSE-CC0.MD`. Most of the
   human clips were made by Quaternius (the Universal Animation Library, also CC0). No credit is
   required (the game's credits don't name them yet; that's Jaime's call).
 - The clip files are **not in this repository**. Only what the baker makes from them is:
-  `data/anim/clips.bin` (about 430 KB for 41 clips).
+  `data/anim/clips.bin` (about 750 KB for 66 clips).
 
 ## How a clip gets into the game
 
@@ -25,6 +27,12 @@ code-built bodies. The bodies, their textures and the rig are still made in code
 2. Name the clip in `tools/anim/clips.json`: our name, the file it comes from, `"loop": true`
    for an idle or a walk. `"hit"` (seconds) says when a blow lands, if the baker's own guess
    (the moment the right hand moves fastest) is wrong.
+   More keys, when a clip needs them: `"from"` and `"to"` (seconds) take part of it; `"tuck"` how
+   far hanging arms are brought in to the sides (0.45 unless said) and `"narrow"` how far the
+   legs are, since the source stands and swings wider than our narrow bodies; `"lie": true` for a
+   fall or a rise, which rests the whole body on the floor by its thickness, not by its ankles;
+   `"beast": true` for a clip of the fox; `"stride"` (metres) where a gallop is off the floor too
+   much to be measured.
 3. Bake: `godot --headless --path . -s tools/anim/bake_clips.gd -- <folder of .glb files>`.
    It prints each clip's length, and for a walk how far one time round carries the body.
 4. Look at it on our people: `godot --path . --rendering-driver opengl3 -s
@@ -36,37 +44,62 @@ takes how far the matching bone has turned from its own rest pose, in the world,
 bone the same way from its rest. Their rest pose holds the arms straight out and ours lets them
 hang, so the arms get one more fixed turn that lines the two up. The hips' height is then set
 so the lower ankle is as far off the floor as theirs: feet stay on the ground on a body with
-different legs.
+different legs. A fall rests on whatever part of it is lowest.
+
+A fox isn't a person, so `"beast"` works from where its paws and head are, not from how its bones
+turn: the line of its back becomes the hips and the chest, and each arm and leg is bent (two bones,
+one hinge) so that the hand or foot lands where the paw does, scaled to the Tireless's long arms.
 
 ## How the game plays them
 
-`scripts/anim_clips.gd` loads the file once and samples it. `character_model.gd` does the rest,
-in `animate()`:
+`scripts/anim_clips.gd` loads the file once and samples it (any clip can be played left for
+right). `character_model.gd` `animate()` puts a pose together in layers, each over the last:
 
-- **`gait`**: the clips a body idles, walks, runs and backs away with. Everyone has one; the
-  Kept swap theirs for a shamble when they turn (`resident.gd`, `CALM` and `SHAMBLES`).
-  Whoever carries the body advances its stride with the ground covered:
-  `phase += speed * delta * model.stride_rate(run)`, so feet don't slide.
-- **`stance`**: a clip held in place of the idle and the walk (a weapon raised).
-- **`play(clip, opts)`**: one clip over everything else: a swing, a shot, a blow taken, a fall.
-  `"land": [clip seconds, real seconds]` hurries or slows the clip so its moment (the blade
-  arriving) comes exactly when the game says it does; `"parts": "upper"` leaves the legs
-  walking; `"hold": true` stays on the last frame.
-- Any change from one clip to another fades over a moment out of the pose the body was in.
-- `hold_item()` puts something in the right hand; it follows the hand bone through every clip.
-- Getting up off the floor is still the hand-keyed `floor_pose()` (it knows about stairs and
-  rugs); a fall blends into it out of whatever the body was doing.
+1. **The gait** (`gait`): an idle, a walk, a run and a walk backwards. The Kept swap theirs for a
+   shamble when they turn (`resident.gd`, `CALM` and `SHAMBLES`); the reporter's changes with their
+   health (`player.gd` `_walk_hurt`: `limp`, `slump`). Whoever carries the body advances its stride
+   with the ground covered: `phase += speed * delta * model.stride_rate(run)`. Or a **`stance`**, a
+   pose held in its place (a weapon raised, reeling from a blow).
+2. **`carry`**: what the arms do while the legs get about (a shotgun across the body, a hand to the ribs).
+3. **`play(clip, opts)`**: one action over it: a swing, a shot, a blow taken. `"land": [clip seconds,
+   real seconds]` hurries or slows the clip so its moment comes exactly when the game says it does;
+   `"parts"` is which of the body it takes (`"all"`, `"upper"`, `"arms"`, `"left"`, `"right"`: the
+   rest carries on); `"mirror"`; `"free"` lets an arm that holds something up strike with it;
+   `"hold"` stays on the last frame.
+4. **The fade.** Any change fades out of the pose the body was in, and only for the part that changed.
+5. **What no clip can know** (`_live`), because it depends on where this body is just now:
+   - `flinch(from, power, twist)`: a blow bends the trunk away from it on a spring, the head and arms after it.
+   - `look_at_point` turns the head to something (as far as `look_reach`), `aim_at_point` the
+     trunk, for a raised gun. `Vector3.INF` for nothing.
+   - `second_grip`: where the left hand goes on the thing in the right one, in the thing's own space.
+   - The feet (`_feet`): a foot that is down stays where it was put, and takes a step when the body
+     has turned or been pushed too far from it. On anything in the `lie_surface` group (the drawn
+     steps of the Basement Stairs) each foot stands on what is under it.
+   This layer only runs for bodies someone is there to see (`idle_life`, `idle_fps`).
+
+What a weapon does with all that is one line of `ARMS` in `player.gd`. What each kind of the Kept
+swings is `BLOWS` in `resident.gd`.
+
+**Falls** are clips too (`resident.gd` `FALLS`, and `FALL_BY` for which weapon does what). `start_fall`
+/ `fall_at` take the body down and leave it lying as the clip ends; `_settle` then moves the resident
+under where the body came to rest, so it gets up from there. Face down, it gets up by the hand-keyed
+`floor_pose()`, which knows about stairs and rugs; on its back, by a clip (`RISES`).
+
+While a line or a pick-up holds the game (`get_tree().paused`), `paused_life.gd` keeps the reporter and
+the calm animated (`main.gd` `_live_on`). The pause menu and full screens stop everyone.
 
 ## What it costs
 
 A moving body costs about what it did (two draw calls, bones sent when they change). Someone
 standing still with `idle_life` off sends nothing. In the room the reporter is in, residents
-standing about shift and breathe eight times a second (`idle_fps`): the room's shadowed light
+standing about shift and breathe thirty times a second (`idle_fps`): the room's shadowed light
 is already being redrawn for the reporter there, so it costs next to nothing. Anywhere else
-they hold still. `tests/test_speed.gd` keeps the draw-call budget.
+they hold still. `animate()` takes about 0.06 ms a body on the build machine (0.02 in v0.9.45): the
+second pass over the skeleton for the feet, the eyes and the hands. `tests/test_speed.gd` keeps the draw-call budget.
 
 ## Pictures and film
 
-`tests/render_animation.gd` films the reporter and one of the Kept doing everything they do,
-through the game's own scripts. Before and after films for v0.9.45 are in
-`pm-renders/animation/`.
+`tests/render_motion.gd` films everyone doing everything they do, on a tiled stage close up and in the
+game's own rooms through its own cameras, one folder of frames a set. It runs on older versions too
+(copy it into a worktree of one), so two can be put side by side. Films for v0.9.45 are in
+`pm-renders/animation/`, and v0.9.46 beside v0.9.45 in `pm-renders/animation-2/`.
