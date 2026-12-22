@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lgnee0np6gy8"
-path="res://.godot/imported/over_puddle.png-53e1e88972e03eb67e3f349609e49160.ctex"
+uid="uid://dginj4koj7vle"
+path="res://.godot/imported/marks.png-13b17adf84b618922e063c52207f8bf5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://data/tex/over_puddle.png"
-dest_files=["res://.godot/imported/over_puddle.png-53e1e88972e03eb67e3f349609e49160.ctex"]
+source_file="res://data/tex/marks.png"
+dest_files=["res://.godot/imported/marks.png-13b17adf84b618922e063c52207f8bf5.ctex"]
 
 [params]
 

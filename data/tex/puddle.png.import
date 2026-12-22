@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmbbkqjshj7h1"
-path="res://.godot/imported/over_damp.png-cf043544e9e8649572ca92e7f751fcf5.ctex"
+uid="uid://clvu162g0itt0"
+path="res://.godot/imported/puddle.png-4ed371aaf6ce783f05fc56a9f4597c02.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://data/tex/over_damp.png"
-dest_files=["res://.godot/imported/over_damp.png-cf043544e9e8649572ca92e7f751fcf5.ctex"]
+source_file="res://data/tex/puddle.png"
+dest_files=["res://.godot/imported/puddle.png-4ed371aaf6ce783f05fc56a9f4597c02.ctex"]
 
 [params]
 

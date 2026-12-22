@@ -80,6 +80,29 @@ static func shaft(parent: Node3D, at: Vector3, right: Vector3, size: Vector2, wa
 	_add(parent, st.commit(), _beams(), Vector3.ZERO)
 
 
+## Moonlight through a window `size` big whose sill is at `sill`, on the wall `wall` (x along it, z
+## into the room): the shaft, and its panes lying on the floor. `slant` leans it along the wall.
+static func moonlight(wall: Node3D, x: float, size: Vector2, sill: float, slant: float) -> void:
+	const FALL := 0.95     # how far in the light goes for every metre it comes down
+	var c := Color(0.50, 0.64, 1.0)
+	var way := Vector3(slant, -1.0, FALL)
+	shaft(wall, Vector3(x, sill + size.y / 2.0, 0.1), Vector3.RIGHT, size, way, (sill + size.y * 0.5) * way.length(), c, 0.13)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 2:
+		for j in 4:
+			var cell := Rect2(x - size.x / 2.0 + size.x * (i + 0.07) / 2.0, sill + size.y * (j + 0.05) / 4.0, size.x * 0.43, size.y * 0.225)
+			var p: Array[Vector3] = []
+			for k: Vector2 in [cell.position, Vector2(cell.end.x, cell.position.y), cell.end, Vector2(cell.position.x, cell.end.y)]:
+				p.append(Vector3(k.x + slant * k.y, 0.03, FALL * k.y + 0.1))
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(0.5, 0.5))
+				st.set_color(Color(c.r, c.g, c.b, 0.34 - 0.03 * j))
+				st.add_vertex(p[k])
+	_add(wall, st.commit(), _beams(), Vector3.ZERO)
+
+
 ## Dust, drifting. `half` is half the room's floor, `count` how many specks.
 static func dust(parent: Node3D, half: Vector2, count: int, color: Color, r: RandomNumberGenerator) -> void:
 	if _dust_mat == null:

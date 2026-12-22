@@ -15,3 +15,4 @@ PM/
 /ci-logs/
 /screenshots/
 /reports/
+__pycache__/

@@ -1276,6 +1276,30 @@ def over(key, kind):
     H = W = n * 2
     y, x = grid(H, W)
     e = smooth(np.minimum(np.minimum(x, W - x), np.minimum(y, H - y)), 0, 40)
+    if kind == "damp2":
+        return over(key, "damp")
+    if kind in ("leaves", "ivy"):
+        img, a = np.zeros((H, W, 3)), np.zeros((H, W))
+        n_leaves = 150 if kind == "leaves" else 520
+        for k in range(n_leaves):
+            if kind == "leaves":
+                rd, an = abs(r.normal(0, 0.23)), r.random() * 6.28
+                cx, cy = 0.5 + rd * np.cos(an), 0.5 + rd * np.sin(an)
+                c = [(0.30, 0.17, 0.06), (0.22, 0.12, 0.05), (0.36, 0.25, 0.09), (0.16, 0.10, 0.05)][r.integers(4)]
+            else:           # climbs from the foot of the wall, thinner toward the top
+                cy = 1 - abs(r.normal(0, 0.42))
+                cx = 0.5 + r.normal(0, 0.10 + 0.14 * max(cy, 0))
+                c = [(0.075, 0.13, 0.05), (0.10, 0.17, 0.06), (0.05, 0.09, 0.04), (0.14, 0.17, 0.07)][r.integers(4)]
+            if not (0.03 < cx < 0.97 and 0.03 < cy < 0.99):
+                continue
+            t, s_ = r.random() * 6.28, r.uniform(0.022, 0.040)
+            u0, v0 = x / W - cx, y / H - cy
+            u, v = (u0 * np.cos(t) + v0 * np.sin(t)) / s_, (-u0 * np.sin(t) + v0 * np.cos(t)) / s_
+            leaf = (np.abs(u) < 1) & (np.abs(v) < 0.55 * (1 - u * u))
+            shade_ = 0.75 + 0.5 * r.random()
+            img[leaf] = np.array(c) * shade_ * (1.0 - 0.3 * (np.abs(v[leaf]) < 0.1))[:, None]
+            a[leaf] = 1
+        return np.dstack([img, a]), None
     if kind == "damp":
         f = fbm(r, H, W, 100, 6, gain=0.65)
         d = np.hypot((x / W - 0.5) * 2, (y / H) * 1.15)
@@ -1333,11 +1357,11 @@ def over(key, kind):
     elif kind == "puddle":
         f = fbm(r, H, W, 90, 4)
         d = np.hypot((x / W - 0.5) * 2, (y / H - 0.5) * 2)
-        a = (1 - smooth(d + (f - 0.5) * 0.9, 0.66, 0.70)) * 0.86
-        img = lerp(fill(H, W, (0.020, 0.022, 0.022)), fill(H, W, (0.05, 0.05, 0.045)), f)
+        a = (1 - smooth(d + (f - 0.5) * 0.9, 0.62, 0.74)) * 0.58
+        img = lerp(fill(H, W, (0.035, 0.040, 0.042)), fill(H, W, (0.07, 0.07, 0.065)), f)
     elif kind == "tear":         # paper hanging off the wall, plaster and lath behind it
         f = fbm(r, H, W, 70, 6, gain=0.7)
-        d = np.maximum(np.abs(x / W - 0.5) * 2.2, np.abs(y / H - 0.48) * 1.25)
+        d = np.maximum(np.abs(x / W - 0.5) * 2.2, np.abs(y / H - 0.5) * 1.75)
         v = d + (f - 0.5) * 0.9
         a = 1 - smooth(v, 0.70, 0.715)
         img = mul(fill(H, W, (0.47, 0.42, 0.32)), 0.66 + 0.45 * fbm(r, H, W, 16, 4))

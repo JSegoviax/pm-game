@@ -1,4 +1,5 @@
 """Every texture's name, painter and how it takes light (see paint.py)."""
+import numpy as np
 from walls import *
 
 LIB = {}
@@ -174,10 +175,16 @@ _sign("sign_lisle", "LISLE SPRINGS", (0.74, 0.70, 0.58), (0.10, 0.19, 0.12), Tru
 _sign("sign_fellowship", "THE FELLOWSHIP OF THE QUIET HOUR", (0.74, 0.70, 0.58), (0.38, 0.08, 0.06), True)
 _sign("sign_welcome", "ALL ARE WELCOME", (0.74, 0.70, 0.58), (0.10, 0.19, 0.12), True)
 
-for _k in ("damp", "mold", "blood", "drag", "hands", "dust", "puddle", "tear", "web", "scorch"):
-    add("over_" + _k, (lambda k: lambda: over("over_" + k, k))(_k), ss=2, hard=False, normal=False,
-        rough=0.06 if _k in ("puddle",) else (0.25 if _k in ("blood", "drag", "hands") else 0.95),
-        spec=0.9 if _k == "puddle" else (0.5 if _k in ("blood", "drag", "hands") else 0.05))
+# Dirt and damage laid on once: one sheet, 4 across and 3 down, so a room's all draw together.
+# scripts/fittings.gd MARKS says which is where.
+MARKS = ("damp", "mold", "blood", "drag", "hands", "dust", "tear", "web", "scorch", "leaves", "ivy", "damp2")
+
+def _marks():
+    cells = [over("over_" + k, k)[0] for k in MARKS]
+    return np.vstack([np.hstack(cells[i:i + 4]) for i in range(0, 12, 4)]), None
+
+add("marks", _marks, ss=2, hard=False, normal=False, rough=0.7, spec=0.3)
+add("puddle", lambda: over("over_puddle", "puddle"), ss=2, hard=False, normal=False, rough=0.05, spec=1.0)
 
 # ================================================================== outside, at night
 from night import *

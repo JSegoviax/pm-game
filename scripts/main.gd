@@ -46,6 +46,7 @@ const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://
 	preload("res://scripts/rooms_crypt.gd")]
 const D := preload("res://scripts/dressing.gd")   # PS1-style textures, painted in code
 const P := preload("res://scripts/props.gd")      # furniture and props (looks only)
+const FITTINGS := preload("res://scripts/fittings.gd")
 const AIR := preload("res://scripts/air.gd")
 const OUTDOORS := preload("res://scripts/outdoors.gd")   # what stands over an open-air room's walls
 
@@ -410,6 +411,7 @@ func _start(mode: String) -> void:
 		finds.main = self
 		add_child(finds)
 		finds.build()   # before the pickups, so nothing lands on a find; before the survey, for its pages
+	_fit_out()
 	lore.survey()   # where the dressing stands, for the files' places, before it's merged
 	_lens_index()   # and for the cameras, so none ends up with a pipe or a beam over its lens
 	_fill_air()
@@ -611,7 +613,7 @@ func _build_environment() -> void:
 	env.fog_density = 0.03
 	# A filmic curve, so a lamp's glare on a white wall rolls off instead of burning out
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.3
+	env.tonemap_exposure = 1.45
 	env.tonemap_white = 6.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -620,11 +622,26 @@ func _build_environment() -> void:
 
 
 var _film: ShaderMaterial
+var _moonbeams: Array = []   # every window fittings.gd put in: [its wall, along it, its size, its sill, the slant]
 var _lamps: Array = []   # every ceiling light, for the lit air under it: [room, position, colour, flickers]
+
+## Moldings, windows, pipes, piers and the marks of years, in the gaps on every room's walls.
+var _fittings: FITTINGS
+
+func _fit_out() -> void:
+	_fittings = FITTINGS.new(self)
+	for room in get_children():
+		if room is Node3D and room.has_meta("half"):
+			_fittings.dress(room)
+
 
 ## Lit air under the ceiling lights, and dust. Built after the cameras have learnt what stands in
 ## front of them, since nobody needs a camera to keep clear of a sunbeam.
 func _fill_air() -> void:
+	_fittings.wear()
+	_fittings = null
+	for b: Array in _moonbeams:
+		AIR.moonlight(b[0], b[1], b[2], b[3], b[4])
 	for a: Array in _lamps:
 		var room: Node3D = a[0]
 		var at: Vector3 = a[1]
@@ -740,6 +757,10 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	room.position = center
 	room.set_meta("half", Vector2(size_x / 2.0, size_z / 2.0))
 	room.set_meta("fixture", fixture)
+	room.set_meta("wall_key", wall_key)
+	room.set_meta("floor_key", floor_key)
+	if edges.has("building_wall"):
+		room.set_meta("building_wall", edges.building_wall)
 	add_child(room)
 	var floor_mat := D.mat(floor_key, Vector2(2, 2))
 	var wall_mat := D.mat(wall_key, Vector2(2, WALL_H))
@@ -2993,7 +3014,17 @@ func _ensure_room_coverage(only := {}) -> void:
 			continue
 		var pts := _floor_points(room, z.box)
 		var clear := lens_clear(z.camera)
-		if clear and _coverage(z.camera, pts) >= COVER_NEEDED:
+		var covers := clear and _coverage(z.camera, pts) >= COVER_NEEDED
+		if covers and (z.get("directed", false) or _crowding(z.camera, room) <= CROWDED):
+			i += 1
+			continue
+		if covers:
+			# It does its job, but a wall or a shelf fills too much of the picture: take another
+			# angle, if there's one that covers the same ground by itself.
+			var better: Array = _plan_box(room, (z.box as AABB).intersection(_bounds[room]), 3)
+			if better.size() == 1 and _coverage(better[0].camera, pts) >= COVER_NEEDED and lens_clear(better[0].camera) \
+					and _crowding(better[0].camera, room) < _crowding(z.camera, room) - 0.03:
+				zones[i] = better[0]
 			i += 1
 			continue
 		var area: AABB = (z.box as AABB).intersection(_bounds[room])
@@ -3033,36 +3064,59 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 	var pts := _floor_points(room, box)
 	var room_pts := _floor_points(room)
 	var b: AABB = _bounds[room]
-	var aims := [box.get_center(), b.get_center()]
+	var hall := maxf(b.size.x, b.size.z) / minf(b.size.x, b.size.z) >= 2.2
+	var floor_y := b.position.y + 1.0
+	var aims := [Vector3(box.get_center().x, floor_y + 0.9, box.get_center().z), Vector3(b.get_center().x, floor_y + 0.9, b.get_center().z)]
+	for fx in [0.12, 0.88]:
+		for fz in [0.12, 0.88]:
+			aims.append(Vector3(b.position.x + b.size.x * fx, floor_y + 0.7, b.position.z + b.size.z * fz))
+	var probe := _probe(room)
+	# Every angle gets a mark for its picture first, which is quick; then the best of them are
+	# checked for walls and furniture in the way, which isn't, until no angle left could win.
+	var shots := []
+	for spot: Vector3 in _camera_spots(b):
+		var low := spot.y - floor_y < 3.0
+		for aim: Vector3 in aims:
+			if Vector2(spot.x - aim.x, spot.z - aim.z).length() < 2.0:
+				continue
+			for fov in [54.0, 64.0]:
+				probe.fov = fov
+				probe.global_position = spot
+				probe.look_at(aim, Vector3.UP)
+				var most := _in_frame(probe, pts)
+				if most < 0.6:
+					continue
+				var look := _crowding(probe, room) * -14.0 + spot.distance_to(box.get_center()) * 0.05
+				look += 0.4 if fov < 60.0 else 0.0
+				look += 0.9 if low and hall else (-0.8 if low else 0.0)
+				shots.append([most * 10.0 + _in_frame(probe, room_pts) * 3.0 + look, look, probe.global_transform, fov])
+	shots.sort_custom(func(x, y) -> bool: return x[0] > y[0])
 	var best: Camera3D = null
 	var best_cov := -1.0
 	var best_score := -INF
-	for spot in _camera_spots(b):
-		for aim in aims:
-			var a: Vector3 = Vector3(aim.x, b.position.y + 1.6, aim.z)
-			if spot.distance_to(a) < 2.0:
-				continue
-			var cam := Camera3D.new()
-			cam.fov = 62.0
-			if _lens_mid_room(room):
-				cam.set_meta("lens_mid", true)
-			add_child(cam)
-			cam.global_position = spot
-			cam.look_at(a, Vector3.UP)
-			var cov := _coverage(cam, pts)
-			# Mostly: keep the reporter on screen here. Then: show as much of the room as possible.
-			var score: float = cov * 10.0 + _coverage(cam, room_pts) * 3.0 + (spot as Vector3).distance_to(box.get_center()) * 0.05
-			# Never through a pipe or a beam, unless every spot is (then the least covered one)
-			if not lens_clear(cam):
-				score -= 100.0 + (lens_blocked(cam) + lens_blocked(cam, LENS_MID)) * 10.0
-			if score > best_score:
-				if best != null:
-					best.queue_free()
-				best = cam
-				best_cov = cov
-				best_score = score
-			else:
-				cam.queue_free()
+	var best_shot := []
+	for s: Array in shots:
+		if s[0] <= best_score:
+			break
+		probe.global_transform = s[2]
+		probe.fov = s[3]
+		# Mostly: keep the reporter on screen here. Then: a picture worth looking at, showing as
+		# much of the room as possible.
+		var cov := _coverage(probe, pts)
+		var score: float = cov * 10.0 + _coverage(probe, room_pts) * 3.0 + s[1]
+		if cov < COVER_NEEDED:
+			score -= 4.0
+		# Never through a pipe or a beam, unless every spot is (then the least covered one)
+		if not lens_clear(probe):
+			score -= 100.0 + (lens_blocked(probe) + lens_blocked(probe, LENS_MID)) * 10.0
+		if score > best_score:
+			best_shot = s
+			best_cov = cov
+			best_score = score
+	best = probe
+	if not best_shot.is_empty():
+		best.global_transform = best_shot[2]
+		best.fov = best_shot[3]
 	if best_cov >= COVER_NEEDED or depth >= 3:
 		return [{"box": box.grow(0.01), "camera": best, "room": room}]
 	best.queue_free()
@@ -3107,31 +3161,33 @@ func _ensure_door_views(only := {}) -> void:
 		if ok:
 			continue
 		var best: Camera3D = null
-		var best_score := -INF
-		for c in _camera_spots(_bounds[room]):
-			var aim: Vector3 = (d.pos + Vector3(0, 1.2, 0)).lerp(stand + Vector3(0, 0.9, 0), 0.35)
-			if (c as Vector3).distance_to(aim) < 1.5:
-				continue
-			var probe := Camera3D.new()
-			probe.fov = 62.0
-			if _lens_mid_room(room):
-				probe.set_meta("lens_mid", true)
-			add_child(probe)
-			probe.global_position = c
-			probe.look_at(aim, Vector3.UP)
-			var cov := _coverage(probe, pts)
-			if _door_visible(probe, d, stand) and cov >= COVER_NEEDED and lens_clear(probe):
-				# Prefer a wide shot from in front of the door rather than beside it
-				var facing: float = ((c as Vector3) - d.pos).normalized().dot(d.inward)
-				var score: float = (c as Vector3).distance_to(d.pos) + facing * 3.0
-				if score > best_score:
-					if best != null:
-						best.queue_free()
-					best = probe
-					best_score = score
+		var probe := _probe(room)
+		var aim: Vector3 = (d.pos + Vector3(0, 1.2, 0)).lerp(stand + Vector3(0, 0.9, 0), 0.35)
+		var mid: Vector3 = _bounds[room].get_center()
+		var shots := []
+		for c: Vector3 in _camera_spots(_bounds[room]):
+			for turn: float in [0.0, 0.2, 0.4]:   # square on the door, or turned a little toward the room
+				var at := aim.lerp(Vector3(mid.x, aim.y, mid.z), turn)
+				if c.distance_to(at) < 1.5:
 					continue
-			probe.queue_free()
+				probe.fov = 62.0
+				probe.global_position = c
+				probe.look_at(at, Vector3.UP)
+				if _in_frame(probe, pts) < COVER_NEEDED:
+					continue
+				# Prefer a wide shot from in front of the door rather than beside it, and one that
+				# isn't half wall
+				var facing: float = (c - (d.pos as Vector3)).normalized().dot(d.inward)
+				var low: bool = c.y - _bounds[room].position.y < 4.0
+				shots.append([c.distance_to(d.pos) * 0.5 + facing * 2.0 - _crowding(probe, room) * 16.0 - (0.8 if low else 0.0), probe.global_transform])
+		shots.sort_custom(func(x, y) -> bool: return x[0] > y[0])
+		for s: Array in shots:
+			probe.global_transform = s[1]
+			if _door_visible(probe, d, stand) and _coverage(probe, pts) >= COVER_NEEDED and lens_clear(probe):
+				best = probe
+				break
 		if best == null:
+			probe.queue_free()
 			push_warning("No camera can see the door to %s" % d.to_room)
 			continue
 		zones.insert(0, {"box": box, "camera": best, "room": room})
@@ -3166,10 +3222,75 @@ func _camera_for(p: Vector3) -> Camera3D:
 	return null
 
 
-## Ceiling-height spots in the room's corners and along its walls.
+## A camera to try angles with.
+func _probe(room: String) -> Camera3D:
+	var cam := Camera3D.new()
+	cam.fov = 62.0
+	if _lens_mid_room(room):
+		cam.set_meta("lens_mid", true)
+	add_child(cam)
+	return cam
+
+
+## The share of `points` inside the frame at chest height, whatever stands in the way.
+func _in_frame(cam: Camera3D, points: Array) -> float:
+	if points.is_empty():
+		return 1.0
+	var into := cam.global_transform.affine_inverse()
+	var t := tan(deg_to_rad(cam.fov) / 2.0)
+	var n := 0
+	for p: Vector3 in points:
+		var l := into * (p + Vector3(0, 1.0, 0))
+		if l.z < 0.0 and absf(l.y / l.z) <= t * 0.92 and absf(l.x / l.z) <= t * 1.2267:
+			n += 1
+	return float(n) / points.size()
+
+
+## How much of the picture is taken up by things right in front of the camera: 0 when everything
+## is a few metres off, 1 when it stares at a wall. The room's own walls count here (they don't in
+## lens_blocked): a third of the frame filled with blurred wallpaper is a third wasted.
+const CROWDED := 0.16
+const CROWD_NEAR := 1.0
+const CROWD_FAR := 3.0
+
+func _crowding(cam: Camera3D, room: String) -> float:
+	var at := cam.global_position
+	var box: AABB = _bounds[room]
+	var lo := box.position + Vector3(0, 1.0, 0)
+	var hi := Vector3(box.end.x, box.position.y + 1.0 + WALL_H, box.end.z)
+	if room == "Basement Stairs":
+		lo.y -= 2.5
+	var near := _lens_near(_lens_cells, at, CROWD_FAR)
+	var b := cam.global_transform.basis.orthonormalized()
+	var t := tan(deg_to_rad(cam.fov) / 2.0)
+	var sum := 0.0
+	for j in 6:
+		var ny := 1.0 - (j + 0.5) / 3.0
+		for i in 10:
+			var nx := (i + 0.5) / 5.0 - 1.0
+			var dir := (-b.z + b.x * nx * t * 1.6 + b.y * ny * t).normalized()   # the Deck's wide frame
+			var d := INF
+			for axis in 3:
+				if absf(dir[axis]) > 0.0001:
+					d = minf(d, ((hi[axis] if dir[axis] > 0.0 else lo[axis]) - at[axis]) / dir[axis])
+			for thing: AABB in near:
+				var hit = thing.intersects_ray(at, dir)
+				if hit != null:
+					d = minf(d, at.distance_to(hit))
+			sum += 1.0 - clampf((d - CROWD_NEAR) / (CROWD_FAR - CROWD_NEAR), 0.0, 1.0)
+	return sum / 60.0
+
+
+## Spots in the room's corners and along its walls, up at the ceiling and at about twice the
+## reporter's height.
 func _camera_spots(b: AABB) -> Array:
+	var out := _spots_at(b, b.position.y + 1.0 + 3.35)
+	out.append_array(_spots_at(b, b.position.y + 1.0 + 2.2))
+	return out
+
+
+func _spots_at(b: AABB, y: float) -> Array:
 	var out := []
-	var y := b.position.y + 1.0 + 3.35
 	var x0 := b.position.x + 0.5
 	var x1 := b.end.x - 0.5
 	var z0 := b.position.z + 0.5

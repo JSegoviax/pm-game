@@ -25,12 +25,14 @@ func _initialize() -> void:
 	for i in 900:
 		if main._started: break
 		await process_frame
+	print("built in %.1f s" % (Time.get_ticks_msec() / 1000.0))
 	main.hud.visible = false
 	for r in main.residents:
 		r.visible = false
 	main.player.visible = false
 	main.player.frozen = true
 	var list := ""
+	var crowd := 0.0
 	var sheet: Image = null
 	var sheet_n := 0
 	var zones: Array = main.zones
@@ -51,6 +53,7 @@ func _initialize() -> void:
 			sheet = Image.create(320 * COLS, 240 * ROWS, false, img.get_format())
 		sheet.blit_rect(img, Rect2i(0, 0, 320, 240), Vector2i((slot % COLS) * 320, (slot / COLS) * 240))
 		list += "sheet %d slot %d: %s\n" % [sheet_n + 1, slot + 1, zones[i].room]
+		crowd += main._crowding(cam, zones[i].room)
 		if slot == COLS * ROWS - 1 or i == zones.size() - 1:
 			sheet_n += 1
 			sheet.convert(Image.FORMAT_RGB8)
@@ -58,6 +61,6 @@ func _initialize() -> void:
 	var f := FileAccess.open(out.path_join("cameras.txt"), FileAccess.WRITE)
 	f.store_string(list)
 	f.close()
-	print("cameras: ", zones.size())
+	print("cameras: %d, crowding %.3f" % [zones.size(), crowd / zones.size()])
 	gs.reset_all()
 	quit(0)
