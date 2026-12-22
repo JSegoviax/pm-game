@@ -24,7 +24,7 @@ const NAMES := {
 	"gatekeeper": "Man at the gate",
 	"member": "Member", "member_calm": "Member", "member_uneasy": "Member",
 	"ames": ["Man in a robe", "Brother Ames", ["Brother Ames"]],
-	"nurse": "Nurse", "kell": ["Nurse", "Sister Kell", ["Sister Kell", "Bernadette Kell"]],
+	"benefactor": "Man with a gold pin", "nurse": "Nurse", "kell": ["Nurse", "Sister Kell", ["Sister Kell", "Bernadette Kell"]],
 	"worshipper": "Woman at prayer", "choir": "The choir",
 	"observer": ["Man at the monitors", "The Observer", ["the Observer", "The Observer", "Now I only watch"]],
 	"ashgrove_speakers": ["Voice on the speakers", "Father Ashgrove", []],

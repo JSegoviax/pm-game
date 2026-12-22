@@ -15,6 +15,7 @@ extends Node
 const D := preload("res://scripts/dressing.gd")
 const MODEL := preload("res://scripts/character_model.gd")
 const FITTINGS := preload("res://scripts/fittings.gd")
+const STORY := preload("res://scripts/story_events.gd")
 const Tells := preload("res://scripts/tells.gd")
 const Voices := preload("res://scripts/voices.gd")
 
@@ -42,6 +43,8 @@ func build() -> void:
 	if ames == null:
 		return
 	GameState.flags["seen_east_hallway"] = true   # the usual first look is about a man alone
+	if str(GameState.flags.get("stringer", "")) == "" and STORY.muted:
+		GameState.flags["stringer"] = "here"   # no events tonight: past the walking in, with him still there
 	var state := str(GameState.flags.get("stringer", ""))
 	_wet()
 	if state != "gone":
