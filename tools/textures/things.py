@@ -546,12 +546,17 @@ def crate(key, tonic=False):
         ink = fit(h, w, "PERENNIAL", (0.22, 0.70, 0.78, 0.80))
         c = (0.13, 0.20, 0.12)
     else:
-        ink = np.maximum(fit(h, w, "TONIC", (0.20, 0.58, 0.80, 0.76)), 0)
+        # A paper label pasted across the front: Perennial's green on cream, big enough to read
+        lab = (x > 0.185 * w) & (x < 0.815 * w) & (y > 0.17 * h) & (y < 0.83 * h) & (fbm(r, h, w, 20, 4) + 0.35 * smooth(np.minimum(np.minimum(x - 0.185 * w, 0.815 * w - x), np.minimum(y - 0.17 * h, 0.83 * h - y)), 0, 14) > 0.42)
+        paper = mul(fill(h, w, (0.70, 0.64, 0.46)), 0.72 + 0.4 * fbm(r, h, w, 30, 4))
+        img = np.where(lab[..., None], paper, img)
+        ht = np.where(lab, ht * 0.4 + 9, ht)
+        ink = fit(h, w, "TONIC", (0.22, 0.56, 0.78, 0.78)) * lab
         at = np.dstack([(x / w - 0.5) * 32, (y / h - 0.37) * 32 / 0.62])
-        ink = np.maximum(ink, seedling(at[..., 0] / 0.55, at[..., 1] / 0.62))
-        c = (0.10, 0.24, 0.12)
-    worn = smooth(fbm(r, h, w, 14, 4), 0.25, 0.6)
-    img = lerp(img, fill(h, w, c), ink * worn * 0.85)
+        ink = np.maximum(ink, seedling(at[..., 0] / 0.55, at[..., 1] / 0.62) * lab)
+        c = (0.05, 0.25, 0.11)
+    worn = smooth(fbm(r, h, w, 14, 4), 0.25, 0.6) if not tonic else 0.75 + 0.25 * fbm(r, h, w, 14, 4)
+    img = lerp(img, fill(h, w, c), ink * worn * 0.9)
     for cy in (0.07, 0.93):
         for cx in (0.05, 0.10, 0.90, 0.95):
             d = np.hypot(y - cy * h, x - cx * w)
@@ -1395,5 +1400,6 @@ def over(key, kind):
     else:
         raise KeyError(kind)
     if kind in ("damp", "mold", "scorch"):
-        a = a * smooth(np.minimum(np.minimum(x, W - x), H - y), 0, 30)
+        a = a * smooth(np.minimum(np.minimum(x, W - x) + 26 * (noise(r, H, W, 26) - 0.5), H - y), 6, 76)
+        a = a * (1 - smooth(np.abs(x / W - 0.5) * 2 + 0.5 * (fbm(r, H, W, 50, 4) - 0.5), 0.35, 0.95)) ** 1.3
     return np.dstack([np.clip(img, 0, 1), np.clip(a, 0, 1)]), None
