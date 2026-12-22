@@ -114,15 +114,25 @@ static func plate(p: Node3D, pos: Vector3, front: Vector3, lines: Array, letter:
 	if style in ["brass", "enamel"]:
 		for x in [-1.0, 1.0]:   # the screws
 			for y in [-1.0, 1.0]:
-				D.box(n, Vector3(0.018, 0.018, thick + 0.014), Vector3(x * (size.x / 2.0 - 0.045), y * (size.y / 2.0 - 0.045), 0), D.flat((look[0] as Color) * 0.45))
+				D.box(n, Vector3(0.018, 0.018, thick + 0.014), Vector3(x * (size.x / 2.0 - 0.045), y * (size.y / 2.0 - 0.045), 0), D.flat(look[2], look[3]))
 	D.decal(n, Vector2(measure(lines, Vector2i.ONE)) * letter, Vector3(0, 0, thick / 2.0 + 0.009), _ink(lines, look[1], 0.0))
+	_no_shadow(n)
 	return size
+
+
+## A sign is flat against its wall, so a shadow of it shows nothing and costs a draw call for each
+## of its colours.
+static func _no_shadow(n: Node3D) -> void:
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Letters painted straight on the wall.
 static func paint(p: Node3D, pos: Vector3, front: Vector3, lines: Array, letter: float, color: Color, free := false) -> Vector2:
 	var size := Vector2(measure(lines, Vector2i.ONE)) * letter
-	D.decal(holder(p, pos, front, size, letter, lines, free), size, Vector3(0, 0, 0.008), _ink(lines, color, 0.12))
+	var n := holder(p, pos, front, size, letter, lines, free)
+	D.decal(n, size, Vector3(0, 0, 0.008), _ink(lines, color, 0.12))
+	_no_shadow(n)
 	return size
 
 
