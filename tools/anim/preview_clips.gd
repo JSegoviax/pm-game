@@ -5,6 +5,7 @@ extends SceneTree
 
 const MODEL := preload("res://scripts/character_model.gd")
 const CLIPS := preload("res://scripts/anim_clips.gd")
+const CREATURE := preload("res://scripts/creature_model.gd")
 
 
 var _yaw := 0.9
@@ -63,9 +64,13 @@ func _strip(out: String, clip: String) -> void:
 		vp.add_child(holder)
 		holder.position = Vector3((i - (n - 1) * 0.5) * 1.9, 0, 0)
 		holder.rotation.y = PI - _yaw   # 0.9: three quarters toward the camera
-		var m: Node3D = MODEL.new()
+		var m: Node3D = (CREATURE if _who in ["tireless", "keeper"] else MODEL).new()
 		holder.add_child(m)
-		if _who == "reporter":
+		if _who == "tireless":
+			m.build_tireless("preview")
+		elif _who == "keeper":
+			m.build_keeper()
+		elif _who == "reporter":
 			m.build_reporter(8)
 		else:
 			m.build_kind(_who, "preview")

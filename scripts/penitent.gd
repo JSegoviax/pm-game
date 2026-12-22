@@ -159,8 +159,8 @@ func start_kneeling() -> void:
 
 
 ## The whole clock brought down two-handed, or the chain swung round level.
-func _attack_clip() -> String:
-	return "slam_two" if _move == "slam" else "swing_two"
+func _next_blow() -> Dictionary:
+	return {"clip": "slam_two" if _move == "slam" else "swing_two", "free": true}
 
 
 func _strike_after() -> float:

@@ -21,19 +21,30 @@ const MODEL := preload("res://scripts/character_model.gd")
 const ITEM_MODELS := preload("res://scripts/item_models.gd")
 
 ## How the reporter holds and uses each weapon. `ready`: the pose with it raised (Aim held).
-## `use`: the clip of a swing or a shot, and `speed` how fast its follow-through plays (`from`
-## and `to` pick one kick out of a clip that fires several times).
-## `load`: the clip of loading it. `grip`: where on the item's model the hand closes (item
-## models lie along x, the end you hold at -x), and `angle` how far it stands off the line of
-## the forearm, in degrees: a pistol nearly along it, a club nearly square to it.
+## `uses`: the swings or shots, taken by turns: the clip, how fast its follow-through plays
+## (`speed`), and the part of it to play (`from`, `to`: one kick out of a clip that fires several).
+## `load`: the clip of loading it. `carry`: what the arms do with it while the legs get about
+## (character_model.gd carry). `finish`: the blow for a body on the floor. `grip`: where on the
+## item's model the hand closes (item models lie along x, the end you hold at -x), and `angle` how
+## far it stands off the line of the forearm, in degrees: a pistol nearly along it, a club nearly
+## square to it. `second`: where the left hand goes on it, for what takes both,
+## and `raised` where it goes while the thing is up or swung (on its own: only then).
 const ARMS := {
-	"revolver": {"ready": "pistol_aim", "use": "pistol_fire", "from": 0.08, "to": 0.4, "speed": 1.0, "load": "pistol_reload", "grip": Vector3(-0.066, 0.016, 0.055), "angle": 2.0},
-	"shotgun": {"ready": "rifle_aim", "use": "rifle_fire", "from": 0.0, "to": 0.3, "speed": 0.8, "load": "rifle_reload", "grip": Vector3(-0.15, 0.03, 0.045), "angle": 2.0},
-	"pipe": {"ready": "melee_idle", "use": "swing_a", "speed": 1.0, "grip": Vector3(-0.22, 0.027, 0.0), "angle": 78.0},
-	"letter_opener": {"ready": "melee_idle", "use": "stab", "speed": 1.6, "grip": Vector3(-0.06, 0.008, 0.0), "angle": 78.0},
-	"fire_axe": {"ready": "polearm_idle", "use": "swing_two", "speed": 1.7, "grip": Vector3(-0.28, 0.02, 0.0), "angle": 78.0},
-	"clock_hand": {"ready": "polearm_idle", "use": "swing_two", "speed": 1.7, "grip": Vector3(-0.30, 0.012, 0.0), "angle": 78.0},
-	"dracula_sword": {"ready": "sword_idle", "use": "sword_attack", "speed": 1.6, "grip": Vector3(-0.19, 0.012, 0.0), "angle": 78.0},
+	"revolver": {"ready": "pistol_aim", "uses": [{"clip": "pistol_fire", "from": 0.08, "to": 0.4, "speed": 1.0}], "load": "pistol_reload",
+		"carry": {"idle": "pistol_aim", "lower": 0.95, "parts": "arms", "loose": 0.75}, "grip": Vector3(-0.066, 0.016, 0.055), "angle": 2.0},
+	"shotgun": {"ready": "rifle_aim", "uses": [{"clip": "rifle_fire", "from": 0.0, "to": 0.3, "speed": 0.8}], "load": "rifle_reload",
+		"carry": {"idle": "rifle_carry", "run": "rifle_run", "parts": "arms"}, "grip": Vector3(-0.15, 0.03, 0.045), "angle": 2.0, "second": Vector3(0.12, 0.03, 0.03)},
+	"pipe": {"ready": "axe_ready", "uses": [{"clip": "axe_swing", "speed": 1.4}, {"clip": "swing_two", "from": 0.2, "to": 1.2, "speed": 1.5}],
+		"grip": Vector3(-0.17, 0.027, 0.0), "angle": 78.0, "raised": Vector3(-0.29, 0.027, 0.0)},
+	"letter_opener": {"ready": "knife_ready", "uses": [{"clip": "knife_thrust", "speed": 1.4}, {"clip": "zombie_scratch", "from": 0.2, "to": 1.2, "speed": 1.5}],
+		"grip": Vector3(-0.06, 0.008, 0.0), "angle": 50.0},
+	"fire_axe": {"ready": "axe_ready", "uses": [{"clip": "axe_swing", "speed": 1.3}, {"clip": "swing_two", "from": 0.2, "to": 1.3, "speed": 1.4}],
+		"finish": {"clip": "slam_two", "from": 0.35, "to": 1.4, "speed": 1.0}, "carry": {"idle": "rifle_carry", "run": "rifle_run", "parts": "arms"},
+		"grip": Vector3(-0.13, 0.02, 0.0), "angle": 78.0, "second": Vector3(0.10, 0.02, 0.0), "raised": Vector3(-0.32, 0.02, 0.0)},
+	"clock_hand": {"ready": "axe_ready", "uses": [{"clip": "swing_two", "from": 0.2, "to": 1.3, "speed": 1.4}, {"clip": "axe_swing", "speed": 1.3}],
+		"carry": {"idle": "rifle_carry", "run": "rifle_run", "parts": "arms"}, "grip": Vector3(-0.14, 0.012, 0.0), "angle": 78.0, "second": Vector3(0.08, 0.012, 0.0), "raised": Vector3(-0.32, 0.012, 0.0)},
+	"dracula_sword": {"ready": "fence_ready", "uses": [{"clip": "sword_attack", "from": 0.15, "speed": 1.5}],
+		"finish": {"clip": "slam_two", "from": 0.35, "to": 1.4, "speed": 1.0}, "grip": Vector3(-0.19, 0.012, 0.0), "angle": 78.0},
 }
 
 const AIM_TURN_SPEED := 1.9
@@ -69,6 +80,16 @@ var _held_basis := Basis()
 var _held_stick := Vector2.ZERO
 var _shown := "?"       # the weapon in the hand just now ("" for the notebook)
 var _fallen := false    # the last blow landed: the body is on the floor
+## What has the reporter's attention, in the world (INF: nothing): main.gd says who is near, what is
+## in reach. The head goes to it. `mark_point`: what the raised weapon is on.
+var interest := Vector3.INF
+var mark_point := Vector3.INF
+var cold := false       # in the cold store: arms in, shivering, for as long as they stand still
+var _low_mark := 0.0    # a blow or a shot into something on the floor: the aim stays down this long
+var _uses := 0          # swings so far, so no two running are the same
+var _hurt_gait := ""    # how badly they walk just now (condition())
+var _still_for := 0.0   # how long they've stood about
+var _fidgets := 0
 
 
 func _ready() -> void:
@@ -96,18 +117,88 @@ func dress(n: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_animate(delta)
+
+
+## The body alone, while the game waits (main.gd _live_on: a line on screen, something picked up).
+func live_on(delta: float) -> void:
+	_animate(delta, true)
+
+
+func _animate(delta: float, waiting := false) -> void:
 	if _shown != GameState.equipped:
 		_show_weapon(GameState.equipped)
-	var speed := Vector2(velocity.x, velocity.z).length()
+	var speed := 0.0 if waiting else Vector2(velocity.x, velocity.z).length()
 	var moving := speed > 0.2 and _stagger <= 0.0
 	_run = move_toward(_run, 1.0 if running and moving else 0.0, delta / RUN_BLEND_TIME)
 	# Backing away: going against the way the body faces
 	_body.backing = moving and velocity.dot(-global_basis.z) < -0.1
 	_walk += delta * speed * _body.stride_rate(_run)
-	_body.stance = str(ARMS.get(_shown, {}).get("ready", "")) if aiming else ""
+	var how := condition() + (" cold" if cold else "")
+	if health > 0 and _hurt_gait != how:
+		_walk_hurt(how)
+	var arm: Dictionary = ARMS.get(_shown, {})
+	_body.stance = str(arm.get("ready", "")) if aiming else ""
+	var act: String = _body.playing()
+	if moving and act != "" and _body.whole_action():
+		_body.stop(0.2)   # off again before the swing had played out: the legs don't wait for it
+	_body.two_hands = act == "" or act != str(arm.get("load", ""))
+	if health > 0:
+		_body.second_grip = arm.get("raised" if arm.has("raised") and (aiming or _body.whole_action()) else "second", Vector3.INF)
+	_low_mark = maxf(0.0, _low_mark - delta)
+	if health > 0:
+		_body.aim_at_point = mark_point if aiming or _low_mark > 0.0 else Vector3.INF
+		_attend(delta, moving)
 	_body.animate(_walk, moving, false, delta, _run)
 	if _fallen:
 		_rest_on_floor()
+
+
+## Where the eyes go: to what main.gd says is worth looking at, or, stood about with nothing near,
+## over one shoulder and then the other. Left long enough, they shake the cold out of their arms.
+func _attend(delta: float, moving: bool) -> void:
+	var on := interest
+	if aiming:
+		on = mark_point if mark_point != Vector3.INF else to_global(Vector3(0, 1.35, -4.0))   # down the sights, or past the swing
+	if moving or _stagger > 0.0 or _body.playing() != "" or on != Vector3.INF:
+		_still_for = 0.0
+	else:
+		_still_for += delta
+		var beat := fmod(_still_for, 13.0)
+		if beat > 5.0 and beat < 6.6 or beat > 7.4 and beat < 9.2:
+			on = to_global(Vector3(-2.2 if beat < 7.0 else 2.4, 1.35, -1.6))
+		if _still_for > 21.0 and _shown == "" and condition() == "Fine" and not cold:
+			_still_for = 0.0
+			_fidgets += 1
+			_body.play("idle_shake", {"fade": 0.4, "out": 0.5})
+	_body.look_at_point = on
+
+
+## The hurt shows in how they get about: a hand to the ribs and the shoulders down, then a limp.
+## No slower: it says how they are, it doesn't make it worse.
+func _walk_hurt(how: String) -> void:
+	_hurt_gait = how
+	var g: Dictionary = _body.GAIT.duplicate()
+	if cold and condition() != "Danger":
+		g.idle = "shiver"
+	if condition() == "Caution":
+		g.slump = 0.07
+		g.breath = 1.35
+	elif condition() == "Danger":
+		g.idle = "idle_hurt"
+		g.slump = 0.15
+		g.limp = 0.55
+		g.breath = 1.7
+	_body.gait = g
+	_set_carry()
+
+
+## What the arms do while the legs walk: carry the weapon, or hold where it hurts.
+func _set_carry() -> void:
+	var c: Dictionary = ARMS.get(_shown, {}).get("carry", {})
+	if c.is_empty() and health < 4 and health > 0:
+		c = {"idle": "idle_hurt", "parts": "left"}
+	_body.carry = c
 
 
 ## Puts the weapon the reporter has ready in their right hand (the notebook goes away), or the
@@ -116,6 +207,7 @@ func _show_weapon(id: String) -> void:
 	_shown = id
 	_body.show_part("Book", id == "")
 	_body.free_hands = id != ""
+	_set_carry()
 	if id == "" or not ARMS.has(id):
 		_body.drop_item()
 		return
@@ -152,6 +244,47 @@ func gesture(clip: String, speed := 1.0) -> void:
 	if health <= 0 or _body.playing() != "":
 		return
 	_body.play(clip, {"parts": "upper", "speed": speed, "fade": 0.12, "out": 0.25})
+
+
+## A hand out to a door, there before the screen has gone dark (`fade` seconds).
+func try_door(fade: float) -> void:
+	if health <= 0 or _body.whole_action():
+		return
+	_body.play("interact", {"parts": "upper", "land": [0.72, clampf(fade * 0.7, 0.12, 0.3)], "fade": 0.08, "out": 0.25})
+
+
+## Somewhere else now, the far side of a door: whatever the hands were doing is over.
+func settle() -> void:
+	if health > 0:
+		_body.stop(0.0)
+
+
+## Reaching for something that lies at `p`: down to the floor for it, or out over a table.
+func reach_for(p: Vector3) -> void:
+	if health <= 0 or _body.playing() != "":
+		return
+	if p.y - global_position.y < 0.4:
+		_body.play("pick_floor", {"land": [MODEL.CLIPS.mark("pick_floor", "hit"), 0.22], "speed": 1.2, "fade": 0.08, "out": 0.3, "to": 1.9})
+	else:
+		gesture("pick_table", 1.1)
+
+
+## Something done to a body on the floor at `p`, with what's in the reporter's hands: "blow" (the
+## axe, the sword), "shot", or "pour" (the oil and a match).
+func finish_motion(how: String, p: Vector3) -> void:
+	if health <= 0:
+		return
+	mark_point = p
+	_low_mark = 1.0
+	if how == "pour":
+		_low_mark = 0.0
+		_body.play("pour", {"from": 0.4, "to": 3.2, "speed": 1.3, "fade": 0.25, "out": 0.4})
+	elif how == "shot":
+		attack_motion(true)
+	else:
+		var f: Dictionary = ARMS.get(GameState.equipped, {}).get("finish", {})
+		if not f.is_empty():
+			_play_use(f, SWING_HIT)
 
 
 ## Lying where the last blow put them: nothing of the body under the floor.
@@ -296,15 +429,21 @@ func shove(at: Vector3) -> void:
 func attack_motion(gun: bool) -> void:
 	attack_cd = 0.7 if gun else SWING_TIME + 0.15
 	var arm: Dictionary = ARMS.get(GameState.equipped, ARMS["revolver" if gun else "pipe"])
-	var clip: String = arm.use
-	if gun:
-		# The kick of it, straight away
-		_body.play(clip, {"speed": float(arm.speed), "from": float(arm.get("from", 0.0)), "to": float(arm.get("to", MODEL.CLIPS.length(clip))),
-			"fade": 0.03, "out": 0.25})
-	else:
-		# The clip's own wind-up is hurried so the blow lands when the level decides it does
-		# (SWING_HIT after the button), then the follow-through plays out
-		_body.play(clip, {"land": [MODEL.CLIPS.mark(clip, "hit"), SWING_HIT], "speed": float(arm.speed), "fade": 0.05, "out": 0.25})
+	var uses: Array = arm.uses
+	_play_use(uses[_uses % uses.size()], 0.0 if gun else SWING_HIT)
+	_uses += 1
+
+
+## Plays one of the ARMS uses. The clip's own wind-up is hurried so that the blow lands when the
+## level decides it does (`land` seconds after the button), then the follow-through plays out; a
+## shot (0) kicks straight away.
+func _play_use(use: Dictionary, land: float) -> void:
+	var clip: String = use.clip
+	var opts := {"speed": float(use.speed), "from": float(use.get("from", 0.0)), "to": float(use.get("to", MODEL.CLIPS.length(clip))),
+		"fade": 0.05 if land > 0.0 else 0.03, "out": 0.28}
+	if land > 0.0:
+		opts.land = [MODEL.CLIPS.mark(clip, "hit"), land]
+	_body.play(clip, opts)
 
 
 ## Whether a blow would be shrugged off right now (just hit, or still reeling).
@@ -330,17 +469,27 @@ func take_hit(from: Vector3, amount := 1) -> void:
 	_knock = away.normalized() * 3.0 if away.length() > 0.01 else Vector3.ZERO
 	_stagger = 0.6
 	hurt.emit(health)
+	var local := to_local(from)
+	var side := 1.0 if local.x >= 0.0 else -1.0
 	if health <= 0:
 		frozen = true
-		# Down for good: forward if it came from behind, onto the back otherwise
-		var behind := to_local(from).z > 0.2
+		# Down for good, the way the blow sends them: onto the knees and over if it came from
+		# behind, off their feet and onto the back otherwise
 		_body.stance = ""
-		_body.play("death_b" if behind else "death_d", {"hold": true, "fade": 0.06})
+		_body.carry = {}
+		_body.second_grip = Vector3.INF
+		_body.look_at_point = Vector3.INF
+		_body.aim_at_point = Vector3.INF
+		_body.free_hands = true
+		var clip := "fall_kneel" if local.z > 0.2 else "fall_back"
+		_body.play(clip, {"hold": true, "fade": 0.1, "from": 1.3 if clip == "fall_kneel" else 0.55, "mirror": side < 0.0})
 		_fallen = true
 		died.emit()
 	else:
-		# Struck: the head snaps or the chest caves, by turns
-		_body.play("hit_head" if health % 2 == 0 else "hit_chest", {"speed": 0.8, "fade": 0.12, "out": 0.25})
+		# Struck: the trunk gives the way the blow goes, the head snaps or the chest caves, and the
+		# feet find the floor again under them (character_model.gd _feet)
+		_body.flinch(from, 1.5 + 0.4 * amount, side * 0.8)
+		_body.play("hit_head" if health % 2 == 0 else "hit_chest", {"parts": "upper", "speed": 0.7, "fade": 0.06, "out": 0.3, "mirror": side < 0.0})
 
 
 func condition() -> String:

@@ -106,7 +106,7 @@ func _initialize() -> void:
 	check(r._body.rotation.x > -0.5, "he's still upright the moment it lands (%.2f)" % r._body.rotation.x)
 	await frames(10)
 	check(r.lying() > 0.02 and r.lying() < 0.95, "a moment later he's on the way down (%.2f of the way)" % r.lying())
-	await frames(40)
+	await frames(60)   # going down takes up to a second (resident.gd FALLS)
 	var rest := _rest(r)
 	check(r.lying() > 0.99 and rest > -0.01 and rest < 0.03, "then flat on the floor, resting on it: not sunk in, not hovering (%.3f m above)" % rest)
 	check(r.global_position.distance_to(home) > 0.05, "carried a little way by the blow (%.2f m)" % r.global_position.distance_to(home))

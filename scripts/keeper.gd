@@ -98,7 +98,6 @@ var _track_room := ""
 var _last_pos := Vector3.ZERO
 var _cue_t := 0.0
 var _step_t := 0.0
-var _raise := 0.0
 var _released := false
 var hunt := -1                       # the stretch he's hunting in now (HUNTS), or -1
 var _last_hunt := -1                 # the latest stretch that has opened tonight
@@ -155,11 +154,23 @@ func _process(delta: float) -> void:
 	var moving := state == State.STALKING and Vector2(velocity.x, velocity.z).length() > 0.1
 	if moving:
 		_walk += delta * Vector2(velocity.x, velocity.z).length() * _body.stride_rate()
-	_raise = move_toward(_raise, 1.0 if state == State.WINDUP else 0.0, delta * (1.6 if state == State.WINDUP else 4.0))
+	_body.idle_fps = IDLE_FPS
+	_body.look_at_point = target.global_position + Vector3(0, 1.4, 0) if target != null and is_instance_valid(target) and state not in [State.DOWN, State.RISING] else Vector3.INF
+	if state != _anim_state:
+		_anim_state = state
+		if state == State.WINDUP:
+			_body.bring_down(_timer + 0.08, 0.9 * fury)
+		elif state == State.STUNNED:
+			_reel()
 	if state in [State.DOWN, State.RISING]:
 		_body.animate(_walk, false, false, delta)   # on one knee, or getting off it (the kneel clip)
 		return
-	_body.lumber(_walk, moving, _raise, delta)
+	_body.lumber(_walk, moving, delta)
+
+
+## A blow rocks him. It doesn't stop his feet.
+func _reel() -> void:
+	_body.play("hit_chest", {"parts": "upper", "speed": 0.6, "fade": 0.1, "out": 0.4})
 
 
 # ---------------------------------------------------------------- what the level sees
@@ -218,6 +229,7 @@ func stagger(from: Vector3, seconds := STUN_TIME) -> void:
 	var away := global_position - from
 	away.y = 0.0
 	_knock = away.normalized() * 1.2 if away.length() > 0.01 else Vector3.ZERO
+	_body.flinch(from, 0.7)
 
 
 func damage(amount: int, from: Vector3) -> bool:

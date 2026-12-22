@@ -27,10 +27,8 @@ func _lineup() -> Array:
 	t1.build_tireless("a")
 	var t2: Node3D = CREATURE.new()
 	t2.build_tireless("b")
-	t2.crouch = 1.0
 	var t3: Node3D = CREATURE.new()
 	t3.build_tireless("c")
-	t3.crouch = 0.4
 	var k1: Node3D = CREATURE.new()
 	k1.build_keeper()
 	var k2: Node3D = CREATURE.new()
@@ -51,18 +49,21 @@ func _closeup() -> Array:
 func _pose(m: Node3D, how: String) -> void:
 	match how:
 		"stand":
-			m.crouch = 0.0
-			m.gallop(0.0, false, 0.0, 1.0)
+			m.animate(0.0, false, false, 1.0)
 		"gallop":
-			m.gallop(1.2, true, 0.0, 1.0)
+			m.animate(1.2, true, false, 1.0, 1.0)
+			m.animate(1.2, true, false, 1.0, 1.0)
 		"leap":
-			m.gallop(0.4, false, 1.0, 1.0)
+			m.spring()
+			m.animate(0.0, false, false, 1.0)
+			m.animate(0.0, false, false, 1.0)
 			m.position.y += 0.45
 		"walk":
-			m.lumber(1.0, true, 0.0, 1.0)
+			m.lumber(1.0, true, 1.0)
 		"swing":
-			m.lumber(0.0, false, 1.0, 1.0)
-			m.lumber(0.0, false, 1.0, 1.0)
+			m.bring_down(1.0)
+			for i in 6:
+				m.lumber(0.0, false, 0.1)
 
 
 func _studio(out: String, name: String, people: Array, cam_pos: Vector3, fov: float, look: Vector3) -> void:
@@ -175,7 +176,7 @@ func _ingame(out: String) -> void:
 		t.set_process(false)
 		t.look_at(Vector3(p.global_position.x, t.global_position.y, p.global_position.z), Vector3.UP)
 		for i in 8:
-			t._body.gallop(1.2, true, 0.0, 0.1)
+			t._body.animate(1.2, true, false, 0.1, 1.0)
 		await _frame(main, out, "ingame_tireless")
 	# The Keeper, through the door of the East Hallway after the reporter
 	var k = main.keeper
@@ -199,8 +200,9 @@ func _ingame(out: String) -> void:
 	k.set_physics_process(false)
 	k.set_process(false)
 	k.look_at(Vector3(p.global_position.x, k.global_position.y, p.global_position.z), Vector3.UP)
-	for i in 8:
-		k._body.lumber(0.0, false, 1.0, 0.1)
+	k._body.bring_down(1.0)
+	for i in 6:
+		k._body.lumber(0.0, false, 0.1)
 	p.face_point(k.global_position)
 	await _frame(main, out, "ingame_keeper")
 	gs.reset_all()

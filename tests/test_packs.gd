@@ -141,6 +141,7 @@ func _initialize() -> void:
 			gs.add_item(id)
 		main._busy = false
 		pick.action.call()
+		await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 		check(main.hud._options == ["Pick up", "Leave it"], "even with full hands it offers Pick up, not Swap (%s)" % [main.hud._options])
 		main.hud._picked.emit(0)
 		await frames(2)

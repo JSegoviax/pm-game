@@ -190,6 +190,7 @@ func _initialize() -> void:
 	check(eg.ashgroves() == 12 and opener != null, "the twelfth leaves the letter opener on the Foyer desk")
 	if opener:
 		opener.action.call()
+		await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 		main.hud._picked.emit(0)   # the pick-up screen: Pick up
 		await ticks(2)
 	gs.equipped = "letter_opener"

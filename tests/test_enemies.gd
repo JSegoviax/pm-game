@@ -307,10 +307,12 @@ func _initialize() -> void:
 	gs.inventory.append("revolver")
 	var shots: int = gs.gun_bonus()
 	main._take("hammer_spring#keeper3", Node3D.new(), {})
+	await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 	main.hud._picked.emit(0)   # the pick-up screen: Pick up
 	await frames(2)
 	check(gs.gun_bonus() == shots + 2 and not gs.inventory.has("hammer_spring"), "the hammer spring makes the revolver hit harder, and takes no slot")
 	main._take("rounds_box#keeper4", Node3D.new(), {})
+	await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 	main.hud._picked.emit(0)
 	await frames(2)
 	K.where = K.Where.AWAY

@@ -227,10 +227,12 @@ func _initialize() -> void:
 		full_hands()
 		main._busy = false
 		pick.action.call()
+		await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 		check(hud._options == ["Swap", "Leave it"] and hud._picture != null and hud._menu_sub.text.contains("hands are full"), "hands full: the item is shown, with Swap and Leave it (%s)" % [hud._options])
 		hud._picked.emit(1)
 		check(gs.inventory.size() == 8 and main.interactables.has(pick), "Leave it leaves it where it was")
 		pick.action.call()
+		await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 		hud._picked.emit(0)
 		check(hud._menu_title.text == "Leave what in its place?" and str(hud._options[0]).begins_with("Lead Pipe"), "Swap asks what of yours to leave (%s)" % [hud._options])
 		hud._picked.emit(0)
@@ -243,6 +245,7 @@ func _initialize() -> void:
 		gs.inventory.pop_back()
 		if left != null:
 			left.action.call()
+			await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 			check(hud._options == ["Pick up", "Leave it"], "with a free slot: Pick up and Leave it")
 			hud._picked.emit(0)
 			check(gs.has_item("pipe") and int(gs.wear["pipe"]) == 3 and gs.dropped.is_empty(), "the pipe comes back with its uses")

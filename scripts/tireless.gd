@@ -38,7 +38,6 @@ var _slash := false
 var _weave_t := 0.0
 var _seen := false
 var _click_t := 0.0
-var _crouch := 0.8
 
 
 func _ready() -> void:
@@ -53,7 +52,7 @@ func _ready() -> void:
 	_body.name = "Model"
 	add_child(_body)
 	_body.build_tireless(resident_id)
-	_floor_style = "pike"   # it gets up hips first, the long arms walking back to its feet
+	_floor_style = "beast"   # it rolls over and it's on all fours again (character_model.gd _from_lie)
 	if hp == MAX_HP:
 		hp = T_HP
 	if fury > 1.0:
@@ -62,18 +61,52 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var moving := state == State.STALKING and Vector2(velocity.x, velocity.z).length() > 0.1
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var moving := state == State.STALKING and speed > 0.1
+	var run := clampf((speed - 1.0) / 0.8, 0.0, 1.0) if moving else 0.0
 	if moving:
-		_walk += delta * 9.0
-	var low := 1.0 if state in [State.STALKING, State.WINDUP, State.IDLE, State.RECOVER] else 0.6
-	if state == State.LUNGE:
-		low = 0.4   # stretched out in the air
-	if state in [State.DOWN, State.DEAD, State.RISING]:
+		_walk += delta * speed * _body.stride_rate(run)
+	_beast_tick()
+	_body.animate(_walk, moving, false, delta, run)
+
+
+## Plays the clip that goes with what it's doing: flat to the floor before the leap, stretched out in
+## it, the skid after a miss, the long arm in a slash.
+func _beast_tick() -> void:
+	var here := target != null and is_instance_valid(target) and bounds.has_point(target.global_position + Vector3(0, 0.5, 0))
+	_body.idle_fps = IDLE_FPS if here else 0.0
+	_body.look_at_point = target.global_position + Vector3(0, 1.2, 0) if here and _watches() and state != State.LUNGE else Vector3.INF
+	if state == _anim_state:
 		return
-	_crouch = move_toward(_crouch, low, delta * 4.0)
-	_body.crouch = _crouch
-	var reach := 1.0 if state == State.LUNGE or (_slash and state == State.WINDUP) else 0.0
-	_body.gallop(_walk, moving, reach, delta)
+	var was := _anim_state
+	_anim_state = state
+	match state:
+		State.WINDUP:
+			if _slash:
+				_blow_n += 1
+				_body.slash(_timer + SLASH_TIME * 0.3, _blow_n % 2 == 1)
+			else:
+				_body.drop_flat(0.16)
+		State.LUNGE:
+			if not _slash:
+				_body.spring()
+		State.RECOVER:
+			if not _slash:
+				_body.land_from_leap(not _hit_this_lunge)
+		State.STALKING:
+			if was == State.WINDUP:
+				_body.stop()
+		State.STUNNED:
+			_reel()
+
+
+## Struck: it goes down on its hands, and shakes it off.
+func _reel() -> void:
+	_body.play("beast_shake", {"from": 0.5, "to": 2.0, "speed": 1.4, "fade": 0.07, "out": 0.3})
+
+
+func _pick_fall() -> String:
+	return "beast"
 
 
 func can_talk() -> bool:
@@ -128,8 +161,6 @@ func _physics_process(delta: float) -> void:
 	# The floor, the dead, the rising and the staggered behave like any of the Kept
 	if target == null or state in [State.DEAD, State.DOWN, State.RISING, State.STUNNED]:
 		super._physics_process(delta)
-		if state == State.RISING and _timer <= 0.05:
-			_crouch = 0.6
 		return
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	velocity.x = 0.0

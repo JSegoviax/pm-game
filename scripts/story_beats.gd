@@ -30,7 +30,6 @@ var _well_near := false
 ## How close to the wellhead's water counts as leaning over it (L08).
 const WELL_REACH := 1.7
 var _beast: Node3D            # R10's Tireless beyond the bars, while it plays
-var _beast_crouch := 0.6
 var _watch: Control           # R01's wristwatch, while it shows
 var coat: Node3D              # R08: the last reporter's coat, from reporter two on
 var demo_played := false
@@ -38,9 +37,7 @@ var demo_played := false
 
 func _process(_delta: float) -> void:
 	if _beast != null and is_instance_valid(_beast):
-		var m = _beast.get_child(0)
-		m.crouch = _beast_crouch
-		m.gallop(0.0, false, 1.0 if _beast_crouch < 0.5 else 0.0, _delta)
+		_beast.get_child(0).animate(0.0, false, false, _delta)
 	if main == null or not bool(main.get("_started")) or main.player == null:
 		return
 	# R10 hangs on reaching the chained gate from above
@@ -620,19 +617,18 @@ func beat_gate(_s: Dictionary, ctx: Dictionary) -> void:
 	holder.global_position = stairs + BEYOND_GATE
 	holder.rotation.y = PI   # facing up the stairs, at the bars
 	_share_layers(holder)
+	m.idle_fps = 30.0
 	_beast = holder
-	_beast_crouch = 0.8
 	hold_player(3.0)
 	cut(stairs + Vector3(1.25, -1.35, -3.9), stairs + Vector3(0, -1.9, -7.2), 4.8, 52.0)
 	await _wait(0.7)
 	# It drops flat and shrieks: the tell
-	var t := create_tween()
-	t.tween_property(self, "_beast_crouch", 1.0, 0.2)
+	m.drop_flat(0.2)
 	Sfx.play("screech", 0.0)
 	main.hud.show_message(_line("narration.gate.shriek", ctx), 2.5)
 	await _wait(0.62)
 	# The spring
-	_beast_crouch = 0.4
+	m.spring()
 	var j := holder.create_tween()
 	j.tween_property(holder, "global_position:z", stairs.z - 6.7, 0.2)   # its reach meets the bars at -6.0
 	await j.finished
@@ -648,7 +644,7 @@ func beat_gate(_s: Dictionary, ctx: Dictionary) -> void:
 	_shake(0.35)
 	main.hud.show_message(_line("narration.gate.holds", ctx), 4.0)
 	await _wait(0.5)
-	_beast_crouch = 0.8
+	m.land_from_leap(true)
 	var back := holder.create_tween()
 	back.tween_property(holder, "global_position:z", stairs.z + BEYOND_GATE.z - 0.3, 0.9)
 	await cut_done()

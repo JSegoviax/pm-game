@@ -218,6 +218,9 @@ func _ready() -> void:
 	menus = MENUS_SCRIPT.new()
 	menus.main = self
 	add_child(menus)
+	var life := preload("res://scripts/paused_life.gd").new()
+	life.main = self
+	add_child(life)
 	var soundscape := SOUNDSCAPE_SCRIPT.new()
 	soundscape.main = self
 	add_child(soundscape)
@@ -1420,8 +1423,8 @@ func _spawn_dropped() -> void:
 
 ## Something a swap left on the floor: the same pick-up screen, and it comes back as it was.
 func _take_dropped(st: Dictionary, node: Node3D, entry: Dictionary) -> void:
-	player.gesture("pick_table", 1.3)   # a hand out for it
 	var id := str(st.id)
+	await _reach_first(node.global_position)
 	var choice: String = await _pickup_screen(id, int(st.get("n", 0)), GameState.stack_label(st))
 	if choice == "leave":
 		return
@@ -4069,6 +4072,7 @@ func _physics_process(delta: float) -> void:
 	_tutorial_tick(delta)
 
 	_update_aim_mark()
+	_attention()
 	if _busy or _dead:
 		hud.set_prompt("")
 		hud.set_weapon("")
@@ -4125,10 +4129,50 @@ func _physics_process(delta: float) -> void:
 				best_d = d
 				best_prompt = text
 	hud.set_prompt("" if best == null else "[{interact}] " + best_prompt)
+	if best != null and player.interest == Vector3.INF and best.has("item"):
+		player.interest = best.pos.call() + Vector3(0, 0.1, 0)   # something to pick up: they look at it
 	if best != null and _ui_cd <= 0.0 and player.can_act() and Input.is_action_just_pressed("interact"):
 		_interacted = true
 		GameState.log_event("interact", {"prompt": best_prompt})
 		best.action.call()
+
+
+## Tells the reporter who is worth looking at (player.gd interest) and what the raised weapon is on:
+## the nearest of the Kept in sight, standing or on the floor. Anything still on its feet comes
+## before a body.
+func _attention() -> void:
+	player.cold = _room == "Cold Storage"
+	player.interest = Vector3.INF
+	if marked != null and is_instance_valid(marked):
+		player.mark_point = marked.global_position + Vector3(0, 0.2 if _shot_finishes(marked) else _head_height(marked) * 0.68, 0)
+		return
+	player.mark_point = Vector3.INF
+	var best_d := INF
+	for r in residents:
+		if not is_instance_valid(r) or not (r as Node3D).visible or r.is_dead() or not (_bounds.get(_room, AABB()) as AABB).grow(0.5).has_point(r.global_position + Vector3(0, 0.5, 0)):
+			continue
+		var d: float = r.global_position.distance_to(player.global_position)
+		var floored: bool = r.is_down() or r.state in [r.State.ASLEEP, r.State.STIRRING]
+		if d > (3.0 if floored else 7.0):
+			continue
+		if floored:
+			d += 10.0
+		if d < best_d:
+			best_d = d
+			player.interest = r.global_position + Vector3(0, 0.3 if floored else _head_height(r) - 0.15, 0)
+
+
+## While a line is on the screen or something is being picked up, the game waits, but the people in it
+## don't turn to stone: the reporter and whoever is calm in the room go on breathing, and whoever is
+## speaking speaks with their hands. Nothing moves from where it stands. The pause menu, and
+## anything that fills the screen, stops everyone.
+func _live_on(delta: float) -> void:
+	if not get_tree().paused or not _started or _dead or not _busy or player == null or menus.holding or inventory_ui.visible:
+		return
+	player.live_on(delta)
+	for r in residents:
+		if is_instance_valid(r) and r.has_method("live_on") and (_bounds.get(_room, AABB()) as AABB).has_point(r.global_position + Vector3(0, 0.5, 0)):
+			r.live_on(delta)
 
 
 ## Each room draws on a render layer of its own, and each room's cameras only see that layer and
@@ -4461,11 +4505,14 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	_busy = true
 	player.frozen = true
 	var beat := door_beat(_room, room_name, line != "")
+	if line == "":
+		player.try_door(float(beat.fade))   # a hand to it as the light goes
 	await hud.fade(1.0, beat.fade).finished
 	await get_tree().create_timer(beat.hold, false).timeout
 	player.global_position = to
 	player.face(yaw)
 	player.velocity = Vector3.ZERO
+	player.settle()
 	clear_doorway(room_name, to)
 	_update_camera(true)
 	await hud.fade(0.0, beat.fade).finished
@@ -4570,14 +4617,30 @@ func door_beat(from_room: String, to_room: String, ride: bool) -> Dictionary:
 	return {"fade": 0.45, "hold": 0.9, "long": true}
 
 
+## The reporter gets a hand to it before the screen about it comes up and covers them.
+const REACH_TIME := 0.24
+
+func _reach_first(at: Vector3) -> void:
+	player.reach_for(at)
+	if not is_inside_tree() or not _started:
+		return
+	_busy = true
+	var held: bool = player.frozen
+	player.frozen = true
+	await get_tree().create_timer(REACH_TIME, false).timeout
+	player.frozen = held
+	_busy = false
+
+
 func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
-	player.gesture("pick_table", 1.3)   # a hand out for it
 	var id := slot.get_slice("#", 0)
 	if GameState.LEADS.has(id):
 		GameState.add_lead(id)
 		GameState.flags["picked_" + id] = true
 		interactables.erase(entry)
+		var at := node.global_position
 		node.queue_free()
+		await _reach_first(at)
 		_read_lead(id)
 		return
 	var spare_gun: bool = GameState.ITEMS[id].kind == "gun" and GameState.has_item(id)
@@ -4585,6 +4648,7 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 	var shown := GameState.item_name(id)
 	if GameState.ITEMS[id].kind == "ammo" and GameState.ITEMS[id].has("amount"):
 		shown += " (%d)" % int(GameState.ITEMS[id].amount)
+	await _reach_first(node.global_position)
 	var choice: String = await _pickup_screen(id, 0, shown)
 	if choice == "leave":
 		return
@@ -4724,17 +4788,20 @@ func _finish_body(r: Node3D) -> void:
 		return
 	match finish_how():
 		"sword":
+			player.finish_motion("blow", r.global_position + Vector3(0, 0.15, 0))
 			r.finish("sword")
 			GameState.flags["dead_" + r.resident_id] = "sword"
 			GameState.log_event("finished", {"who": r.resident_id, "how": "sword"})
 			hud.show_message(r.words("You put the sabre's point through {him}. {He} won't be getting up."), 3.0)
 		"burned":
 			GameState.remove_item("lamp_oil")
+			player.finish_motion("pour", r.global_position)
 			r.finish("burned")
 			GameState.flags["dead_" + r.resident_id] = "burned"
 			GameState.log_event("finished", {"who": r.resident_id, "how": "burned"})
 			hud.show_message(r.words("You pour the oil and strike a match. {He} doesn't make a sound. That's the worst part."), 4.0)
 		"axe":
+			player.finish_motion("blow", r.global_position + Vector3(0, 0.15, 0))
 			r.finish("axe")
 			GameState.flags["dead_" + r.resident_id] = "axe"
 			GameState.log_event("finished", {"who": r.resident_id, "how": "axe"})
@@ -4800,8 +4867,9 @@ func _floor_target() -> Node3D:
 
 
 ## A shell, point blank, into a body on the floor. It's loud: anyone asleep in the room wakes.
-func shotgun_point_blank(_r: Node3D) -> void:
+func shotgun_point_blank(r: Node3D) -> void:
 	GameState.spend_ammo("shotgun")
+	player.finish_motion("shot", r.global_position + Vector3(0, 0.2, 0))
 	_gunshot(true)
 	_camera_kick(0.07)
 	for x in residents:
@@ -4813,7 +4881,7 @@ func shotgun_point_blank(_r: Node3D) -> void:
 ## round gone, the noise of it (sleepers in the room wake), and the knock of the shot.
 func shot_effects(r: Node3D) -> void:
 	GameState.spend_ammo("revolver")
-	player.attack_motion(true)
+	player.finish_motion("shot", r.global_position + Vector3(0, 0.2, 0))
 	_gunshot()
 	for x in residents:
 		if is_instance_valid(x):
@@ -5526,6 +5594,8 @@ func _load_revolver(after := 0.0) -> void:
 
 ## A blow that lands. Some of the Kept care what hit them (the Clock Hand cracks the Penitent's face).
 func _strike(t: Node3D, amount: int, weapon: String) -> bool:
+	if "struck_by" in t:
+		t.struck_by = weapon   # a body goes down the way what struck it sends it (resident.gd FALL_BY)
 	if t.has_method("damage_with"):
 		return t.damage_with(amount, player.global_position, weapon)
 	return t.damage(amount, player.global_position)
