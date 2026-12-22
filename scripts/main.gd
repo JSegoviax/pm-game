@@ -435,8 +435,8 @@ func _start(mode: String) -> void:
 		finds.main = self
 		add_child(finds)
 		finds.build()   # before the pickups, so nothing lands on a find; before the survey, for its pages
-	_fit_out()
 	lore.survey()   # where the dressing stands, for the files' places, before it's merged
+	_fit_out()
 	_lens_index()   # and for the cameras, so none ends up with a pipe or a beam over its lens
 	_fill_air()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
