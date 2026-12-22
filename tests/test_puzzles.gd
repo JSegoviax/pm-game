@@ -201,6 +201,7 @@ func _initialize() -> void:
 	check(key != null, "the reliquary opens on the Infirmary Key")
 	if key:
 		key.action.call()
+		await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 		main.hud._picked.emit(0)   # the pick-up screen: Pick up
 		await frames(2)
 	check(gs.has_item("key_infirmary"), "the Infirmary Key can be picked up")
@@ -224,6 +225,7 @@ func _initialize() -> void:
 	check(seal != null, "the drawer under the plaques holds the Seal of the Word")
 	if seal:
 		seal.action.call()
+		await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 		main.hud._picked.emit(0)   # the pick-up screen: Pick up
 		await frames(2)
 
@@ -246,6 +248,7 @@ func _initialize() -> void:
 	check(seal != null, "drawer 12 holds the Seal of the Blood")
 	if seal:
 		seal.action.call()
+		await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 		main.hud._picked.emit(0)   # the pick-up screen: Pick up
 		await frames(2)
 
@@ -266,6 +269,7 @@ func _initialize() -> void:
 	check(seal != null, "the Seal of the Bone lies by the tomb")
 	if seal:
 		seal.action.call()
+		await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 		main.hud._picked.emit(0)   # the pick-up screen: Pick up
 		await frames(2)
 	check(gs.has_item("seal_word") and gs.has_item("seal_blood") and gs.has_item("seal_bone"), "all three seals carried")

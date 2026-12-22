@@ -84,6 +84,7 @@ func _initialize() -> void:
 			break
 	main._busy = false
 	pick.action.call()
+	await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 	await shot(out, "ui_pickup_full")
 	hud._picked.emit(0)
 	await shot(out, "ui_pickup_swap")
@@ -91,6 +92,7 @@ func _initialize() -> void:
 	hud._picked.emit(1)
 	gs.inventory.pop_back()
 	pick.action.call()
+	await create_timer(main.REACH_TIME + 0.15).timeout   # a hand to it first
 	await shot(out, "ui_pickup_room")
 	hud._picked.emit(1)
 	gs.reset_all()

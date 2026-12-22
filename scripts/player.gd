@@ -251,7 +251,7 @@ func reach_for(p: Vector3) -> void:
 	if health <= 0 or _body.playing() != "":
 		return
 	if p.y - global_position.y < 0.4:
-		_body.play("pick_floor", {"speed": 1.35, "fade": 0.12, "out": 0.3, "to": 1.9})
+		_body.play("pick_floor", {"land": [MODEL.CLIPS.mark("pick_floor", "hit"), 0.22], "speed": 1.2, "fade": 0.08, "out": 0.3, "to": 1.9})
 	else:
 		gesture("pick_table", 1.1)
 

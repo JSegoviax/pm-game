@@ -36,7 +36,7 @@ func _ready() -> void:
 func _lie() -> void:
 	feigning = true
 	state = State.IDLE
-	_floor(0.0)   # lying exactly the way the dead ones do
+	lie_down()   # lying exactly the way the dead ones do
 	collision_layer = 0
 
 
@@ -77,11 +77,13 @@ func custom_action(level: Node) -> void:
 		shot_on_floor(level, "shotgun")
 		return
 	if how == "burned":
+		level.player.finish_motion("pour", global_position)
 		GameState.remove_item("lamp_oil")
 		_end("burned")
 		level.hud.show_message(words("It screams while it burns. It was never dead.") if real \
 			else "It burns. It was only ever a body. That oil is gone.", 4.0)
 	elif how == "axe":
+		level.player.finish_motion("blow", global_position + Vector3(0, 0.15, 0))
 		level._wear("fire_axe")
 		_end("axe")
 		level.hud.show_message("One blow. It tries to get up, and then it doesn't." if real else "One blow. It was only a body.", 3.0)

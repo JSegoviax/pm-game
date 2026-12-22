@@ -1333,8 +1333,8 @@ func _spawn_dropped() -> void:
 
 ## Something a swap left on the floor: the same pick-up screen, and it comes back as it was.
 func _take_dropped(st: Dictionary, node: Node3D, entry: Dictionary) -> void:
-	player.reach_for(node.global_position)   # a hand out for it
 	var id := str(st.id)
+	await _reach_first(node.global_position)
 	var choice: String = await _pickup_screen(id, int(st.get("n", 0)), GameState.stack_label(st))
 	if choice == "leave":
 		return
@@ -4346,14 +4346,30 @@ func door_beat(from_room: String, to_room: String, ride: bool) -> Dictionary:
 	return {"fade": 0.45, "hold": 0.9, "long": true}
 
 
+## The reporter gets a hand to it before the screen about it comes up and covers them.
+const REACH_TIME := 0.24
+
+func _reach_first(at: Vector3) -> void:
+	player.reach_for(at)
+	if not is_inside_tree() or not _started:
+		return
+	_busy = true
+	var held: bool = player.frozen
+	player.frozen = true
+	await get_tree().create_timer(REACH_TIME, false).timeout
+	player.frozen = held
+	_busy = false
+
+
 func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
-	player.reach_for(node.global_position)   # a hand out for it
 	var id := slot.get_slice("#", 0)
 	if GameState.LEADS.has(id):
 		GameState.add_lead(id)
 		GameState.flags["picked_" + id] = true
 		interactables.erase(entry)
+		var at := node.global_position
 		node.queue_free()
+		await _reach_first(at)
 		_read_lead(id)
 		return
 	var spare_gun: bool = GameState.ITEMS[id].kind == "gun" and GameState.has_item(id)
@@ -4361,6 +4377,7 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 	var shown := GameState.item_name(id)
 	if GameState.ITEMS[id].kind == "ammo" and GameState.ITEMS[id].has("amount"):
 		shown += " (%d)" % int(GameState.ITEMS[id].amount)
+	await _reach_first(node.global_position)
 	var choice: String = await _pickup_screen(id, 0, shown)
 	if choice == "leave":
 		return

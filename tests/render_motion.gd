@@ -6,7 +6,7 @@ extends SceneTree
 ##   godot --path . --rendering-driver opengl3 --fixed-fps 30 -s tests/render_motion.gd -- <folder> <set> [<set> ...]
 ## Sets: reporter, hurt, a kind of the Kept (member, nurse, worshipper, choir, observer, sleeper,
 ## subject, listener, tireless, penitent, shepherd, reporter_kept), and in the game: hall, stairs,
-## cold, keeper. Writes <folder>/<set>/0001.jpg ...; turn one into a film with
+## cold, keeper, small (a word, a blow for a body on the floor, something picked up). Writes <folder>/<set>/0001.jpg ...; turn one into a film with
 ##   ffmpeg -framerate 30 -i <folder>/<set>/%04d.jpg -pix_fmt yuv420p <set>.mp4
 ## It runs on older versions too (copy it into a worktree), so two versions can be compared.
 ## Erases the save, like the other tests.
@@ -389,6 +389,42 @@ func _ingame(what: String) -> void:
 			t.hp = 1
 			t.damage(9, p.global_position)
 			await _shoot(2.5)
+		"small":
+			# A word with someone, something picked up, a body finished, a door
+			var r: Node3D = _who(main, "hall")
+			var mid: Vector3 = main._bounds["Foyer"].get_center() * Vector3(1, 0, 1)
+			var way := Vector3(-1, 0, 0)
+			r.home_room = "Foyer"
+			r.bounds = main._bounds["Foyer"]
+			r.global_position = mid + Vector3(0.6, 0.05, 1.0)
+			r.look_at(r.global_position + way, Vector3.UP)
+			_put(main, r.global_position + way * 1.6, r.global_position)
+			await _shoot(1.0)
+			r.state = r.State.TALKING
+			root.get_tree().paused = true
+			main._busy = true
+			await _shoot(2.5)
+			root.get_tree().paused = false
+			main._busy = false
+			r.state = r.State.IDLE
+			gs.add_item("fire_axe")
+			gs.equipped = "fire_axe"
+			r.start_hostile()
+			r.hp = 1
+			main._strike(r, 9, "fire_axe")
+			await _shoot(1.4)
+			_put(main, r.global_position + way * 1.3, r.global_position)
+			await _shoot(0.3)
+			main._finish_body(r)
+			await _shoot(1.4)
+			gs.equipped = ""
+			await _shoot(0.4)
+			main._pickup("rounds", p.global_position - p.global_basis.z * 0.7 - Vector3(0, 0.03, 0), Vector3.ZERO)
+			await _shoot(0.4)
+			main.interactables[-1].action.call()
+			await _shoot(1.4)
+			await _press("interact")
+			await _shoot(0.6)
 		"keeper":
 			_put(main, main._bounds["Foyer"].get_center() * Vector3(1, 0, 1) + Vector3(0, 0.05, 1.0), main._bounds["Foyer"].get_center() * Vector3(1, 0, 1))
 			gs.remember("been_below")
@@ -405,6 +441,18 @@ func _ingame(what: String) -> void:
 			await _shoot(2.5)
 	_release()
 	main.queue_free()
+	await process_frame
+
+
+func _press(action: String) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	Input.parse_input_event(e)
+	await process_frame
+	e = e.duplicate()
+	e.pressed = false
+	Input.parse_input_event(e)
 	await process_frame
 
 

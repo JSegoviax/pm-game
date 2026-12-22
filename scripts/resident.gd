@@ -915,6 +915,14 @@ func _begin_fall(way: String) -> void:
 		_body.start_fall(FALLS[way][0], FALLS[way][1], way in ["spin", "beast"] and _pose_side < 0.0)
 
 
+## How far the body lies from where it would for the root it hangs from to be the place it gets up.
+func _lie_off() -> Vector3:
+	var hip: Vector3 = _body._lie.hip
+	if _floor_style == "beast":
+		return Vector3(hip.x, 0, hip.z - _body.hips_of(_body.gait.idle).z)
+	return Vector3(hip.x, 0, hip.z - (-float(_body._hip_y) if _body._lie.front else 0.19))
+
+
 ## Landed: the body stays where it is, and the place it gets up from moves under it, so that it
 ## rises where it lies. One that was spun round lies the other way from the way it faced.
 func _settle() -> void:
@@ -926,10 +934,7 @@ func _settle() -> void:
 	if front and span.y > span.x:
 		rotation.y += PI
 		_body.shift_lie(Vector3.ZERO, true)
-	var hip: Vector3 = _body._lie.hip
-	var by := Vector3(hip.x, 0, hip.z - (-float(_body._hip_y) if front else 0.19))
-	if _floor_style == "beast":
-		by = Vector3(hip.x, 0, hip.z - _body.hips_of(_body.gait.idle).z)
+	var by := _lie_off()
 	if on_steps or by.length() < 0.02:
 		floor_fit()
 		_floor(0.0)
@@ -946,8 +951,19 @@ func lie_down() -> void:
 	_fall = 0.0
 	_knock = Vector3.ZERO
 	_fall_way = "front"
+	if _floor_style != "" and _floor_style != "beast" and _body.has_method("lie_as"):
+		# On its face or on its back, whichever this one ended up: the same every night
+		var how: Array = LIES[absi(hash("lie:" + resident_id)) % LIES.size()]
+		if not how.is_empty():
+			_body.lie_as(how[0], how[1], how[2])
+			_body.shift_lie(-_lie_off())
 	floor_fit()
 	_floor(0.0)
+
+
+## The ways a body that was there before you came in lies: how a fall leaves them (clip, its last
+## moment, left for right), or face down with the arms up by the head ([]).
+const LIES := [[], ["fall_back", 2.10, false], ["fall_kneel", 3.95, false], ["fall_back", 2.10, true], ["fall_kneel", 3.95, true]]
 
 
 ## Poses the body somewhere between lying face down on the floor (`t` 0) and on its feet (1),
