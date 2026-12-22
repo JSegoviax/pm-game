@@ -65,7 +65,7 @@ const FILES := {
 	},
 	"desk_log": {
 		"title": "Front desk log", "by": "Brother Leonard Ames", "date": "Tonight", "room": "Foyer",
-		"text": "11:52. Choir dismissed to the nave. Lamps lit in the hall.\n\n11:52. Word from the Sanctum. The Founder says let the press in. \"Let them walk where they like. Let them see how we live.\" I said that is what we said last time. He did not answer.\n\n11:52. Took the records key off the front desk and left it somewhere in the house. If they want the files, let them look for them.\n\n11:52. Rang down to the warden. He is awake. He is always awake when the Founder speaks.\n\n11:52. Car on the road.\n\nI put the time beside everything, as a log should. In all my years on this desk it has not been any other time.",
+		"text": "11:52. Choir dismissed to the nave. Lamps lit in the hall.\n\n11:52. Word from the Sanctum. The Founder says let the press in. \"Let them walk where they like. Let them see how we live.\" I said that is what we said last time. He did not answer.\n\n11:52. Took the records key off the front desk and left it somewhere in the house. If they want the files, let them look for them.\n\n11:52. Rang down to the warden. He is awake. He is always awake when the Founder speaks.\n\n11:52. Car on the road. I have never had to write any other time in this book.",
 	},
 
 	# ------------------------------------------------------------ East Hallway
@@ -214,7 +214,7 @@ const FILES := {
 	},
 	"shift_notice": {
 		"title": "Night shift cancelled", "by": "Dr. Lowell Pryce", "date": "October 1993", "room": "Staff Lounge",
-		"text": "To all lab staff:\n\nUntil the end of Trial Nine there is no night shift. Go home on the last van. The Observer will watch the wards.\n\nIf you have left anything here you need, take it with you tonight. You will not be let back in once it has gone.\n\nThe Founder has asked that the press be allowed into the compound on the night of the open evening. Nobody from the company is to be here when they come.\n\nL.P.",
+		"text": "To all lab staff:\n\nUntil the end of Trial Nine there is no night shift. Go home on the last van. The Observer will watch the wards.\n\nIf you have left anything here you need, take it with you tonight. You will not be let back in once the van has gone.\n\nThe Founder has asked that the press be allowed into the compound on the night of the open evening. Nobody from the company is to be here when they come.\n\nL.P.",
 	},
 
 	# ------------------------------------------------------------ Cold Storage
