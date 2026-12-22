@@ -58,6 +58,17 @@ func _initialize() -> void:
 	hud.show_message("\"Sit. You've read it?\"", 2.0, "editor")
 	var said_color: Color = hud._message.get_theme_color("font_color")
 	check(hud.speaker_text() == "Frank Dunleavy", "a spoken line has its speaker's name over it")
+	# A line that only just needs a second row keeps its name clear of it
+	var over := []
+	for l in main.story.lines:
+		if V.spoken(str(l.text)) and str(l.text).length() > 60:
+			hud.show_message("")
+			hud.show_message(main.story._fill(str(l.text)), 2.0, "editor")
+			await process_frame
+			await process_frame
+			if hud._message.get_character_bounds(0).position.y + hud._message.global_position.y < hud._who.global_position.y + hud._who.size.y - 1.0:
+				over.append(l.id)
+	check(over.is_empty(), "and the name never lies over the words %s" % [over])
 	hud.show_message("The gate opens from the other side.", 2.0, "editor")
 	check(hud.speaker_text() == "" and hud._message.get_theme_color("font_color") != said_color, "the narration has no name, and a color of its own")
 	hud.show_message("")

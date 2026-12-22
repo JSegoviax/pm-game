@@ -125,6 +125,7 @@ func _initialize() -> void:
 	check(eg.at_peace_text().contains("the city can sleep easy"), "reporter 1's editor's note says the city can sleep easy")
 	check(eg.entries.has("stringer") and main.has_node("Stringer"), "reporter 1 finds the stringer in the East Hallway")
 	if eg.entries.has("stringer"):
+		gs.flags["stringer"] = "here"   # once Ames is up off him (tests/test_stringer.gd plays it through)
 		check(reachable(main, eg.entries.stringer), "the stringer can be examined from open floor")
 	await gone(main)
 	var bad := []

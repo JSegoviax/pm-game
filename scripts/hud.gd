@@ -951,6 +951,16 @@ func _menu_style(paper: bool) -> void:
 
 
 ## Fits the band behind what's being said to the lines it takes up.
+## How tall the words in `l` stand, from where the label has really broken them into lines (asking
+## the font gives a line less when a line only just doesn't fit).
+func _height_of(l: Label, w: float) -> float:
+	if l.is_visible_in_tree() and l.text != "":
+		var top := l.get_character_bounds(0)
+		if top.size.y > 0.0 and l.size.y > 0.0:
+			return l.size.y - top.position.y
+	return ThemeDB.fallback_font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, w, 10).y
+
+
 func _place_band() -> void:
 	var t := _message.text
 	_message_band.visible = t != "" and _message.visible and not (_choice_active or _overlay)
@@ -960,13 +970,14 @@ func _place_band() -> void:
 		return
 	var scr: Vector2 = get_viewport().get_visible_rect().size
 	var w := scr.x - 32.0
-	var h := ThemeDB.fallback_font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, w, 10).y
+	var h := _height_of(_message, w)
 	var widest := 0.0
 	for line in t.split("\n"):
 		widest = maxf(widest, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
 	# Whoever says it, on a line of its own above
 	var font := ThemeDB.fallback_font
 	if _who.visible:
+		_who.offset_top = -16.0 - h - 14.0
 		_who.offset_bottom = -16.0 - h
 		widest = maxf(widest, font.get_string_size(_who.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
 		h += font.get_height(10)
@@ -974,10 +985,11 @@ func _place_band() -> void:
 	var kept := 0.0
 	if _held.text != "":
 		_held.offset_bottom = -16.0 - h - 3.0
-		kept = ThemeDB.fallback_font.get_multiline_string_size(_held.text, HORIZONTAL_ALIGNMENT_CENTER, w, 10).y + 3.0
+		kept = _height_of(_held, w) + 3.0
 		for line in _held.text.split("\n"):
 			widest = maxf(widest, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
 		if _held_who.visible:
+			_held_who.offset_top = -16.0 - h - kept - 14.0
 			_held_who.offset_bottom = -16.0 - h - kept
 			_held_who.modulate.a = _held.modulate.a
 			kept += font.get_height(10)

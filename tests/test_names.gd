@@ -23,6 +23,7 @@ const NAME_OK := {
 		"_long_night_dawn", "_ending_expose", "_ending_his_story"],
 	"endings.gd": ["reporter_lines"],
 	"inventory_ui.gd": ["_refresh"],
+	"voices.gd": ["name_of"],   # over the reporter's own lines
 	"lore.gd": ["text", "_last_by", "_notebook", "_gate", "_roll"],
 	"easter_eggs.gd": ["filed_page", "_open_satchel"],
 	"story_events.gd": ["_fill"],
