@@ -162,6 +162,9 @@ func _initialize() -> void:
 	gs.pending = "night"
 	paused = false
 	var main2 = scene.instantiate(); root.add_child(main2)
+	for i in 900:   # physics frames can run several to a drawn one when the machine is busy: wait for the night itself
+		if main2._started and main2.story != null: break
+		await process_frame
 	await frames(6)
 	var s2 = main2.story
 	check(s2.beats.coat != null and gs.flags.get("coat_placed", false), "from reporter two, the last reporter's coat hangs in the Dormitory")
