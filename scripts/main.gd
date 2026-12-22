@@ -3004,13 +3004,22 @@ const DOOR_ZONE_WIDTH := 2.6
 
 ## Runs once the rooms exist: first make sure every room's cameras keep the reporter on screen,
 ## then make sure every door is in view.
-## A room's plan depends only on its layout, so each room + layout is planned once per session
-## and reused every night that draws the same layout.
-static var _plan_cache := {}   # "room:layout" -> [{box, xform, fov, room}]
+## A room's plan depends only on its layout and its doors, so each is planned once per session and
+## reused every night that draws the same.
+static var _plan_cache := {}   # "room:layout:place:doors" -> [{box, xform, fov, room}]
 
 func _room_key(room: String) -> String:
-	# Random rooms move from night to night, so where the room stands is part of the key
-	return "%s:%s:%s" % [room, _layout.get(room, ""), (_bounds[room] as AABB).position if _bounds.has(room) else Vector3.ZERO]
+	# Random rooms move from night to night, and their doors change walls, so where the room stands
+	# and where its doors are is part of the key. (Without the doors, a second night in one sitting
+	# could bring back a plan made for another wall, and a door stayed off screen.)
+	if not _bounds.has(room):
+		return "%s:%s" % [room, _layout.get(room, "")]
+	var in_it := PackedStringArray()
+	for d in doors:
+		if (_bounds[room] as AABB).has_point(d.pos + d.inward * 1.1 + Vector3(0, 0.55, 0)):
+			in_it.append(str((d.pos as Vector3).snapped(Vector3.ONE * 0.1)))
+	in_it.sort()
+	return "%s:%s:%s:%s" % [room, _layout.get(room, ""), (_bounds[room] as AABB).position, ",".join(in_it)]
 
 
 func _plan_cameras() -> void:
@@ -3073,11 +3082,13 @@ func _floor_points(room: String, box := AABB()) -> Array:
 	return out
 
 
-## Share of `points` where `cam` keeps the reporter (chest height) on screen.
-func _coverage(cam: Camera3D, points: Array) -> float:
+## Share of `points` where `cam` keeps the reporter (chest height) on screen. Gives up (0) as soon
+## as it can't reach `least`.
+func _coverage(cam: Camera3D, points: Array, least := 0.0) -> float:
 	if points.is_empty():
 		return 1.0
 	var seen := 0
+	var spare := int((1.0 - least) * points.size() + 0.001)   # how many spots it can lose
 	var into := cam.global_transform.affine_inverse()
 	var t := tan(deg_to_rad(cam.fov) / 2.0) * 0.92
 	for p: Vector3 in points:
@@ -3085,6 +3096,10 @@ func _coverage(cam: Camera3D, points: Array) -> float:
 		var l := into * (p + Vector3(0, 1.0, 0))
 		if l.z < 0.0 and absf(l.y / l.z) <= t and absf(l.x / l.z) <= t * 320.0 / 240.0 and _cam_sees(cam, p + Vector3(0, 1.0, 0)):
 			seen += 1
+		else:
+			spare -= 1
+			if spare < 0:
+				return 0.0
 	return float(seen) / points.size()
 
 
@@ -3194,10 +3209,18 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 			continue
 		# Mostly: keep the reporter on screen here. Then: a picture worth looking at, showing as
 		# much of the room as possible.
-		var cov := _coverage(probe, pts)
-		var score: float = cov * 10.0 + _coverage(probe, room_pts) * 3.0 + s[1] - crowd
+		# (Every step below can only lower the score, so an angle that has already lost stops
+		# there. The plan comes out the same, and a night's first build takes a third less time.)
+		var rest: float = s[1] - crowd
+		var need := clampf((best_score - rest - s[3][1] * 3.0) / 10.0 - 0.001, 0.0, 1.0)
+		var cov := _coverage(probe, pts, need)
+		if cov * 10.0 + s[3][1] * 3.0 + rest <= best_score:
+			continue
+		var score: float = cov * 10.0 + _coverage(probe, room_pts) * 3.0 + rest
 		if cov < COVER_NEEDED:
 			score -= 4.0 + (COVER_NEEDED - cov) * 40.0   # losing the reporter is worse than any wall
+		if score <= best_score:
+			continue
 		# Never through a pipe or a beam, unless every spot is (then the least covered one)
 		if not lens_clear(probe):
 			score -= 100.0 + (lens_blocked(probe) + lens_blocked(probe, LENS_MID)) * 10.0
@@ -3229,6 +3252,7 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 
 func _ensure_door_views(only := {}) -> void:
 	var added := []
+	var views := []   # [door, where you stand at it, a camera that shows it]
 	for d in doors:
 		if d.hidden:
 			continue
@@ -3250,47 +3274,58 @@ func _ensure_door_views(only := {}) -> void:
 				ok = false
 				break
 		if ok:
+			views.append([d, stand, _camera_for(stand)])
 			continue
 		var best: Camera3D = null
 		var probe := _probe(room)
 		var aim: Vector3 = (d.pos + Vector3(0, 1.2, 0)).lerp(stand + Vector3(0, 0.9, 0), 0.35)
 		var mid: Vector3 = _bounds[room].get_center()
-		var shots := []
-		for c: Vector3 in _camera_spots(_bounds[room]):
-			for turn: float in [0.0, 0.2, 0.4]:   # square on the door, or turned a little toward the room
-				var at := aim.lerp(Vector3(mid.x, aim.y, mid.z), turn)
-				if c.distance_to(at) < 1.5:
-					continue
-				probe.fov = 62.0
-				probe.global_position = c
-				probe.look_at(at, Vector3.UP)
-				if _in_frame(probe, pts) < COVER_NEEDED:
-					continue
-				# Prefer a wide shot from in front of the door rather than beside it, and one that
-				# isn't half wall
-				var facing: float = (c - (d.pos as Vector3)).normalized().dot(d.inward)
-				var low: bool = c.y - _bounds[room].position.y < 4.0
-				shots.append([c.distance_to(d.pos) * 0.5 + facing * 2.0 - (0.8 if low else 0.0), probe.global_transform])
-		shots.sort_custom(func(x, y) -> bool: return x[0] > y[0])
-		var best_at := Transform3D()
-		var best_mark := -INF
-		for s: Array in shots:
-			if s[0] <= best_mark:
+		# In a small room no ordinary angle may hold both the door and all the floor in front of it:
+		# then a wider lens tries.
+		for fov: float in [62.0, 72.0, 82.0]:
+			var shots := []
+			for c: Vector3 in _camera_spots(_bounds[room]):
+				for turn: float in [0.0, 0.2, 0.4]:   # square on the door, or turned a little toward the room
+					var at := aim.lerp(Vector3(mid.x, aim.y, mid.z), turn)
+					if c.distance_to(at) < 1.5:
+						continue
+					probe.fov = fov
+					probe.global_position = c
+					probe.look_at(at, Vector3.UP)
+					if _in_frame(probe, pts) < COVER_NEEDED:
+						continue
+					# Prefer a wide shot from in front of the door rather than beside it, and one that
+					# isn't half wall
+					var facing: float = (c - (d.pos as Vector3)).normalized().dot(d.inward)
+					var low: bool = c.y - _bounds[room].position.y < 4.0
+					shots.append([c.distance_to(d.pos) * 0.5 + facing * 2.0 - (0.8 if low else 0.0), probe.global_transform])
+			shots.sort_custom(func(x, y) -> bool: return x[0] > y[0])
+			var best_at := Transform3D()
+			var best_mark := -INF
+			for s: Array in shots:
+				if s[0] <= best_mark:
+					break
+				probe.global_transform = s[1]
+				var mark: float = s[0] - _crowding(probe, room) * 16.0
+				if mark > best_mark and _door_visible(probe, d, stand) and _coverage(probe, pts) >= COVER_NEEDED and lens_clear(probe):
+					best_mark = mark
+					best_at = s[1]
+					best = probe
+			if best != null:
+				best.global_transform = best_at
 				break
-			probe.global_transform = s[1]
-			var mark: float = s[0] - _crowding(probe, room) * 16.0
-			if mark > best_mark and _door_visible(probe, d, stand) and _coverage(probe, pts) >= COVER_NEEDED and lens_clear(probe):
-				best_mark = mark
-				best_at = s[1]
-				best = probe
-		if best != null:
-			best.global_transform = best_at
 		if best == null:
 			probe.queue_free()
 			push_warning("No camera can see the door to %s" % d.to_room)
 			continue
 		zones.insert(0, {"box": box, "camera": best, "room": room})
+		views.append([d, stand, best])
 		added.append(d.to_room)
+	# Two doors close together: the later one's camera took the floor in front of the earlier one.
+	# Right at the door, its own camera comes first.
+	for v: Array in views:
+		if v[2] != _camera_for(v[1]) and not _door_visible(_camera_for(v[1]), v[0], v[1]):
+			zones.insert(0, {"box": AABB(v[1] - Vector3(0.6, 1.0, 0.6), Vector3(1.2, 5.0, 1.2)), "camera": v[2], "room": _room_at(v[1])})
 	_current_zone = -1
 	_update_camera(true)
 

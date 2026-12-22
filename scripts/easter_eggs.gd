@@ -251,10 +251,22 @@ func _first_turn() -> void:
 	var fwd: Vector3 = -hall.global_transform.basis.z
 	fwd.y = 0
 	fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3(0, 0, -1)
-	var at: Vector3 = hall.global_position + fwd * 0.9
-	at.x = clampf(at.x, main.HALL.x - 1.2, main.HALL.x + 1.2)
-	at.z = clampf(at.z, main.HALL.z - 6.5, main.HALL.z + 6.0)
-	at.y = main.HALL.y
+	# In front of him, unless that's in front of a door: then the body would take the door's prompt
+	var at := Vector3.ZERO
+	var clear := -1.0
+	for turn: float in [0.0, PI, PI / 2, -PI / 2]:
+		var spot: Vector3 = hall.global_position + fwd.rotated(Vector3.UP, turn) * 0.9
+		spot.x = clampf(spot.x, main.HALL.x - 1.2, main.HALL.x + 1.2)
+		spot.z = clampf(spot.z, main.HALL.z - 6.5, main.HALL.z + 6.0)
+		spot.y = main.HALL.y
+		var gap := INF
+		for d in main.doors:
+			gap = minf(gap, spot.distance_to(d.pos + d.inward * 1.0))
+		if gap > clear + 0.01:
+			at = spot
+			clear = gap
+		if gap >= 1.5:
+			break
 	var body := MODEL.new()
 	body.name = "Stringer"
 	main.add_child(body)

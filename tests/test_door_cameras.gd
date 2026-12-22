@@ -25,32 +25,41 @@ func sees(main: Node, cam: Camera3D, p: Vector3) -> String:
 
 func _initialize() -> void:
 	var gs = root.get_node("GameState")
-	gs.reset_all(); gs.pending = "night"; gs.tutorial_seen = true
-	var main = load("res://scenes/main.tscn").instantiate()
-	root.add_child(main)
-	for i in 10: await physics_frame
-	await process_frame
-	for r in main.residents:
-		r.set_physics_process(false)
-		r.global_position += Vector3(0, -50, 0)
-	# Let the physics world hear that they've gone: until it steps, a ray still hits them where
-	# they stood, and on some nights the East Hallway's member stood between a camera and a door
-	for i in 2: await physics_frame
-	for d in main.doors:
-		if d.hidden:
-			continue
-		# Stand where you'd stand to open it: just in front, facing it
-		var stand: Vector3 = d.pos + d.inward * 1.1 + Vector3(0, 0.05, 0)
-		main.player.global_position = stand
-		main._update_camera(true)
-		var cam: Camera3D = main._camera_for(stand)
-		var where: String = main._room
-		var middle: Vector3 = d.pos + Vector3(0, 1.3, 0) + d.inward * 0.12
-		var lamp: Vector3 = d.pos + Vector3(0, 2.6, 0) + d.inward * 0.12
-		var why := sees(main, cam, middle)
-		if why != "":
-			why = sees(main, cam, lamp)  # the frame top and lamp showing is enough
-		check(why == "", "%s: door to %s %s" % [where, d.to_room, "visible" if why == "" else why])
+	# Several nights in one sitting: rooms come back in the same place with their doors on other
+	# walls, and the second night must not reuse the first one's cameras for them.
+	for night in 6:
+		gs.reset_all(); gs.pending = "night"; gs.tutorial_seen = true
+		var main = load("res://scenes/main.tscn").instantiate()
+		root.add_child(main)
+		for i in 900:
+			if main._started: break
+			await process_frame
+		for i in 10: await physics_frame
+		await process_frame
+		for r in main.residents:
+			r.set_physics_process(false)
+			r.global_position += Vector3(0, -50, 0)
+		# Let the physics world hear that they've gone: until it steps, a ray still hits them where
+		# they stood, and on some nights the East Hallway's member stood between a camera and a door
+		for i in 2: await physics_frame
+		for d in main.doors:
+			if d.hidden:
+				continue
+			# Stand where you'd stand to open it: just in front, facing it
+			var stand: Vector3 = d.pos + d.inward * 1.1 + Vector3(0, 0.05, 0)
+			main.player.global_position = stand
+			main._update_camera(true)
+			var cam: Camera3D = main._camera_for(stand)
+			var where: String = main._room
+			var middle: Vector3 = d.pos + Vector3(0, 1.3, 0) + d.inward * 0.12
+			var lamp: Vector3 = d.pos + Vector3(0, 2.6, 0) + d.inward * 0.12
+			var why := sees(main, cam, middle)
+			if why != "":
+				why = sees(main, cam, lamp)  # the frame top and lamp showing is enough
+			check(why == "", "%s: door to %s %s" % [where, d.to_room, "visible" if why == "" else why])
+		print("night %d, seed %s" % [night + 1, gs.night_seed if "night_seed" in gs else "?"])
+		main.queue_free()
+		for i in 3: await process_frame
 	gs.reset_all()
 	print("FAILS: %d" % fails)
 	quit(1 if fails else 0)
