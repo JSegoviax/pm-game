@@ -221,7 +221,7 @@ func _order(tree: Dictionary, start: String) -> Array:
 
 
 func _open_everything() -> void:
-	for f in ["door_records_open", "door_infirmary_open", "door_monitor_open", "door_crypt_open", "gate_open", "sanctum_open"]:
+	for f in ["door_records_open", "door_infirmary_open", "door_monitor_open", "door_crypt_open", "gate_open", "sanctum_open", "lift_powered"]:
 		gs.remember(f)
 	for k in gs.HourKeys.KEYS:
 		for d in gs.HourKeys.KEYS[k].opens:

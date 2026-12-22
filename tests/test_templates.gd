@@ -77,8 +77,7 @@ func _initialize() -> void:
 				for b in range(a + 1, socks.size()):
 					check((socks[a] as Vector3).distance_to(socks[b]) >= 1.8, "%s: sockets %d and %d far enough apart for two doors" % [id, a, b])
 			for key in [t.floor, t.wall, t.get("ceil", "ceil_plaster")]:
-				var r := RandomNumberGenerator.new()
-				check(D._paint(key, r) != null, "%s: dressing key '%s' exists" % [id, key])
+				check(not D.about(key).is_empty() and ResourceLoader.exists(D.TEX_DIR + key + ".png"), "%s: dressing key '%s' exists" % [id, key])
 			check(t.get("fixture", "pendant") in ["pendant", "fluoro", "none"], "%s: fixture is known" % id)
 			var vars: Array = t.variants
 			check(vars.size() >= 1 and vars.size() <= 3, "%s: 1-3 layouts" % id)

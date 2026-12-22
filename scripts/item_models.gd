@@ -315,6 +315,9 @@ static func _key(n: Node3D, item: String) -> bool:
 	if item == "key_keycard":
 		_keycard(n)
 		return true
+	if item == "lift_fuse":
+		_fuse(n)
+		return true
 	if not KEYS.has(item):
 		return false
 	var k: Dictionary = KEYS[item]
@@ -432,6 +435,19 @@ static func _key(n: Node3D, item: String) -> bool:
 
 
 ## The trial keycard: white plastic, a dark stripe, a brass chip, on a blue lanyard.
+## The lift's fuse: a china barrel between two brass caps with their blades, and a paper band.
+static func _fuse(n: Node3D) -> void:
+	var along := Vector3(0, 0, PI / 2)
+	var china := _c(Color(0.90, 0.88, 0.80))
+	D.cyl(n, 0.019, 0.070, Vector3(0, 0.02, 0), china, 8, -1.0, along)
+	D.cyl(n, 0.0195, 0.020, Vector3(0.004, 0.02, 0), _c(PAPER.darkened(0.12)), 8, -1.0, along)
+	D.box(n, Vector3(0.014, 0.0012, 0.016), Vector3(0.004, 0.0398, 0), _c(Color(0.66, 0.12, 0.09)))
+	for s: float in [-1.0, 1.0]:
+		D.cyl(n, 0.022, 0.020, Vector3(s * 0.043, 0.02, 0), _c(BRASS), 8, -1.0, along)
+		D.cyl(n, 0.023, 0.004, Vector3(s * 0.034, 0.02, 0), _c(BRASS_DARK), 8, -1.0, along)
+		D.box(n, Vector3(0.030, 0.004, 0.014), Vector3(s * 0.066, 0.02, 0), _c(BRASS_LIGHT))
+
+
 static func _keycard(n: Node3D) -> void:
 	var white := _c(Color(0.90, 0.91, 0.88))
 	prism(n, _poly([Vector2(-0.050, -0.026), Vector2(0.046, -0.032), Vector2(0.052, -0.026), Vector2(0.052, 0.026),

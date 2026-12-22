@@ -565,8 +565,7 @@ static func autopsy(p: Node3D, pos: Vector3, size: Vector3) -> void:
 ## `front` into the room. Texture keys: dressing.gd "stencil_*".
 const STENCIL_TEXEL := 0.1
 static func stencil(p: Node3D, pos: Vector3, key: String, front: Vector3, texel := STENCIL_TEXEL) -> void:
-	var t := D.tex(key)
-	var size := Vector2(t.get_width(), t.get_height()) * texel
+	var size := D.sign_size(key) * texel
 	D.decal(p, size, pos + front * 0.006, D.painted_on(key, size), Vector3(0, _yaw(front), 0))
 
 
@@ -578,7 +577,7 @@ const SIGN_STENCILS := {"sign_staff": "stencil_staff", "sign_cold": "stencil_col
 static func sign(p: Node3D, pos: Vector3, key: String, height: float, front: Vector3) -> void:
 	if SIGN_STENCILS.has(key):
 		var st: String = SIGN_STENCILS[key]
-		var half := D.tex(st).get_height() * STENCIL_TEXEL / 2.0
+		var half := D.sign_size(st).y * STENCIL_TEXEL / 2.0
 		stencil(p, Vector3(pos.x, clampf(pos.y, 0.9 + half, 3.85 - half), pos.z), st, front)
 		return
 	if key == "plaque":
@@ -586,8 +585,8 @@ static func sign(p: Node3D, pos: Vector3, key: String, height: float, front: Vec
 		# off the wall, and never smaller than 44 cm tall.
 		var ph := maxf(height, 0.44)
 		var psize := Vector2(ph * 24.0 / 14.0, ph)
-		D.box(p, Vector3(psize.x, psize.y, 0.04), pos, D.self_lit("plaque_big", psize, 0.25), Vector3(0, _yaw(front), 0))
+		D.box(p, Vector3(psize.x, psize.y, 0.04), pos, D.self_lit("plaque_big", psize, 0.4), Vector3(0, _yaw(front), 0))
 		return
-	var t := D.tex(key)
-	var size := Vector2(height * t.get_width() / t.get_height(), height)
+	var t := D.sign_size(key)
+	var size := Vector2(height * t.x / t.y, height)
 	D.decal(p, size, pos, D.mat(key, size), Vector3(0, _yaw(front), 0))

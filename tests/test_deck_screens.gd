@@ -12,13 +12,15 @@ func frames(n: int) -> void:
 	for i in n: await process_frame
 
 
-## The title's name, tagline and options sit in the middle and the options show.
+## The title's name, tagline and options sit down the left, clear of the picture, and the options show.
 func _title_fits(hud, what: String) -> void:
 	var scr: Vector2 = root.get_visible_rect().size
-	var mid: float = hud._menu_title.position.x + hud._menu_title.size.x / 2.0
-	check(absf(mid - scr.x / 2.0) <= 1.0, "%s: the name is in the middle (%.0f of %.0f)" % [what, mid, scr.x])
-	var sub_mid: float = hud._menu_sub.position.x + hud._menu_sub.size.x / 2.0
-	check(absf(sub_mid - scr.x / 2.0) <= 1.0, "%s: the tagline is in the middle" % what)
+	var left: float = hud._menu_title.position.x
+	check(absf(left - scr.x * 0.05) <= 1.0, "%s: the name starts at the left margin (%.0f of %.0f)" % [what, left, scr.x])
+	var sub: Rect2 = hud._menu_sub.get_rect()
+	check(absf(sub.position.x - left - 2.0) <= 1.0 and sub.end.x <= scr.x * 0.62, "%s: the tagline is under it, clear of the picture" % what)
+	var words: float = sub.position.y + hud._menu_sub.get_line_count() * 11.0   # the box can be taller than its words
+	check(words <= hud._menu_layout.y + 1.0 and hud._menu_title.position.y >= 0.0, "%s: the tagline ends above the options (%.0f, %.0f)" % [what, words, hud._menu_layout.y])
 	var n: int = hud._options.size()
 	# 320x240 (a 4:3 screen) has room for 7 and scrolls to the 8th; the Deck's 426x266 shows all
 	var want := n if scr.y >= 266.0 else mini(n, 7)

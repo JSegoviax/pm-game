@@ -3522,6 +3522,42 @@
       "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
     },
     {
+      "id": "lead.next.records_key",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The lift's fuse is kept on the Basement Stairs, past the Records Room, and that's locked. Its Brass Key is lying somewhere in the house.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.records_door",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "You have the Brass Key. The Records Room is at the north end of the East Hallway, and the lift's fuse is on the stairs past it.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.fuse",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The service lift has no fuse. They're kept in a box on the Basement Stairs, past the Records Room.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
+      "id": "lead.next.fuse_in",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "You have the lift's fuse. The lift is on the Infirmary's south wall.",
+      "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
+    },
+    {
       "id": "lead.next.lift",
       "speaker": "notebook",
       "when": {},

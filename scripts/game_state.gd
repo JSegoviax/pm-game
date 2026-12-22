@@ -118,6 +118,12 @@ const ITEMS := {
 		"desc": "A steel key on a red cord. Stamped: INFIRMARY. STAFF ONLY.",
 		"kind": "key",
 	},
+	"lift_fuse": {
+		"name": "Lift Fuse",
+		"desc": "A white china fuse as long as your hand, still warm. A paper band round it: LIFT 1. Someone has written on the inside of the band.",
+		"secret": "On the inside of the band, in pencil: PULL IT EVERY NIGHT AT TEN. IF THEY WANT TO COME UP LET THEM ASK.",
+		"kind": "key",
+	},
 	"key_keycard": {
 		"name": "Trial Keycard",
 		"desc": "A white plastic card on a lanyard. PERENNIAL BIOSCIENCES. TRIAL STAFF. MONITOR ROOM. Someone has written on the back.",
