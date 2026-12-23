@@ -324,7 +324,7 @@ const ITEMS := {
 	},
 	"lamp_oil": {
 		"name": "Lamp Oil",
-		"desc": "A tin of lamp oil and a book of matches. Enough to burn one body, so it doesn't get back up. The matchbook is from somewhere: its cover is printed on the inside too.",
+		"desc": "A tin of lamp oil and a book of matches. Enough to burn one body, so it doesn't get back up. There's writing inside the matchbook's cover.",
 		"secret": "Inside the matchbook cover, in a careful hand: THEY RENUMBER THE HYMNAL EVERY NIGHT. READ THE ONE BY THE BOARD, NOT THE ONE YOU REMEMBER.",
 		"kind": "finisher",
 	},
@@ -396,7 +396,7 @@ const LEADS := {
 	"lead_benefactors": {
 		"name": "Benefactor roll",
 		"desc": "A leather-bound roll of members by giving. The top names have gold stars and a note: \"Diamond Circle. Separate tonic. Dines with the Founder.\"",
-		"words": "RICH MEMBERS GET SEPARATE TONIC AND THE FOUNDER",
+		"words": "RICH MEMBERS GET SEPARATE TONIC AND DINE WITH FOUNDER",
 		"said": "The richest members get their own tonic, and dine with the Founder.",
 		"channel": 1,
 	},

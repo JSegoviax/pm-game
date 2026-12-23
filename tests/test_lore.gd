@@ -240,14 +240,21 @@ func _initialize() -> void:
 	lore = main.lore
 	check(lore.folder().has(id), "the next reporter starts with the copy")
 	check(not lore.placed.has(id), "and the file isn't lying in the room again")
-	check(lore.text("assignment").contains("REPORTER #%d" % int(gs.meta.reporter)) and lore.text("assignment").contains("The others did not come back"), "the assignment knows how many have gone before")
+	check(lore.text("assignment").contains("REPORTER #%d" % int(gs.meta.reporter)) and lore.text("assignment").contains("didn't come back"), "the assignment knows how many have gone before")
+	var nth := int(gs.meta.reporter)
+	gs.meta.reporter = 2
+	check(lore.text("assignment").contains("the second we've sent. The first didn't come back."), "one reporter gone before is 'the first', not 'the others'")
+	gs.meta.reporter = 3
+	check(lore.text("assignment").contains("the third we've sent. The others didn't come back."), "two or more are 'the others'")
+	gs.meta.reporter = nth
+	check(LORE._the_room("Infirmary") == "the Infirmary" and LORE._the_room("The Study") == "the Study" and LORE._the_room("Ashgrove's Sanctum") == "Ashgrove's Sanctum", "room names read right in the middle of a sentence")
 	gs.end_night("caught in Cold Storage")   # this reporter goes missing; the next one is sent
 	var lost := int(gs.meta.history[-1].reporter)
 	await gone(main)
 	main = await night(779)
 	lore = main.lore
 	check(lore.placed.has("last_notebook") and lore.text("last_notebook").contains(gs.reporter_name(lost).to_upper()), "the last reporter's notebook lies in Cold Storage, in their name (%s)" % lore.text("last_notebook").substr(0, 40))
-	check(lore.text("observer_log").contains("Number %d got as far as" % lost), "the Observer remembers the reporter before")
+	check(lore.text("observer_log").contains("Number %d got as far as the " % lost), "the Observer remembers the reporter before")
 	check(lore.text("kept_roll").contains(gs.reporter_name(lost)) and lore.text("gate_book").contains(gs.reporter_name(lost)), "the roll and the gate book add them, by name")
 	var leftovers := []
 	for f in LORE.FILES:
