@@ -116,7 +116,7 @@ const FILES := {
 	},
 	"choir_note": {
 		"title": "Note to the hymn board steward", "by": "Brother Edmund Sayle, cantor", "date": "This week", "room": "Chapel",
-		"text": "To whoever has the board tonight,\n\nThe Founder is renumbering the hymnal every night again, so do not trust the numbers you remember. Take them from the copy beside the board, and from no other.\n\nThe Order of Service in the Welcome Hall says which three we sing for the Quiet Hour, and in what order. Set the board to match, first hymn at the top.\n\nWhen the board is right, the reliquary on the altar opens by itself. Sister Kell keeps her infirmary key in it, so if you get it wrong she cannot get in to the sick, and she will want to know why.",
+		"text": "To whoever has the board tonight,\n\nThe Founder is renumbering the hymnal again, every night, so do not trust the numbers you remember. Take them from the copy beside the board, and from no other.\n\nThe Order of Service in the Welcome Hall says which three we sing for the Quiet Hour, and in what order. Set the board to match, first hymn at the top.\n\nWhen the board is right, the reliquary on the altar opens by itself. Sister Kell keeps her infirmary key in it, so if you get it wrong she cannot get in to the sick, and she will want to know why.",
 	},
 	"lenore_card": {
 		"title": "A child's prayer card", "by": "Lenore Ashgrove", "date": "1929", "room": "Chapel",
