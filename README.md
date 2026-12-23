@@ -577,7 +577,7 @@ Jaime, 22 Dec 2026: "Do clocks move or are they stuck? Is it always the quiet ho
 - **The clocks stand still on every screen:** the item screen, the pause menu, the wires home. The post-mortem gives both: "went missing in the Boathouse at 11:52 P.M.: 22 minutes by our clock, none by theirs."
 - **The wall clocks say it too.** Their picture had its hands at a quarter to three in every room; it's repainted at 11:52. The lab's background noise had a clock ticking in it; now it's the coolant pipes.
 - **Rules for visitors, rewritten** so a first-time player learns the clocks are stopped, why it's the Quiet Hour, what a red lamp means and who the sleepers are.
-- **Every line read, and the ones that moved the time changed:** the front desk log (11:52 against every entry), the Observer's log, the gate book, the bell-ringer's card, the Book of Hours, members who said the Quiet Hour was nearly here or that visiting hours ended at eleven, and the bell-ringer's confession.
+- **Every line read, and the ones that moved the time changed:** the front desk log (it gives 11:52 once and ends on it), the Observer's log, the gate book, the bell-ringer's card, the Book of Hours, members who said the Quiet Hour was nearly here or that visiting hours ended at eleven, and the bell-ringer's confession.
 
 `test_stopped_clocks` reads every string in the game for a time of day other than 11:52, or an hour that has passed or is coming.
 

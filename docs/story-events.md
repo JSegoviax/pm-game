@@ -120,7 +120,7 @@ event already names its text by key, so a Godot translation file can be made fro
 
 It's always 11:52 P.M. inside the compound (Jaime, Dec 22: "Yes, always 11:52"). When writing a line or a file:
 
-- **Inside, every clock and every note says 11:52.** `GameState.clock_time()` (`{time}`, `{clock}`) never changes. A log kept in the house has 11:52 against every entry.
+- **Inside, every clock and every note says 11:52.** `GameState.clock_time()` (`{time}`, `{clock}`) never changes. A log kept in the house gives 11:52 once, not against every entry: five in a row read like a mistake (Jaime, Dec 23).
 - **It's always the Quiet Hour.** Nobody says it's nearly here, over, or due.
 - **The bell calls the services, not a clock:** Vespers, Compline, Matins. "Come back when the bell rings for Compline" is fine; "at ten" isn't. Lauds, the morning one, hasn't been rung since 1930.
 - **The calendar goes on.** Dates, "last Sunday" and "every night" are fine. It's never morning in there.
