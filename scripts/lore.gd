@@ -253,7 +253,7 @@ const FILES := {
 	},
 	"seal_notes": {
 		"title": "Notes on the Founder's door", "by": "Brother Leonard Ames", "date": "1993", "room": "Choir Nave",
-		"text": "For my own memory, since the Founder will not write it down.\n\nThe Sanctum door takes three seals and opens for no key. They are kept apart, so that no brother can open it alone.\n\nThe Seal of the Word is with the Circle, in the drawer under the donor wall. Press the givers in the right order and it opens.\n\nThe Seal of the Blood is held cold, in the drawer the engineer was told not to open.\n\nThe Seal of the Bone is in the founders' tomb. The riddle on the lid points to one of the eight. Turn that skull and the tomb opens.",
+		"text": "For my own memory, since the Founder will not write it down.\n\nThe Sanctum door takes three seals and opens for no key. They are kept apart, so that no brother can open it alone.\n\nThe Seal of the Word is with the Circle, in the drawer under the donor wall. Press the givers in the right order and it opens.\n\nThe Seal of the Blood is held cold, in the drawer the engineer was told not to open.\n\nThe Seal of the Bone is in the founders' tomb. Turn the skull its riddle names, and the lid opens.",
 	},
 
 	# ------------------------------------------------------------ Ashgrove's Sanctum

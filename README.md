@@ -594,6 +594,13 @@ Jaime, 22 Dec 2026, on the Deck: "There is no facial animation, the model is sti
 
 Tests: `test_voices` (names, mouths, the close camera, the props), `test_stringer`. Film: `tests/render_talk.gd`. How it works: `docs/animation.md`, "How people talk".
 
+## Lore, read aloud (after v0.9.52)
+
+Jaime, 23 Dec 2026, on the front desk log: "'I said that is what we said' is a very awkward way to say something." "Please conduct a review of all lore artifacts and make sure the wording isn't awkward."
+
+- **Every file, find, puzzle text and item note read as if aloud**, and the tongue twisters, unclear "it"s and "them"s and stiff phrases reworded. Clues, codes, dates and names are as they were.
+- **Each writer keeps their own voice.** The Founder, Brother Ames and the warden stay formal. June, Tom, the night nurse and the Courier's people use contractions, as anyone in 1993 would.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
