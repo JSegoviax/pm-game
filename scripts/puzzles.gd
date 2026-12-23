@@ -43,8 +43,8 @@ const DONORS := [
 const WORK := [
 	["tended the sick", "PHYSICIAN", "NURSE"],
 	["sang for him", "CANTOR", "CHORISTER"],
-	["kept his door", "SEXTON", "DOORKEEPER"],
-	["kept his books", "BURSAR", "SCRIBE"],
+	["watched his door", "SEXTON", "DOORKEEPER"],
+	["wrote in his books", "BURSAR", "SCRIBE"],
 ]
 const FOUNDERS := [
 	"Brother Jonas Pike", "Sister Agnes Rowe", "Brother Elias Marsh", "Sister Ruth Callow",
@@ -138,7 +138,7 @@ func hymnal_text() -> String:
 
 
 func order_text() -> String:
-	return "THE QUIET HOUR. Before the Founder speaks:\nFirst, \"%s\". Then \"%s\".\nLast, all standing, \"%s\".\nSet the board before he speaks." % hymns.order
+	return "THE QUIET HOUR. Before the Founder speaks:\nFirst, \"%s\". Then \"%s\".\nLast, all standing, \"%s\".\nSet the board to match." % hymns.order
 
 
 func guest_book_text() -> String:
@@ -426,7 +426,7 @@ func _use_donor_wall() -> void:
 	main._busy = true
 	get_tree().paused = true
 	var pressed := []
-	var intro := "THOSE NEAREST HIM GAVE MOST: HIS RIGHT HAND, HIS LEFT, THE NEXT."
+	var intro := "THOSE NEAREST HIM GAVE MOST: FIRST HIS RIGHT HAND, THEN HIS LEFT, THEN THE NEXT."
 	var art := Art.DonorWall.new(func() -> Dictionary: return {"names": donor.wall, "pressed": pressed, "sel": main.hud.menu_sel()}, Vector2(140, 136))
 	while pressed.size() < 3:
 		main.hud.picture_next(art)

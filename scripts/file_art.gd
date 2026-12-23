@@ -782,7 +782,7 @@ class Picture extends Control:
 			printed(35, y + 1, 48, 2, 3, SEPIA, 0.3 + _r.randf() * 0.6)
 		tack(54, 6)
 
-	## The front desk log: open at tonight, a time against every line.
+	## The front desk log: open at tonight, the time given once and then found unchanged.
 	func _f_desk_log() -> void:
 		var pages := open_book(8, 20, 96, 74, Color(0.24, 0.13, 0.09))
 		var l: Rect2i = pages[0]
@@ -794,12 +794,13 @@ class Picture extends Control:
 		for i in 9:
 			hand(l.position.x, l.position.y + 4 + i * 6, 8, 1, 6, Color(SEPIA, 0.7), 1.0)
 			hand(l.position.x + 13, l.position.y + 4 + i * 6, l.size.x - 14, 1, 6, Color(SEPIA, 0.7), 0.5 + _r.randf() * 0.5)
-		# tonight: five entries, and the same time against every one
-		var times := ["11:52", "11:52", "11:52", "11:52", "11:52"]
+		# tonight: five entries, the time against the first, and again where the last one ends
 		var y := r.position.y + 2
-		for i in times.size():
-			tiny(times[i], r.position.x - 2, y, BLACK)
-			y = hand(r.position.x + 20, y + 2, r.size.x - 20, 2 if i != 4 else 1, 5, BLACK, 0.6) + 2
+		tiny("11:52", r.position.x - 2, y, BLACK)
+		for n: int in [1, 2, 2, 1]:
+			y = hand(r.position.x + 20, y + 2, r.size.x - 20, n, 5, BLACK, 0.8) + 2
+		y = hand(r.position.x + 20, y + 2, r.size.x - 20, 1, 5, BLACK, 1.0)
+		tiny("11:52", r.position.x + 20, y, BLACK)
 		ribbon(54, 86, 9, RED)
 		# the pen, laid in the gutter
 		box(50, 30, 2, 30, Color(0.10, 0.10, 0.12))

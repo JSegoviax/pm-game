@@ -46,11 +46,11 @@ const FILES := {
 	# ------------------------------------------------------------ what a reporter arrives with
 	"nell_letter": {
 		"title": "Letter to the city desk", "by": "Nell Garrow", "date": "October 19, 1993", "room": "start",
-		"text": "To whoever reads the mail at the Courier,\n\nMy brother Tom went up to the Fellowship of the Quiet Hour in August. He answered a notice for paid volunteers: forty dollars a week to sleep at their compound and take a tonic. He wrote every Sunday. The last letter came on September 5. Since then, nothing.\n\nI drove up. A man at the gate told me Tom had \"gone on retreat\" and that retreats do not take visitors. He would not say for how long. He smiled the whole time.\n\nThe police say a grown man is allowed to join a church. I know that. But Tom has never gone a week without writing to me, not since our mother died.\n\nI have heard the Courier sent someone up there years ago and never ran the story. I am asking you to send someone again. Please. Someone who will look in the cellars.\n\nNell Garrow, Lisle",
+		"text": "To whoever reads the mail at the Courier,\n\nMy brother Tom went up to the Fellowship of the Quiet Hour in August. He answered a notice for paid volunteers: forty dollars a week to sleep at their compound and take a tonic. He wrote every Sunday. The last letter came on September 5. Since then, nothing.\n\nI drove up. A man at the gate told me Tom was \"on retreat\" and could not have visitors. He would not say when the retreat ended. He smiled the whole time.\n\nThe police say a grown man is allowed to join a church. I know that. But Tom has never gone a week without writing to me, not since our mother died.\n\nI have heard the Courier sent someone up there years ago and never ran the story. I am asking you to send someone again. Please. Someone who will look in the cellars.\n\nNell Garrow, Lisle",
 	},
 	"assignment": {
 		"title": "Assignment sheet", "by": "Frank Dunleavy, city editor", "date": "Tonight", "room": "start",
-		"text": "REPORTER #{reporter}: {name}\n\nThe Fellowship of the Quiet Hour, up the Lisle road. They are letting the press in tonight for their \"open evening\". Find out what happened to Thomas Garrow. Find out what Perennial Biosciences is doing up there. Find out who pays for it.\n\nThere is a teleprinter line into the compound. The church leased it from the phone company in the fifties, and it still runs straight to our wire room. Any typewriter wired to it sends what you type. Use it. Type up what you find as you find it. Anything you are still carrying when you go missing goes missing with you.\n\n{lost_line}Don't eat anything. Don't drink anything. Come back.\n\nF.D.",
+		"text": "REPORTER #{reporter}: {name}\n\nThe Fellowship of the Quiet Hour, up the Lisle road. They're letting the press in tonight for their \"open evening\". Find out what happened to Thomas Garrow. Find out what Perennial Biosciences is doing up there. Find out who pays for it.\n\nThere's a teleprinter line into the compound. The church leased it from the phone company in the fifties, and it still runs straight to our wire room. Any typewriter wired to it sends what you type. Use it, and don't wait. If you go missing, anything you haven't sent goes with you.\n\n{lost_line}Don't eat anything. Don't drink anything. Come back.\n\nF.D.",
 	},
 	# X01: what the office still lacks for the true ending. Its words come from the line table
 	# (board.*), filled in for tonight, so a reporter always arrives knowing what's missing.
@@ -66,13 +66,13 @@ const FILES := {
 	},
 	"desk_log": {
 		"title": "Front desk log", "by": "Brother Leonard Ames", "date": "Tonight", "room": "Foyer",
-		"text": "11:52. Choir dismissed to the nave. Lamps lit in the hall.\n\n11:52. Word from the Sanctum. The Founder says let the press in. \"Let them walk where they like. Let them see how we live.\" I said that is what we said last time. He did not answer.\n\n11:52. Took the records key off the front desk and left it somewhere in the house. If they want the files, let them look for them.\n\n11:52. Rang down to the warden. He is awake. He is always awake when the Founder speaks.\n\n11:52. Car on the road. I have never had to write any other time in this book.",
+		"text": "11:52. Choir dismissed to the nave. Lamps lit in the hall.\n\nWord from the Sanctum. The Founder says let the press in. \"Let them walk where they like. Let them see how we live.\" I reminded him we let the last one in too. He did not answer.\n\nTook the records key off the front desk and left it somewhere in the house. If they want the files, they can go and find it.\n\nRang down to the warden. He is awake. He is always awake when the Founder speaks.\n\nCar on the road. I looked up to write the time. It is still 11:52.",
 	},
 
 	# ------------------------------------------------------------ East Hallway
 	"june_1": {
 		"title": "June's diary, first page", "by": "Sister June Hadley", "date": "September 12, 1993", "room": "East Hallway",
-		"text": "Eleven years in the Fellowship and I have never kept a diary. Brother Ames says a diary is a door left open. Maybe that is why I want one.\n\nThe new volunteers are sleeping too long. Thomas Garrow, the tall one from Lisle, used to be up before the bell. Now Sister Kell has to shake him for his cup.\n\nTom gave me a letter for his sister and asked me to post it in town. I did. If Brother Ames asks, I did not.\n\nI have started writing the cabinet number in the back of my pocket diary, because I can never remember it and Ames will not say it twice.",
+		"text": "Eleven years in the Fellowship and I've never kept a diary. Brother Ames says a diary is a door left open. Maybe that's why I want one.\n\nThe new volunteers are sleeping too long. Thomas Garrow, the tall one from Lisle, used to be up before the bell. Now Sister Kell has to shake him awake for his cup.\n\nTom gave me a letter for his sister and asked me to post it in town. I did. If Brother Ames asks, I didn't.\n\nI've written the cabinet number in the back of my pocket diary, because I can never remember it and Ames won't say it twice.",
 	},
 	"door_lamps": {
 		"title": "Warden's chit about the lamps", "by": "A. Tate, warden", "date": "1958", "room": "East Hallway",
@@ -82,11 +82,11 @@ const FILES := {
 	# ------------------------------------------------------------ Records Room
 	"line_card": {
 		"title": "Teleprinter line card", "by": "Lisle Telephone Co.", "date": "1952", "room": "Records Room",
-		"text": "LEASED LINE 14. Subscriber: Fellowship of the Quiet Hour. Terminates: Lisle Courier wire room, Front Street.\n\nThis line is open at all hours. Any machine wired to it transmits as it is typed. There is no need to dial.\n\nNote in pencil, later: The Founder wanted a line for his sermons, so the Courier could print them every Sunday. They printed four. After that the Courier stopped printing and he stopped sending. The line was never cut.",
+		"text": "LEASED LINE 14. Subscriber: Fellowship of the Quiet Hour. Terminates: Lisle Courier wire room, Front Street.\n\nThis line is open at all hours. Any machine wired to it transmits whatever is typed on it. There is no need to dial.\n\nNote in pencil, later: The Founder wanted a line for his sermons, so the Courier could print them every Sunday. They printed four. After that the Courier stopped printing and he stopped sending. The line was never cut.",
 	},
 	"warden_rule": {
 		"title": "The warden's rule", "by": "Silas Ashgrove", "date": "1936", "room": "Records Room",
-		"text": "To Absalom, who keeps my house:\n\nYou may go where you please in it, save three kinds of room. You shall not go where I keep my Word: the rooms with the writing machines, from which my sermons go out into the world. You shall not come into the Sanctum unless I call for you. You shall not go down into the water.\n\nWhoever reaches a room where the Word is written is my guest for as long as they stay in it. Wait outside. You were always good at waiting.\n\nS.A.",
+		"text": "To Absalom, who keeps my house:\n\nYou may go where you please in it, save in three places. You shall not go where I keep my Word: the rooms with the writing machines, from which my sermons go out into the world. You shall not come into the Sanctum unless I call for you. You shall not go down into the water.\n\nWhoever reaches a room where the Word is written is my guest for as long as they stay in it. Wait outside. You were always good at waiting.\n\nS.A.",
 	},
 
 	# ------------------------------------------------------------ Records Room (more)
@@ -98,7 +98,7 @@ const FILES := {
 	# ------------------------------------------------------------ Welcome Hall
 	"diamond_letter": {
 		"title": "Letter to the Diamond Circle", "by": "Judge Albert Penrose", "date": "May 1962", "room": "Welcome Hall",
-		"text": "Friends of the Circle,\n\nThe Founder asks me to tell you of a new arrangement. A company of scientists, Perennial Biosciences, will take a lease on the old sanatorium basement. They will study the spring and the bloom that grows in it, under the Founder's eye.\n\nNothing changes for the general membership. They will have their tonic as always.\n\nFor the Circle there will be a separate tonic, drawn by hand and refined by the company's own people. You have all seen what thirty years of the Founder's cup has done for him. You have also seen what it does to some of the others. The company's work is to give us the first without the second.\n\nYour gifts this year will pay for it. The Founder thanks you, and will see each of you at his table.\n\nA. Penrose",
+		"text": "Friends of the Circle,\n\nThe Founder asks me to tell you of a new arrangement. A company of scientists, Perennial Biosciences, will take a lease on the old sanatorium basement. They will study the spring and the bloom that grows in it, under the Founder's eye.\n\nNothing changes for the general membership. They will have their tonic as always.\n\nFor the Circle there will be a separate tonic, drawn by hand and refined by the company's own people. You have all seen what thirty years of the Founder's cup has done for him. You have also seen what it does to some of the others. The company's work is to give us the one without the other.\n\nYour gifts this year will pay for it. The Founder thanks you, and will see each of you at his table.\n\nA. Penrose",
 	},
 	"portrait_plaque": {
 		"title": "Portrait plaque", "by": "The Fellowship", "date": "1961", "room": "Welcome Hall",
@@ -106,7 +106,7 @@ const FILES := {
 	},
 	"usher_note": {
 		"title": "Usher's note", "by": "Brother Hollis, head usher", "date": "Last Sunday", "room": "Welcome Hall",
-		"text": "For whoever is on the door next Sunday:\n\nThe Founder's table is seated by gift. The biggest giver sits at his right hand, the next at his left, and so on down. The guest book on the lectern has this year's figures. Check it every week, because the order changes and they notice.\n\nThe plaques on the donor wall are pressed in the same order when the Circle is called up. Biggest first. Get it wrong and the drawer stays shut, and then you have the Judge to answer to.\n\nH.",
+		"text": "For whoever is on the door next Sunday:\n\nThe Founder's table is seated by gift. The biggest giver sits at his right hand, the next at his left, and so on down. The guest book on the lectern has this year's figures. Check it every week, because the order changes and they notice.\n\nWhen the Circle is called up, press the plaques on the donor wall in the same order, biggest gift first. Get it wrong and the drawer stays shut, and you will answer to the Judge.\n\nH.",
 	},
 
 	# ------------------------------------------------------------ Chapel
@@ -116,7 +116,7 @@ const FILES := {
 	},
 	"choir_note": {
 		"title": "Note to the hymn board steward", "by": "Brother Edmund Sayle, cantor", "date": "This week", "room": "Chapel",
-		"text": "Edmund to whoever has the board tonight,\n\nThe Founder has started renumbering the hymnal again, every night, so do not trust the numbers you remember. Read them out of the copy that sits by the board, and only that copy.\n\nThe Order of Service in the Welcome Hall says which three we sing for the Quiet Hour, and in what order. Set the board to match, first hymn at the top.\n\nWhen the board is right, the reliquary on the altar opens by itself. Sister Kell keeps her infirmary key in it, so if you get it wrong she cannot get in to the sick, and she will come and find out why.",
+		"text": "To whoever has the board tonight,\n\nThe Founder is renumbering the hymnal again, every night, so do not trust the numbers you remember. Take them from the copy beside the board, and from no other.\n\nThe Order of Service in the Welcome Hall says which three we sing for the Quiet Hour, and in what order. Set the board to match, first hymn at the top.\n\nWhen the board is right, the reliquary on the altar opens by itself. Sister Kell keeps her infirmary key in it, so if you get it wrong she cannot get in to the sick, and she will want to know why.",
 	},
 	"lenore_card": {
 		"title": "A child's prayer card", "by": "Lenore Ashgrove", "date": "1929", "room": "Chapel",
@@ -130,7 +130,7 @@ const FILES := {
 	},
 	"bottling_card": {
 		"title": "Bottling instructions", "by": "Perennial Biosciences", "date": "1962", "room": "Infirmary",
-		"text": "TWO GRADES. DO NOT MIX.\n\nGENERAL: spring water through the bloom beds, bottled in brown glass, numbered by batch. Every crate carries a batch label. Keep the labels: the Judge audits them.\n\nCIRCLE: drawn separately, by hand, from the clean beds only. Clear glass, wax seal, no batch number. Never leaves the lab except in the Judge's own case.\n\nAny member who asks why their bottle looks different from another's is to be told that the Founder blesses each one himself.",
+		"text": "TWO GRADES. DO NOT MIX.\n\nGENERAL: spring water through the bloom beds, bottled in brown glass, numbered by batch. Every crate carries a batch label. Keep the labels: the Judge audits them.\n\nCIRCLE: drawn separately, by hand, from the clean beds only. Clear glass, wax seal, no batch number. Never leaves the lab except in the Judge's own case.\n\nIf a member asks why their bottle looks different, tell them the Founder blesses each one himself.",
 	},
 	"lift_notice": {
 		"title": "Service lift notice", "by": "Perennial Biosciences", "date": "1988", "room": "Infirmary",
@@ -140,15 +140,15 @@ const FILES := {
 	# ------------------------------------------------------------ Dormitory
 	"june_2": {
 		"title": "June's diary, Sept. 30", "by": "Sister June Hadley", "date": "September 30, 1993", "room": "Dormitory",
-		"text": "They have put me in Trial Nine. Dr. Pryce came up himself to tell me. He said the Founder chose me. He said it like a gift.\n\nTom is not in the ward. His bed has someone else in it. When I asked, Sister Kell said he was moved below, and then she would not look at me.\n\nI have hollowed out my old pocket hymnal and hidden something in it, under my bunk where nobody would bother with it. If I stop being myself, someone should have it. Whoever you are: look at the inside of the cover. The pages will not open. That is the point.",
+		"text": "They've put me in Trial Nine. Dr. Pryce came up himself to tell me. He said the Founder chose me, as if it were a gift.\n\nTom isn't in the ward. Someone else is in his bed. When I asked, Sister Kell said he'd been moved below, and then she wouldn't look at me.\n\nI've hollowed out my old pocket hymnal and hidden something inside. It's under my bunk, where nobody will bother with it. If I stop being myself, someone should have it. Whoever you are, look inside the cover. The pages won't open. That's the point.",
 	},
 	"june_3": {
 		"title": "June's diary, Oct. 9", "by": "Sister June Hadley", "date": "October 9, 1993", "room": "Dormitory",
-		"text": "I found my father's revolver in my trunk, the one I brought when I joined and was told to give up. I have written on the grip what it is for, so I do not forget. It is for the Founder's door, not for him. He cannot be killed by it. I think he cannot be killed at all.\n\nThe ones who get back up after you put them down: you have to finish them while they are on the floor. Oil and a match will do it. Brother Ames keeps lamp oil in every room for the power cuts. Use it.\n\nI am so tired. The cup makes you so tired.",
+		"text": "I still have my father's revolver, in my trunk. I brought it when I joined, and they told me to give it up. I've scratched what it's for under the grip, so I don't forget. It's for the Founder's door, not for him. It can't kill him. I don't think anything can.\n\nThe Kept get back up after you put them down. You have to finish them while they're on the floor. Oil and a match will do it. Brother Ames keeps lamp oil in every room for the power cuts. Use it.\n\nI'm so tired. The cup makes you so tired.",
 	},
 	"bunk_roster": {
 		"title": "Bunk roster", "by": "Sister Bernadette Kell", "date": "October 1993", "room": "Dormitory",
-		"text": "DORMITORY, EAST ROW.\n\n1. Bro. Hale\n2. Bro. Muir\n3. Sis. Okonkwo\n4. Sis. June Hadley. Struck through, and beside it: dosing from Sep 30, moved below Oct 18\n5. (empty)\n6. Bro. Fenn\n\nSleepers are not to be woken for any reason. If one sits up by himself, call the warden, and stay out of his reach until the warden comes.",
+		"text": "DORMITORY, EAST ROW.\n\n1. Bro. Hale\n2. Bro. Muir\n3. Sis. Okonkwo\n4. Sis. June Hadley. Struck through, and beside it: dosing from Sep 30, moved below Oct 18\n5. (empty)\n6. Bro. Fenn\n\nSleepers are not to be woken for any reason. If one sits up, call the warden, and keep out of reach until he comes.",
 	},
 
 	# ------------------------------------------------------------ Basement Stairs
@@ -158,12 +158,12 @@ const FILES := {
 	},
 	"june_4": {
 		"title": "June's diary, last page", "by": "Sister June Hadley", "date": "October 17, 1993", "room": "Basement Stairs",
-		"text": "They are taking me down tomorrow. I am writing this on the stairs because I want it to be the last thing I leave up here.\n\nMy name is June Hadley. I was born in Carrow in 1961. I joined because my mother died and I wanted somewhere quiet. I posted Tom Garrow's letter to his sister. I am not sorry.\n\nMy name is June Hadley. My name is June Hadley. My name is June Hadley. My name is June Hadley.\n\nMy name is",
+		"text": "They're taking me down tomorrow. I'm writing this on the stairs because I want it to be the last thing I leave up here.\n\nMy name is June Hadley. I was born in Carrow in 1961. I joined because my mother died and I wanted somewhere quiet. I posted Tom Garrow's letter to his sister. I am not sorry.\n\nMy name is June Hadley. My name is June Hadley. My name is June Hadley. My name is June Hadley.\n\nMy name is",
 	},
 
 	"warden_habits": {
 		"title": "What the warden does", "by": "Brother Leonard Ames", "date": "1993", "room": "Basement Stairs",
-		"text": "For the new brothers, who keep asking about the keys they hear at night.\n\nThe warden keeps one floor at a time. He walks the house until someone goes down. Then he walks the lab, then the crypt, and he does not go back up until the Founder sends him.\n\nHe follows. Leave a room and he comes through the same door a little after. Walk and he keeps pace; run and you gain on him. He will not ride the lift, and he will not set foot where the Word is written.\n\nYou cannot stop him. You can put him on one knee for a minute, and when he goes down, things fall out of his habit: whatever he took off the last guest. Then he gets up.",
+		"text": "For the new brothers, who keep asking about the keys they hear at night.\n\nThe warden keeps one floor at a time. He walks the house until someone goes down. Then he walks the lab, then the crypt, and he does not go back up until the Founder sends him.\n\nHe follows. Leave a room and he comes through the same door a little after. Walk and he keeps pace; run and you gain on him. He will not ride the lift, and he will not set foot where the Word is written.\n\nYou cannot stop him. You can put him on one knee for a minute, and whatever he took off the last guest will fall out of his habit. Then he gets up.",
 	},
 
 	# ------------------------------------------------------------ Lab Corridor
@@ -173,27 +173,27 @@ const FILES := {
 	},
 	"trial_seven": {
 		"title": "Memo: Trial Seven closed", "by": "Dr. Lowell Pryce", "date": "March 1990", "room": "Lab Corridor",
-		"text": "TO: ALL STAFF. RE: TRIAL SEVEN (ENDURANCE).\n\nTrial Seven is closed. The compound gave the subjects strength without fatigue, as promised. It also gave them nothing else. They do not sleep and they do not stop.\n\nThe surviving subjects are confined to cold storage, the corridors below the lift and, when the gate is open, the halls above. Do not run near them: they hear running.\n\nIf one drops flat and shrieks, it is about to leap, and it leaps in a straight line at where you are standing. Step aside. It cannot turn in the air, and it takes a moment to get up again.\n\nL.P.",
+		"text": "TO: ALL STAFF. RE: TRIAL SEVEN (ENDURANCE).\n\nTrial Seven is closed. The formula gave the subjects strength without fatigue, as promised. It gave them nothing else. They do not sleep and they do not stop.\n\nThe surviving subjects are confined to cold storage, the corridors below the lift and, when the gate is open, the halls above. Do not run near them: they hear running.\n\nIf one drops flat and shrieks, it is about to leap straight at the spot where you are standing. Step aside. It cannot turn in the air, and it needs a moment to get up again.\n\nL.P.",
 	},
 
 	# ------------------------------------------------------------ Trial Ward
 	"ward_chart": {
 		"title": "Ward chart, Trial Nine", "by": "Night nurse", "date": "November 1993", "room": "Trial Ward",
-		"text": "TRIAL NINE (OBEDIENCE). Week 9.\n\nSubject 9: M. Ashby. Stable. Answers to Father.\nSubject 10: D. Ruiz. Agitated. Pulls at the drip.\nSubject 11: K. Lyle. Stable. Answers to Father.\nSubject 12: T. Garrow. No longer answers to own name. Moved to cold storage, drawer 12, per Dr. Pryce. Taped for the record.\nSubject 13: J. Hadley. Came down Oct 18. Week 4. Still says her own name, over and over.\n\nAt the bottom: All subjects to be presented to the Founder at the end of the trial.",
+		"text": "TRIAL NINE (OBEDIENCE). Week 9.\n\nSubject 9: M. Ashby. Stable. Answers to Father.\nSubject 10: D. Ruiz. Agitated. Pulls at the drip.\nSubject 11: K. Lyle. Stable. Answers to Father.\nSubject 12: T. Garrow. No longer answers to own name. Moved to cold storage, drawer 12, per Dr. Pryce. Sessions recorded on tape.\nSubject 13: J. Hadley. Came down Oct 18. Week 4. Still says her own name, over and over.\n\nAt the bottom: All subjects to be presented to the Founder at the end of the trial.",
 	},
 	"handover": {
 		"title": "Night nurse's handover", "by": "Night nurse", "date": "Tonight", "room": "Trial Ward",
-		"text": "For the night shift, if there is one:\n\nTen is pulling her drip again. When she has it out she gets up, and when she is up she does not know anyone. Walk wide of her bed, do not let her get behind you, and do not try to put the line back in alone.\n\nThe straps on the end beds are old. If you hear one give, leave the ward and shut the door.\n\nThe consent forms are in the ward. Do not let the press see them.",
+		"text": "For the night shift, if there is one:\n\nTen is pulling at her drip again. Once it's out she gets up, and once she's up she doesn't know anyone. Walk wide of her bed, don't let her get behind you, and don't try to put the line back in on your own.\n\nThe straps on the end beds are old. If you hear one give, leave the ward and shut the door.\n\nThe consent forms are in the ward. Don't let the press see them.",
 	},
 	"tom_letter": {
 		"title": "Tom's letter, never posted", "by": "Thomas Garrow", "date": "August 29, 1993", "room": "Trial Ward",
-		"text": "Nellie,\n\nForty dollars a week, like I said, and they feed you. The work is just sleeping, if you can believe it. You drink a cup of something that tastes like a well bucket and then you sleep, and a doctor writes down how long.\n\nThere is a girl here, June, who is kind to me. She thinks I should leave. She says I sleep too much now. Maybe I do.\n\nI keep forgetting things. I forgot your birthday was last week. I am sorry. I will make it up when I am home, which will be soon, I promise. Do not come up here.\n\nYour brother, Tom",
+		"text": "Nellie,\n\nForty dollars a week, like I said, and they feed you. The work is just sleeping, if you can believe it. You drink a cup of something that tastes like a well bucket and then you sleep, and a doctor writes down how long.\n\nThere's a girl here, June, who's been kind to me. She thinks I should leave. She says I sleep too much now. Maybe I do.\n\nI keep forgetting things. I forgot your birthday last week. I'm sorry. I'll make it up to you when I'm home, and that'll be soon, I promise. Don't come up here.\n\nYour brother, Tom",
 	},
 
 	# ------------------------------------------------------------ Monitor Room
 	"pryce_1987": {
 		"title": "Lab book, 1987", "by": "Dr. Lowell Pryce", "date": "1987", "room": "Monitor Room",
-		"text": "First week. The founder of this church is one hundred and three years old by the parish records and looks fifty. I have taken blood. It is his.\n\nThe active agent is a mould that lives in the spring and on bone: the members call it the bloom. Taken by mouth in small doses it slows everything. Ageing. Healing. Will.\n\nThat last one is the problem, and the reason the company is paying me. In most people the will goes before the years come back. They become very calm and very obedient, and then they are Kept, which is the church's word, and a good one.\n\nPerennial wants the years without the obedience. I think they are the same thing.",
+		"text": "First week. The founder of this church is one hundred and three years old by the parish records and looks fifty. I have taken his blood. It is no trick.\n\nThe active agent is a mould that lives in the spring and on bone: the members call it the bloom. Taken by mouth in small doses it slows everything. Ageing. Healing. Will.\n\nThat last one is the problem, and the reason the company is paying me. In most people the will goes before the years come back. They become very calm and very obedient, and then they are Kept, which is the church's word, and a good one.\n\nPerennial wants the years without the obedience. I think they are the same thing.",
 	},
 	"pryce_1991": {
 		"title": "Lab book, 1991", "by": "Dr. Lowell Pryce", "date": "1991", "room": "Monitor Room",
@@ -207,25 +207,25 @@ const FILES := {
 	# ------------------------------------------------------------ Staff Lounge
 	"telex_note": {
 		"title": "Telex note", "by": "Lab office", "date": "1989", "room": "Staff Lounge",
-		"text": "The telex in this room runs to the same leased line as the typewriter upstairs. Anything you type here goes to the Courier's wire room in town.\n\nThe company would rather it did not. The Founder will not let us cut it. He says the line is his voice.\n\nSo: do not type anything on it that you would not want printed. And if you are down here and you need a minute where the warden will not follow, this is the room. He will not come in where the Word is written.",
+		"text": "The telex in this room runs to the same leased line as the typewriter upstairs. Anything you type here goes to the Courier's wire room in town.\n\nThe company would rather it didn't, but the Founder won't let us cut it. He says the line is his voice.\n\nSo don't type anything on it you wouldn't want in print. And if you're down here and need a minute away from the warden, this is the room. He won't set foot where the Word is written.",
 	},
 	"coolant_memo": {
 		"title": "Engineer's memo on the coolant", "by": "R. Haskins, plant engineer", "date": "1991", "room": "Staff Lounge",
-		"text": "Re: the cold storage panel. Since nobody reads the manual.\n\nThree valves, A, B and C. Each one changes the drawer temperature by a set amount per turn. A and B take heat out. C is the warm return: it puts heat back. Count your turns, every one, because the dial lags.\n\nEvery drawer has a tag with the temperature it should be held at. Match the tag and the drawer unlocks. Overshoot and you have to work back.\n\nDrawer 12 has a tag like the rest. Dr. Pryce says nobody is to open drawer 12. I did not ask why.\n\nR.H.",
+		"text": "Re: the cold storage panel. Since nobody reads the manual.\n\nThree valves, A, B and C. Each one changes the drawer temperature by a set amount per turn. A and B take heat out. C is the warm return: it puts heat back. Count your turns, every one, because the dial lags.\n\nEvery drawer has a tag with the temperature it should be held at. Match the tag and the drawer unlocks. Overshoot and you have to work back.\n\nDrawer 12 has a tag like the rest. Dr. Pryce says nobody is to open drawer 12. I didn't ask why.\n\nR.H.",
 	},
 	"shift_notice": {
 		"title": "Night shift cancelled", "by": "Dr. Lowell Pryce", "date": "October 1993", "room": "Staff Lounge",
-		"text": "To all lab staff:\n\nUntil the end of Trial Nine there is no night shift. Go home on the last van. The Observer will watch the wards.\n\nIf you have left anything here you need, take it with you tonight. You will not be let back in once the van has gone.\n\nThe Founder has asked that the press be allowed into the compound on the night of the open evening. Nobody from the company is to be here when they come.\n\nL.P.",
+		"text": "To all lab staff:\n\nUntil the end of Trial Nine there is no night shift. Go home on the last van. The Observer will watch the wards.\n\nIf there is anything here you need, take it with you tonight. You will not be let back in once the van has gone.\n\nThe Founder has asked that the press be let in for the open evening. Nobody from the company is to be here when they come.\n\nL.P.",
 	},
 
 	# ------------------------------------------------------------ Cold Storage
 	"drawer_index": {
 		"title": "Drawer index", "by": "Perennial Biosciences", "date": "1993", "room": "Cold Storage",
-		"text": "COLD STORAGE. DRAWERS 1 TO 16.\n\n1 to 6: bloom cultures, Trial Seven tissue.\n7 to 9: empty.\n10, 11: Circle grade, reserve.\n12: T. GARROW. Trial Nine, subject 12. Hold at tagged temperature. Do not open without Dr. Pryce.\n13 to 16: empty.\n\nThe racks at the back are Trial Seven's. They do not sleep in them. They only stay near them.",
+		"text": "COLD STORAGE. DRAWERS 1 TO 16.\n\n1 to 6: bloom cultures, Trial Seven tissue.\n7 to 9: empty.\n10, 11: Circle grade, reserve.\n12: T. GARROW. Trial Nine, subject 12. Hold at tagged temperature. Do not open without Dr. Pryce.\n13 to 16: empty.\n\nThe racks at the back are for Trial Seven. The subjects do not sleep there. They only stay close by.",
 	},
 	"penn_page": {
 		"title": "Notebook page, 1964", "by": "Walter Penn, Lisle Courier", "date": "April 1964", "room": "Cold Storage",
-		"text": "A page torn from a reporter's notebook, the pencil gone soft with damp.\n\nApril 9. Got in through the cellar. There is a lab here, brand new, with a company name on the crates: Perennial. The Judge's car is in the yard.\n\nThe Founder looks exactly like the photographs from 1931. I asked him how. He said: I stopped the clock.\n\nIf I don't get out, the story is: the tonic is real, it works, and it takes the people who drink it. Somebody tell Marian I'm sorry about the car.\n\nW.P.",
+		"text": "A page torn from a reporter's notebook, the pencil gone soft with damp.\n\nApril 9. Got in through the cellar. There's a lab here, brand new, with a company name on the crates: Perennial. The Judge's car is in the yard.\n\nThe Founder looks exactly like the photographs from 1931. I asked him how. He said: I stopped the clock.\n\nIf I don't get out, the story is: the tonic is real, it works, and it takes the people who drink it. Somebody tell Marian I'm sorry about the car.\n\nW.P.",
 	},
 	"last_notebook": {
 		"title": "The last reporter's notebook", "by": "{last_by}", "date": "Last night", "room": "Cold Storage", "when": "fresh_later",
@@ -235,7 +235,7 @@ const FILES := {
 	# ------------------------------------------------------------ Ossuary
 	"compact": {
 		"title": "The founders' compact", "by": "The first eight", "date": "November 1931", "room": "Ossuary",
-		"text": "We, the first of the Fellowship, give ourselves to Father Silas Ashgrove and to the water he keeps. We will drink when he drinks. We will sleep when he sleeps. When our time comes we will lie under his chapel, so that the bloom may keep us too, and so that he is never alone down there.\n\nSigned, in eight hands: Jonas Pike. Agnes Rowe. Elias Marsh. Ruth Callow. Amos Thorne. Mercy Vane. Caleb Dunn. Hester Grey.\n\nEach set their work beside their name in the stone of their niche. Read the stone, not this paper.",
+		"text": "We, the first of the Fellowship, give ourselves to Father Silas Ashgrove and to the water he keeps. We will drink when he drinks. We will sleep when he sleeps. When our time comes we will lie under his chapel, so that the bloom may keep us too, and so that he is never alone down there.\n\nSigned, in eight hands: Jonas Pike. Agnes Rowe. Elias Marsh. Ruth Callow. Amos Thorne. Mercy Vane. Caleb Dunn. Hester Grey.\n\nEach one's name and work are cut in the stone of their niche. Read the stone, not this paper.",
 	},
 	"sexton_warning": {
 		"title": "Scratched by the stair", "by": "Someone who got out", "date": "Undated", "room": "Ossuary",
@@ -245,7 +245,7 @@ const FILES := {
 	# ------------------------------------------------------------ Choir Nave
 	"choir_rule": {
 		"title": "Rule for the choir", "by": "Brother Edmund Sayle, cantor", "date": "1958", "room": "Choir Nave",
-		"text": "The choir sings below the chapel from the end of Compline until the bell. While it sings, the Founder sleeps.\n\nIf a guest comes down among you while you are singing, keep singing. Do not look at the guest. Do not stop.\n\nIf you stop, he wakes. Then you are to fetch the guest to him.",
+		"text": "The choir sings below the chapel from the end of Compline until the bell. While it sings, the Founder sleeps.\n\nIf a guest comes down among you while you are singing, keep singing. Do not look at the guest. Do not stop.\n\nIf you stop, he wakes. Then you must bring the guest to him.",
 	},
 	"hymn_sheet": {
 		"title": "Hymn sheet: Sleep, and Wake Kept", "by": "Brother Edmund Sayle", "date": "1933", "room": "Choir Nave",
@@ -253,13 +253,13 @@ const FILES := {
 	},
 	"seal_notes": {
 		"title": "Notes on the Founder's door", "by": "Brother Leonard Ames", "date": "1993", "room": "Choir Nave",
-		"text": "For my own memory, since the Founder will not write it down.\n\nThe Sanctum door takes three seals and opens for no key. They are kept apart so no one brother can open it.\n\nThe Seal of the Word is with the Circle: it is in the drawer under the donor wall, and the wall opens for the right order of givers.\n\nThe Seal of the Blood is held cold, in the drawer the engineer was told not to open.\n\nThe Seal of the Bone is in the founders' wall, behind the one of the eight that the tomb names.",
+		"text": "For my own memory, since the Founder will not write it down.\n\nThe Sanctum door takes three seals and opens for no key. They are kept apart, so that no brother can open it alone.\n\nThe Seal of the Word is with the Circle, in the drawer under the donor wall. Press the givers in the right order and it opens.\n\nThe Seal of the Blood is held cold, in the drawer the engineer was told not to open.\n\nThe Seal of the Bone is in the founders' tomb. Turn the skull its riddle names, and the lid opens.",
 	},
 
 	# ------------------------------------------------------------ Ashgrove's Sanctum
 	"ashgrove_1930": {
 		"title": "Journal, November 1930", "by": "Silas Ashgrove", "date": "November 1930", "room": "Ashgrove's Sanctum",
-		"text": "Lenore died tonight at eight minutes to midnight. Diphtheria. Dr. Moss came too late, and then could do nothing. She was nine.\n\nClara is asleep with the drops the doctor left. I am not.\n\nI have stopped the clocks. Every one. I went through the old sanatorium with a stepladder and stopped them all at 11:52, and when I had done the last one I went down to the spring and drank from it with my hands, the way the patients used to.\n\nI will not let this minute finish. I will not.",
+		"text": "Lenore died tonight at eight minutes to midnight. Diphtheria. Dr. Moss came too late to do anything. She was nine.\n\nClara took the drops the doctor left, and sleeps. I do not.\n\nI have stopped the clocks. Every one. I went through the old sanatorium with a stepladder and stopped them all at 11:52, and when I had done the last one I went down to the spring and drank from it with my hands, the way the patients used to.\n\nI will not let this minute finish. I will not.",
 	},
 	# The Book of Hours: four pages in the Founder's hand, one for each hour key. Each lies in the
 	# first room behind its hour's door tonight (room_finds.gd moves it there); "Book of Hours" is
@@ -274,7 +274,7 @@ const FILES := {
 	},
 	"hours_matins": {
 		"title": "Book of Hours: Matins", "by": "Silas Ashgrove", "date": "1931", "room": "Book of Hours",
-		"text": "MATINS. The office of the night, and of the minute she left us.\n\nIt is eight minutes to midnight in this house, and it shall be no later. When the bell rings Matins we stand, every one of us, wherever we are, and are still. So the minute does not end.\n\nAt Matins I go down to the water, as I went down that first night, and I set out her cup. Absalom keeps the doors while I am below. My Sanctum is shut by three seals, the Word, the Blood and the Bone, and he alone knows where each one lies.\n\nS.A.",
+		"text": "MATINS. The office of the night, and of the minute she left us.\n\nIt is eight minutes to midnight in this house, and it shall be no later. When the bell rings Matins we stand, every one of us, wherever we are, and keep still, that the minute may not end.\n\nAt Matins I go down to the water, as I went down that first night, and I set out her cup. Absalom keeps the doors while I am below. My Sanctum is shut by three seals, the Word, the Blood and the Bone, and he alone knows where each one lies.\n\nS.A.",
 	},
 	"hours_lauds": {
 		"title": "Book of Hours: Lauds", "by": "Silas Ashgrove", "date": "1931", "room": "Book of Hours",
@@ -304,11 +304,11 @@ const FILES := {
 	},
 	"bedroom_note": {
 		"title": "Note on the bedside table", "by": "Silas Ashgrove", "date": "Undated", "room": "Master Bedroom",
-		"text": "The bed has not been slept in. On the table, a child's hairbrush with a few fair hairs still in it, and a note:\n\nI do not sleep in this room. I keep it for Clara, in case she comes back.\n\nShe will not. She wrote from her sister's for thirty years and I did not open one letter, because I knew what they said. They said: let her go.",
+		"text": "The bed has not been slept in. On the table, a child's hairbrush with a few fair hairs still in it, and a note:\n\nI do not sleep in this room. I keep it for Clara, in case she comes back.\n\nShe will not. She wrote from her sister's for thirty years, and I opened none of her letters, for I knew what they said. They said: let her go.",
 	},
 	"parlor_card": {
 		"title": "Seating card", "by": "Brother Hollis, head usher", "date": "Last Sunday", "room": "Benefactors' Parlor",
-		"text": "A gold-edged card from the Circle's Sunday dinner. Most names are written in ink, by gift. One place card has been left blank.\n\nOn the back: The Founder asks that a place be laid every Sunday for the guest from the Courier, whoever they send. He says they will all sit with us in the end.",
+		"text": "A gold-edged card from the Circle's Sunday dinner, the names inked in order of gift. One place has been left blank.\n\nOn the back: The Founder asks that a place be laid every Sunday for the guest from the Courier, whoever they send. He says they will all sit with us in the end.",
 	},
 	"gallery_label": {
 		"title": "Gallery label", "by": "The Fellowship", "date": "1961", "room": "Portrait Gallery",
@@ -316,7 +316,7 @@ const FILES := {
 	},
 	"phone_log": {
 		"title": "Telephone log", "by": "Brother Leonard Ames", "date": "1993", "room": "Telephone Room",
-		"text": "Calls received:\n\nSep 20. A woman from Lisle, asking for Thomas Garrow. Told her he is on retreat.\nSep 27. Same woman. Same answer.\nOct 4. Same woman. She said she would go to the newspaper. I said the newspaper has been here before.\nOct 11. The Lisle Courier, asking about the open evening. Told them yes. The Founder had told me to say yes before they called.",
+		"text": "Calls received:\n\nSep 20. A woman from Lisle, asking for Thomas Garrow. Told her he is on retreat.\nSep 27. Same woman. Same answer.\nOct 4. Same woman. She said she would go to the newspaper. I said the newspaper has been here before.\nOct 11. The Lisle Courier, asking about the open evening. I said yes. The Founder had told me to, before they ever called.",
 	},
 	"music_room": {
 		"title": "Music on the piano", "by": "Brother Edmund Sayle", "date": "1930", "room": "Music Room",
@@ -324,11 +324,11 @@ const FILES := {
 	},
 	"attic_trunk": {
 		"title": "Label inside a trunk", "by": "A. Tate, warden", "date": "1964 to 1993", "room": "Attic",
-		"text": "TAKEN FROM GUESTS. Kept here, by the Founder's wish.\n\nOne press camera. One car key, Ford. Walter Penn's hat.\n\nUnder it, newer things, each with a tag in the same square hand: a notebook, a pencil case, a city bus pass. The tags are numbered. The numbers are the reporters'.",
+		"text": "TAKEN FROM GUESTS. Kept here, by the Founder's wish.\n\nOne press camera. One car key, Ford. Walter Penn's hat.\n\nUnder it, newer things, each with a tag in the same square hand: a notebook, a pencil case, a city bus pass. There are no names on the tags, only reporters' numbers.",
 	},
 	"servant_letter": {
 		"title": "Letter, never sent", "by": "Mary Doyle, housemaid", "date": "1934", "room": "Servants' Quarters",
-		"text": "Dear Mam,\n\nThey have hired a new man to keep the doors, a big quiet man called Tate, from the county asylum. The Founder says he is to have every key in the house, even mine.\n\nHe does not sleep. I have seen him long after the lamps are out, standing in the hall, just standing, as if he is waiting for someone to try a door.\n\nI am giving my notice at the end of the month. I would come home now if I could.\n\nMary",
+		"text": "Dear Mam,\n\nThey've hired a new man to keep the doors, a big quiet man called Tate, from the county asylum. The Founder says he is to have every key in the house, even mine.\n\nHe doesn't sleep. I've seen him long after the lamps are out, just standing in the hall, as if he's waiting for someone to try a door.\n\nI'm giving my notice at the end of the month. I'd come home now if I could.\n\nMary",
 	},
 
 	# ------------------------------------------------------------ The grounds, lab and crypt (random rooms, when they're built)
@@ -338,7 +338,7 @@ const FILES := {
 	},
 	"boat_log": {
 		"title": "Boat log", "by": "A. Tate, warden", "date": "April 1964", "room": "Boathouse",
-		"text": "April 10. Took the small boat out in the dark, when the house was asleep. Towed the reporter's car down from the yard behind the truck and let it go off the landing where the water is deep.\n\nThe reporter himself I took downstairs, as the Founder said.\n\nApril 11. Police came about the car. Told them we hear things on the river all the time.",
+		"text": "April 10. Took the small boat out in the dark, when the house was asleep. Towed the reporter's car down from the yard with the truck and let it go off the landing, where the water is deep.\n\nThe reporter himself I took downstairs, as the Founder said.\n\nApril 11. Police came about the car. Told them we hear things on the river all the time.",
 	},
 	"gate_book": {
 		"title": "Gate book", "by": "Brother Leonard Ames", "date": "1993", "room": "Gatehouse",
@@ -358,7 +358,7 @@ const FILES := {
 	},
 	"nursery_note": {
 		"title": "Note pinned to the cot", "by": "Clara Ashgrove", "date": "1931", "room": "Nursery",
-		"text": "Silas,\n\nYou have kept her room exactly as it was for a year now. Her shoes are by the door. Her cup is on the table. You have stopped every clock in the house.\n\nI cannot live in a minute. I am going to my sister's. When you want to let her be dead, write to me, and I will come home.\n\nC.",
+		"text": "Silas,\n\nYou have kept her room exactly as it was for a year now. Her shoes are by the door. Her cup is on the table. You have stopped every clock in the house.\n\nI cannot live in a minute. I am going to my sister's. When you are ready to let her be dead, write to me, and I will come home.\n\nC.",
 	},
 	"board_minutes": {
 		"title": "Board minutes, 1993", "by": "Perennial Biosciences board", "date": "October 1993", "room": "Records Vault",
@@ -370,7 +370,7 @@ const FILES := {
 	},
 	"warden_cell": {
 		"title": "Card on the warden's cot", "by": "A. Tate, warden", "date": "1934", "room": "Warden's Cell", "at": [-1.5, 0.47, -0.7],
-		"text": "When I come down, the brother on the stair rolls the stone across. When the Founder wants me, he has it rolled back.\n\nAt the asylum they said I would never be let out. The Founder let me out. He gave me every key in the house and one rule: nothing that has been below comes back up.\n\nI keep the rule. I do not sleep. I sit here with the keys on their hooks and listen to the water.\n\nIf the stone is open and the hooks are empty, I am out on the floors. Do not wait here for me. I always come back here.",
+		"text": "When I come down, the brother on the stair rolls the stone across. When the Founder wants me, he has it rolled back.\n\nAt the asylum they said I would never be let out. The Founder let me out. He gave me every key in the house and one rule: nothing that has been below comes back up.\n\nI keep the rule. I do not sleep. I sit here with the keys on their hooks and listen to the water.\n\nIf the stone is open and the hooks are empty, I am out on the floors. Do not wait for me here. I always come back.",
 	},
 	"last_sample": {
 		"title": "Pryce's last sample", "by": "Dr. Lowell Pryce", "date": "October 1993", "room": "Well Shaft",
@@ -494,7 +494,7 @@ func _observer() -> String:
 	var h: Array = GameState.meta.history
 	for e in h.slice(maxi(0, h.size() - 3)):
 		var rooms: Array = e.get("rooms", [])
-		var far := str(rooms[-1]) if not rooms.is_empty() else "the foyer"
+		var far := _the_room(str(rooms[-1])) if not rooms.is_empty() else "the Foyer"
 		out.append("Number %d got as far as %s. %s" % [int(e.reporter), far, "They are still here." if str(e.get("cause", "")).begins_with("caught") or str(e.get("cause", "")).contains("kept") else "They got out. The Founder was pleased anyway."])
 	out.append("11:52. In the foyer. Ames lets them in, as told.")
 	out.append("The iron key is on my desk, where the Founder says to leave it. He wants them to come down.")
@@ -531,7 +531,16 @@ func _lost_line() -> String:
 	var n := int(GameState.meta.reporter)
 	if n <= 1:
 		return ""
-	return "You are the %s we have sent. The others did not come back. Read what they sent before you go in. " % _ordinal(n)
+	if n == 2:
+		return "You're the second we've sent. The first didn't come back. Read what they sent before you go in. "
+	return "You're the %s we've sent. The others didn't come back. Read what they sent before you go in. " % _ordinal(n)
+
+
+## A room's name as it reads in a sentence: "the Infirmary", "the Study", "Ashgrove's Sanctum".
+static func _the_room(room: String) -> String:
+	if room.begins_with("Ashgrove's"):
+		return room
+	return "the " + room.trim_prefix("The ")
 
 
 static func _ordinal(n: int) -> String:

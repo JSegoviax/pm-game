@@ -69,7 +69,7 @@ const DOCUMENTS := {
 	},
 	"subject_zero": {
 		"title": "A specimen jar",
-		"text": "A jar the size of a bucket, on a shelf of its own. The lid has been pushed off from the inside. Something green is still smeared on the rim, and it still glows a little.\n\nThe label is typed:\nSUBJECT 0. WILL NOT STAY DEAD. WILL TRY ANY BODY. DO NOT REOPEN.\n\nUnder it, in pencil:\nEffects: one small gold ring. Sent down to the Ossuary with the founders.",
+		"text": "A jar the size of a bucket, on a shelf of its own. The lid has been pushed off from the inside. Something green is smeared on the rim, and it still glows a little.\n\nThe label is typed:\nSUBJECT 0. WILL NOT STAY DEAD. WILL TRY ANY BODY. DO NOT REOPEN.\n\nUnder it, in pencil:\nEffects: one small gold ring. Sent down to the Ossuary with the founders.",
 	},
 	"ticket_1152": {
 		"title": "A reporter's notebook",
