@@ -114,8 +114,9 @@ func _play() -> void:
 	if not await _until(func() -> bool: return main == null or not is_instance_valid(main) or main.endings.get_child_count() > 0, 60.0):
 		_stop("the story ran but no front page came up")
 		return
-	_step("The front page")
 	_hold("interact", false)
+	await _tick(150)   # long enough to read the headline in the film
+	_step("The front page")
 	if not await _until(func() -> bool: return _menu() == "POST-MORTEM", 400.0, true):
 		_stop("the credits never ended")
 		return
