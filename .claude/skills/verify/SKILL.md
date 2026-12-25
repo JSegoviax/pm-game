@@ -21,7 +21,7 @@ Run this before any Deck build goes to Jaime. It tests the packed game (`PM.pck`
 
 ## What it does
 
-- **Start to finish, four nights.** `tests/verify_play.gd` starts a new game with real key presses, does what the reporter's notebook says next (`next_lead.gd`), solves the puzzles in their own menus, sends the evidence home, faces Father Ashgrove, and reads through the front page and the credits back to the title. On one night the first reporter is struck down halfway, so the post-mortem and the next reporter are played too. The nights are fixed, so two builds play the same ones; `SEED=<number>` picks others.
+- **Start to finish, four nights.** `tests/verify_play.gd` starts a new game with real key presses, does what the reporter's notebook says next (`next_lead.gd`), solves the puzzles in their own menus, sends the evidence home, faces Father Ashgrove, and watches the opening and reads through the front page and the credits back to the title. On one night the first reporter is struck down halfway, so the post-mortem and the next reporter are played too. The nights are fixed, so two builds play the same ones; `SEED=<number>` picks others.
 - **A film.** One of those nights, recorded at the Deck's size (426x266, drawn 3x) and cut to the moments that matter.
 - **Speed.** `tests/bench_walk.gd` in both builds at once, room by room.
 

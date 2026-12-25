@@ -72,7 +72,7 @@ report() {
   line="$(grep '^PLAY PASS\|^PLAY FAIL' "$log" | tail -1)"
   local errors; errors="$(grep -c '^SCRIPT ERROR\|^USER SCRIPT ERROR\|handle_crash' "$log")"
   case "$line" in
-    "PLAY PASS"*) say "PASS  $2: $(grep '^PLAY [0-9]* reporters' "$log" | tail -1 | cut -c6-)" ;;
+    "PLAY PASS"*) say "PASS  $2: $(grep '^PLAY TALLY' "$log" | cut -c12-)" ;;
     "PLAY FAIL"*) fail "$2: ${line#PLAY FAIL: }" ;;
     *) fail "$2: it crashed or ran out of time after \"$(grep '^PLAY' "$log" | tail -1 | cut -c6-)\"" ;;
   esac
@@ -94,7 +94,10 @@ fi
 
 # --- and the same, filmed at the Steam Deck's own size
 if [[ " $PARTS " == *" film "* ]]; then
-  run film "$WORK/new.pck" 1500 426x266 --fixed-fps 15 --write-movie "$WORK/film.avi" -s "$ROOT/tests/verify_play.gd" -- --seed "$SEED" --out "$OUT/film.json"
+  # Godot films at the project's base size; an override beside the pack makes that the Deck's
+  mkdir -p "$WORK/pack" && ln -sf "$WORK/new.pck" "$WORK/pack/PM.pck"
+  printf '[display]\nwindow/size/viewport_width=426\nwindow/size/viewport_height=266\n' > "$WORK/pack/override.cfg"
+  run film "$WORK/pack/PM.pck" 1500 426x266 --fixed-fps 15 --write-movie "$WORK/film.avi" -s "$ROOT/tests/verify_play.gd" -- --seed "$SEED" --out "$OUT/film.json"
   report film "Title to credits, filmed"
   if [ -s "$WORK/film.avi" ] && [ -s "$OUT/film.json" ] && python3 "$HERE/cut_film.py" "$WORK/film.avi" "$OUT/film.json" "$OUT/PM-$LABEL-film.mp4" > "$WORK/cut.log" 2>&1; then
     say "      $(tail -1 "$WORK/cut.log"): $OUT/PM-$LABEL-film.mp4"

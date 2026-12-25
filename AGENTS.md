@@ -45,6 +45,10 @@ Run the tests before you hand work back, and add tests with new features.
 - `tests/known_failures.txt` lists checks that already fail on main (CI shows them, and goes red on any other failure). Don't add a check there to make CI green; fix it, or say plainly why it fails.
 - Run `godot --headless --path . --import` once after a fresh clone, so GdUnit4's classes are known.
 
+## Before a build goes to Jaime
+
+Every Deck build is played start to finish, filmed and speed-tested against the last Deck build before he gets it: `tools/verify/verify.sh <the zip>`, about 12 minutes. Follow `.claude/skills/verify/SKILL.md`: it says what a fail is and what the check can't show (the Deck's real frame rate and feel stay with his own play-test). When you add a lock, a puzzle or a step to the road to the ending, teach `tests/verify_play.gd` to do it.
+
 ## GitHub Actions
 
 `.github/workflows/tests.yml` runs on every push, on Ubuntu with Godot 4.7.2 from lihop/setup-godot (which gives Godot a virtual screen):

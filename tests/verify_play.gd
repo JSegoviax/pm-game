@@ -61,6 +61,7 @@ func _initialize() -> void:
 	gs = root.get_node("GameState")
 	gs.reset_all()
 	gs.logged.connect(_on_log)
+	load("res://scripts/intro.gd").forced = true   # a script's nights get no opening otherwise
 	change_scene_to_file("res://scenes/main.tscn")
 	await _play()
 	for k in _down.keys():
@@ -78,8 +79,8 @@ func _finish() -> void:
 		f.store_string(JSON.stringify(r, "  "))
 		f.close()
 	print("PLAY %s: %s" % ["PASS" if fail == "" else "FAIL", "title to credits" if fail == "" else fail])
-	print("PLAY %d reporters, %d rooms, %d:%02d of game time, %d hits taken, %d shoves" % [
-		r.reporters, rooms.size(), r.game_seconds / 60, r.game_seconds % 60, hurts, shoves])
+	print("PLAY TALLY %d reporter%s, %d rooms, %d:%02d of game time, %d hits taken, %d shoves" % [
+		r.reporters, "" if r.reporters == 1 else "s", rooms.size(), r.game_seconds / 60, r.game_seconds % 60, hurts, shoves])
 	gs.reset_all()
 	quit(0 if fail == "" else 1)
 
