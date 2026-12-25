@@ -127,5 +127,5 @@ fi
 warned="$(cat "$OUT"/night-*.log "$OUT"/film.log 2>/dev/null | grep '^WARNING: \|^ERROR: ' | grep -v 'V-Sync\|leaked at exit\|still in use at exit' | sort | uniq -c | sort -rn | head -8)"
 [ -n "$warned" ] && say "The game's own warnings:" && say "$warned"
 
-if [ "$bad" -eq 0 ]; then say "VERIFY PASS"; else say "VERIFY FAIL"; fi
+if [ "$bad" -eq 0 ]; then say "VERIFY PASS, except what only eyes can judge: now look through the film (SKILL.md, step 5)"; else say "VERIFY FAIL"; fi
 exit "$bad"

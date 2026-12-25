@@ -17,7 +17,7 @@ Run this before any Deck build goes to Jaime. It tests the packed game (`PM.pck`
 
    With no zip it packs this checkout and tests that. It compares with the newest other Deck zip in `pm-steam-deck`; a second argument picks another. Don't run anything else heavy while the speed test is on.
 4. Read the summary it prints. The logs only matter if something failed. Everything lands in `/mnt/project-files/pm-verify/<build>/`.
-5. Watch the film, or look at stills from it: `ffmpeg -i <film> -vf fps=1/4,scale=426:-1,tile=5x6 sheet.png`. The script can't tell that a picture looks wrong.
+5. Look through the film, every time, also after a `VERIFY PASS`: the script can't tell that a picture looks wrong. Stills from it are enough: `ffmpeg -i <film> -vf "fps=1,scale=426:-1,tile=6x20" -frames:v 1 sheet.png`. The first run found the true ending's front page running off its paper this way.
 
 ## What it does
 
