@@ -283,6 +283,8 @@ func build_reporter(n: int, turned := false, wearing := {}) -> void:
 	_hat(look.hat, look.hat_color)
 	if look.scarf:
 		_scarf(look.scarf_color)
+	if look.get("bandana", false):
+		_bandana(0.022 if look.hair == "curly" else 0.0)
 	_satchel(look.bag, look.bag_side)
 	if look.camera:
 		_camera()
@@ -293,6 +295,19 @@ func build_reporter(n: int, turned := false, wearing := {}) -> void:
 	_hand_item("right", Vector3(0.012, 0.15, 0.01), Color(0.10, 0.10, 0.12), Vector3(0.06, 0.02, -0.02))  # pencil
 	_target = ""
 	_finish()
+
+
+## Builds the body over again (something put on or taken off) in the middle of a night: the new
+## meshes are drawn by the same rooms' cameras and lamps as the old ones.
+func rebuild(build: Callable) -> void:
+	var was := {}
+	for n in ["Mesh", "Head", "Book"]:
+		if has_node(n):
+			was[n] = (get_node(n) as VisualInstance3D).layers
+	build.call()
+	for n: String in was:
+		if has_node(n):
+			(get_node(n) as VisualInstance3D).layers = was[n]
 
 
 ## Builds one of the compound's people. `seed_text` keeps the same resident looking the same every
@@ -408,6 +423,47 @@ func build_kind(what: String, seed_text := "", she := false) -> void:
 			_box("arm_r", Vector3(0, -0.56 * _h, 0), Vector3(0.095, 0.03, 0.10), Color(0.95, 0.90, 0.35))
 			_head_and_face(skin, hair_c, turned, "none")
 			_hair("buzz" if r.randf() < 0.7 else "bald", hair_c.lerp(Color(0.5, 0.5, 0.5), 0.3))
+		"observer_inverted", "observer_bandana":
+			# The Observer in the compound turned over (overturned.gd): what was up for him still is,
+			# so his hair, his tie and his coat's collar hang toward the floor he used to stand on.
+			# No glasses, the green in his eyes and up his neck. "_bandana": he still has it on.
+			_begin(1.0, 1.0)
+			skin = Color(0.70, 0.74, 0.62)
+			var damp := Color(0.44, 0.50, 0.42)
+			_legs(Color(0.13, 0.14, 0.14), skin.darkened(0.2))   # his shoes are somewhere on the ceiling
+			_torso(Color(0.50, 0.56, 0.52), Color(0.13, 0.14, 0.14))
+			_shell(damp, 0.015)
+			_skirt(damp, 0.58, 1.2)
+			_front_strip(Color(0.50, 0.56, 0.52), _shoulder_y - 0.24, 0.10)
+			_lapels(damp.lightened(0.14))
+			# Tonic down the front of the coat, and the tail of it gone black
+			_patch(0.06, _shoulder_y - 0.26, 0.09, 0.22, TONIC.darkened(0.35), 0.85)
+			_patch(-0.08, 0.80, 0.12, 0.24, TONIC.darkened(0.5), 0.8)
+			for x in [-0.12, -0.02, 0.09]:
+				_patch(x, 0.60, 0.05, 0.10, Color(0.06, 0.08, 0.05), 0.9)
+			_arms(damp, skin, false)
+			_head_and_face(skin, Color(0.72, 0.74, 0.68), true, "none", 0.55, true)
+			_hair("balding", Color(0.74, 0.76, 0.70))
+			# Green eyes, lit from behind, and the veins of it up the side of his face
+			for x0 in [26, 34]:
+				_pr(R_HEAD, x0, 15, x0 + 3, 16, TONIC.lightened(0.25))
+				_pp(R_HEAD, x0 + 1, 15, Color(0.92, 1.0, 0.80))
+			for p: Array in [[22, 34], [22, 31], [23, 28], [22, 25], [23, 22], [41, 34], [42, 30], [41, 27], [42, 24]]:
+				_pr(R_HEAD, p[0], p[1] - 2, p[0], p[1], TONIC.darkened(0.25), 0.8)
+			var hair_up := Color(0.80, 0.82, 0.76)
+			for i in 11:
+				# Round the back of the head from ear to ear, each lock its own length
+				var a := PI * (-0.05 + 1.10 * i / 10.0)
+				var tall: float = [0.17, 0.22, 0.15, 0.25, 0.19, 0.27, 0.17, 0.24, 0.15, 0.21, 0.18][i]
+				_box("head", _head + Vector3(cos(a) * 0.092, 0.0 + tall * 0.5, 0.032 + sin(a) * 0.078), Vector3(0.056, tall, 0.050), hair_up.darkened(0.06 * (i % 3)),
+					Vector2(0.45, 0.45), Vector2.ZERO, Vector3(sin(a) * 0.10, 0, -cos(a) * 0.12))
+			# The tie, straight up past his ear
+			var tie := Color(0.16, 0.20, 0.36)
+			_box("body", Vector3(0.045, _shoulder_y + 0.03, _surface_z(_shoulder_y) - 0.004), Vector3(0.036, 0.15, 0.014), tie, Vector2(1.15, 1.0), Vector2.ZERO, Vector3(0, 0, -0.45))
+			_box("head", _head + Vector3(0.098, 0.035, -0.112), Vector3(0.042, 0.29, 0.014), tie, Vector2(1.45, 1.0), Vector2.ZERO, Vector3(0, 0, -0.10))
+			_collar(damp.lightened(0.10))
+			if what == "observer_bandana":
+				_bandana(0.012, true)
 		"observer":
 			_begin(1.0, 1.04)
 			skin = Color(0.88, 0.76, 0.66)
@@ -2746,6 +2802,24 @@ func _hat(style: String, c: Color) -> void:
 		"beanie":
 			_box("body", hc + Vector3(0, 0.118, 0.008), Vector3(0.235, 0.10, 0.25), c, Vector2(0.8, 0.8))
 			_box("body", hc + Vector3(0, 0.076, 0.008), Vector3(0.24, 0.03, 0.255), c.darkened(0.2))
+
+
+## The bandana (overturned.gd): a red band round the brow, over the hair, knotted at the back with
+## its two tails hanging. `out`: how much further out the hair pushes it. `up`: they hang upward.
+const BANDANA := Color(0.72, 0.06, 0.05)
+
+func _bandana(out: float, up := false) -> void:
+	var hc := _head
+	var b := [B_HEAD, 1.0]
+	_tube("head", Vector3.ZERO, [
+		_ring(hc.y + 0.030, 0.107 + out, 0.112 + out * 0.6, 0.123 + out, hc.z, b, 0.0),
+		_ring(hc.y + 0.074, 0.107 + out, 0.112 + out * 0.6, 0.123 + out, hc.z, b, 1.0),
+	], 10, R_WHITE, BANDANA, 0, 0.9)
+	var back := hc + Vector3(0, 0.052, 0.128 + out)
+	var way := -1.0 if up else 1.0
+	_box("head", back, Vector3(0.045, 0.040, 0.035), BANDANA.darkened(0.2))
+	_box("head", back + Vector3(-0.032, -0.105 * way, 0.016), Vector3(0.036, 0.20, 0.010), BANDANA, Vector2(0.7, 1.0), Vector2.ZERO, Vector3(-0.16, 0, -0.16) * way)
+	_box("head", back + Vector3(0.036, -0.085 * way, 0.020), Vector3(0.036, 0.16, 0.010), BANDANA.darkened(0.12), Vector2(0.7, 1.0), Vector2.ZERO, Vector3(-0.22, 0, 0.24) * way)
 
 
 ## Glasses, painted on: two frames, the bridge, and the arms back to the ears.

@@ -180,9 +180,13 @@ func _initialize() -> void:
 	check(f.takeable and f.threshold == 0 and f.is_target() and f.has_node("ZeroLight"), "Father Ashgrove gets up, the light over him, and can be struck")
 	# Cut him down: the ending
 	f.state = f.State.STALKING
+	# He's the one it takes more than one cut for (tests/test_inverted_gifts.gd has the numbers)
 	main._sword_cut(f)
+	check(not f.is_down(), "one cut doesn't put him down: the light holds him up")
+	for i in 3:
+		main._sword_cut(f)
 	await secs(f.FALL_TIME + 0.6)
-	check(f.is_dead(), "one cut puts him down for good")
+	check(f.is_dead(), "the fourth does, for good")
 	check(load("res://scripts/endings.gd").found().has("overturned"), "the ending is found: the right way up")
 	check(gs.story_meta().get("overturned_won", false), "the story remembers it")
 	await end(main)

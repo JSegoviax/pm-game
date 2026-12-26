@@ -19,6 +19,9 @@ extends Node
 ##   upward, and pictures that hang on their heads.
 ## - The Kept are worse: quicker, harder to put down, and every blow takes two.
 ## - Each reporter has Dracula's Sword in hand: one blow puts any of the Kept down, and it stays down.
+## - The Observer is turned over too, and knows it. He gives away what he has on: the bandana. No gun
+##   runs dry with it, it hits Father Ashgrove three times as hard, and the Keeper can be killed for
+##   good (keeper.gd).
 ## - Subject Zero is in five of the Kept, a green light over each head, seen through the
 ##   spectacles. Cut all five and it has only Father Ashgrove left; he gets up from his desk and
 ##   comes for you. Cut him down and the compound is the right way up: the ending.
@@ -39,12 +42,20 @@ const HANG_TIME := 3.0      # seconds upside down, once the picture is up
 const TURN_TIME := 3.0      # and how long the view takes to come round
 const WORDS := ["no", "one", "two", "three", "four", "five"]
 
+## The last fight. The light holds him up, so he alone takes more than one cut of the sword: four, or
+## two with the bandana on.
+const BOSS_HP := 40
+const BOSS_CUT := 10        # what a cut of Dracula's Sword does to him
+const BANDANA_TIMES := 3    # and how much harder everything hits him with the bandana on
+const BOSS_REEL := 0.45     # seconds a blow stops him for
+
 const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
 
 var main: Node   # set by main.gd
 var _orbs: Array = []        # [resident, orb] while the light is in them
 var _told := {}              # rooms where the light has been pointed out tonight
 var _t := 0.0
+var _talking := false       # with the Observer
 var turning := false        # the view is still coming round: the reporter holds still for it
 
 
@@ -377,7 +388,7 @@ func _wake_founder(f: Node, quiet := false) -> void:
 	f.threshold = 0
 	f.provoked = true
 	f.fury = FURY
-	f.hp = HP
+	f.hp = BOSS_HP
 	f.blow = BLOW
 	f.turn_line = "\"I have worn him since 1931,\" he says, standing. \"I shall not give him back.\""
 	if not is_host(f):
@@ -386,8 +397,130 @@ func _wake_founder(f: Node, quiet := false) -> void:
 		GameState.log_event("founder_woke", {})
 
 
+# ---------------------------------------------------------------- the Observer, and what he gives
+
+## What he says, in order. He was looking when it happened.
+const OBSERVER_FIRST := [
+	"\"You kept looking at him through my spectacles.\" He doesn't sound surprised. \"Everyone wants to see what's holding a man up.\"",
+	"\"Every screen went over at once. I thought it was the cameras. Then my tea went up.\" His hair and his tie are still hanging toward the ceiling.",
+	"\"You're the right way up. I'm not, and neither is the house. That's an advantage. Use it.\"",
+]
+const OBSERVER_BANDANA := [
+	"He unties the red cloth from his forehead. \"Subject Nineteen, from the endurance trial. They gave him a rifle and a target and waited for him to run out. He never ran out.\"",
+	"\"Father won't go down to one cut. That thing won't let him. With this on, he'll feel it. And the old one with the keys: when he kneels, you can finish it.\"",
+]
+const OBSERVER_AGAIN := [
+	"\"The Courier again. You're on my screen, on your head.\" He turns his own head to look. \"No. I am.\"",
+	"He unties a red cloth from his forehead. \"It fell back up here when the last one was done with it. Everything does. Tie it on. Nothing you load will run out, and the old one with the keys will stay down.\"",
+]
+
+
+## Talking to him in here: he says what has happened and gives you the bandana.
+func observer_talk(r: Node3D) -> void:
+	if _talking:
+		return
+	_talking = true
+	GameState.remember("met_observer")
+	GameState.log_event("talk", {"who": r.resident_id})
+	main.player.face_point(r.global_position)
+	r.state = r.State.TALKING
+	var gift := ""
+	var lines := []
+	if not GameState.worn("bandana"):
+		gift = "bandana"
+		if GameState.world("bandana_given"):
+			lines = OBSERVER_AGAIN
+		elif GameState.flags.get("observer_told", false):
+			lines = [OBSERVER_BANDANA[1]]
+		else:
+			lines = OBSERVER_FIRST + OBSERVER_BANDANA
+	elif not GameState.world("keeper_slain"):
+		lines = ["\"The one with the keys was here before the cameras were. I never had a tape of anyone finishing him.\" He looks at the bandana. \"I'd like one.\""]
+	elif left() > 0:
+		lines = ["\"It's in %s of them still. When it has nobody else, it'll put Father on again. Be ready before you cut the last one.\"" % WORDS[left()]]
+	else:
+		lines = ["\"It has only Father left. He's up from his desk. I have him on every screen.\""]
+	for line: String in lines:
+		await main._say(line, false, r)
+		if not is_inside_tree() or main._dead:
+			return
+	GameState.flags["observer_told"] = true
+	if gift != "":
+		await _give(r, gift)
+	if is_instance_valid(r) and r.state == r.State.TALKING:
+		r.state = r.State.IDLE
+	_talking = false
+
+
+func _give(r: Node3D, id: String) -> void:
+	var choice: String = await main._pickup_screen(id, 0, GameState.item_name(id))
+	if choice != "take":
+		main.hud.show_message("He goes on holding it out.", 2.5)
+		return
+	if id == "bandana":
+		GameState.remember("bandana_given")
+	main.put_on(id)
+	if id != "bandana":
+		return
+	r._body.rebuild(func() -> void: r._body.build_kind("observer_inverted", r.resident_id))
+	# It's no use without a gun
+	if GameState.has_item("revolver") or GameState.has_item("shotgun"):
+		return
+	await get_tree().create_timer(4.2, false).timeout
+	if not is_inside_tree() or main._dead:
+		return
+	if GameState.add_item("revolver"):
+		main.hud.show_message("He slides a revolver across the desk to you. It's loaded. It's going to stay loaded.", 4.0)
+	else:
+		leave("revolver", r.global_position + (main.player.global_position - r.global_position).normalized() * 0.8)
+		main.hud.show_message("He puts a revolver down on the floor in front of you, where your hands are full.", 4.0)
+
+
+## Puts `id` down at `at` for the reporter to pick up; a night picked up again has it there still.
+func leave(id: String, at: Vector3) -> void:
+	GameState.flags["lies_" + id] = [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)]
+	_leave_again(id)
+
+
+func _leave_again(id: String) -> void:
+	var at: Array = GameState.flags.get("lies_" + id, [])
+	if at.size() == 3:
+		main._pickup(id + "#left", Vector3(at[0], at[1], at[2]))
+
+
+## The Keeper is dead: what he had on under the habit is on the floor beside him.
+func _keeper_dead(r: Node3D) -> void:
+	await get_tree().create_timer(1.9, false).timeout
+	if not is_inside_tree() or main._dead:
+		return
+	Sfx.play_at("keys", r.global_position, -2.0, 0.5)
+	main.hud.show_message("The keys stop.", 4.5)
+
+
+# ---------------------------------------------------------------- the last fight
+
+func is_boss(r: Node) -> bool:
+	return on() and r != null and r.kind == "founder"
+
+
+## What a blow of `amount` does to `r`: three times as much to Father Ashgrove with the bandana on.
+func blow_on(r: Node, amount: int) -> int:
+	return amount * BANDANA_TIMES if is_boss(r) and GameState.worn("bandana") else amount
+
+
+## A cut of the sword that didn't put him down: he hardly stops for it.
+func boss_line(r: Node) -> String:
+	r._timer = minf(r._timer, BOSS_REEL)
+	if GameState.worn("bandana"):
+		return "The sabre goes in, and the light over him flickers. He felt that."
+	return ["The sabre goes through him. The light holds him up.", "He looks down at the cut, and it closes.", "He staggers. The light over him isn't as bright."][clampi(3 - int(ceilf(float(r.hp) / BOSS_CUT)), 0, 2)]
+
+
 ## A body is finished for good. If the light was in it, it leaves, one fewer.
 func on_finished(r: Node) -> void:
+	if on() and r.kind == "keeper":
+		_keeper_dead(r)
+		return
 	if not on() or not is_host(r):
 		return
 	r.remove_meta("zero_host")

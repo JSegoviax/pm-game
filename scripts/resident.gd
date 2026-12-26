@@ -169,6 +169,9 @@ func _ready() -> void:
 	if kind == "reporter":
 		# One who came before you: the last reporter, wearing what they wore, and the smile
 		_body.build_reporter(maxi(1, int(GameState.meta.reporter) - 1), true)
+	elif kind == "observer" and GameState.mode == "overturned":
+		# Turned over with the rest, and the bandana still on him until he gives it away
+		_body.build_kind("observer_inverted" if GameState.worn("bandana") else "observer_bandana", resident_id)
 	else:
 		_body.build_kind(kind, resident_id, she)
 	if _body.has_method("floor_pose"):
@@ -559,6 +562,8 @@ func is_hostile() -> bool:
 
 ## Can be hit: awake, standing, and not already on the floor.
 func is_target() -> bool:
+	if kind == "observer" and GameState.mode == "overturned":
+		return false   # he has something for you (overturned.gd observer_talk)
 	return (kind != "founder" or takeable) and state not in [State.DOWN, State.RISING, State.DEAD]
 
 

@@ -341,6 +341,16 @@ const ITEMS := {
 		"unbreakable": true,
 		"one_blow": true,
 	},
+	# What the compound turned over gives you for the last fight (scripts/overturned.gd). Worn, so
+	# they take no slot, and they stay with the night. After the old games (Jaime, 26 Dec: "like the
+	# bandana from metal gear that gives you unlimited ammo"), with our own
+	# names and looks.
+	"bandana": {
+		"name": "Unspent Bandana",
+		"desc": "A red cloth gone soft at the folds, inked in one corner: TRIAL 7. SUBJECT 19. NEVER STOPPED. NEVER RAN OUT. Tied on, no gun you hold runs dry, and what you do to the old ones stays done.",
+		"kind": "worn",
+		"worn": "You tie it on. No gun you hold will run dry, and the oldest of them can be put down for good.",
+	},
 	# Easter eggs (scripts/easter_eggs.gd)
 	"letter_opener": {
 		"name": "Courier Letter Opener",
@@ -1104,11 +1114,26 @@ func count_events(type: String) -> int:
 
 # ---------------------------------------------------------------- items and leads
 
+## Whether something worn is on tonight: "bandana" (ITEMS of kind "worn").
+func worn(id: String) -> bool:
+	return bool(flags.get("worn_" + id, false))
+
+
+## Everything worn tonight, by name.
+func worn_names() -> Array:
+	return ITEMS.keys().filter(func(id) -> bool: return ITEMS[id].get("kind", "") == "worn" and worn(id)).map(item_name)
+
+
+## Whether guns never run dry: the bandana is on, or Debug's switch is.
+func unlimited() -> bool:
+	return debug.infinite_ammo or worn("bandana")
+
+
 ## Whether `gun` (the weapon in hand when it's "") has anything to fire: loaded, or spare in the
 ## bag to load it with.
 func can_fire(gun := "") -> bool:
 	var g := gun if gun != "" else equipped
-	return debug.infinite_ammo or loaded(g) > 0 or ammo_of(g) > 0
+	return unlimited() or loaded(g) > 0 or ammo_of(g) > 0
 
 
 ## How many rounds (or shells) `gun` holds when it's full: 6 for the revolver, 2 for the shotgun.
@@ -1116,9 +1141,9 @@ func gun_holds(gun: String) -> int:
 	return int(GUN_HOLDS.get(gun, 0))
 
 
-## How many are loaded in `gun` right now. With Debug's unlimited ammo a gun is always full.
+## How many are loaded in `gun` right now. With unlimited ammo a gun is always full.
 func loaded(gun: String) -> int:
-	if debug.infinite_ammo and GUN_HOLDS.has(gun):
+	if unlimited() and GUN_HOLDS.has(gun):
 		return gun_holds(gun)
 	return int(flags.get(gun + "_loaded", 0))
 
@@ -1130,7 +1155,7 @@ func set_loaded(gun: String, n: int) -> void:
 ## Loads `gun` from the bag, as many as it has room for and no more: an empty revolver and ten
 ## rounds make a revolver of six and four rounds left over. Returns how many went in.
 func load_from_bag(gun: String) -> int:
-	if debug.infinite_ammo:
+	if unlimited():
 		return 0   # always full, and the bag is left alone
 	var n := mini(gun_holds(gun) - loaded(gun), ammo_of(gun))
 	if n <= 0:
@@ -1159,7 +1184,7 @@ func ammo_of(id: String) -> int:
 ## Spends one of what `gun` fires: a loaded one, or (finishing a body with an empty gun) one
 ## pushed in from the bag and fired at once.
 func spend_ammo(gun: String) -> void:
-	if debug.infinite_ammo:
+	if unlimited():
 		return
 	if loaded(gun) > 0:
 		set_loaded(gun, loaded(gun) - 1)
@@ -1211,6 +1236,10 @@ func gun_bonus() -> int:
 
 
 func add_item(id: String) -> bool:
+	# Put on, not carried
+	if ITEMS.get(id, {}).get("kind", "") == "worn":
+		flags["worn_" + id] = true
+		return true
 	# A part is fitted to the revolver, not carried
 	if ITEMS.get(id, {}).get("kind", "") == "part":
 		flags["part_" + id] = true
@@ -1458,7 +1487,7 @@ func stack_label(st: Dictionary) -> String:
 ## Things that take no slot, or join a slot you already have, always fit.
 func fits(id: String) -> bool:
 	var kind: String = ITEMS.get(id, {}).get("kind", "")
-	if kind in ["part", "ribbon", "pack"] or HourKeys.KEYS.has(id):
+	if kind in ["part", "ribbon", "pack", "worn"] or HourKeys.KEYS.has(id):
 		return true
 	if id == BANDAGES:
 		return bandage_room() >= 1
@@ -1604,6 +1633,8 @@ func weapon_label() -> String:
 	if ITEMS[equipped].kind == "gun":
 		if debug.infinite_ammo:
 			return "%s: unlimited (debug)" % item_name(equipped)
+		if unlimited():
+			return "%s: never runs dry" % item_name(equipped)
 		var in_gun := loaded(equipped)
 		var spare := ammo_of(equipped)
 		if in_gun == 0 and spare == 0:
@@ -1852,6 +1883,7 @@ func carried_names() -> Array:
 	var all: Array = []
 	all.append_array(inventory)
 	all.append_array(key_ring)
+	all.append_array(ITEMS.keys().filter(func(id) -> bool: return ITEMS[id].get("kind", "") == "worn" and worn(id)))
 	for id in all:
 		var nm := item_name(str(id))
 		if not counts.has(nm):

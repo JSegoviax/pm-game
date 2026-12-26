@@ -9,7 +9,9 @@ extends "res://scripts/resident.gd"
 ## keeps pace, run and you gain on him. Up close he lifts the key ring and brings it down:
 ## a slow swing, easy to read, and it takes two pieces out of you.
 ##
-## You can't kill him. Enough damage drops him to one knee for about a minute, and each time
+## You can't kill him, except in the compound turned over with the Observer's bandana on
+## (overturned.gd; Jaime, 26 Dec: "The power up should enable to player to kill the keeper for
+## good"): there, on his knee, he can be finished. He stays dead for every later night in there. Everywhere else, enough damage drops him to one knee for about a minute, and each time
 ## he goes down in a night something falls out of his habit: rounds, then bandages, then a
 ## heavy hammer spring for the revolver, then a whole box of rounds (KEEPER_DROPS). Then, as
 ## in RE3 (v0.9.33, Jaime's pick), he's done with you for that stretch: he gets up and goes,
@@ -155,14 +157,14 @@ func _process(delta: float) -> void:
 	if moving:
 		_walk += delta * Vector2(velocity.x, velocity.z).length() * _body.stride_rate()
 	_body.idle_fps = IDLE_FPS
-	_body.look_at_point = target.global_position + Vector3(0, 1.4, 0) if target != null and is_instance_valid(target) and state not in [State.DOWN, State.RISING] else Vector3.INF
+	_body.look_at_point = target.global_position + Vector3(0, 1.4, 0) if target != null and is_instance_valid(target) and state not in [State.DOWN, State.RISING, State.DEAD] else Vector3.INF
 	if state != _anim_state:
 		_anim_state = state
 		if state == State.WINDUP:
 			_body.bring_down(_timer + 0.08, 0.9 * fury)
 		elif state == State.STUNNED:
 			_reel()
-	if state in [State.DOWN, State.RISING]:
+	if state in [State.DOWN, State.RISING, State.DEAD]:
 		_body.animate(_walk, false, false, delta)   # on one knee, or getting off it (the kneel clip)
 		return
 	_body.lumber(_walk, moving, delta)
@@ -184,7 +186,46 @@ func wants_you() -> bool:
 
 
 func can_finish() -> bool:
-	return false
+	return GameState.mode == "overturned" and GameState.worn("bandana")
+
+
+## Killed, tonight or on an earlier night in the compound turned over: he never comes again.
+static func slain() -> bool:
+	return GameState.mode == "overturned" and GameState.world("keeper_slain")
+
+
+## On his knee, and then not. He goes over onto his face.
+func finish(how: String) -> void:
+	if not is_down() or not can_finish():
+		return
+	finished_by = how
+	state = State.DEAD
+	hunt = -1
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	GameState.remember("keeper_slain")
+	GameState.flags["keeper_fell"] = {"room": room, "x": snappedf(global_position.x, 0.01), "y": snappedf(global_position.y, 0.01),
+		"z": snappedf(global_position.z, 0.01), "yaw": snappedf(rotation.y, 0.001)}
+	_body.position = Vector3.ZERO
+	_body.play("fall_kneel", {"hold": true, "fade": 0.35, "from": 2.6, "to": 3.95})
+	GameState.log_event("keeper_slain", {"room": room, "how": how})
+	Sfx.play_at("keys", global_position, 2.0, 0.7)
+	Sfx.play_at("impact", global_position, 0.0, 0.6)
+	await get_tree().create_timer(1.7, false).timeout
+	_body.lie_as("fall_kneel", 3.95)   # at rest: nothing of him moves again
+
+
+## Where he fell earlier tonight (a paused night picked up again).
+func start_dead(how: String) -> void:
+	var at: Dictionary = GameState.flags.get("keeper_fell", {})
+	if at.is_empty():
+		return
+	_appear(str(at.room), Vector3(at.x, at.y, at.z), at.yaw)
+	finished_by = how
+	state = State.DEAD
+	where = Where.HERE
+	collision_layer = 0
+	_body.lie_as("fall_kneel", 3.95)
 
 
 ## What you see when you try to finish him.
@@ -214,10 +255,6 @@ func start_hostile() -> void:
 
 func start_asleep() -> void:
 	pass
-
-
-func start_dead(_how: String) -> void:
-	pass   # he can't be finished
 
 
 ## Being shoved or shot only rocks him.
@@ -292,6 +329,8 @@ func _drop() -> void:
 
 ## How strongly you're being hunted by him right now, 0..1, for the music and the tests.
 func pressure() -> float:
+	if is_dead():
+		return 0.0
 	match where:
 		Where.HERE:
 			return 0.5 if is_down() else 1.0
@@ -304,6 +343,8 @@ func pressure() -> float:
 
 ## Sends him now (the debug menu, and the tests).
 func release_now(delay := 4.0) -> void:
+	if slain():
+		return
 	_released = true
 	if hunt < 0:
 		hunt = maxi(0, _last_hunt)
@@ -396,6 +437,8 @@ func _player_moved(from: String, exit_pos: Vector3, to: String, arrive_pos: Vect
 		GameState.flags["keeper_went_to_crypt"] = true
 	if to == SANCTUM:
 		GameState.flags["keeper_went_to_sanctum"] = true
+	if slain():
+		return
 	if hunt >= 0 and str(HUNTS[hunt].closes) != "" and GameState.flags.get("keeper_" + str(HUNTS[hunt].closes), false):
 		_end_hunt("Above you, the keys stop. The lift won't take his weight." if lift and where != Where.DORMANT else "")
 		return
@@ -530,6 +573,8 @@ func _physics_process(delta: float) -> void:
 	if main == null or not main._started or target == null:
 		return
 	_track()
+	if slain():
+		return   # for good: he lies where he fell tonight, and on later nights he isn't there
 	if main._busy or main._dead:
 		if where == Where.HERE:
 			velocity = Vector3.ZERO

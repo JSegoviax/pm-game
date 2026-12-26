@@ -70,6 +70,10 @@ static func _build(n: Node3D, item: String, kind: String, count: int) -> bool:
 			_satchel(n)
 		"part":
 			_spring(n)
+		"worn":
+			match item:
+				"bandana": _bandana(n)
+				_: return false
 		"seal":
 			_seal(n, item)
 		"ribbon":
@@ -841,6 +845,21 @@ static func _satchel(n: Node3D) -> void:
 	var loop := [Vector2(-0.125, -0.06), Vector2(-0.19, -0.10), Vector2(-0.23, -0.02), Vector2(-0.20, 0.08), Vector2(-0.13, 0.07)]
 	for i in loop.size() - 1:
 		stick(n, loop[i], loop[i + 1], 0.006, 0.026, leather, 0.010)
+
+
+## The bandana (overturned.gd), lying where it was dropped: a red band folded over on itself, the
+## knot, and two tails.
+static func _bandana(n: Node3D) -> void:
+	var red := _c(Color(0.74, 0.07, 0.06))
+	var fold := _c(Color(0.52, 0.04, 0.05))
+	prism(n, _poly([Vector2(-0.150, -0.030), Vector2(-0.060, -0.052), Vector2(0.050, -0.050), Vector2(0.130, -0.024), Vector2(0.126, 0.018), Vector2(0.040, -0.006), Vector2(-0.060, -0.008), Vector2(-0.146, 0.014)]),
+		0.020, Vector3(0, 0.012, -0.01), red)
+	prism(n, _poly([Vector2(-0.140, 0.004), Vector2(-0.050, -0.016), Vector2(0.040, -0.014), Vector2(0.122, 0.010), Vector2(0.120, 0.024), Vector2(0.040, 0.002), Vector2(-0.050, 0.000), Vector2(-0.138, 0.022)]),
+		0.012, Vector3(0, 0.016, 0.0), fold)
+	D.box(n, Vector3(0.034, 0.030, 0.040), Vector3(0.135, 0.018, -0.002), fold, Vector3(0, 0.3, 0))
+	prism(n, _poly([Vector2(0.140, -0.014), Vector2(0.230, -0.075), Vector2(0.262, -0.060), Vector2(0.244, -0.040), Vector2(0.150, 0.006)]), 0.008, Vector3(0, 0.010, 0), red)
+	prism(n, _poly([Vector2(0.138, 0.000), Vector2(0.220, 0.050), Vector2(0.206, 0.078), Vector2(0.186, 0.070), Vector2(0.126, 0.016)]), 0.008, Vector3(0, 0.014, 0), red)
+	D.box(n, Vector3(0.030, 0.002, 0.012), Vector3(-0.110, 0.0235, -0.018), _c(Color(0.12, 0.05, 0.06)), Vector3(0, 0.2, 0))   # the number inked on it
 
 
 ## The revolver's hammer spring: a stiff steel coil, oiled, on the scrap of rag it came in.

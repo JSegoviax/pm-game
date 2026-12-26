@@ -1184,7 +1184,7 @@ func _kind_line(id: String) -> String:
 		var left := int(GameState.wear.get(id, 0))
 		return "%s, %d %s" % ["Ready" if ready else "Weapon", left, "swing" if left == 1 else "swings"]
 	if k == "gun":
-		if GameState.debug.infinite_ammo:
+		if GameState.unlimited():
 			return "Ready" if ready else "Firearm"
 		return "%s, %d loaded" % ["Ready" if ready else "Firearm", GameState.loaded(id)]
 	if id == GameState.BANDAGES:
@@ -1268,7 +1268,7 @@ func _refresh(note: String) -> void:
 				marks.pips_of = maxi(int(it.get("uses", 0)), marks.pips)
 			elif it.kind == "ammo":
 				badge.text = str(GameState.ammo_of(id))
-			elif it.kind == "gun" and not GameState.debug.infinite_ammo:
+			elif it.kind == "gun" and not GameState.unlimited():
 				badge.text = str(GameState.loaded(id))   # what's in the gun; the spare are on their own slot
 			elif id == GameState.BANDAGES:
 				badge.text = str(GameState.pack_at(i))

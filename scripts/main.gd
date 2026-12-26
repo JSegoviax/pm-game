@@ -4857,6 +4857,12 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 		node.queue_free()
 		hud.show_message(str(GameState.ITEMS[id].fitted) if GameState.has_item("revolver") else str(GameState.ITEMS[id].pocketed), 4.0)
 		return
+	if GameState.ITEMS[id].kind == "worn":
+		GameState.flags["picked_" + slot] = true
+		interactables.erase(entry)
+		node.queue_free()
+		put_on(id)
+		return
 	if not GameState.add_item(id):
 		hud.show_message("You can't carry any more.", 2.5)
 		return
@@ -4905,6 +4911,15 @@ func _take(slot: String, node: Node3D, entry: Dictionary) -> void:
 		hud.flash_hint("[{inventory}] Open your items", 5.0)
 
 
+## Something worn goes on the reporter: no slot, and it shows on them from then on.
+func put_on(id: String) -> void:
+	GameState.add_item(id)
+	GameState.log_event("pickup", {"id": id})
+	player.dress(int(GameState.meta.reporter))
+	Sfx.play("ui_open", -4.0, 0.6)
+	hud.show_message(str(GameState.ITEMS[id].worn), 4.5)
+
+
 func _resident_prompt(r: Node3D) -> String:
 	var d := r.global_position.distance_to(player.global_position)
 	if r.has_method("custom_active") and r.custom_active():
@@ -4936,6 +4951,11 @@ func _resident_action(r: Node3D) -> void:
 		return
 	if r.kind == "founder":
 		_founder_talk(r)
+		return
+	if r.kind == "observer" and overturned.on():
+		if eggs:
+			eggs.observer_met()
+		overturned.observer_talk(r)
 		return
 	if r.kind == "observer" and r.can_talk():
 		GameState.remember("met_observer")
@@ -4974,7 +4994,10 @@ func _finish_body(r: Node3D) -> void:
 			var off := _dismember(r, true)
 			GameState.flags["dead_" + r.resident_id] = "sword"
 			GameState.log_event("finished", {"who": r.resident_id, "how": "sword", "off": off})
-			hud.show_message(r.words("You put the sabre's point through {him}. {He} won't be getting up." if off == "" else "You bring the sabre down. {He} won't be getting up from that."), 3.0)
+			if r.kind == "keeper":
+				hud.show_message("You put the sabre through the habit, and what's under it, and him. A hundred years go out of him in one breath.", 4.0)
+			else:
+				hud.show_message(r.words("You put the sabre's point through {him}. {He} won't be getting up." if off == "" else "You bring the sabre down. {He} won't be getting up from that."), 3.0)
 		"burned":
 			GameState.remove_item("lamp_oil")
 			player.finish_motion("pour", r.global_position)
@@ -5152,7 +5175,7 @@ func awake() -> bool:
 
 ## The residents who would come for you, as opposed to the lucid few who only watch.
 func _threats() -> Array:
-	return residents.filter(func(x) -> bool: return is_instance_valid(x) and x.can_finish() and (x.threshold < 99 or x.provoked))
+	return residents.filter(func(x) -> bool: return is_instance_valid(x) and x.can_finish() and x.kind != "keeper" and (x.threshold < 99 or x.provoked))
 
 
 ## How many of tonight's Kept are put to rest for good, out of how many.
@@ -5193,6 +5216,9 @@ func _on_resident_down(r: Node3D) -> void:
 	GameState.log_event("resident_down", {"who": r.resident_id})
 	if r.get("headless"):
 		return   # nothing to finish: _blow_head_off has said it
+	if r.kind == "keeper" and r.can_finish():
+		hud.show_message("The Keeper goes down on one knee, and the bandana goes tight round your head. Finish it. Now.", 3.5)
+		return
 	if r.get("struck_by") == "dracula_sword" and r.can_finish():
 		return   # nor here: one cut does it, and _sword_cut says so
 	if not r.can_finish():
@@ -5647,9 +5673,17 @@ func _attack() -> void:
 
 
 ## Dracula's Sword (the compound turned over): one cut and the body goes down, and once it has
-## fallen it's finished for good. Only the Keeper can't be finished: he goes down on one knee.
+## fallen it's finished for good. Two it doesn't work on: the Keeper goes down on one knee (and has to
+## be finished there, if he can be), and Father Ashgrove takes several (overturned.gd BOSS_HP).
 func _sword_cut(t: Node3D) -> void:
-	var down: bool = t.has_method("cut_down") and t.cut_down(player.global_position)
+	var down := false
+	if overturned.is_boss(t):
+		# A cut counts the same whether he's reeling from the last one or not
+		down = _strike(t, int(ceilf(overturned.BOSS_CUT * (0.5 if t.state == t.State.STUNNED else 1.0))), "dracula_sword")
+		if not down:
+			hud.show_message(overturned.boss_line(t), 1.8)
+	else:
+		down = t.has_method("cut_down") and t.cut_down(player.global_position)
 	_hit_flash(t)
 	_hit_stop([player, t], 0.1)
 	_camera_kick(0.06)
@@ -5657,8 +5691,9 @@ func _sword_cut(t: Node3D) -> void:
 		return
 	var cut := _dismember(t)
 	GameState.log_event("sword_cut", {"who": t.resident_id, "off": cut})
-	if not t.can_finish():
-		hud.show_message(t.words("The sabre goes through {him}, and {he} goes down on one knee."), 2.5)
+	if t.kind == "keeper":
+		if not t.can_finish():
+			hud.show_message(t.words("The sabre goes through {him}, and {he} goes down on one knee."), 2.5)
 		return
 	await get_tree().create_timer(t.FALL_TIME + 0.05, false).timeout
 	if not is_instance_valid(t) or not t.is_down() or t.is_dead() or _dead:
@@ -5845,6 +5880,7 @@ func _load_revolver(after := 0.0) -> void:
 
 ## A blow that lands. Some of the Kept care what hit them (the Clock Hand cracks the Penitent's face).
 func _strike(t: Node3D, amount: int, weapon: String) -> bool:
+	amount = overturned.blow_on(t, amount)
 	if "struck_by" in t:
 		t.struck_by = weapon   # a body goes down the way what struck it sends it (resident.gd FALL_BY)
 	if t.has_method("damage_with"):

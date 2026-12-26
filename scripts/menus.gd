@@ -92,10 +92,16 @@ func _status() -> String:
 		lines.append("Ink ribbons: %d" % GameState.ribbons)
 	elif GameState.mode == "overturned":
 		lines.append(main.overturned.status_line())
+	if not GameState.worn_names().is_empty():
+		lines.append("Wearing: %s." % _and(GameState.worn_names()))
 	var carried: int = GameState.leads.size()
 	if carried > 0:
 		lines.append("%d %s in your notebook, not sent yet." % [carried, "lead" if carried == 1 else "leads"])
 	return "\n".join(lines)
+
+
+static func _and(names: Array) -> String:
+	return " and ".join(names)
 
 
 ## The typewriter's "Pause the night": saves where the reporter stands and goes back to the
