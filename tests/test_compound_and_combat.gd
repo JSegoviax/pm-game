@@ -74,6 +74,7 @@ func _initialize() -> void:
 	# 1. Every night is finishable: 300 seeds
 	var bad := 0
 	var seen := {}
+	var guns := {}   # which room the revolver was in, and on how many nights
 	var keep_children: int = main.get_child_count()
 	var keep_inter: int = main.interactables.size()
 	var keep_flicker: int = main._flicker_lights.size()
@@ -89,12 +90,17 @@ func _initialize() -> void:
 		if not M[rec.placed.lead_batch].needs.has(main.LOCK_INFIRMARY):
 			bad += 1
 		for k in rec.placed: seen[k] = true
+		var gun_at := str(rec.placed.get("revolver", ""))
+		if main.GUN_ROOMS.any(func(pre) -> bool: return gun_at.begins_with(pre)) and M[gun_at].needs.is_empty():
+			guns[gun_at.get_slice("_", 0)] = guns.get(gun_at.get_slice("_", 0), 0) + 1
 		while main.get_child_count() > keep_children:
 			var c = main.get_child(main.get_child_count() - 1)
 			main.remove_child(c); c.free()
 		main.interactables.resize(keep_inter)
 		main._flicker_lights.resize(keep_flicker)
 	check(bad == 0, "300 nights: Records key and pipe always reachable, infirmary key only in the reliquary, batch label always in the infirmary (%d bad)" % bad)
+	check(guns.get("welcome", 0) + guns.get("dorm", 0) == 300 and mini(guns.get("welcome", 0), guns.get("dorm", 0)) > 100,
+		"the revolver is in the Welcome Hall or the Dormitory every night, about as often in each %s" % [guns])
 	check(seen.has("revolver") and seen.has("fire_axe") and seen.has("rounds#1") and seen.has("lamp_oil#2"), "every item shows up on some nights")
 
 	# 2. Every door lands on floor, inside a camera zone, in the room it names
