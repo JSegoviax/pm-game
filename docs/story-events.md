@@ -130,6 +130,17 @@ It's always 11:52 P.M. inside the compound (Jaime, Dec 22: "Yes, always 11:52").
 
 `tests/test_stopped_clocks.gd` reads every string in the game for these.
 
+## The first reporter
+
+Reporter 1 is the first the Courier sends, so they have no colleagues before them (Jaime, Dec 26: "I'm the first one the courier sent so he has nothing to read"). Only Walter Penn went up before, in 1964, and he's history: the letter, the editor and the house may name him. When writing a line or a file:
+
+- **Nothing reporter 1 can hear or read speaks of an earlier reporter**: no colleagues, no "the last one", no numbers before theirs. Give such a line `"reporter_at_least": 2`, and reporter 1 a line of their own if the moment needs one (`"reporter_at_most": 1`).
+- **A file** (`lore.gd`) or **a room find** (`room_finds.gd`) that needs other words for reporter 1 has them in `first`: `[words, other words]`. A file that makes no sense before reporter 2 is `"when": "later"`.
+- **Whoever says they've read the reporters' words has to have been sent some.** `GameState.sent_tonight()` says whether this reporter has sent anything, `GameState.sent_before_tonight()` whether anyone before them did. Father Ashgrove's greeting (`main.founder_opening`) follows both.
+- **The man in the raincoat** is the Gazette's, the other paper in town.
+
+`tests/test_first_reporter.gd` reads every line, file and find for these.
+
 ## Reactive lines
 
 A resident who is spoken to, or who turns at Uneasy, asks the runner for a line: `talk.<speaker>`

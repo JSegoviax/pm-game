@@ -1628,6 +1628,25 @@ func briefing() -> Array:
 	return out
 
 
+## Whether tonight's reporter has sent anything home: evidence, or copies of what they've read.
+func sent_tonight() -> bool:
+	return count_events("files_sent") > 0 \
+		or (meta.dispatches as Array).any(func(d) -> bool: return int(d.get("reporter", 0)) == int(meta.reporter))
+
+
+## Whether anyone sent before them got anything home. Never true for the first reporter.
+func sent_before_tonight() -> bool:
+	if int(meta.reporter) <= 1:
+		return false
+	if (meta.dispatches as Array).any(func(d) -> bool: return int(d.get("reporter", 0)) < int(meta.reporter)):
+		return true
+	var tonight := []
+	for e in events:
+		if e.type == "files_sent":
+			tonight.append_array(e.ids)
+	return (meta.get("files", []) as Array).any(func(id) -> bool: return not tonight.has(id))
+
+
 ## What the earlier reporters found, as the office tells it to the next one: one plain sentence
 ## per finding, oldest first ("Before you left"). The telegrams themselves are in briefing().
 func briefing_notes() -> Array:

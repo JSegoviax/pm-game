@@ -1,6 +1,7 @@
 extends Node
-## The man in the raincoat (East Hallway, reporter 1 only): the stringer the Courier sent first,
-## face down on the runner, and Brother Ames down on one knee over him.
+## The man in the raincoat (East Hallway, reporter 1 only): the stringer the other paper in
+## town sent, the Gazette, face down on the runner, and Brother Ames down on one knee over him. He
+## can't be the Courier's: reporter 1 is the first it sends (docs/story-events.md, "The first reporter").
 ##
 ## What the words say is what the picture shows. Coming in, Ames has his hands in the man's coat; he
 ## stops, turns his head slowly, and gets up (story event S01, beat_stringer). The reporter says what
