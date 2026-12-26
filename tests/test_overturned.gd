@@ -193,6 +193,7 @@ func _initialize() -> void:
 
 	gs.erase_mode("overturned")
 	gs.back_to_story()
+	check(load("res://scripts/endings.gd").found().has("overturned"), "and still counts it once the compound is put right and its file is gone")
 	gs.reset_all()
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)

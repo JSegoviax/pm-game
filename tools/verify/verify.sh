@@ -8,7 +8,7 @@
 # Settings: GODOT (the 4.7.2 binary), SEED (the filmed night), OUT (where results go),
 #           DECK_BUILDS (the folder of Deck zips), PARTS ("play film speed": what to run)
 #
-# About 12 minutes on 4 cores. Prints a short summary; the logs are in OUT. Exits 1 on a fail.
+# About 15 minutes on 4 cores. Prints a short summary; the logs are in OUT. Exits 1 on a fail.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$ROOT/tools/verify"
@@ -81,15 +81,17 @@ report() {
   fi
 }
 
-# --- start to finish: three nights without pictures, side by side
+# --- start to finish: three nights without pictures, and the Inverted Compound to its ending, side by side
 if [[ " $PARTS " == *" play "* ]]; then
   run night-2 "$WORK/new.pck" 400 none --fixed-fps 20 -s "$ROOT/tests/verify_play.gd" -- --seed $((SEED + 100)) --out "$OUT/night-2.json" &
   run night-3 "$WORK/new.pck" 400 none --fixed-fps 20 -s "$ROOT/tests/verify_play.gd" -- --seed $((SEED + 200)) --out "$OUT/night-3.json" &
   run night-lost "$WORK/new.pck" 400 none --fixed-fps 20 -s "$ROOT/tests/verify_play.gd" -- --seed $((SEED + 300)) --lose-first --out "$OUT/night-lost.json" &
+  run inverted-2 "$WORK/new.pck" 700 none --fixed-fps 20 -s "$ROOT/tests/verify_inverted.gd" -- --seed $((SEED + 1)) --out "$OUT/inverted-2.json" &
   wait
   report night-2 "Title to credits, second night"
   report night-3 "Title to credits, third night"
   report night-lost "Title to credits after losing the first reporter"
+  report inverted-2 "The Inverted Compound to its credits"
 fi
 
 # --- and the same, filmed at the Steam Deck's own size
@@ -97,13 +99,19 @@ if [[ " $PARTS " == *" film "* ]]; then
   # Godot films at the project's base size; an override beside the pack makes that the Deck's
   mkdir -p "$WORK/pack" && ln -sf "$WORK/new.pck" "$WORK/pack/PM.pck"
   printf '[display]\nwindow/size/viewport_width=426\nwindow/size/viewport_height=266\n' > "$WORK/pack/override.cfg"
-  run film "$WORK/pack/PM.pck" 1500 426x266 --fixed-fps 15 --write-movie "$WORK/film.avi" -s "$ROOT/tests/verify_play.gd" -- --seed "$SEED" --out "$OUT/film.json"
+  run film "$WORK/pack/PM.pck" 1500 426x266 --fixed-fps 15 --write-movie "$WORK/film.avi" -s "$ROOT/tests/verify_play.gd" -- --seed "$SEED" --out "$OUT/film.json" &
+  run inverted "$WORK/pack/PM.pck" 1500 426x266 --fixed-fps 15 --write-movie "$WORK/inverted.avi" -s "$ROOT/tests/verify_inverted.gd" -- --seed $((SEED + 2)) --out "$OUT/inverted.json" &
+  wait
   report film "Title to credits, filmed"
-  if [ -s "$WORK/film.avi" ] && [ -s "$OUT/film.json" ] && python3 "$HERE/cut_film.py" "$WORK/film.avi" "$OUT/film.json" "$OUT/PM-$LABEL-film.mp4" > "$WORK/cut.log" 2>&1; then
-    say "      $(tail -1 "$WORK/cut.log"): $OUT/PM-$LABEL-film.mp4"
-  else
-    fail "no film came out: $(tail -1 "$WORK/cut.log" 2>/dev/null)"
-  fi
+  report inverted "The Inverted Compound to its credits, filmed"
+  for f in film inverted; do
+    mp4="$OUT/PM-$LABEL-$f.mp4"
+    if [ -s "$WORK/$f.avi" ] && [ -s "$OUT/$f.json" ] && python3 "$HERE/cut_film.py" "$WORK/$f.avi" "$OUT/$f.json" "$mp4" > "$WORK/cut.log" 2>&1; then
+      say "      $(tail -1 "$WORK/cut.log"): $mp4"
+    else
+      fail "no film came out ($f): $(tail -1 "$WORK/cut.log" 2>/dev/null)"
+    fi
+  done
 fi
 
 # --- speed, both builds at the same time on two cores each, so they share whatever else slows the machine
@@ -124,7 +132,7 @@ if [[ " $PARTS " == *" speed "* ]]; then
 fi
 
 # What the game itself warned about while it was played, once each
-warned="$(cat "$OUT"/night-*.log "$OUT"/film.log 2>/dev/null | grep '^WARNING: \|^ERROR: ' | grep -v 'V-Sync\|leaked at exit\|still in use at exit' | sort | uniq -c | sort -rn | head -8)"
+warned="$(cat "$OUT"/night-*.log "$OUT"/film.log "$OUT"/inverted*.log 2>/dev/null | grep '^WARNING: \|^ERROR: ' | grep -v 'V-Sync\|leaked at exit\|still in use at exit' | sort | uniq -c | sort -rn | head -8)"
 [ -n "$warned" ] && say "The game's own warnings:" && say "$warned"
 
 if [ "$bad" -eq 0 ]; then say "VERIFY PASS, except what only eyes can judge: now look through the film (SKILL.md, step 5)"; else say "VERIFY FAIL"; fi

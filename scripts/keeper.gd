@@ -318,7 +318,10 @@ func _drop() -> void:
 	GameState.flags["keeper_drops"] = n + 1
 	var ahead := -global_transform.basis.z
 	ahead.y = 0.0
+	# In front of him; behind him when he can be finished, so the button is for that and not for this
 	var at := global_position + ahead.normalized() * 0.9
+	if can_finish():
+		at = main.rest_spot(room, global_position, [ahead.normalized() * -0.9, ahead.normalized() * -1.4, global_basis.x * 1.6, global_basis.x * -1.6])
 	at.y = global_position.y + 0.02
 	var slot := "%s#keeper%d" % [KEEPER_DROPS[n], n + 1]
 	main._pickup(slot, at)

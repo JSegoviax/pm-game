@@ -61,7 +61,9 @@ static func found() -> Array:
 	var e = GameState.meta.get("endings", {})
 	if typeof(e) != TYPE_DICTIONARY:
 		return []
-	return ENDINGS.keys().filter(func(id) -> bool: return e.has(id))
+	# The compound turned over keeps its own file, erased once it's put right: what the story keeps
+	# of its ending is this one word (overturned.gd _ending)
+	return ENDINGS.keys().filter(func(id) -> bool: return e.has(id) or (id == "overturned" and GameState.meta.get("overturned_won", false)))
 
 
 ## The title's line about endings, or "" before any is found.

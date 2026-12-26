@@ -397,6 +397,7 @@ func _wake_founder(f: Node, quiet := false) -> void:
 	f.fury = FURY
 	f.hp = BOSS_HP
 	f.blow = BLOW
+	f.rose.connect(func() -> void: f.hp = BOSS_HP / 2)   # left on the floor, he gets up with the light in him
 	f.turn_line = "\"I have worn him since 1931,\" he says, standing. \"I shall not give him back.\""
 	if not is_host(f):
 		_mark(f)
@@ -508,11 +509,7 @@ func _keeper_dead(r: Node3D) -> void:
 		# Beside him, not under him: he fell forward, so to one side or the other, wherever there's floor
 		var across: Vector3 = r.global_basis.x.normalized() * 1.1
 		var ahead: Vector3 = -r.global_basis.z.normalized() * 0.2
-		var at: Vector3 = r.global_position + ahead + across
-		for way: Vector3 in [ahead + across, ahead - across, across, -across, -ahead * 5.0]:
-			if main._free_spot(r.global_position + way) and main._bounds.get(r.room, AABB()).grow(-0.4).has_point(r.global_position + way + Vector3(0, 0.5, 0)):
-				at = r.global_position + way
-				break
+		var at: Vector3 = main.rest_spot(r.room, r.global_position, [ahead + across, ahead - across, across, -across, -ahead * 5.0, ahead * 11.0, across * 1.8, across * -1.8])
 		leave("keepers_plate", at + Vector3(0, 0.02, 0))
 	Sfx.play_at("keys", r.global_position, -2.0, 0.5)
 	main.hud.show_message("The keys stop. Something black and silver comes off him and rings on the floor.", 4.5)
@@ -543,9 +540,13 @@ func blow_on(r: Node, amount: int) -> int:
 	return amount * BANDANA_TIMES if is_boss(r) and GameState.worn("bandana") else amount
 
 
-## A cut of the sword that didn't put him down: he hardly stops for it.
-func boss_line(r: Node) -> String:
+## Something has hit him and he's still up: he hardly stops for it, so nobody holds him where he
+## stands by going on hitting him.
+func boss_hit(r: Node) -> void:
 	r._timer = minf(r._timer, BOSS_REEL)
+
+
+func boss_line(r: Node) -> String:
 	if GameState.worn("bandana"):
 		return "The sabre goes in, and the light over him flickers. He felt that."
 	return ["The sabre goes through him. The light holds him up.", "He looks down at the cut, and it closes.", "He staggers. The light over him isn't as bright."][clampi(3 - int(ceilf(float(r.hp) / BOSS_CUT)), 0, 2)]
@@ -604,7 +605,8 @@ const STORY := "Our reporter went into the Ashgrove compound and found it standi
 func _ending() -> void:
 	main._dead = true
 	GameState.meta["ending"] = ENDING
-	var first: bool = ENDINGS_SCRIPT.record(ENDING)
+	var first: bool = not GameState.story_meta().get("overturned_won", false)
+	ENDINGS_SCRIPT.record(ENDING)
 	GameState.story_record("overturned_won", true)
 	var summary: Dictionary = GameState.end_night("put the compound the right way up")
 	Recorder.finish("ending_overturned", summary)

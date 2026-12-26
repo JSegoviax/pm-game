@@ -24,7 +24,7 @@ const GOAL_SECONDS := 300.0   # game time for one lead before the night counts a
 const DRY_SECONDS := 60.0     # and for a menu, a line or a fade that never ends
 
 const KEYS := {"move_forward": KEY_W, "move_back": KEY_S, "turn_left": KEY_A, "turn_right": KEY_D,
-	"run": KEY_SHIFT, "interact": KEY_E, "cancel": KEY_ESCAPE, "pause": KEY_ESCAPE, "quick_heal": KEY_H}
+	"run": KEY_SHIFT, "interact": KEY_E, "cancel": KEY_ESCAPE, "pause": KEY_ESCAPE, "quick_heal": KEY_H, "aim": KEY_Q}
 
 var gs: Node
 var main: Node = null         # the night being played (a new one after every reload)
@@ -71,7 +71,7 @@ func _initialize() -> void:
 
 func _finish() -> void:
 	var r := {"ok": fail == "", "fail": fail, "seed": seed_, "version": str(ProjectSettings.get_setting("application/config/version", "?")),
-		"game_seconds": int(frames / 60.0), "reporters": int(gs.meta.get("reporter", 0)) if fail != "" or steps.is_empty() else int(steps[-1].reporter),
+		"game_seconds": int(frames / 60.0), "reporters": steps.map(func(s) -> int: return int(s.reporter)).max() if not steps.is_empty() else 0,
 		"deaths": deaths, "rooms": rooms.keys(), "doors": doors_used.size(), "hurts": hurts, "shoves": shoves, "heals": heals,
 		"menus": menus_seen, "steps": steps}
 	if out != "":
@@ -530,10 +530,11 @@ func _prompt(it: Dictionary) -> String:
 ## on screen. False if the reporter died on the way (or the step failed: see `fail`).
 func _use(which: Callable, what: String) -> bool:
 	var from := frames
+	var here: String = main._room
 	while fail == "":
 		await _settle()
-		if not _playing():
-			return false
+		if not _playing() or main._room != here:
+			return false   # dead, or through a door by accident (a press meant for someone in the doorway)
 		if (frames - from) / 60.0 > 90.0:
 			_stop("can't get to %s in %s (night %d, reporter at %s): %s" % [what, main._room, gs.night_seed, _at(), _last_shot])
 			return false

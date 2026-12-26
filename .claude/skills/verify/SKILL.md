@@ -9,7 +9,7 @@ Run this before any Deck build goes to Jaime. It tests the packed game (`PM.pck`
 
 1. Get Godot 4.7.2 if it isn't there (AGENTS.md, "Engine"). You also need `xvfb-run`, `ffmpeg` and `python3`.
 2. Check that GitHub Actions is green for the commit. This step doesn't repeat those tests.
-3. Run it, in the background, on the zip you're about to hand over. It takes about 12 minutes on 4 cores:
+3. Run it, in the background, on the zip you're about to hand over. It takes about 15 minutes on 4 cores:
 
    ```
    tools/verify/verify.sh /mnt/project-files/pm-steam-deck/PM-v<version>-SteamDeck.zip
@@ -22,7 +22,8 @@ Run this before any Deck build goes to Jaime. It tests the packed game (`PM.pck`
 ## What it does
 
 - **Start to finish, four nights.** `tests/verify_play.gd` starts a new game with real key presses, does what the reporter's notebook says next (`next_lead.gd`), solves the puzzles in their own menus, sends the evidence home, faces Father Ashgrove, and watches the opening and reads through the front page and the credits back to the title. On one night the first reporter is struck down halfway, so the post-mortem and the next reporter are played too. The nights are fixed, so two builds play the same ones; `SEED=<number>` picks others.
-- **A film.** One of those nights, recorded at the Deck's size (426x266, drawn 3x) and cut to the moments that matter.
+- **The Inverted Compound, twice.** `tests/verify_inverted.gd` starts from a reporter who has got to the Sanctum, looks at Father Ashgrove through the spectacles, and plays the compound turned over to the end of its credits: the dispatch, the Observer's bandana, the five, the Keeper, his plate and the last fight. It fights, badly: after four lost reporters it turns Debug's Can't be hurt on and says so in a "look:" line, which isn't a fail.
+- **Two films.** One of the nights and one of the Inverted Compound, recorded at the Deck's size (426x266, drawn 3x) and cut to the moments that matter. Look through both.
 - **Speed.** `tests/bench_walk.gd` in both builds at once, room by room.
 
 ## What a fail is
@@ -47,7 +48,7 @@ Say this with every result, in a line:
 - **The Deck's real frame rate.** The speed test uses a software renderer. It shows that a build got slower or draws more, never how many frames a second the Deck gets.
 - **Feel.** Whether it's scary, fair, clear or fun, how the controls feel in the hand, and how it sounds (it runs with no sound).
 - **Whether a person would work it out.** The play-through knows the answers and where things lie.
-- **Fighting.** It runs, shoves and heals but never swings or shoots. The script tests cover the weapons.
+- **Fighting.** In the story it runs, shoves and heals but never swings or shoots; in the Inverted Compound it only shows that the fights can be won. The script tests cover the weapons.
 - **The other endings and modes, saving and coming back, and Steam.** `tests/test_endings.gd`, `tests/test_endgame.gd` and `tests/test_safe_saves.gd` cover what they can.
 
 Jaime's own play-test on the Deck decides those.

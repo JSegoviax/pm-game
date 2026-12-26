@@ -4769,6 +4769,20 @@ func clear_doorway(room: String, at: Vector3) -> void:
 		GameState.log_event("door_cleared", {"who": str(r.resident_id), "room": room})
 
 
+## Where something falling from someone at `from` in `room` comes to rest: the first of `ways` that
+## is open floor in that room, and not by a door, where it would take the door's button.
+func rest_spot(room: String, from: Vector3, ways: Array) -> Vector3:
+	var inside: AABB = (_bounds.get(room, AABB()) as AABB).grow(-0.4)
+	for by_door: bool in [false, true]:
+		for way: Vector3 in ways:
+			var at := from + way
+			if not inside.has_point(at + Vector3(0, 0.5, 0)) or not _free_spot(at):
+				continue
+			if by_door or doors.all(func(d) -> bool: return Vector2(d.pos.x - at.x, d.pos.z - at.z).length() > 2.0 or absf(d.pos.y - at.y) > 2.5):
+				return at
+	return player.global_position
+
+
 ## No wall, furniture or person within a body's width of `p`.
 func _free_spot(p: Vector3) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -5885,9 +5899,14 @@ func _strike(t: Node3D, amount: int, weapon: String) -> bool:
 	amount = overturned.blow_on(t, amount)
 	if "struck_by" in t:
 		t.struck_by = weapon   # a body goes down the way what struck it sends it (resident.gd FALL_BY)
+	var down := false
 	if t.has_method("damage_with"):
-		return t.damage_with(amount, player.global_position, weapon)
-	return t.damage(amount, player.global_position)
+		down = t.damage_with(amount, player.global_position, weapon)
+	else:
+		down = t.damage(amount, player.global_position)
+	if not down and overturned.is_boss(t):
+		overturned.boss_hit(t)
+	return down
 
 
 ## Leaving the game (the Steam button, another window, the Deck going to sleep) pauses it,
