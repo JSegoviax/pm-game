@@ -6828,9 +6828,14 @@ func _founder_challenge(title: String) -> String:
 		"\"Your story is about whatever your office receives. And your office has received only what I let you find.\" He slides a typed page across the desk. A headline is already on it.")
 	if i == 0:
 		return "his_story"
-	await hud.choose(title, ["Go on"], false, "\"Then the next one will. There is always a next one. " + ("When you do not come home, the Courier will send me another." if int(GameState.meta.reporter) <= 1 \
-		else "The Courier has never once failed to send me another.") + "\" He rings a small bell on the desk. Behind you, the singing stops.")
+	await hud.choose(title, ["Go on"], false, "\"Then the next one will. There is always a next one. %s\" He rings a small bell on the desk. Behind you, the singing stops." % _founder_next_one())
 	return "choir"
+
+
+## Why he isn't worried about you. The Courier has sent him nobody before the first reporter.
+func _founder_next_one() -> String:
+	return "When you do not come home, the Courier will send me another." if int(GameState.meta.reporter) <= 1 \
+		else "The Courier has never once failed to send me another."
 
 
 ## What he makes of the challenge: "expose" when the office has the whole trial and proof of who
