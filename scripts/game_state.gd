@@ -504,7 +504,7 @@ var _drop_n := 0
 
 ## Debug switches (F4, debug builds only). Kept for the session, not saved; every run report
 ## records which were on, so a debug night is never mistaken for a real one.
-var debug := {"infinite_ammo": false, "keys_on_map": false}
+var debug := {"infinite_ammo": false, "keys_on_map": false, "sword_cut": ""}
 var flags := {}
 var health := MAX_HEALTH
 var spawn := {}       # {"pos": [x, y, z], "yaw": float} when resuming a paused night

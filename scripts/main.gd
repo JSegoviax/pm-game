@@ -4119,6 +4119,9 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	var floor_: Variant = GameState.flags.get("down_" + c.id)
 	if dead != "":
 		r.start_dead(dead)
+		var cut := str(GameState.flags.get("cut_" + c.id, ""))
+		if cut != "" and r.get("_body") != null and r._body.has_method("sever"):
+			r._body.sever(cut, false)   # Dracula's Sword took it earlier tonight
 	elif floor_ is Dictionary:
 		# On the floor when the night was put down: still there, with the time that was left
 		var at := Vector3(float(floor_.get("x", pos.x)), pos.y, float(floor_.get("z", pos.z)))
@@ -4960,9 +4963,10 @@ func _finish_body(r: Node3D) -> void:
 		"sword":
 			player.finish_motion("blow", r.global_position + Vector3(0, 0.15, 0))
 			r.finish("sword")
+			var off := _dismember(r, true)
 			GameState.flags["dead_" + r.resident_id] = "sword"
-			GameState.log_event("finished", {"who": r.resident_id, "how": "sword"})
-			hud.show_message(r.words("You put the sabre's point through {him}. {He} won't be getting up."), 3.0)
+			GameState.log_event("finished", {"who": r.resident_id, "how": "sword", "off": off})
+			hud.show_message(r.words("You put the sabre's point through {him}. {He} won't be getting up." if off == "" else "You bring the sabre down. {He} won't be getting up from that."), 3.0)
 		"burned":
 			GameState.remove_item("lamp_oil")
 			player.finish_motion("pour", r.global_position)
@@ -5181,6 +5185,8 @@ func _on_resident_down(r: Node3D) -> void:
 	GameState.log_event("resident_down", {"who": r.resident_id})
 	if r.get("headless"):
 		return   # nothing to finish: _blow_head_off has said it
+	if r.get("struck_by") == "dracula_sword" and r.can_finish():
+		return   # nor here: one cut does it, and _sword_cut says so
 	if not r.can_finish():
 		hud.show_message("The Keeper goes down on one knee. It won't hold him long. Go.", 3.0)
 		return
@@ -5357,7 +5363,8 @@ func _blow_head_off(t: Node3D) -> void:
 const HEAD_BURST := preload("res://scripts/head_burst.gd")
 var bursts := 0
 
-func _head_explode(r: Node3D, at: Vector3) -> void:
+## `standing`: still on its feet (Dracula's Sword), so it doesn't kick on the floor.
+func _head_explode(r: Node3D, at: Vector3, standing := false) -> void:
 	bursts += 1
 	var away: Vector3 = r.global_position - player.global_position
 	var head_way: Vector3 = at - r.global_position
@@ -5372,14 +5379,8 @@ func _head_explode(r: Node3D, at: Vector3) -> void:
 		floor_y = r.surface_at(at)
 	var gore: Node3D = HEAD_BURST.new()
 	add_child(gore)
-	# Inside the room the body is in (its own room if it has one, else the room under the head)
-	var room: AABB = _bounds.get(_room_at(Vector3(at.x, r.global_position.y, at.z)), AABB())
-	# A body knocked down by a side wall can fall with its head past it (the East Hallway is 4 m
-	# wide): the body's own room still holds what's thrown, or it all landed in the wall.
-	if r.get("bounds") is AABB and (r.bounds as AABB).size != Vector3.ZERO and (r.bounds as AABB).grow(1.8).has_point(Vector3(at.x, (r.bounds as AABB).get_center().y, at.z)):
-		room = r.bounds
-	gore.setup(at, away, floor_y, room, GameState.rng("gore"))
-	if r.has_method("jolt"):
+	gore.setup(at, away, floor_y, _body_room(r, at), GameState.rng("gore"))
+	if r.has_method("jolt") and not standing:
 		r.jolt()
 	_hit_flash(r)
 	_camera_kick(0.16)
@@ -5646,7 +5647,8 @@ func _sword_cut(t: Node3D) -> void:
 	_camera_kick(0.06)
 	if not down:
 		return
-	GameState.log_event("sword_cut", {"who": t.resident_id})
+	var cut := _dismember(t)
+	GameState.log_event("sword_cut", {"who": t.resident_id, "off": cut})
 	if not t.can_finish():
 		hud.show_message(t.words("The sabre goes through {him}, and {he} goes down on one knee."), 2.5)
 		return
@@ -5656,10 +5658,81 @@ func _sword_cut(t: Node3D) -> void:
 	t.finish("sword")
 	GameState.flags["dead_" + t.resident_id] = "sword"
 	GameState.log_event("finished", {"who": t.resident_id, "how": "sword"})
-	hud.show_message(t.words("One cut. {He} goes down and stays down."), 2.5)
+	hud.show_message(t.words(CUT_LINES.get(cut, CUT_LINES[""])), 2.5)
 	_on_finished(t)
 	if awake():
 		_check_room_cleared(t)
+
+
+## What Dracula's Sword does to the body it puts down (Jaime, 26 Dec: "the Dracula sword should cause
+## the enemies to be dismembered sometimes, including blown up heads"): about half the time an arm, a
+## leg or the head comes off, or the head bursts. Drawn from the night's own stream; Debug can pick
+## one (debug.sword_cut). Returns what came off: "arm", "leg", "head", "burst" or "".
+const CUTS := [["arm", 0.18], ["leg", 0.10], ["head", 0.13], ["burst", 0.12]]
+const CUT_LINES := {
+	"": "One cut. {He} goes down and stays down.",
+	"arm": "One cut, and {his} arm comes away at the shoulder. {He} stays down.",
+	"leg": "The sabre takes {his} leg. {He} won't be walking again.",
+	"head": "One cut, and {his} head is on the floor before the rest of {him}.",
+	"burst": "The sabre goes into {his} skull, and it bursts.",
+}
+
+func _dismember(t: Node3D, on_floor := false) -> String:
+	var roll := GameState.rng("sword_cuts")
+	var k := roll.randf()
+	var left := roll.randf() < 0.5
+	var cut := ""
+	for c: Array in CUTS:
+		if k < float(c[1]):
+			cut = str(c[0])
+			break
+		k -= float(c[1])
+	var asked := str(GameState.debug.get("sword_cut", ""))
+	if asked != "":
+		cut = "" if asked == "none" else asked
+	var body: Node3D = t.get("_body")
+	if cut == "" or t.kind in ["keeper", "founder"] or body == null or not body.has_method("sever"):
+		return ""
+	if cut in ["head", "burst"] and (t.kind == "penitent" or not body.has_head()):
+		cut = "arm"   # his head is under the clock's iron face
+	var part := cut + ("_l" if left else "_r")
+	if cut == "leg" and not body.can_sever(part):
+		cut = "arm"   # a robe down to the floor: nothing would show
+		part = "arm" + ("_l" if left else "_r")
+	if cut == "burst":
+		var at: Vector3 = body.head_point()
+		body.sever("head", false)
+		_head_explode(t, at, not on_floor)
+		GameState.flags["cut_" + t.resident_id] = "head"
+		return cut
+	if cut == "head":
+		part = "head"
+	var piece: MeshInstance3D = body.sever(part)
+	if piece == null:
+		return ""
+	GameState.flags["cut_" + t.resident_id] = part
+	add_child(piece)
+	piece.global_transform = piece.get_meta("at")
+	piece.layers = (body.get_node("Mesh") as MeshInstance3D).layers
+	var away: Vector3 = t.global_position - player.global_position
+	var floor_y: float = t.global_position.y
+	piece.throw(away, floor_y, _body_room(t, t.global_position), cut, GameState.rng("gore"))
+	var gore: Node3D = HEAD_BURST.new()
+	add_child(gore)
+	gore.setup(piece.global_position, away, floor_y, _body_room(t, piece.global_position), GameState.rng("gore"), 0.45)
+	Sfx.play_at("chop", piece.global_position, 0.0, 0.85)
+	Sfx.play_at("head_burst", piece.global_position, -6.0, 1.25)
+	_camera_kick(0.09)
+	GameState.rumble(0.8, 1.0, 0.3)
+	return cut
+
+
+## The room a body is in, for what's thrown out of it: its own if it has one (a body by a side wall can
+## lie with its head past it), else the room at `at`.
+func _body_room(r: Node3D, at: Vector3) -> AABB:
+	if r.get("bounds") is AABB and (r.bounds as AABB).size != Vector3.ZERO and (r.bounds as AABB).grow(1.8).has_point(Vector3(at.x, (r.bounds as AABB).get_center().y, at.z)):
+		return r.bounds
+	return _bounds.get(_room_at(Vector3(at.x, r.global_position.y, at.z)), AABB())
 
 
 ## The shotgun: one barrel, everyone in the spread, thrown back. After the second barrel it's

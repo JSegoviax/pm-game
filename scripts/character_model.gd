@@ -1951,6 +1951,7 @@ func triangle_count() -> int:
 # ---------------------------------------------------------------- the rig
 
 func _begin(h: float, w: float) -> void:
+	severed = []
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -3292,3 +3293,166 @@ func head_point() -> Vector3:
 	if head_node == null or not head_node.is_inside_tree():
 		return to_global(_head)
 	return head_node.global_transform * (_head - _rest[B_HEAD])
+
+
+# ---------------------------------------------------------------- taken off by a blade
+
+## What Dracula's Sword can take off a body (main.gd _dismember): each part's bones, and the joint
+## it comes away at.
+const LIMBS := {"arm_l": [[B_ARM_L, B_FORE_L, B_HAND_L], B_ARM_L], "arm_r": [[B_ARM_R, B_FORE_R, B_HAND_R], B_ARM_R],
+	"leg_l": [[B_LEG_L, B_SHIN_L, B_FOOT_L], B_LEG_L], "leg_r": [[B_LEG_R, B_SHIN_R, B_FOOT_R], B_LEG_R], "head": [[B_HEAD, B_JAW], B_HEAD]}
+const SEVERED := preload("res://scripts/severed.gd")
+var severed: Array = []      # what's gone from this body
+
+
+## Whether `part` can come off this body: it's still on, and it shows. A leg under a robe that
+## reaches the floor doesn't.
+func can_sever(part: String) -> bool:
+	if not LIMBS.has(part) or severed.has(part) or get_node_or_null("Mesh") == null:
+		return false
+	if part == "head":
+		return has_head()
+	return not part.begins_with("leg") or _skirt_top < 0.0 or _skirt_hem > 0.35 * _h
+
+
+## Takes `part` off: its triangles leave the body's mesh and a red stump with the bone in it is left.
+## Returns the piece as a mesh of its own, standing where it was in the world and not yet in the
+## tree, or null. With `keep` false nothing is made of it (a body that was cut on an earlier visit).
+func sever(part: String, keep := true) -> MeshInstance3D:
+	if not can_sever(part):
+		return null
+	severed.append(part)
+	var bones: Array = LIMBS[part][0]
+	var joint: int = LIMBS[part][1]
+	var at: Transform3D = _nodes[joint].global_transform if is_inside_tree() else Transform3D.IDENTITY
+	var piece: MeshInstance3D = null
+	if part == "head":
+		var head := get_node("Head") as MeshInstance3D
+		if keep:
+			piece = _piece([head.mesh.surface_get_arrays(0)], joint)
+			for thing in head_node.get_children():
+				if thing != jaw:   # a blindfold goes with the head
+					head_node.remove_child(thing)
+					piece.add_child(thing)
+		else:
+			for thing in head_node.get_children():
+				if thing != jaw:
+					(thing as Node3D).visible = false
+		lose_head()
+	else:
+		var body := get_node("Mesh") as MeshInstance3D
+		var cut := _split(body.mesh.surface_get_arrays(0), bones, part.begins_with("leg"))
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, cut[0])
+		body.mesh = mesh
+		if keep:
+			piece = _piece([cut[1]], joint)
+		var hand: Node3D = {"arm_l": hand_l, "arm_r": hand_r}.get(part)
+		if hand != null:
+			for thing in hand.get_children():
+				(thing as Node3D).visible = false
+		var book := get_node_or_null("Book") as MeshInstance3D
+		if book != null and part == "arm_r":
+			book.visible = false
+		_stump(part)
+	if piece != null:
+		piece.set_meta("at", at)
+	return piece
+
+
+## A body's triangles in two: [what stays, what goes with `bones`]. A coat's skirt hangs partly from
+## the thighs, so for a leg only its own cloth and shoe go (they have their own patches of the texture).
+func _split(arrays: Array, bones: Array, leg: bool) -> Array:
+	var out := []
+	for i in 2:
+		out.append({"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "uv": PackedVector2Array(), "b": PackedInt32Array(), "w": PackedFloat32Array()})
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var c: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var b: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var cloth := [Rect2(R_LEG).grow(0.5), Rect2(R_SHOE).grow(0.5)]
+	for t in range(0, v.size(), 3):
+		var on := 0.0
+		for k in 3:
+			for j in 4:
+				if bones.has(b[(t + k) * 4 + j]):
+					on += w[(t + k) * 4 + j]
+		var goes := on > 1.8
+		if goes and leg:
+			var px := (uv[t] + uv[t + 1] + uv[t + 2]) / 3.0 * float(ATLAS)
+			goes = cloth.any(func(r: Rect2) -> bool: return r.has_point(px))
+		var p: Dictionary = out[1 if goes else 0]
+		for k in 3:
+			p.v.append(v[t + k])
+			p.n.append(n[t + k])
+			p.c.append(c[t + k])
+			p.uv.append(uv[t + k])
+			for j in 4:
+				p.b.append(b[(t + k) * 4 + j])
+				p.w.append(w[(t + k) * 4 + j])
+	return out.map(func(p: Dictionary) -> Array:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = p.v
+		a[Mesh.ARRAY_NORMAL] = p.n
+		a[Mesh.ARRAY_COLOR] = p.c
+		a[Mesh.ARRAY_TEX_UV] = p.uv
+		a[Mesh.ARRAY_BONES] = p.b
+		a[Mesh.ARRAY_WEIGHTS] = p.w
+		return a)
+
+
+## The piece itself: a plain mesh about its joint, hanging straight, raw at the end it was cut.
+func _piece(from: Array, joint: int) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for arrays: Array in from:
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			st.set_normal(arrays[Mesh.ARRAY_NORMAL][i])
+			st.set_color(arrays[Mesh.ARRAY_COLOR][i])
+			st.set_uv(arrays[Mesh.ARRAY_TEX_UV][i])
+			st.add_vertex(v[i] - _rest[joint])
+	# The cut end: red, with the bone showing. (The last corner of the texture is plain white.)
+	var white := (Vector2(R_WHITE.position) + Vector2(4, 4)) / float(ATLAS)
+	var end := Vector3(0, 0.02 if joint != B_HEAD else -0.02, 0)
+	var wide := 0.055 if joint == B_HEAD else 0.065
+	for block: Array in [[wide, 0.02, Color(0.42, 0.04, 0.04)], [0.022, 0.035, Color(0.85, 0.80, 0.70)]]:
+		var box := BoxMesh.new()
+		box.size = Vector3(float(block[0]) * 1.4, float(block[1]) * 2.0, float(block[0]) * 1.4)
+		var a := box.surface_get_arrays(0)
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			st.set_normal(a[Mesh.ARRAY_NORMAL][i])
+			st.set_color(block[2])
+			st.set_uv(white)
+			st.add_vertex((a[Mesh.ARRAY_VERTEX][i] as Vector3) + end)
+	var mi: MeshInstance3D = SEVERED.new()
+	mi.name = "Severed"
+	mi.mesh = st.commit()
+	mi.material_override = char_material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## What's left on the body where an arm or a leg was.
+func _stump(part: String) -> void:
+	var arm := part.begins_with("arm")
+	_parts = {}
+	_target = "stump"
+	_force_bone = B_CHEST if arm else B_HIPS
+	var at: Vector3 = _rest[LIMBS[part][1]]
+	var in_ := 1.0 if part.ends_with("_l") else -1.0
+	if arm:
+		_box("body", at + Vector3(0.022 * in_, -0.02, 0), Vector3(0.05, 0.12, 0.10), Color(0.36, 0.05, 0.05))
+		_box("body", at + Vector3(-0.006 * in_, -0.015, 0), Vector3(0.03, 0.04, 0.04), Color(0.85, 0.80, 0.70))
+		_box("body", at + Vector3(0.03 * in_, -0.20, -0.02), Vector3(0.03, 0.26, 0.07), Color(0.34, 0.03, 0.03))   # down the side
+	else:
+		_box("body", at + Vector3(0, -0.05, 0), Vector3(0.12, 0.06, 0.12), Color(0.36, 0.05, 0.05))
+		_box("body", at + Vector3(0, -0.09, 0), Vector3(0.045, 0.05, 0.045), Color(0.85, 0.80, 0.70))
+	_target = ""
+	_force_bone = -1
+	var mi := _mesh(_parts["stump"], "Stump_" + part)
+	mi.layers = (get_node("Mesh") as MeshInstance3D).layers
+	_parts = {}
