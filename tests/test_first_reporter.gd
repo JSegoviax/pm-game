@@ -16,7 +16,7 @@ const EARLIER := ["colleague", "the last one in", "the last one signed", "the la
 	"another from the courier", "another one with a notebook", "read the others", "reporters' numbers",
 	"our reporters one after", "reporters one after another", "our stringer", "courier badge", "came through here before you",
 	"got this running before you", "never once failed", "we've sent", "of us has the courier sent", "signed the book before me",
-	"found us again", "kept your place", "different coat", "with the coats", "reporters have gone in", "lisle courier. the photograph"]
+	"found us again", "kept your place", "different coat", "with the coats", "reporters have gone in", "atlas city courier. the photograph"]
 ## Blanks that are filled with the reporter before.
 const EARLIER_BLANKS := ["{n_prev}", "{prev_name}", "{prev_surname_caps}", "{last_room}"]
 ## Lines with no condition of their own, played only by code that waits for the second reporter.
@@ -32,8 +32,8 @@ const STRINGS_OK := [
 	["The last reporter's notebook", "a file from the second reporter on (when: fresh_later)"],
 	["we let the last one in too", "the front desk log; Number 1's own words are in its 'first'"],
 	["only reporters' numbers", "the trunk's label; Number 1's own words are in its 'first'"],
-	["LISLE COURIER. The photograph", "the bone pit; Number 1's own words are in its 'first'"],
-	["still clipped to the pocket. LISLE COURIER.", "the words the bone pit's 'first' swaps out"],
+	["ATLAS CITY COURIER. The photograph", "the bone pit; Number 1's own words are in its 'first'"],
+	["still clipped to the pocket. ATLAS CITY COURIER.", "the words the bone pit's 'first' swaps out"],
 	["we've sent. The", "the assignment sheet's line about the lost, from the second reporter"],
 	["The reporter before you", "who left the notebook in Cold Storage, from the second reporter"],
 	["The last reporter never came back.", "'Before you left', from the second reporter"],

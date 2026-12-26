@@ -1,6 +1,6 @@
 extends Node3D
 ## The opening (story spec "cold open", and the intro Jaime asked for in December 2026): Nell
-## Garrow's letter, the Courier's newsroom, the Lisle road and the gate. It plays before the night
+## Garrow's letter, the Courier's newsroom, the Atlas City road and the gate. It plays before the night
 ## is built, on its own sets far from the compound, with its own camera.
 ##
 ## Two versions. The first reporter gets the whole of it (about two and a half minutes): the
@@ -32,7 +32,7 @@ const LETTER := [
 	"The last letter came on September 5. Since then, nothing.",
 	"I have heard the Courier sent someone up there years ago and never ran the story.",
 	"I am asking you to send someone again. Please. Someone who will look in the cellars.",
-	"Nell Garrow, Lisle",
+	"Nell Garrow, Atlas City",
 ]
 
 ## Tests start nights from code; the intro stays out of their way unless a test asks for it.
@@ -762,8 +762,8 @@ func _build_newsroom(r: Node3D) -> void:
 	D.box(r, Vector3(10, 3.2, 0.1), Vector3(0, 1.6, 4.05), wall)
 	D.box(r, Vector3(0.1, 3.2, 8), Vector3(-5.05, 1.6, 0), wall)
 	D.box(r, Vector3(0.1, 3.2, 8), Vector3(5.05, 1.6, 0), wall)
-	P.sign(r, Vector3(-0.2, 2.52, -3.97), "sign_courier", 0.51, Vector3(0, 0, 1))
-	D.box(r, Vector3(3.46, 0.57, 0.02), Vector3(-0.2, 2.52, -3.99), D.mat("wood_dark"))
+	P.sign(r, Vector3(-0.3, 2.52, -3.97), "sign_courier", 0.51, Vector3(0, 0, 1))
+	D.box(r, Vector3(3.97, 0.57, 0.02), Vector3(-0.3, 2.52, -3.99), D.mat("wood_dark"))
 	_office_things(r)
 	# Frank's desk, the letter under his lamp
 	P.desk(r, Vector3(0, 0, -1.6), Vector3(1.7, 0.76, 0.85), "wood", Vector3(0, 0, -1))
@@ -976,7 +976,7 @@ func _build_road(r: Node3D) -> void:
 	for x in [-1.1, 1.1]:
 		D.box(turn, Vector3(0.14, 2.75, 0.12), Vector3(x, 1.375, -0.11), D.mat("wood_old"))
 	D.box(turn, Vector3(3.0, 1.773, 0.08), Vector3(0, 1.78, 0), D.flat(Color(0.10, 0.19, 0.12)))
-	P.sign(turn, Vector3(0, 1.78, 0.045), "sign_lisle", 1.773, Vector3(0, 0, 1))
+	P.sign(turn, Vector3(0, 1.78, 0.045), "sign_springs", 1.773, Vector3(0, 0, 1))
 	# Moonlight along the road (no shadows: a few soft lights, the PlayStation way)
 	for mz in [0.0, -14.0, -30.0, -46.0]:
 		var m := OmniLight3D.new()

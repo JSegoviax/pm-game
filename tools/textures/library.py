@@ -173,10 +173,10 @@ add("clock", lambda: clock("clock"), rough=0.4, spec=0.4)
 # these are the ones a sign-painter did. `text` marks a texture with words to read from across a
 # room: it is shrunk smoothly instead of texel by texel, which would drop the strokes.
 _GOLD, _INK = (0.93, 0.74, 0.34), (0.07, 0.14, 0.09)
-add("sign_courier", lambda: nameboard("sign_courier", 96, 640, (0.055, 0.075, 0.065),
-    [("THE LISLE COURIER", (0.035, 0.22, 0.965, 0.78), _GOLD, SERIF, 0.02)], (0.62, 0.46, 0.19), gilt=True), text=1, rough=0.6, spec=0.3)
-add("sign_lisle", lambda: nameboard("sign_lisle", 208, 352, (0.90, 0.88, 0.80), [
-    ("LISLE SPRINGS", (0.06, 0.09, 0.94, 0.29), _INK, SANS, 0.0),
+add("sign_courier", lambda: nameboard("sign_courier", 96, 736, (0.055, 0.075, 0.065),
+    [("THE ATLAS CITY COURIER", (0.035, 0.22, 0.965, 0.78), _GOLD, SERIF, 0.02)], (0.62, 0.46, 0.19), gilt=True), text=1, rough=0.6, spec=0.3)
+add("sign_springs", lambda: nameboard("sign_springs", 208, 352, (0.90, 0.88, 0.80), [
+    ("ATLAS SPRINGS", (0.06, 0.09, 0.94, 0.29), _INK, SANS, 0.0),
     ("THE FELLOWSHIP", (0.06, 0.37, 0.94, 0.52), (0.46, 0.07, 0.05), SANS, 0.0),
     ("OF THE QUIET HOUR", (0.06, 0.56, 0.94, 0.71), (0.46, 0.07, 0.05), SANS, 0.0),
     ("ALL ARE WELCOME", (0.14, 0.79, 0.86, 0.91), _INK, SANS, 0.0)], (0.10, 0.19, 0.12), grain=0.05), text=1, rough=0.8, spec=0.2)

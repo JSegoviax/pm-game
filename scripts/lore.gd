@@ -48,11 +48,11 @@ const FILES := {
 	# ------------------------------------------------------------ what a reporter arrives with
 	"nell_letter": {
 		"title": "Letter to the city desk", "by": "Nell Garrow", "date": "October 19, 1993", "room": "start",
-		"text": "To whoever reads the mail at the Courier,\n\nMy brother Tom went up to the Fellowship of the Quiet Hour in August. He answered a notice for paid volunteers: forty dollars a week to sleep at their compound and take a tonic. He wrote every Sunday. The last letter came on September 5. Since then, nothing.\n\nI drove up. A man at the gate told me Tom was \"on retreat\" and could not have visitors. He would not say when the retreat ended. He smiled the whole time.\n\nThe police say a grown man is allowed to join a church. I know that. But Tom has never gone a week without writing to me, not since our mother died.\n\nI have heard the Courier sent someone up there years ago and never ran the story. I am asking you to send someone again. Please. Someone who will look in the cellars.\n\nNell Garrow, Lisle",
+		"text": "To whoever reads the mail at the Courier,\n\nMy brother Tom went up to the Fellowship of the Quiet Hour in August. He answered a notice for paid volunteers: forty dollars a week to sleep at their compound and take a tonic. He wrote every Sunday. The last letter came on September 5. Since then, nothing.\n\nI drove up. A man at the gate told me Tom was \"on retreat\" and could not have visitors. He would not say when the retreat ended. He smiled the whole time.\n\nThe police say a grown man is allowed to join a church. I know that. But Tom has never gone a week without writing to me, not since our mother died.\n\nI have heard the Courier sent someone up there years ago and never ran the story. I am asking you to send someone again. Please. Someone who will look in the cellars.\n\nNell Garrow, Atlas City",
 	},
 	"assignment": {
 		"title": "Assignment sheet", "by": "Frank Dunleavy, city editor", "date": "Tonight", "room": "start",
-		"text": "REPORTER #{reporter}: {name}\n\nThe Fellowship of the Quiet Hour, up the Lisle road. They're letting the press in tonight for their \"open evening\". Find out what happened to Thomas Garrow. Find out what Perennial Biosciences is doing up there. Find out who pays for it.\n\nThere's a teleprinter line into the compound. The church leased it from the phone company in the fifties, and it still runs straight to our wire room. Any typewriter wired to it sends what you type. Use it, and don't wait. If you go missing, anything you haven't sent goes with you.\n\n{lost_line}Don't eat anything. Don't drink anything. Come back.\n\nF.D.",
+		"text": "REPORTER #{reporter}: {name}\n\nThe Fellowship of the Quiet Hour, up the Atlas City road. They're letting the press in tonight for their \"open evening\". Find out what happened to Thomas Garrow. Find out what Perennial Biosciences is doing up there. Find out who pays for it.\n\nThere's a teleprinter line into the compound. The church leased it from the phone company in the fifties, and it still runs straight to our wire room. Any typewriter wired to it sends what you type. Use it, and don't wait. If you go missing, anything you haven't sent goes with you.\n\n{lost_line}Don't eat anything. Don't drink anything. Come back.\n\nF.D.",
 	},
 	# X01: what the office still lacks for the true ending. Its words come from the line table
 	# (board.*), filled in for tonight, so a reporter always arrives knowing what's missing.
@@ -75,7 +75,7 @@ const FILES := {
 	# ------------------------------------------------------------ East Hallway
 	"june_1": {
 		"title": "June's diary, first page", "by": "Sister June Hadley", "date": "September 12, 1993", "room": "East Hallway",
-		"text": "Eleven years in the Fellowship and I've never kept a diary. Brother Ames says a diary is a door left open. Maybe that's why I want one.\n\nThe new volunteers are sleeping too long. Thomas Garrow, the tall one from Lisle, used to be up before the bell. Now Sister Kell has to shake him awake for his cup.\n\nTom gave me a letter for his sister and asked me to post it in town. I did. If Brother Ames asks, I didn't.\n\nI've written the cabinet number in the back of my pocket diary, because I can never remember it and Ames won't say it twice.",
+		"text": "Eleven years in the Fellowship and I've never kept a diary. Brother Ames says a diary is a door left open. Maybe that's why I want one.\n\nThe new volunteers are sleeping too long. Thomas Garrow, the tall one from Atlas City, used to be up before the bell. Now Sister Kell has to shake him awake for his cup.\n\nTom gave me a letter for his sister and asked me to post it in town. I did. If Brother Ames asks, I didn't.\n\nI've written the cabinet number in the back of my pocket diary, because I can never remember it and Ames won't say it twice.",
 	},
 	"door_lamps": {
 		"title": "Warden's chit about the lamps", "by": "A. Tate, warden", "date": "1958", "room": "East Hallway",
@@ -84,8 +84,8 @@ const FILES := {
 
 	# ------------------------------------------------------------ Records Room
 	"line_card": {
-		"title": "Teleprinter line card", "by": "Lisle Telephone Co.", "date": "1952", "room": "Records Room",
-		"text": "LEASED LINE 14. Subscriber: Fellowship of the Quiet Hour. Terminates: Lisle Courier wire room, Front Street.\n\nThis line is open at all hours. Any machine wired to it transmits whatever is typed on it. There is no need to dial.\n\nNote in pencil, later: The Founder wanted a line for his sermons, so the Courier could print them every Sunday. They printed four. After that the Courier stopped printing and he stopped sending. The line was never cut.",
+		"title": "Teleprinter line card", "by": "Atlas City Telephone Co.", "date": "1952", "room": "Records Room",
+		"text": "LEASED LINE 14. Subscriber: Fellowship of the Quiet Hour. Terminates: Atlas City Courier wire room, Front Street.\n\nThis line is open at all hours. Any machine wired to it transmits whatever is typed on it. There is no need to dial.\n\nNote in pencil, later: The Founder wanted a line for his sermons, so the Courier could print them every Sunday. They printed four. After that the Courier stopped printing and he stopped sending. The line was never cut.",
 	},
 	"warden_rule": {
 		"title": "The warden's rule", "by": "Silas Ashgrove", "date": "1936", "room": "Records Room",
@@ -227,7 +227,7 @@ const FILES := {
 		"text": "COLD STORAGE. DRAWERS 1 TO 16.\n\n1 to 6: bloom cultures, Trial Seven tissue.\n7 to 9: empty.\n10, 11: Circle grade, reserve.\n12: T. GARROW. Trial Nine, subject 12. Hold at tagged temperature. Do not open without Dr. Pryce.\n13 to 16: empty.\n\nThe racks at the back are for Trial Seven. The subjects do not sleep there. They only stay close by.",
 	},
 	"penn_page": {
-		"title": "Notebook page, 1964", "by": "Walter Penn, Lisle Courier", "date": "April 1964", "room": "Cold Storage",
+		"title": "Notebook page, 1964", "by": "Walter Penn, Atlas City Courier", "date": "April 1964", "room": "Cold Storage",
 		"text": "A page torn from a reporter's notebook, the pencil gone soft with damp.\n\nApril 9. Got in through the cellar. There's a lab here, brand new, with a company name on the crates: Perennial. The Judge's car is in the yard.\n\nThe Founder looks exactly like the photographs from 1931. I asked him how. He said: I stopped the clock.\n\nIf I don't get out, the story is: the tonic is real, it works, and it takes the people who drink it. Somebody tell Marian I'm sorry about the car.\n\nW.P.",
 	},
 	"last_notebook": {
@@ -288,8 +288,8 @@ const FILES := {
 		"text": "Three envelopes in a woman's hand, still sealed, addressed to Silas. Someone has slit the last one open and read it.\n\n1961: Silas. I am sixty-eight and ill, and I will not see another winter. I have written every ten years and you have not answered once. I left because you would not let her be dead. I know now you were never going to.\n\nShe is in the yard where we put her, under the little stone. She is not in the water. She was never in the water. Let her go, and let the others go.\n\nClara",
 	},
 	"clippings": {
-		"title": "Clippings from the Courier", "by": "Lisle Courier", "date": "1924 to 1964", "room": "Ashgrove's Sanctum",
-		"text": "A scrapbook of newspaper cuttings, kept with care.\n\n1924: LISLE SPRINGS SANATORIUM CLOSES. The cold-water cure is out of fashion.\n1931: NEW CHURCH AT OLD SANATORIUM. Father Ashgrove promises \"the long morning\".\n1946: QUIET HOUR TONIC SOLD BY MAIL. The state looks into its claims and finds water.\n1952: FOUNDER'S SERMONS, EVERY SUNDAY. Four of them.\n1964: COURIER MAN MISSING. Walter Penn's car is found in the Lisle River.\n\nPasted on the last page, no date: a photograph of the Courier's front door.",
+		"title": "Clippings from the Courier", "by": "Atlas City Courier", "date": "1924 to 1964", "room": "Ashgrove's Sanctum",
+		"text": "A scrapbook of newspaper cuttings, kept with care.\n\n1924: ATLAS SPRINGS SANATORIUM CLOSES. The cold-water cure is out of fashion.\n1931: NEW CHURCH AT OLD SANATORIUM. Father Ashgrove promises \"the long morning\".\n1946: QUIET HOUR TONIC SOLD BY MAIL. The state looks into its claims and finds water.\n1952: FOUNDER'S SERMONS, EVERY SUNDAY. Four of them.\n1964: COURIER MAN MISSING. Walter Penn's car is found in the Atlas River.\n\nPasted on the last page, no date: a photograph of the Courier's front door.",
 	},
 
 	# ------------------------------------------------------------ The residence (random rooms, when they're built)
@@ -299,11 +299,11 @@ const FILES := {
 	},
 	"library_slip": {
 		"title": "Library slip", "by": "The Fellowship library", "date": "1931 to 1993", "room": "Library",
-		"text": "A borrowing card from the back of a book on mineral springs, \"The Waters of Lisle\".\n\nBorrowed: S. Ashgrove, Dec 1930. Returned: never.\nBorrowed: Dr. L. Pryce, 1987. Returned: 1987, with every page about the spring cut out.\n\nOn the card, in pencil: The book says the spring was sealed once already, in 1919, after a patient walked into it and did not come up. Somebody unsealed it.",
+		"text": "A borrowing card from the back of a book on mineral springs, \"The Waters of Atlas Springs\".\n\nBorrowed: S. Ashgrove, Dec 1930. Returned: never.\nBorrowed: Dr. L. Pryce, 1987. Returned: 1987, with every page about the spring cut out.\n\nOn the card, in pencil: The book says the spring was sealed once already, in 1919, after a patient walked into it and did not come up. Somebody unsealed it.",
 	},
 	"kitchen_rota": {
 		"title": "Kitchen rota", "by": "Sister Okonkwo", "date": "This week", "room": "Kitchen",
-		"text": "Breakfast: none. It is never morning here.\nLunch: none. It is never noon.\nSoup: always on, for those who come.\nSupper: the Founder's table only, by the Circle's places.\n\nWater for the kitchen is drawn from the town main, not the spring. Do not let anyone change that. Do not let anyone \"bless\" the soup.\n\nIf the Founder's guests ask for water, give them the jug from the cold room. It is the only water in this house I would drink.",
+		"text": "Breakfast: none. It is never morning here.\nLunch: none. It is never noon.\nSoup: always on, for those who come.\nSupper: the Founder's table only, by the Circle's places.\n\nWater for the kitchen is drawn from the city main, not the spring. Do not let anyone change that. Do not let anyone \"bless\" the soup.\n\nIf the Founder's guests ask for water, give them the jug from the cold room. It is the only water in this house I would drink.",
 	},
 	"bedroom_note": {
 		"title": "Note on the bedside table", "by": "Silas Ashgrove", "date": "Undated", "room": "Master Bedroom",
@@ -319,7 +319,7 @@ const FILES := {
 	},
 	"phone_log": {
 		"title": "Telephone log", "by": "Brother Leonard Ames", "date": "1993", "room": "Telephone Room",
-		"text": "Calls received:\n\nSep 20. A woman from Lisle, asking for Thomas Garrow. Told her he is on retreat.\nSep 27. Same woman. Same answer.\nOct 4. Same woman. She said she would go to the newspaper. I said the newspaper has been here before.\nOct 11. The Lisle Courier, asking about the open evening. I said yes. The Founder had told me to, before they ever called.",
+		"text": "Calls received:\n\nSep 20. A woman from Atlas City, asking for Thomas Garrow. Told her he is on retreat.\nSep 27. Same woman. Same answer.\nOct 4. Same woman. She said she would go to the newspaper. I said the newspaper has been here before.\nOct 11. The Atlas City Courier, asking about the open evening. I said yes. The Founder had told me to, before they ever called.",
 	},
 	"music_room": {
 		"title": "Music on the piano", "by": "Brother Edmund Sayle", "date": "1930", "room": "Music Room",
@@ -358,8 +358,8 @@ const FILES := {
 		"text": "THE HOURS are the services of the Fellowship of the Quiet Hour. No clock calls them. The bell does.\n\nVespers, when the lamps are lit.\nCompline, when the members lie down.\nMatins, when the Founder goes down to the water.\nLauds, in the morning.\n\nThe Quiet Hour is not rung. It is always the Quiet Hour.\n\nIn pencil: Lauds has not been rung since November 1930. The Founder keeps its key himself.",
 	},
 	"brochure_1902": {
-		"title": "Sanatorium brochure, 1902", "by": "Lisle Springs Sanatorium", "date": "1902", "room": "Well Yard",
-		"text": "LISLE SPRINGS SANATORIUM, above the Lisle River. The cold-water cure for nerves, chests and exhaustion.\n\nOur spring rises from the rock beneath the house at the same temperature in every season. Patients bathe in it, drink it and sleep beside it. Many stay for years.\n\nIn pencil, in a later hand, dated 1918: Some of them stay too long. Mrs. Abernathy has been here since 1891 and has not aged a day, and she no longer remembers her children's names. Dr. Ross says it is the water. I say close the spring.",
+		"title": "Sanatorium brochure, 1902", "by": "Atlas Springs Sanatorium", "date": "1902", "room": "Well Yard",
+		"text": "ATLAS SPRINGS SANATORIUM, above the Atlas River. The cold-water cure for nerves, chests and exhaustion.\n\nOur spring rises from the rock beneath the house at the same temperature in every season. Patients bathe in it, drink it and sleep beside it. Many stay for years.\n\nIn pencil, in a later hand, dated 1918: Some of them stay too long. Mrs. Abernathy has been here since 1891 and has not aged a day, and she no longer remembers her children's names. Dr. Ross says it is the water. I say close the spring.",
 	},
 	"nursery_note": {
 		"title": "Note pinned to the cot", "by": "Clara Ashgrove", "date": "1931", "room": "Nursery",
@@ -497,7 +497,7 @@ func _notebook() -> String:
 ## What the Observer has written tonight. He has watched every reporter.
 func _observer() -> String:
 	var n := int(GameState.meta.reporter)
-	var out := ["11:52. Car on the Lisle road. Number %d, by the Courier's count. Mine too." % n]
+	var out := ["11:52. Car on the Atlas City road. Number %d, by the Courier's count. Mine too." % n]
 	var h: Array = GameState.meta.history
 	for e in h.slice(maxi(0, h.size() - 3)):
 		var rooms: Array = e.get("rooms", [])
@@ -515,11 +515,11 @@ func _board() -> String:
 
 
 func _gate() -> String:
-	var out := ["VISITORS AT THE GATE.", "April 9, 1964. W. Penn, Lisle Courier. In: 11:52 P.M. Out: (blank)"]
+	var out := ["VISITORS AT THE GATE.", "April 9, 1964. W. Penn, Atlas City Courier. In: 11:52 P.M. Out: (blank)"]
 	for e in GameState.meta.history:
 		var gone := str(e.get("cause", "")).begins_with("caught") or str(e.get("cause", "")).contains("kept")
-		out.append("%s, Lisle Courier. In: 11:52 P.M. Out: %s" % [GameState.reporter_name(int(e.reporter)), "(blank)" if gone else "11:52 P.M."])
-	out.append("%s, Lisle Courier. In: 11:52 P.M. Out:" % GameState.reporter_name())   # each signs the book in their own hand
+		out.append("%s, Atlas City Courier. In: 11:52 P.M. Out: %s" % [GameState.reporter_name(int(e.reporter)), "(blank)" if gone else "11:52 P.M."])
+	out.append("%s, Atlas City Courier. In: 11:52 P.M. Out:" % GameState.reporter_name())   # each signs the book in their own hand
 	return "\n".join(out)
 
 

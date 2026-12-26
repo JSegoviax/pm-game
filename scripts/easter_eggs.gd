@@ -627,7 +627,7 @@ func filed_page(summary: Dictionary) -> String:
 		"",
 		"Photo on file: " + photo,
 	] + ([] if not found("strays") else ["",
-		"Pinned under it, a clipping from the Lisle Gazette: three stray dogs were seen running down the Lisle road the night the police went in. Nobody has claimed them."]))
+		"Pinned under it, a clipping from the Atlas City Gazette: three stray dogs were seen running down the Atlas City road the night the police went in. Nobody has claimed them."]))
 
 
 # ---------------------------------------------------------------- P.T.

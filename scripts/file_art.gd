@@ -1334,7 +1334,7 @@ class Picture extends Control:
 	func _f_tom_letter() -> void:
 		envelope(38, 58, 64, 44, Color(0.84, 0.82, 0.74), true, false)
 		tiny("N. GARROW", 46, 88, PENCIL)
-		tiny("LISLE", 46, 95, PENCIL)
+		tiny("ATLAS CITY", 46, 95, PENCIL)
 		paper(12, 8, 58, 76, LEGAL)
 		box(12, 8, 58, 5, Color(0.5, 0.2, 0.16))
 		rules(14, 20, 54, 12, 5, Color(0.35, 0.50, 0.70, 0.30))
@@ -1764,14 +1764,14 @@ class Picture extends Control:
 				box(pg.position.x + pg.size.x - 8 + (3 - digits) * 3, y, digits * 3, 1, BLACK)
 		ribbon(55, 86, 9, RED)
 
-	## A borrowing card from the back of "The Waters of Lisle": two borrowers in sixty years.
+	## A borrowing card from the back of "The Waters of Atlas Springs": two borrowers in sixty years.
 	func _f_library_slip() -> void:
 		# the pocket it came out of
 		shadow(26, 56, 60, 44)
 		box(26, 56, 60, 44, MANILA)
 		frame(26, 56, 60, 44, MANILA.darkened(0.3))
-		tiny_c("THE WATERS", 56, 84, BLACK)
-		tiny_c("OF LISLE", 56, 91, BLACK)
+		tiny_c("THE WATERS OF", 56, 84, BLACK)
+		tiny_c("ATLAS SPRINGS", 56, 91, BLACK)
 		paper(32, 8, 48, 70, CREAM)
 		tiny_c("DATE DUE", 56, 12, BLACK)
 		box(36, 20, 40, 1, BLACK)
@@ -1878,7 +1878,7 @@ class Picture extends Control:
 		tiny_c("1931    1958", 56, 85, BLACK)
 		printed(24, 94, 64, 2, 3, BLACK, 0.6)
 
-	## The telephone log: the same woman from Lisle, every week.
+	## The telephone log: the same woman from Atlas City, every week.
 	func _f_phone_log() -> void:
 		shadow(20, 14, 72, 86, 3.0)
 		box(20, 14, 72, 86, Color(0.16, 0.16, 0.20))
@@ -2098,7 +2098,7 @@ class Picture extends Control:
 		foxed(22, 10, 56, 90)
 		frame(25, 13, 50, 84, ink)
 		frame(27, 15, 46, 80, Color(ink, 0.45))
-		tiny_c("LISLE", 50, 19, ink)
+		tiny_c("ATLAS", 50, 19, ink)
 		tiny_c("SPRINGS", 50, 26, ink)
 		# the house on its hill
 		box(31, 46, 38, 16, ink)

@@ -3,7 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path . -s tests/test_intro.gd
 ##
 ##   The first reporter gets the whole opening: Nell's letter, Frank Dunleavy in the newsroom, the
-##   Lisle road and the gate, all of it moved on with the action button (A on the Deck).
+##   Atlas City road and the gate, all of it moved on with the action button (A on the Deck).
 ##   A later reporter gets the short one: Frank, what the others sent, the gate.
 ##   Menu (Start) skips the rest at any point, and the night still opens at the front doors at 11:52.
 ##   The Fellowship's lines say numbers, never names; the Courier's say the name.
@@ -104,7 +104,7 @@ func _initialize() -> void:
 	check(said("Find Tom Garrow. Find out what Perennial is doing."), "Frank gives the mission")
 	check(said("THE COURIER  PRESS"), "the press pass comes up in the newsroom")
 	check(said("Quiet Hour Tonic. One spoonful before bed."), "the radio sells the tonic on the road")
-	check(said("VISITORS AT THE GATE.") and said("W. Penn, Lisle Courier"), "the gate book opens on Walter Penn")
+	check(said("VISITORS AT THE GATE.") and said("W. Penn, Atlas City Courier"), "the gate book opens on Walter Penn")
 	check(said("\"Thank you. Number 1.\""), "the gate gives the number, not the name")
 	check(main.get_viewport().get_camera_3d() != null and not main.has_node("Intro"), "the intro is gone and a room's camera has the screen")
 	check(gs.clock_time() == "11:52 P.M.", "the night opens at 11:52 (%s)" % gs.clock_time())

@@ -1277,7 +1277,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The Lisle Courier. Front Street. 10:40 P.M."
+      "text": "The Atlas City Courier. Front Street. 10:40 P.M."
     },
     {
       "id": "intro.newsroom.sit",
@@ -1309,7 +1309,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"The Fellowship of the Quiet Hour. The old sanatorium at Lisle Springs.\""
+      "text": "\"The Fellowship of the Quiet Hour. The old sanatorium at Atlas Springs.\""
     },
     {
       "id": "intro.newsroom.founder",
@@ -1455,7 +1455,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The Lisle road. 11:40 P.M."
+      "text": "The Atlas City road. 11:40 P.M."
     },
     {
       "id": "intro.road.radio.sleep",
@@ -1479,7 +1479,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"From the Fellowship of the Quiet Hour, Lisle Springs. Since 1946.\""
+      "text": "\"From the Fellowship of the Quiet Hour, Atlas Springs. Since 1946.\""
     },
     {
       "id": "intro.road.radio.write",
@@ -1495,7 +1495,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "LISLE SPRINGS. THE FELLOWSHIP OF THE QUIET HOUR. ALL ARE WELCOME."
+      "text": "ATLAS SPRINGS. THE FELLOWSHIP OF THE QUIET HOUR. ALL ARE WELCOME."
     },
     {
       "id": "intro.gate.caption",
@@ -2460,7 +2460,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "ask": "\"A woman from Lisle keeps calling about her brother.\"",
+      "ask": "\"A woman from Atlas City keeps calling about her brother.\"",
       "text": "\"Then she was told he's on retreat. He is on retreat.\""
     },
     {

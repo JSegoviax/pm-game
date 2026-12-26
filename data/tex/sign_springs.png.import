@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c5h3uhs4pqs2s"
-path="res://.godot/imported/sign_lisle.png-88a67ab4104f5dfcd38ef3b6e99f12b5.ctex"
+uid="uid://c2eyqp6nvjg5i"
+path="res://.godot/imported/sign_springs.png-c8f0053a79066a870f1f6cfe7a30ab76.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://data/tex/sign_lisle.png"
-dest_files=["res://.godot/imported/sign_lisle.png-88a67ab4104f5dfcd38ef3b6e99f12b5.ctex"]
+source_file="res://data/tex/sign_springs.png"
+dest_files=["res://.godot/imported/sign_springs.png-c8f0053a79066a870f1f6cfe7a30ab76.ctex"]
 
 [params]
 
