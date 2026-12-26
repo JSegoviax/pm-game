@@ -69,6 +69,7 @@ const FILES := {
 	"desk_log": {
 		"title": "Front desk log", "by": "Brother Leonard Ames", "date": "Tonight", "room": "Foyer",
 		"text": "11:52. Choir dismissed to the nave. Lamps lit in the hall.\n\nWord from the Sanctum. The Founder says let the press in. \"Let them walk where they like. Let them see how we live.\" I reminded him we let the last one in too. He did not answer.\n\nTook the records key off the front desk and left it somewhere in the house. If they want the files, they can go and find it.\n\nRang down to the warden. He is awake. He is always awake when the Founder speaks.\n\nCar on the road. I looked up to write the time. It is still 11:52.",
+		"first": ["I reminded him we let the last one in too.", "I reminded him we let the man from the Gazette in too."],
 	},
 
 	# ------------------------------------------------------------ East Hallway

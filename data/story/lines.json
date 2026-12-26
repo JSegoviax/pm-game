@@ -3815,7 +3815,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"He has a Courier badge. He's our stringer. We sent him here on Friday.\""
+      "text": "\"He has a Gazette badge. He's the other paper's stringer. They sent him here on Friday.\""
     },
     {
       "id": "stringer.badge.2",
@@ -3823,7 +3823,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"Your paper always sends someone. He never signed, so I never counted him.\""
+      "text": "\"The papers always send someone. He never signed, so I never counted him.\""
     },
     {
       "id": "stringer.badge.3",

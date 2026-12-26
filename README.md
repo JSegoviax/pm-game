@@ -217,7 +217,7 @@ Two Kept who don't behave like the rest.
 Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Night, Super Metroid, Dead Cells, Blasphemous, P.T., and the day job behind the title. Each one alludes to a moment or a mechanic in P.M.'s own words and looks; nothing copies another game's names, lines, art or music. They live in `scripts/easter_eggs.gd`, with their documents in its `DOCUMENTS` table. The paper ones (the Door Book, the notebook, the sticky note) go in the Files folder once read, as `egg_<id>`. The full plan, with sources, is the Claude Doc "P.M. Easter egg plan".
 
 - **Keeper's log** (Dormitory, the nightstand in the corner): the doorkeeper's book from 1931, his hand getting worse with every entry.
-- **The first turn** (reporter 1 only): someone in the East Hallway is crouched over the stringer the Courier sent before you.
+- **The first turn** (reporter 1 only): someone in the East Hallway is crouched over a stringer from the other paper in town, the Gazette.
 - **At peace** (reporter 1's briefing): the city editor's note says the city can sleep easy.
 - **Little Ashgroves**: one plaster figurine of the founder a night, on a free item spot. Smash it with any weapon. After all twelve, the **Courier Letter Opener** waits on the Foyer desk: a quick weapon that never breaks.
 - **Observer's lenses**: once you've met the Observer, his spare spectacles are in the Monitor Room. Carry them to Father Ashgrove for one more thing to see, and a lead.
@@ -593,6 +593,8 @@ Jaime, 22 Dec 2026, on the Deck: "There is no facial animation, the model is sti
 - **The intro is acted.** Frank leans on his desk, talks with his hands, taps the letter; the reporter listens and takes notes; the member at the gate holds out the book. Behind Frank the night desk is at work: two typing, one on the telephone, one at the wire, one carrying copy. Their typing drops under the talk.
 - **The man in the East Hallway (the first night).** Ames is down on one knee over a man in a yellow raincoat. He stops, turns his head, and gets up. The reporter says what anyone would, Ames can be asked about him, says something else once you've read the press badge, and when you come back the man is gone and the runner is wet. `stringer.gd`, story event S01, lines `stringer.*`.
 
+Since 26 Dec the man is the Gazette's stringer, from the other paper in town: the first reporter is the first the Courier sends.
+
 Tests: `test_voices` (names, mouths, the close camera, the props), `test_stringer`. Film: `tests/render_talk.gd`. How it works: `docs/animation.md`, "How people talk".
 
 ## Lore, read aloud (v0.9.53)
@@ -724,6 +726,7 @@ godot --headless --path . -s tests/test_endgame.gd
 godot --headless --path . -s tests/test_enemies.gd
 godot --headless --path . -s tests/test_lore.gd
 godot --headless --path . -s tests/test_stopped_clocks.gd
+godot --headless --path . -s tests/test_first_reporter.gd
 godot --headless --path . -s tests/test_file_art.gd
 godot --headless --path . -s tests/test_easter_eggs.gd
 godot --headless --path . -s tests/test_shotgun.gd

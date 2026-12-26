@@ -26,6 +26,8 @@ extends Node
 ##   prompt what using it is called
 ##   pages  what the reporter sees, a page at a time. {n} is tonight's reporter number,
 ##          {n_prev} the last one's; the Fellowship only ever says the number.
+##   first  optional [words, other words]: what the first reporter reads instead (nobody was sent
+##          before them)
 ##   then   optional: {"item": id}, {"clue": "niche" | "valves" | "hymns" | "donors"},
 ##          {"scare": line} or {"sting": line}
 ## Everything is drawn from the night's seed (stream "finds"); what was read is kept in
@@ -67,6 +69,7 @@ const FINDS := {
 			"On the ledge behind it, wrapped in a glove so the damp won't get in, someone has hidden a few shotgun shells."],
 		"then": {"item": "shells"}},
 	"bone_pit": {"at": ["heap", "rim", "corner"], "prompt": "Look into the pit",
+		"first": ["a newer jacket with a press card still clipped to the pocket. LISLE COURIER.", "a yellow raincoat, still wet, with a press card in the pocket. LISLE GAZETTE."],
 		"pages": ["The ones who weren't founders: no plates, no names, only bones. Near the top of the heap lies a newer jacket with a press card still clipped to the pocket. LISLE COURIER. The photograph has been scratched out with a nail.",
 			"At the bottom of the pit, something begins to climb."],
 		"then": {"scare": "It comes up over the rim."}},
@@ -500,6 +503,8 @@ func _scare(id: String, line: String) -> void:
 ## A find's words with tonight's details filled in. The clues come from tonight's puzzles.
 func text(id: String, t: String) -> String:
 	var n := int(GameState.meta.reporter)
+	if n <= 1 and FINDS.get(id, {}).has("first"):
+		t = t.replace(str(FINDS[id].first[0]), str(FINDS[id].first[1]))
 	t = t.replace("{n_prev}", str(maxi(n - 1, 1))).replace("{n}", str(n))
 	var p: Node = main.puzzles
 	if p == null:
