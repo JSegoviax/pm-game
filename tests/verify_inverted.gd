@@ -1,4 +1,4 @@
-extends "res://tests/verify_play.gd"
+extends "verify_play.gd"   # beside this file: the packed game has no tests in it
 ## The verify step's play-through of the Inverted Compound (scripts/overturned.gd): from Father
 ## Ashgrove seen through the spectacles to the credits of its ending, by itself.
 ##
