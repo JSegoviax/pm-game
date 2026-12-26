@@ -3614,11 +3614,15 @@ func _spawn_pickups() -> void:
 	var r := GameState.rng("items")
 	# Everything is always drawn in the same order, including chances and things that won't
 	# appear, so a resumed night rebuilds exactly as it was.
-	var place := func(id: String, ok: Callable, show: bool) -> void:
+	# `sure`: what the spot has to be on top of `ok`. One that isn't is drawn again from a stream of
+	# its own, so on every other night nothing placed after it moves.
+	var place := func(id: String, ok: Callable, show: bool, sure := Callable()) -> void:
 		var pool := free.filter(ok)
 		var m = GameState.pick("items", pool)
 		if m == null:
 			return
+		if sure.is_valid() and not sure.call(m) and pool.any(sure):
+			m = GameState.pick("items_again", pool.filter(sure))
 		free.erase(m)
 		if show:
 			_pickup(id, m.pos)
@@ -3634,6 +3638,14 @@ func _spawn_pickups() -> void:
 	var upstairs: Callable = not_behind.call("lab")
 	var lab_open := func(m) -> bool: return m.needs.has("lab") and not m.needs.has(LOCK_MONITOR) and not m.needs.has(LOCK_CRYPT)
 
+	# Not in a room behind an hour key's door. The notebook says the keycard is in one of the lab's
+	# open rooms, and through v0.9.52, on about one night in eight, it wasn't.
+	var hour_flags := []
+	for k in GameState.HourKeys.KEYS:
+		for d in GameState.HourKeys.KEYS[k].opens:
+			hour_flags.append(d.flag)
+	var hour_free := func(m) -> bool: return not (m.needs as Array).any(func(f) -> bool: return hour_flags.has(f))
+
 	# Keys first: the Records key outside every lock; the infirmary key outside the infirmary;
 	# the keycard in the open part of the lab; the crypt key on the Observer's desk.
 	# Once a door is open for good, its key isn't needed (or placed).
@@ -3641,7 +3653,7 @@ func _spawn_pickups() -> void:
 	# The infirmary key is in the chapel's reliquary now (the hymn board opens it). Its spot is
 	# still drawn, so everything placed after it lands where it always did for this seed.
 	place.call("key_infirmary", not_behind.call(LOCK_INFIRMARY), false)
-	place.call("key_keycard", lab_open, not GameState.world(LOCK_MONITOR))
+	place.call("key_keycard", lab_open, not GameState.world(LOCK_MONITOR), hour_free)
 	place.call("key_crypt", only_ids.call("monitor_desk"), not GameState.world(LOCK_CRYPT))
 	# The hour keys, each in its own region's random rooms, on a spot made for a key, never
 	# behind its own doors or a later key's (so every night can be finished in order)
@@ -6830,7 +6842,7 @@ func _ending_expose() -> void:
 	await endings.front_page("TONIC TRIAL LEFT VOLUNTEERS \"KEPT\"",
 		"Founder of 1931 still preaching, tapes show",
 		"Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our reporters one after another, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic.",
-		int(summary.reporter), front_page_byline(summary))
+		int(summary.reporter), front_page_byline(summary), func(n: int) -> String: return front_page_byline(summary, n))
 	await endings.credits(CREDITS_CLOSING)
 	hud.paper_next()
 	await hud.choose("POST-MORTEM", ["Close the file"], false, eggs.filed_page(summary))
@@ -6841,10 +6853,15 @@ func _ending_expose() -> void:
 	get_tree().reload_current_scene()
 
 
-## The true ending's byline: tonight's reporter, then every reporter the compound kept.
-func front_page_byline(summary: Dictionary) -> String:
+## The true ending's byline: tonight's reporter, then every reporter the compound kept. `most` is
+## how many of those to name when there are too many for the page; the rest are counted.
+func front_page_byline(summary: Dictionary, most := -1) -> String:
 	var lost: Array = GameState.lost_names()
 	var out := "By " + _who(summary)
+	if most >= 0 and most < lost.size():
+		var rest := lost.size() - most
+		lost = lost.slice(0, most)
+		lost.append("%d %s" % [rest, "more" if most > 0 else ("other" if rest == 1 else "others")])
 	if not lost.is_empty():
 		out += ", with " + _join(lost)
 	return out
