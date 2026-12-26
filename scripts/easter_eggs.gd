@@ -6,7 +6,7 @@ extends Node
 ##
 ## Built on the rooms that exist now:
 ## - Keeper's log (Dormitory): the doorkeeper's book, his hand getting worse each entry.
-## - The first turn (East Hallway, reporter 1 only): the stringer the paper sent first.
+## - The first turn (East Hallway, reporter 1 only): the man the other paper sent, the Gazette's stringer.
 ## - At peace (reporter 1's briefing): the city sleeps easy. It shouldn't.
 ## - Little Ashgroves: twelve plaster figurines, one a night. Smash all twelve for the
 ##   Courier letter opener, a quick weapon that never breaks.
@@ -65,7 +65,7 @@ const DOCUMENTS := {
 	},
 	"stringer": {
 		"title": "The man on the floor",
-		"text": "A man in a raincoat, face down on the runner. He's been here a while.\n\nThe press badge on his lapel reads THE COURIER. STRINGER.\n\nHe's the one who went out on Friday, and never filed.",
+		"text": "A man in a raincoat, face down on the runner. He's been here a while.\n\nThe press badge on his lapel reads THE GAZETTE. STRINGER.\n\nHe's from the other paper in town. He went out on Friday, and never filed.",
 	},
 	"subject_zero": {
 		"title": "A specimen jar",
@@ -598,7 +598,7 @@ func explored(rooms: Array) -> float:
 func at_peace_text() -> String:
 	if int(GameState.meta.reporter) != 1 or not (GameState.meta.history as Array).is_empty():
 		return ""
-	return "The editor's note: \"Perennial says the last of its tonic is under lock and key, and the city can sleep easy. Our stringer went out Friday to make sure. He hasn't filed. Find out why.\""
+	return "The editor's note: \"Perennial says the last of its tonic is under lock and key, and the city can sleep easy. The Gazette sent a man out Friday to make sure, and hasn't heard from him since. Find out why.\""
 
 
 ## After the true ending: the last page of the file, with a photograph that depends on how long

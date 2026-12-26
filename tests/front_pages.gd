@@ -10,10 +10,12 @@ func cases(tree: SceneTree) -> Array:
 	var over = load("res://scripts/overturned.gd")
 	var eggs = load("res://scripts/easter_eggs.gd")
 	var out := []
+	var main = MAIN.new()   # only for its story; never in the tree
 	for lost in [0, 3, 12, 40]:
 		var e := _printed("_ending_expose")
-		out.append({"name": "true-%d" % lost, "headline": e[0], "subhead": e[1], "body": e[2], "lost": lost})
+		out.append({"name": "true-%d" % lost, "headline": e[0], "subhead": e[1], "body": main.expose_story(lost + 1), "lost": lost})
 		out.append({"name": "overturned-%d" % lost, "headline": over.HEADLINE, "subhead": over.SUBHEAD, "body": over.STORY, "lost": lost})
+	main.free()
 	var his := _printed("_ending_his_story")
 	out.append({"name": "his", "headline": his[0], "subhead": his[1], "body": his[2], "lost": -1})
 	for who in eggs.LAST:

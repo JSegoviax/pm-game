@@ -353,7 +353,7 @@ func _title_screen() -> String:
 					return "last_" + who
 			"Credits":
 				hud.set_black(true)
-				await endings.credits(CREDITS_CLOSING)
+				await endings.credits(credits_closing())
 			"Quit":
 				get_tree().quit()
 				return ""
@@ -6920,6 +6920,31 @@ func _office_has(ids: Array) -> int:
 	return ids.filter(func(id) -> bool: return GameState.is_sent(id)).size()
 
 
+## How Father Ashgrove greets the press. He reads everything that goes down his wire, so what he
+## says he has read has to have been sent, and by whom he says: the first reporter has nobody before
+## them, only their own words (Jaime, 26 Dec: "He should say that he has read everything I have sent
+## back for publishing and can't wait for the story to run").
+func founder_opening() -> String:
+	var n := int(GameState.meta.reporter)
+	var mine: bool = GameState.sent_tonight()
+	var theirs: bool = GameState.sent_before_tonight()
+	var says := ""
+	if n <= 1:
+		says = "I have read everything you have sent back for publishing, every word of it. I cannot wait for the story to run." if mine \
+			else "Not one line of yours has gone down my wire, and I had so hoped to read you. Send it back for publishing, child. I cannot wait for the story to run."
+	else:
+		var them := "colleague" if n == 2 else "colleagues"
+		if theirs:
+			says = "I have read every word your %s sent home%s." % [them, ", and every word of yours" if mine else ""]
+		else:
+			says = "Your %s sent nothing home. %s" % [them, "You have, and I have read every word of it." if mine else "Nor have you, and I had so hoped to read you."]
+	var open := "An old man in a black cassock is reading the Courier at his desk, close to the candle, one finger moving under the lines. His hands are spotted and perfectly steady. He folds the paper in half, and in half again, before he looks up.\n\n\"Number %d. Sit down, child. %s\"" % [n, says]
+	var said: Array = GameState.briefing()
+	if not said.is_empty():
+		open += "\n\nHe recites one %sfrom memory, word for word: \"%s\"" % ["of your lines " if n <= 1 else "", said[-1]]
+	return open
+
+
 ## The conversation at the bottom of the compound. He wants the story printed: a headline about
 ## a man who doesn't die sells his tonic. The evidence the office already has decides what the
 ## story says, and so how the night ends.
@@ -6933,11 +6958,7 @@ func _founder_talk(r: Node3D) -> void:
 		GameState.flags["met_founder"] = true
 		GameState.remember("knows_founder")
 		r.put_paper_down()
-		var open := "An old man in a black cassock is reading the Courier at his desk, close to the candle, one finger moving under the lines. His hands are spotted and perfectly steady. He folds the paper in half, and in half again, before he looks up.\n\n\"Number %d. Sit down, child. I have read every word your colleagues sent home.\"" % int(GameState.meta.reporter)
-		var said: Array = GameState.briefing()
-		if not said.is_empty():
-			open += "\n\nHe recites one from memory, word for word: \"%s\"" % said[-1]
-		await hud.choose(title, ["Go on"], false, open)
+		await hud.choose(title, ["Go on"], false, founder_opening())
 		await hud.choose(title, ["Go on"], false,
 			"\"I want it printed. All of it. A man who laid that cornerstone in 1931, and still in his pulpit. Have you any notion, child, how many bottles of tonic such a headline will sell?\"")
 	await eggs.founder_lenses(title)
@@ -6995,8 +7016,14 @@ func _founder_challenge(title: String) -> String:
 		"\"Your story is about whatever your office receives. And your office has received only what I let you find.\" He slides a typed page across the desk. A headline is already on it.")
 	if i == 0:
 		return "his_story"
-	await hud.choose(title, ["Go on"], false, "\"Then the next one will. There is always a next one. The Courier has never once failed to send me another.\" He rings a small bell on the desk. Behind you, the singing stops.")
+	await hud.choose(title, ["Go on"], false, "\"Then the next one will. There is always a next one. %s\" He rings a small bell on the desk. Behind you, the singing stops." % _founder_next_one())
 	return "choir"
+
+
+## Why he isn't worried about you. The Courier has sent him nobody before the first reporter.
+func _founder_next_one() -> String:
+	return "When you do not come home, the Courier will send me another." if int(GameState.meta.reporter) <= 1 \
+		else "The Courier has never once failed to send me another."
 
 
 ## What he makes of the challenge: "expose" when the office has the whole trial and proof of who
@@ -7046,9 +7073,9 @@ func _ending_expose() -> void:
 	await hud.fade(1.0, 1.6).finished
 	await endings.front_page("TONIC TRIAL LEFT VOLUNTEERS \"KEPT\"",
 		"Founder of 1931 still preaching, tapes show",
-		"Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our reporters one after another, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic.",
+		expose_story(int(summary.reporter)),
 		int(summary.reporter), front_page_byline(summary), func(n: int) -> String: return front_page_byline(summary, n))
-	await endings.credits(CREDITS_CLOSING)
+	await endings.credits(credits_closing())
 	hud.paper_next()
 	await hud.choose("POST-MORTEM", ["Close the file"], false, eggs.filed_page(summary))
 	get_tree().paused = false
@@ -7056,6 +7083,12 @@ func _ending_expose() -> void:
 		GameState.erase_mode("unbroken")
 	GameState.pending = ""
 	get_tree().reload_current_scene()
+
+
+## The story that runs. One reporter may have got all of it out on the first night.
+func expose_story(n: int) -> String:
+	return "Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our %s, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic." % [
+		"reporter" if n <= 1 else "reporters one after another"]
 
 
 ## The true ending's byline: tonight's reporter, then every reporter the compound kept. `most` is
@@ -7125,7 +7158,13 @@ func open_map() -> void:
 		_ui_cd = 0.3
 
 
-const CREDITS_CLOSING := "Everything the Courier printed was sent home by the reporters before you. The compound is still there, and so are the Kept.\n\nP.M. stands for post-mortem. Also past midnight. Also product manager."
+## The words after the credits' names.
+func credits_closing() -> String:
+	return ("Everything the Courier printed, you sent home yourself. " if int(GameState.meta.reporter) <= 1 \
+		else "Everything the Courier printed was sent home by the reporters before you. ") + CREDITS_CLOSING
+
+
+const CREDITS_CLOSING := "The compound is still there, and so are the Kept.\n\nP.M. stands for post-mortem. Also past midnight. Also product manager."
 
 
 # ---------------------------------------------------------------- tutorial

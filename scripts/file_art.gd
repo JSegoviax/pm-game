@@ -2312,7 +2312,7 @@ class Picture extends Control:
 		frame(22, 34, 68, 44, BLACK)
 		box(22, 34, 68, 12, BLACK)
 		text_c("PRESS", 56, 36, Color(0.88, 0.86, 0.78))
-		tiny_c("THE COURIER", 56, 51, BLACK)
+		tiny_c("THE GAZETTE", 56, 51, BLACK)
 		box(30, 59, 52, 1, Color(BLACK, 0.5))
 		text_c("STRINGER", 56, 63, RED)
 		box(52, 28, 8, 8, Color(0.60, 0.60, 0.64))
