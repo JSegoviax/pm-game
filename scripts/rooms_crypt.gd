@@ -595,7 +595,7 @@ static func build_confessional(m: Node3D, room: Node3D, v: String, c: Dictionary
 		D.box(room, Vector3(0.9, 0.05, 1.1), Vector3(-0.6, 0.03, -0.2), D.mat("velvet"), Vector3(0, 0.4, 0))
 		P.papers(room, Vector3(0.6, 0.02, 1.8), 0.4, "note")
 		m._light(room, Vector3(0, 3.1, 0.0), BLUE, 0.7, 8.0, true)
-		m.tpl_mark(c, "floor", Vector3(-0.6, 0.06, 2.8))
+		m.tpl_mark(c, "floor", Vector3(-1.5, 0.06, 1.9))
 	else:
 		D.box(room, Vector3(0.04, 1.8, 1.4), Vector3(-1.16, 1.1, -1.8), D.mat("velvet"))
 		m._wall_candle(room, Vector3(1.9, 1.6, -0.2), Vector3(-1, 0, 0))

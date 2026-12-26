@@ -600,7 +600,7 @@ static func build_gardeners_shed(m: Node3D, room: Node3D, v: String, c: Dictiona
 		D.box(room, Vector3(0.9, 0.01, 0.7), Vector3(1.2, 0.012, 0.6), D.mat("floor_mud", Vector2(0.9, 0.7)))
 		D.box(room, Vector3(0.4, 0.12, 0.3), Vector3(0.6, 0.06, -0.6), D.mat("wood_dark"), Vector3(0.3, 0.5, 0))
 		P.papers(room, Vector3(-0.8, 0.0, 0.8), 0.6, "note")
-		m.tpl_mark(c, "floor", Vector3(0.4, 0.06, 0.4))
+		m.tpl_mark(c, "floor", Vector3(0.4, 0.06, 0.05))
 		m.tpl_mark(c, "bench", Vector3(-0.6, 0.93, -1.55))
 		m.tpl_mark(c, "sacks", Vector3(1.6, 0.53, -0.2))
 	else:

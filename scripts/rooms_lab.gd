@@ -438,7 +438,7 @@ static func build_catwalk(m: Node3D, room: Node3D, v: String, c: Dictionary) -> 
 		m._light(room, Vector3(0, 3.3, 0.0), DIM, 0.7, 7.0, true)
 		m._light(room, Vector3(-1.6, 0.2, -2.0), GREEN, 0.4, 3.5, true)
 		m.tpl_mark(c, "bucket", Vector3(-0.8, 0.06, 2.0))
-	m.tpl_mark(c, "end", Vector3(-0.8, 0.06, -4.8))
+	m.tpl_mark(c, "end", Vector3(-0.8, 0.06, -4.3))
 	m.tpl_stand(c, Vector3(0.0, 0, -1.0), PI)
 	m.tpl_stand(c, Vector3(0.3, 0, 2.5), 0.0)
 

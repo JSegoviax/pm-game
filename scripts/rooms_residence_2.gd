@@ -658,7 +658,7 @@ static func build_dressing_room(m: Node3D, room: Node3D, v: String, c: Dictionar
 			D.box(room, Vector3(0.8, 0.12, 0.5), Vector3(-0.5 + i * 0.5, 0.06 + i * 0.05, 0.6), D.mat("velvet" if i != 1 else "linen"), Vector3(0, i * 0.7, 0))
 		m._light(room, Vector3(0, 3.2, -0.3), DIM, 0.6, 6.0, true)
 	m.tpl_mark(c, "dressing_table", Vector3(0.35, 0.78, -2.1))
-	m.tpl_mark(c, "floor", Vector3(0.0, 0.06, 1.3))
+	m.tpl_mark(c, "floor", Vector3(1.1, 0.06, 1.1))
 	m.tpl_mark(c, "corner", Vector3(-1.5, 0.06, 1.8))
 
 

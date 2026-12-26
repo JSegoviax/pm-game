@@ -7,6 +7,7 @@ const D := preload("res://scripts/dressing.gd")
 const REGIONS := ["residence", "grounds", "lab", "crypt"]
 const TAGS := ["corridor", "combat", "storage", "dead_end", "garden", "safe", "wellhead"]
 const CLEAR := 1.6
+const AT_DOOR := 0.9   # how close to a door someone stops to open it (as in tests/gdunit)
 var fails := 0
 var checks := 0
 
@@ -134,6 +135,12 @@ func _initialize() -> void:
 					for rc in rects:
 						if _rect_dist(q, rc[0] + Vector2(0.05, 0.05), rc[1] - Vector2(0.05, 0.05)) == 0.0:
 							check(lp.y >= rc[2] - 0.08, "%s: item spot %s not buried in furniture" % [label, mk.id])
+					# The nearest thing takes the button: someone who has walked up to a door gets the
+					# door, not whatever lies beside it
+					for s: Vector3 in socks:
+						var inward := Vector2(-signf(s.x), 0) if is_equal_approx(absf(s.x), hx - 0.06) else Vector2(0, -signf(s.z))
+						var stop := Vector2(s.x, s.z) + inward * AT_DOOR
+						check(q.distance_to(stop) > AT_DOOR, "%s: item spot %s is %.2f m from someone at the door in %s, so it takes the door's button" % [label, mk.id, q.distance_to(stop), s])
 				if (t.tags as Array).has("garden"):
 					check(marks.any(func(mk) -> bool: return "garden" in str(mk.id)), "%s: a garden room has a garden spot" % label)
 				if (t.tags as Array).has("safe"):
