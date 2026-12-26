@@ -187,7 +187,9 @@ func _initialize() -> void:
 	var body = mimics.filter(func(m) -> bool: return not m.real)[0]
 	check(mim.feigning and not mim.is_target(), "a Mimic lies still, and can't be told from a body at a glance")
 	check(main._resident_prompt(mim) == "" or main._resident_prompt(mim) != "Talk", "it has no conversation")
-	p.global_position = mim.global_position + Vector3(0.8, 0, 0.8)
+	var into: Vector3 = mim.bounds.get_center() - mim.global_position   # beside it, on the room's side: a body by a wall has none on the other
+	into.y = 0.0
+	p.global_position = mim.global_position + (into.normalized() if into.length() > 0.1 else Vector3(1, 0, 0)) * 1.13
 	gs.remove_item("lamp_oil")
 	gs.remove_item("fire_axe")
 	check(main._resident_prompt(mim) == "Stomp the body", "close up you can stomp it (%s)" % main._resident_prompt(mim))
