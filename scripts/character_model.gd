@@ -285,6 +285,8 @@ func build_reporter(n: int, turned := false, wearing := {}) -> void:
 		_scarf(look.scarf_color)
 	if look.get("bandana", false):
 		_bandana(0.022 if look.hair == "curly" else 0.0)
+	if look.get("plate", false):
+		_plate(0.015)
 	_satchel(look.bag, look.bag_side)
 	if look.camera:
 		_camera()
@@ -2820,6 +2822,53 @@ func _bandana(out: float, up := false) -> void:
 	_box("head", back, Vector3(0.045, 0.040, 0.035), BANDANA.darkened(0.2))
 	_box("head", back + Vector3(-0.032, -0.105 * way, 0.016), Vector3(0.036, 0.20, 0.010), BANDANA, Vector2(0.7, 1.0), Vector2.ZERO, Vector3(-0.16, 0, -0.16) * way)
 	_box("head", back + Vector3(0.036, -0.085 * way, 0.020), Vector3(0.036, 0.16, 0.010), BANDANA.darkened(0.12), Vector2(0.7, 1.0), Vector2.ZERO, Vector3(-0.22, 0, 0.24) * way)
+
+
+## The Keeper's plate (keeper.gd), over the coat: black iron edged in silver. A breastplate with a
+## ridge down it, three lames over each shoulder, a gorget, tassets at the hip and a gauntlet each.
+const PLATE_BLACK := Color(0.12, 0.12, 0.15)
+const PLATE_SILVER := Color(0.76, 0.79, 0.86)
+
+func _plate(pad: float) -> void:
+	var top := _shoulder_y - 0.005
+	var low := _hip_y + 0.13
+	var r := 0.150 * _w + pad
+	var w := [B_CHEST, 1.0]
+	_tube("body", Vector3.ZERO, [
+		_ring(low, r + 0.004, 0.106 + pad, 0.104 + pad, 0.0, [B_CHEST, 0.6, B_HIPS, 0.4], 0.0),
+		_ring(low + 0.09, r + 0.010, 0.118 + pad, 0.108 + pad, 0.0, w),
+		_ring(lerpf(low, top, 0.66), r + 0.026, 0.146 + pad, 0.116 + pad, 0.0, w),
+		_ring(top - 0.02, r + 0.016, 0.122 + pad, 0.110 + pad, 0.0, w),
+		_ring(top + 0.015, r * 0.66, 0.092 + pad, 0.092 + pad, 0.0, w, 1.0),
+	], 10, R_WHITE, PLATE_BLACK, 3, 0.75)
+	# Silver along its edges, the ridge, and the old ring of the first congregation on the chest
+	for band: Array in [[low + 0.004, 0.008, 0.111], [top - 0.030, 0.020, 0.128]]:
+		_tube("body", Vector3.ZERO, [
+			_ring(float(band[0]) - 0.011, r + float(band[1]) + 0.003, float(band[2]) + pad, 0.112 + pad, 0.0, w, 0.0),
+			_ring(float(band[0]) + 0.011, r + float(band[1]) + 0.003, float(band[2]) + pad, 0.112 + pad, 0.0, w, 1.0),
+		], 10, R_WHITE, PLATE_SILVER, 3, 0.75)
+	var mid := lerpf(low, top, 0.55)
+	var z := -(0.146 + pad)
+	_box("body", Vector3(0, mid - 0.05, z + 0.004), Vector3(0.018, 0.24, 0.022), PLATE_SILVER, Vector2(0.6, 0.6), Vector2(0, -0.008))
+	for side: float in [-1.0, 1.0]:
+		_box("body", Vector3(side * 0.050, mid + 0.075, z + 0.002), Vector3(0.075, 0.018, 0.014), PLATE_SILVER, Vector2.ONE, Vector2.ZERO, Vector3(0, 0, side * 0.55))
+		_box("body", Vector3(side * 0.075, low - 0.065, -0.128 - pad), Vector3(0.115, 0.13, 0.018), PLATE_BLACK, Vector2(1.1, 1.0), Vector2(0, 0.012))
+		_box("body", Vector3(side * 0.075, low - 0.125, -0.132 - pad), Vector3(0.115, 0.016, 0.020), PLATE_SILVER)
+	# The gorget round the neck
+	_tube("body", Vector3.ZERO, [
+		_ring(_shoulder_y + 0.010, 0.094, 0.092, 0.094, 0.0, w, 0.0),
+		_ring(_shoulder_y + 0.060, 0.078, 0.076, 0.080, 0.0, w, 1.0),
+	], 8, R_WHITE, PLATE_BLACK.lightened(0.10), 0, 0.9)
+	for g in ["arm_l", "arm_r"]:
+		var out := -1.0 if g == "arm_l" else 1.0
+		for i in 3:
+			var y := 0.030 - i * 0.052
+			var k := 1.0 - i * 0.10
+			_box(g, Vector3(out * (0.012 + i * 0.004), y, 0), Vector3(0.142 * k, 0.052, 0.156 * k), PLATE_BLACK.lightened(0.05 * (2 - i)), Vector2(0.80 if i == 0 else 0.92, 0.80 if i == 0 else 0.92))
+			_box(g, Vector3(out * (0.012 + i * 0.004), y - 0.022, 0), Vector3(0.147 * k, 0.012, 0.161 * k), PLATE_SILVER)
+		var wrist := -0.50 * _h
+		_box(g, Vector3(0, wrist, 0), Vector3(0.100, 0.13 * _h, 0.108), PLATE_BLACK, Vector2(1.18, 1.18))
+		_box(g, Vector3(0, wrist + 0.066 * _h, 0), Vector3(0.122, 0.014, 0.130), PLATE_SILVER)
 
 
 ## Glasses, painted on: two frames, the bridge, and the arms back to the ears.

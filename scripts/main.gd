@@ -4916,7 +4916,7 @@ func put_on(id: String) -> void:
 	GameState.add_item(id)
 	GameState.log_event("pickup", {"id": id})
 	player.dress(int(GameState.meta.reporter))
-	Sfx.play("ui_open", -4.0, 0.6)
+	Sfx.play("keys" if id == "keepers_plate" else "ui_open", -4.0, 0.6)
 	hud.show_message(str(GameState.ITEMS[id].worn), 4.5)
 
 

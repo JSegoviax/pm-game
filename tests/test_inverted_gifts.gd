@@ -2,7 +2,7 @@ extends SceneTree
 ## Headless test: what the compound turned over gives you for the last fight (scripts/overturned.gd).
 ## The Observer looks and talks differently in there and gives away the bandana: no gun runs dry, it
 ## hits Father Ashgrove three times as hard, and the Keeper can be finished on his knee and stays
-## dead on every later night in there. In the story
+## dead on every later night in there. He leaves his plate, which halves every blow. In the story
 ## none of it is so.
 ## Run: godot --headless --path . -s tests/test_inverted_gifts.gd
 var fails := 0
@@ -83,6 +83,18 @@ func _initialize() -> void:
 	check(not k0.can_finish() and not KEEPER.slain(), "in the story the Keeper can't be finished, whatever is worn")
 	k0.free()
 
+	print("-- the plate halves every blow")
+	gs.new_night()
+	check(gs.through_armor(2) == 2 and gs.through_armor(1) == 1, "without it a blow is a blow")
+	gs.add_item("keepers_plate")
+	check(gs.through_armor(2) == 1 and gs.through_armor(4) == 2, "with it, half")
+	check(gs.through_armor(1) + gs.through_armor(1) == 1, "and two small blows take one piece between them")
+	check(gs.through_armor(3) + gs.through_armor(3) == 3, "odd ones too")
+	check(gs.fits("keepers_plate") and gs.fits("bandana"), "there's always room for what's worn")
+	check(gs.carried_names().has("The Keeper's Plate"), "the post-mortem lists it")
+	gs.new_night()
+	check(not gs.worn("keepers_plate"), "a new reporter starts without it")
+
 	print("-- the Observer")
 	gs.begin_mode("overturned")
 	gs.force_seed = 20261211
@@ -134,6 +146,8 @@ func _initialize() -> void:
 	await secs(0.2)
 	check(k.is_dead() and gs.world("keeper_slain"), "and he's dead")
 	await secs(2.2)
+	var lies = main.interactables.filter(func(e) -> bool: return e.get("item", "") == "keepers_plate")
+	check(lies.size() == 1, "his plate is on the floor")
 	check(k.visible and k.where == k.Where.HERE and k._body._posed, "and he lies there, still")
 	k.release_now(1.0)
 	await secs(1.5)
@@ -149,6 +163,24 @@ func _initialize() -> void:
 	k = main.keeper
 	check(gs.worn("bandana") and main.player._body.look.get("bandana", false), "the bandana is still on")
 	check(k.is_dead() and k.visible and k.global_position.distance_to(fell) < 0.3, "he lies where he fell")
+	lies = main.interactables.filter(func(e) -> bool: return e.get("item", "") == "keepers_plate")
+	check(lies.size() == 1, "the plate is still there")
+	if lies.size() == 1:
+		main.player.global_position = (lies[0].pos.call() as Vector3) + Vector3(0, 0.05, 0.6)
+		lies[0].action.call()
+		for i in 300:
+			await process_frame
+			if main.hud._choice_active:
+				main.hud._picked.emit(0)
+				break
+		await secs(0.3)
+	check(gs.worn("keepers_plate") and main.player._body.look.get("plate", false), "picked up, it's on the reporter and shows")
+	var before: int = main.player.health
+	main.player._mercy = 0.0
+	main.player._stagger = 0.0
+	main.player.take_hit(main.player.global_position + Vector3(0, 0, 1), 2)
+	check(main.player.health == before - 1, "a blow of two takes one")
+
 	print("-- Father Ashgrove")
 	var f = who(main, "founder")
 	main.overturned._wake_founder(f, true)
@@ -185,7 +217,7 @@ func _initialize() -> void:
 	gs.end_night("caught in the Foyer")
 	gs.meta.reporter += 1
 	main = await start_night(gs)
-	check(not gs.worn("bandana"), "starts without the bandana")
+	check(not gs.worn("bandana") and not gs.worn("keepers_plate"), "starts with neither")
 	k = main.keeper
 	k.release_now(0.1)
 	await secs(0.6)
@@ -196,6 +228,8 @@ func _initialize() -> void:
 	gone(main, ob)
 	await talk(main, ob)
 	check(gs.worn("bandana"), "the Observer has the bandana again")
+	await talk(main, ob)
+	check(gs.worn("keepers_plate"), "and hands over the plate nobody took")
 	await end(main)
 
 	print("-- back in the story")

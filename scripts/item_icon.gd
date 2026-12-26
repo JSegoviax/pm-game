@@ -46,6 +46,7 @@ const POSES := {
 	"ink_ribbon": [0.86, 0.30, 0.0],
 	"observer_lenses": [0.95, 0.0, 0.15],
 	"bandana": [1.00, 0.0, 0.12],
+	"keepers_plate": [1.05, 0.0, 0.0],
 	"pocket_hymnal": [0.80, 0.50, 0.0],
 	"bellringer_note": [1.00, 0.0, 0.0],
 }

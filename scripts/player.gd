@@ -111,7 +111,7 @@ func _ready() -> void:
 
 ## Dresses the reporter as reporter number `n`: every reporter looks different.
 func dress(n: int) -> void:
-	var on := {"bandana": GameState.worn("bandana")}
+	var on := {"bandana": GameState.worn("bandana"), "plate": GameState.worn("keepers_plate")}
 	_body.rebuild(func() -> void: _body.build_reporter(maxi(1, n), false, on))
 	_shown = "?"      # a new body: whatever was in its hand is put there again
 	_fallen = false
@@ -477,7 +477,10 @@ func take_hit(from: Vector3, amount := 1) -> void:
 	if health <= 0 or _stagger > 0.0 or _mercy > 0.0:
 		return
 	_mercy = MERCY_TIME
-	health = maxi(0, health - amount)
+	var through := GameState.through_armor(amount)
+	if through < amount:
+		Sfx.play_at("impact", global_position, -4.0, 1.7)   # the Keeper's plate rings
+	health = maxi(0, health - through)
 	GameState.health = health
 	var away := global_position - from
 	away.y = 0.0

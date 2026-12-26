@@ -73,6 +73,7 @@ static func _build(n: Node3D, item: String, kind: String, count: int) -> bool:
 		"worn":
 			match item:
 				"bandana": _bandana(n)
+				"keepers_plate": _plate(n)
 				_: return false
 		"seal":
 			_seal(n, item)
@@ -860,6 +861,30 @@ static func _bandana(n: Node3D) -> void:
 	prism(n, _poly([Vector2(0.140, -0.014), Vector2(0.230, -0.075), Vector2(0.262, -0.060), Vector2(0.244, -0.040), Vector2(0.150, 0.006)]), 0.008, Vector3(0, 0.010, 0), red)
 	prism(n, _poly([Vector2(0.138, 0.000), Vector2(0.220, 0.050), Vector2(0.206, 0.078), Vector2(0.186, 0.070), Vector2(0.126, 0.016)]), 0.008, Vector3(0, 0.014, 0), red)
 	D.box(n, Vector3(0.030, 0.002, 0.012), Vector3(-0.110, 0.0235, -0.018), _c(Color(0.12, 0.05, 0.06)), Vector3(0, 0.2, 0))   # the number inked on it
+
+
+## The Keeper's plate (keeper.gd), on its back, the way it falls: black iron,
+## silver along every edge.
+static func _plate(on: Node3D) -> void:
+	var n := Node3D.new()
+	on.add_child(n)
+	n.rotation.x = -PI / 2
+	n.position = Vector3(0, 0.078, 0.16)
+	var black := _c(Color(0.17, 0.17, 0.21))
+	var dark := _c(Color(0.09, 0.09, 0.12))
+	var silver := _c(Color(0.80, 0.83, 0.90))
+	var up := Vector3(PI / 2, 0, 0)   # prisms lie on the floor; this stands them up
+	prism(n, _poly([Vector2(-0.105, -0.02), Vector2(0.105, -0.02), Vector2(0.150, -0.18), Vector2(0.135, -0.29), Vector2(0.060, -0.315), Vector2(0.040, -0.285), Vector2(-0.040, -0.285), Vector2(-0.060, -0.315), Vector2(-0.135, -0.29), Vector2(-0.150, -0.18)]),
+		0.13, Vector3(0, 0, 0), black, up)
+	prism(n, _poly([Vector2(-0.078, -0.05), Vector2(0.078, -0.05), Vector2(0.112, -0.18), Vector2(0.095, -0.26), Vector2(-0.095, -0.26), Vector2(-0.112, -0.18)]), 0.03, Vector3(0, 0, 0.075), black, up)
+	D.box(n, Vector3(0.215, 0.018, 0.140), Vector3(0, 0.026, 0), silver)
+	D.box(n, Vector3(0.016, 0.200, 0.014), Vector3(0, 0.155, 0.094), silver)
+	for s: float in [-1.0, 1.0]:
+		D.box(n, Vector3(0.090, 0.016, 0.012), Vector3(s * 0.045, 0.232, 0.092), silver, Vector3(0, 0, s * 0.45))
+		for i in 3:
+			D.box(n, Vector3(0.125 - i * 0.012, 0.050, 0.150 - i * 0.012), Vector3(s * (0.185 + i * 0.012), 0.285 - i * 0.050, 0), black if i % 2 == 0 else dark, Vector3(0, 0, -s * (0.22 + i * 0.10)))
+			D.box(n, Vector3(0.130 - i * 0.012, 0.012, 0.156 - i * 0.012), Vector3(s * (0.182 + i * 0.012), 0.262 - i * 0.050, 0), silver, Vector3(0, 0, -s * (0.22 + i * 0.10)))
+	D.cyl(n, 0.062, 0.045, Vector3(0, 0.318, 0), dark, 8, 0.052)
 
 
 ## The revolver's hammer spring: a stiff steel coil, oiled, on the scrap of rag it came in.

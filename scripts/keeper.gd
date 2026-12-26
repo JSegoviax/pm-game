@@ -11,7 +11,8 @@ extends "res://scripts/resident.gd"
 ##
 ## You can't kill him, except in the compound turned over with the Observer's bandana on
 ## (overturned.gd; Jaime, 26 Dec: "The power up should enable to player to kill the keeper for
-## good"): there, on his knee, he can be finished. He stays dead for every later night in there. Everywhere else, enough damage drops him to one knee for about a minute, and each time
+## good"): there, on his knee, he can be finished. He stays dead for every later night in there,
+## and leaves his plate behind. Everywhere else, enough damage drops him to one knee for about a minute, and each time
 ## he goes down in a night something falls out of his habit: rounds, then bandages, then a
 ## heavy hammer spring for the revolver, then a whole box of rounds (KEEPER_DROPS). Then, as
 ## in RE3 (v0.9.33, Jaime's pick), he's done with you for that stretch: he gets up and goes,
@@ -194,7 +195,8 @@ static func slain() -> bool:
 	return GameState.mode == "overturned" and GameState.world("keeper_slain")
 
 
-## On his knee, and then not. He goes over onto his face.
+## On his knee, and then not. He goes over onto his face, and what he wore under the habit all
+## these years comes off him.
 func finish(how: String) -> void:
 	if not is_down() or not can_finish():
 		return

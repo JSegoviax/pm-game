@@ -343,13 +343,19 @@ const ITEMS := {
 	},
 	# What the compound turned over gives you for the last fight (scripts/overturned.gd). Worn, so
 	# they take no slot, and they stay with the night. After the old games (Jaime, 26 Dec: "like the
-	# bandana from metal gear that gives you unlimited ammo"), with our own
+	# bandana from metal gear that gives you unlimited ammo", "Castlevania style"), with our own
 	# names and looks.
 	"bandana": {
 		"name": "Unspent Bandana",
 		"desc": "A red cloth gone soft at the folds, inked in one corner: TRIAL 7. SUBJECT 19. NEVER STOPPED. NEVER RAN OUT. Tied on, no gun you hold runs dry, and what you do to the old ones stays done.",
 		"kind": "worn",
 		"worn": "You tie it on. No gun you hold will run dry, and the oldest of them can be put down for good.",
+	},
+	"keepers_plate": {
+		"name": "The Keeper's Plate",
+		"desc": "Black iron edged in silver: a breastplate, shoulders and gauntlets, older than the compound. He wore it under the habit, and it has a hundred years of dents in it, all on the outside. It takes half of every blow.",
+		"kind": "worn",
+		"worn": "You buckle on the Keeper's plate. It weighs almost nothing in here. It'll take half of every blow.",
 	},
 	# Easter eggs (scripts/easter_eggs.gd)
 	"letter_opener": {
@@ -1114,7 +1120,7 @@ func count_events(type: String) -> int:
 
 # ---------------------------------------------------------------- items and leads
 
-## Whether something worn is on tonight: "bandana" (ITEMS of kind "worn").
+## Whether something worn is on tonight: "bandana", "keepers_plate" (ITEMS of kind "worn").
 func worn(id: String) -> bool:
 	return bool(flags.get("worn_" + id, false))
 
@@ -1127,6 +1133,16 @@ func worn_names() -> Array:
 ## Whether guns never run dry: the bandana is on, or Debug's switch is.
 func unlimited() -> bool:
 	return debug.infinite_ammo or worn("bandana")
+
+
+## What a blow of `amount` takes out of the reporter: half of it with the Keeper's plate on. The odd
+## half is kept for the next one, so two small blows take one piece between them.
+func through_armor(amount: int) -> int:
+	if not worn("keepers_plate"):
+		return amount
+	var halves := amount + int(flags.get("plate_half", 0))
+	flags["plate_half"] = halves % 2
+	return halves / 2
 
 
 ## Whether `gun` (the weapon in hand when it's "") has anything to fire: loaded, or spare in the

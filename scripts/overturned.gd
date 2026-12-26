@@ -21,7 +21,8 @@ extends Node
 ## - Each reporter has Dracula's Sword in hand: one blow puts any of the Kept down, and it stays down.
 ## - The Observer is turned over too, and knows it. He gives away what he has on: the bandana. No gun
 ##   runs dry with it, it hits Father Ashgrove three times as hard, and the Keeper can be killed for
-##   good (keeper.gd).
+##   good (keeper.gd). The Keeper leaves his plate, which takes half of every blow (Jaime, 26 Dec:
+##   "give more legendary items to help with the final battle").
 ## - Subject Zero is in five of the Kept, a green light over each head, seen through the
 ##   spectacles. Cut all five and it has only Father Ashgrove left; he gets up from his desk and
 ##   comes for you. Cut him down and the compound is the right way up: the ending.
@@ -160,6 +161,7 @@ func night_began(loaded: bool) -> void:
 			toughen(r)
 	_spawn_founder()
 	_pick_hosts()
+	_leave_again("keepers_plate")
 	if not loaded:
 		turning = true
 
@@ -415,7 +417,8 @@ const OBSERVER_AGAIN := [
 ]
 
 
-## Talking to him in here: he says what has happened and gives you the bandana.
+## Talking to him in here: he says what has happened, gives you the bandana, and later the plate, if
+## the Keeper is dead and nobody has it on.
 func observer_talk(r: Node3D) -> void:
 	if _talking:
 		return
@@ -434,6 +437,9 @@ func observer_talk(r: Node3D) -> void:
 			lines = [OBSERVER_BANDANA[1]]
 		else:
 			lines = OBSERVER_FIRST + OBSERVER_BANDANA
+	elif GameState.world("keeper_slain") and not GameState.worn("keepers_plate") and not GameState.flags.has("lies_keepers_plate"):
+		gift = "keepers_plate"
+		lines = ["\"I watched him fall. Then I watched what he had on fall up, past my window.\" It's under his desk: black iron, edged in silver. \"I've no use for it. I don't fight. I watch.\""]
 	elif not GameState.world("keeper_slain"):
 		lines = ["\"The one with the keys was here before the cameras were. I never had a tape of anyone finishing him.\" He looks at the bandana. \"I'd like one.\""]
 	elif left() > 0:
@@ -493,8 +499,18 @@ func _keeper_dead(r: Node3D) -> void:
 	await get_tree().create_timer(1.9, false).timeout
 	if not is_inside_tree() or main._dead:
 		return
+	if not GameState.worn("keepers_plate"):
+		# Beside him, not under him: he fell forward, so to one side or the other, wherever there's floor
+		var across: Vector3 = r.global_basis.x.normalized() * 1.1
+		var ahead: Vector3 = -r.global_basis.z.normalized() * 0.2
+		var at: Vector3 = r.global_position + ahead + across
+		for way: Vector3 in [ahead + across, ahead - across, across, -across, -ahead * 5.0]:
+			if main._free_spot(r.global_position + way) and main._bounds.get(r.room, AABB()).grow(-0.4).has_point(r.global_position + way + Vector3(0, 0.5, 0)):
+				at = r.global_position + way
+				break
+		leave("keepers_plate", at + Vector3(0, 0.02, 0))
 	Sfx.play_at("keys", r.global_position, -2.0, 0.5)
-	main.hud.show_message("The keys stop.", 4.5)
+	main.hud.show_message("The keys stop. Something black and silver comes off him and rings on the floor.", 4.5)
 
 
 # ---------------------------------------------------------------- the last fight
