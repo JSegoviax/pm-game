@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless test: the compound turned over (scripts/overturned.gd), the spectacles' ending after
 ## Symphony of the Night's inverted castle. The spectacles show the green light over Father
-## Ashgrove; the compound turned over hangs every camera upside down, its Kept are tougher, every
+## Ashgrove; a night in the compound turned over opens upside down and comes upright, its Kept are tougher, every
 ## reporter has Dracula's Sword, which cuts any of them down in one blow, and the light is in five
 ## of them, then in him.
 ## Run: godot --headless --path . -s tests/test_overturned.gd
@@ -15,13 +15,15 @@ func secs(t: float) -> void:
 	await create_timer(t).timeout
 	await process_frame
 
-func start_night(gs) -> Node:
+func start_night(gs, watch := Callable()) -> Node:
 	gs.pending = "night"
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in 600:
 		if main._started: break
 		await process_frame
+	if watch.is_valid():
+		await watch.call(main)
 	await frames(20)
 	main._tut_step = -1
 	paused = false
@@ -80,7 +82,7 @@ func _initialize() -> void:
 	check(said.size() == 1 and said[0] == true, "keeping on looking is the way into the compound turned over")
 	main.get_tree().paused = false
 	var cams_story: Array = main.zones.map(func(z) -> Camera3D: return z.camera)
-	check(cams_story.all(func(c) -> bool: return not c.has_meta("overturned")), "the story's cameras are the right way up")
+	check(cams_story.all(func(c) -> bool: return c.global_basis.y.y > 0.0), "the story's cameras are the right way up")
 	await end(main)
 
 	# ------------------------------------------------ the compound turned over
@@ -89,13 +91,29 @@ func _initialize() -> void:
 	gs.begin_mode("overturned")
 	check(gs.mode == "overturned" and gs.profile == "overturned", "it's a compound of its own")
 	check(gs.world("story_printed"), "awake, with every door the story opened")
-	main = await start_night(gs)
+	var seen := {}
+	main = await start_night(gs, func(m) -> void:
+		var c: Camera3D = m.get_viewport().get_camera_3d()
+		seen.up_first = c.global_basis.y.y
+		seen.held = m.player.frozen
+		await secs(OV.HANG_TIME + OV.TURN_TIME * 0.5)
+		seen.label = m.hud.place_text()
+		seen.safe = gs.attacks_held()
+		for i in 200:
+			if not m.overturned.turning: break
+			await secs(0.05)
+		seen.up_last = c.global_basis.y.y
+		seen.freed = not m.player.frozen)
+	check(seen.up_first < 0.0 and seen.held, "the night opens upside down, and the reporter holds still for it (up is %.2f)" % seen.up_first)
+	check(seen.label == OV.NAME, "the place's name comes up as the view turns (%s)" % seen.label)
+	check(seen.safe, "nobody can hit the reporter meanwhile")
+	check(seen.up_last > 0.9 or seen.up_last > 0.0 and seen.freed, "then the view is upright, and the reporter can move (up is %.2f)" % seen.up_last)
 	check(OV.open(), "the title offers it once a reporter has been in it")
 	check(int(gs.meta.reporter) == 3, "the same reporter goes on, by the same number (%d)" % int(gs.meta.reporter))
 	var cams: Array = main.zones.map(func(z) -> Camera3D: return z.camera)
-	check(cams.all(func(c) -> bool: return c.has_meta("overturned")), "every camera in the compound hangs upside down")
+	check(cams.all(func(c) -> bool: return c.global_basis.y.y > 0.0), "every camera in the compound is the right way up")
 	var cam: Camera3D = main.get_viewport().get_camera_3d()
-	check(cam != null and cam.global_basis.y.y < 0.0, "the camera you look through is upside down (up is %.2f)" % (cam.global_basis.y.y if cam else 0.0))
+	check(main._wait_card_text(false, false).contains(OV.NAME) and main.overturned.status_line().contains(OV.NAME), "the card over the build and the pause menu say where you are")
 	check(gs.has_item("dracula_sword") and gs.equipped == "dracula_sword", "the reporter has Dracula's Sword in hand")
 	var kept: Array = main.residents.filter(func(r) -> bool: return is_instance_valid(r) and r.kind not in main.AWAKE_CALM and r.kind != "founder")
 	check(not kept.is_empty() and kept.all(func(r) -> bool: return r.fury >= OV.FURY and r.blow >= OV.BLOW), "the Kept are quicker and every blow takes two")
@@ -113,7 +131,7 @@ func _initialize() -> void:
 	check(hs.all(func(h) -> bool: return h.has_node("ZeroLight")), "each has a green light over its head")
 	check(main.overturned.status_line().contains("five"), "the pause menu says how many are left")
 
-	# The stick moves the reporter the way it's pushed on the upside-down screen: up is toward the camera
+	# The stick moves the reporter as it does everywhere: up is away from the camera
 	var p = main.player
 	p.global_position = main.START_POS
 	await frames(3)
@@ -124,7 +142,11 @@ func _initialize() -> void:
 	toward.y = 0.0
 	var v: Vector3 = p.velocity
 	v.y = 0.0
-	check(v.length() > 0.1 and v.normalized().dot(toward.normalized()) > 0.3, "pushing up walks toward the camera, which is up on the turned screen")
+	check(v.length() > 0.1 and v.normalized().dot(toward.normalized()) < -0.3, "pushing up walks away from the camera, as in the ordinary house")
+	# A conversation's close shot and a scripted cut are upright too
+	main.story.beats.cut(p.global_position + Vector3(0, 1.6, 2), p.global_position + Vector3(0, 1, 0), 0.3)
+	check(main.get_viewport().get_camera_3d().global_basis.y.y > 0.0, "a scripted camera cut is upright")
+	await secs(0.5)
 
 	# One cut: down, and finished for good
 	var h = hs[0]

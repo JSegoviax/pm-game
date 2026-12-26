@@ -1,6 +1,6 @@
 extends SceneTree
-## Pictures of the compound turned over (scripts/overturned.gd): the same room the right way up and
-## upside down, a Kept with the green light over its head, Father Ashgrove on his feet, and
+## Pictures of the compound turned over (scripts/overturned.gd): how a night in it opens (on its
+## head, coming round with the name over it, upright), the same room before and after, a Kept with the green light over its head, Father Ashgrove on his feet, and
 ## Dracula's Sword on the item screen. Needs a screen (or a virtual one: xvfb-run -a):
 ##   godot --path . --rendering-driver opengl3 -s tests/render_overturned.gd -- <output folder> [seed]
 ## Erases the save, like the tests.
@@ -26,7 +26,7 @@ func shot(name_: String, wait := 20) -> void:
 	print("shot ", name_, " in ", main._room)
 
 
-func night(gs) -> void:
+func night(gs, opening := false) -> void:
 	gs.pending = "night"
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -34,6 +34,17 @@ func night(gs) -> void:
 		if main._started:
 			break
 		await process_frame
+	if opening:
+		var ov = main.overturned
+		await create_timer(2.6).timeout
+		await shot("2_opening_upside_down", 1)
+		await create_timer(ov.HANG_TIME - 2.6 + ov.TURN_TIME * 0.45).timeout
+		await shot("2_opening_turning", 1)
+		for i in 400:
+			if not ov.turning:
+				break
+			await process_frame
+		await shot("2_opening_upright", 10)
 	for r in main.residents:
 		r.say_line = func(_t, _who = null): pass
 	main.hud.fade(0.0, 0.01)
@@ -87,11 +98,15 @@ func _initialize() -> void:
 	# And turned over
 	gs.begin_mode("overturned")
 	gs.force_seed = seed_
-	await night(gs)
+	await night(gs, true)
 	w = by_id("welcome")
 	if w:
 		await beside(w)
 		await shot("2_welcome_hall_overturned")
+	main.open_map()
+	await shot("2_map", 20)
+	main.map_screen._closed.emit()
+	await ticks(5)
 	# A Kept with the green light over its head
 	var hosts: Array = main.residents.filter(func(r) -> bool: return is_instance_valid(r) and r.has_meta("zero_host"))
 	for i in mini(2, hosts.size()):

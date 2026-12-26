@@ -116,8 +116,6 @@ func _cut(at: Vector3, head: Vector3, room_cam: Camera3D, low: bool) -> void:
 	cam.global_position = at
 	# The face a little above the middle: the line is at the bottom. Over a panel, right at the top
 	cam.look_at(head + Vector3(0, -0.20 * at.distance_to(head) if low else -0.16, 0), Vector3.UP)
-	if GameState.mode == "overturned":
-		cam.rotate_object_local(Vector3(0, 0, 1), PI)   # the compound turned over (overturned.gd)
 	cam.cull_mask = room_cam.cull_mask
 	fill.light_cull_mask = room_cam.cull_mask
 	fill.light_color = Color(1.0, 0.90, 0.76)

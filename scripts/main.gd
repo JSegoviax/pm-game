@@ -280,7 +280,7 @@ func _ready() -> void:
 
 
 var _save_notice_shown := false
-const OVERTURNED_TITLE := "The compound, upside down"
+const OVERTURNED_TITLE := OVERTURNED_SCRIPT.NAME
 
 
 func _title_screen() -> String:
@@ -499,7 +499,7 @@ func _start(mode: String) -> void:
 	add_child(danger)
 	if GameState.debug.infinite_ammo:
 		_debug_give_gun()
-	overturned.night_began(loaded)   # the compound turned over: cameras, the sword, the five
+	overturned.night_began(loaded)   # the compound turned over: its light, the sword, the five
 	Recorder.flush()
 	_key_lights()
 	_layer_rooms()
@@ -517,13 +517,23 @@ func _start(mode: String) -> void:
 		pass   # the card said it
 	elif last:
 		hud.show_message(eggs.last_intro(), 7.0)
+	elif overturned.turning:
+		_open_overturned()
 	else:
 		_night_intro()
 	if not last and not GameState.tutorial_seen and not GameState.meta.get("tutorial_done", false):
 		_tut_step = 0
 		_tut_t = -3.0
 		_tut_from = player.global_position
-	player.frozen = false
+	player.frozen = overturned.turning
+
+
+## The compound turned over opens on its head and comes upright (scripts/overturned.gd); what the
+## office has waits till you've found your feet.
+func _open_overturned() -> void:
+	await overturned.open_night()
+	if is_inside_tree() and not _dead:
+		_night_intro()
 
 
 ## The title's Last edition choice (an Easter egg, scripts/easter_eggs.gd): who runs, or "".
@@ -683,6 +693,7 @@ func _fit_out() -> void:
 ## Lit air under the ceiling lights, and dust. Built after the cameras have learnt what stands in
 ## front of them, since nobody needs a camera to keep clear of a sunbeam.
 func _fill_air() -> void:
+	AIR.dust_rises(OVERTURNED_SCRIPT.on())
 	_fittings.wear()
 	_fittings = null
 	for b: Array in _moonbeams:
@@ -812,7 +823,12 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 	if edges.has("building_wall"):
 		room.set_meta("building_wall", edges.building_wall)
 	add_child(room)
-	var floor_mat := D.mat(D.aged(floor_key, decay), Vector2(2, 2))
+	var over_key := ceil_key   # what's overhead
+	var under_key := floor_key
+	if OVERTURNED_SCRIPT.on() and ceil_key.begins_with("ceil_") and ceil_key not in ["ceil_night", "ceil_glass"]:
+		over_key = floor_key   # turned over: you walk on the ceiling, and the carpet is up there
+		under_key = ceil_key
+	var floor_mat := D.mat(D.aged(under_key, decay), Vector2(2, 2))
 	var wall_mat := D.mat(D.aged(wall_key, decay), Vector2(2, WALL_H))
 	_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, -0.1, 0), floor_mat, true, SHADE_STEP).set_meta("lens_shell", true)
 	# A dark baseboard marks where every wall meets the floor.
@@ -834,7 +850,7 @@ func _room_shell(name_: String, center: Vector3, size_x: float, size_z: float, f
 		room.set_meta("open_air_edges", kind)
 		OUTDOORS.build(room, size_x, size_z, wall_key, edges)   # the yards and gardens: no ceiling
 	else:
-		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(D.aged(ceil_key, decay), Vector2(2, 2)), false, SHADE_STEP).set_meta("lens_shell", true)
+		_box(room, Vector3(size_x, 0.2, size_z), Vector3(0, WALL_H + 0.1, 0), D.mat(D.aged(over_key, decay), Vector2(2, 2)), false, SHADE_STEP).set_meta("lens_shell", true)
 	var building_mat := D.mat(D.aged(str(edges.get("building_wall", wall_key)), decay), Vector2(2, WALL_H))
 	for sd: Array in sides:
 		var k: String = kind[sd[0]]
@@ -4444,7 +4460,7 @@ func _update_camera(force := false) -> void:
 					var left := _room
 					_room = zones[i].room
 					if story:
-						AIR.grade(_film, story.region_of(_room))
+						AIR.grade(_film, story.region_of(_room), OVERTURNED_SCRIPT.on())
 					if _started:
 						if left != "" and story:
 							story.trigger("room_exited", {"room": left, "to": _room})

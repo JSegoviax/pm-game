@@ -411,6 +411,44 @@ func card_text() -> String:
 	return _card.text if _card.visible else ""
 
 
+## A place's name, large, over the picture: it comes up, stays and goes, and nothing waits for it.
+## `line` is a smaller one under it.
+var _place: Label
+var _place_line: Label
+var _place_tween: Tween
+
+func show_place(text: String, line := "", seconds := 5.0) -> void:
+	if _place == null:
+		_place = _label(20, HORIZONTAL_ALIGNMENT_CENTER, UI.BRASS)
+		_place.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		_place.offset_top = 34
+		_place.add_theme_constant_override("shadow_offset_x", 2)
+		_place.add_theme_constant_override("shadow_offset_y", 2)
+		_place_line = _label(10, HORIZONTAL_ALIGNMENT_CENTER, TEXT)
+		_place_line.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		_place_line.offset_top = 62
+	GameState.log_event("message", {"text": text})
+	_place.text = text
+	_place_line.text = line
+	if _place_tween and _place_tween.is_valid():
+		_place_tween.kill()
+	_place.modulate.a = 0.0
+	_place_line.modulate.a = 0.0
+	_place_tween = create_tween()
+	_place_tween.tween_property(_place, "modulate:a", 1.0, 0.8)
+	_place_tween.tween_property(_place_line, "modulate:a", 1.0, 0.6)
+	_place_tween.tween_interval(maxf(0.1, seconds - 2.4))
+	_place_tween.tween_property(_place, "modulate:a", 0.0, 1.0)
+	_place_tween.parallel().tween_property(_place_line, "modulate:a", 0.0, 1.0)
+	_place_tween.tween_callback(func() -> void:
+		_place.text = ""
+		_place_line.text = "")
+
+
+func place_text() -> String:
+	return _place.text if _place != null else ""
+
+
 ## A hint that stays until replaced (tutorial steps).
 func set_hint(text: String) -> void:
 	_hint_persist = text
@@ -621,10 +659,13 @@ func _process(delta: float) -> void:
 	_weapon.visible = not quiet
 	_prompt.visible = not quiet
 	_condition.visible = not quiet
+	if _place != null:
+		_place.visible = not quiet
+		_place_line.visible = not quiet
 	# The wristwatch of the night's opening (story_beats.gd) would sit over the item screen's corner
 	var watch := get_node_or_null("StoryWatch") as CanvasItem
 	if watch:
-		watch.visible = not quiet
+		watch.visible = not quiet and place_text() == ""   # nor over a place's name
 	# The version is for bug reports: it shows on menus, not over play
 	_version.visible = _choice_active and not _overlay
 

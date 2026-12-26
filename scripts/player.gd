@@ -392,8 +392,6 @@ func _direct(stick: Vector2, delta: float) -> void:
 			_held_stick = stick
 	var fwd := -_held_basis.z
 	fwd.y = 0.0
-	if GameState.mode == "overturned":
-		fwd = -fwd   # the cameras hang upside down there: the far side of the room is at the bottom of the screen
 	var right := _held_basis.x
 	right.y = 0.0
 	if fwd.length() < 0.01 or right.length() < 0.01:

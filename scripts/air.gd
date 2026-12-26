@@ -103,11 +103,20 @@ static func moonlight(wall: Node3D, x: float, size: Vector2, sill: float, slant:
 	_add(wall, st.commit(), _beams(), Vector3.ZERO)
 
 
-## Dust, drifting. `half` is half the room's floor, `count` how many specks.
-static func dust(parent: Node3D, half: Vector2, count: int, color: Color, r: RandomNumberGenerator) -> void:
+static func _dusts() -> ShaderMaterial:
 	if _dust_mat == null:
 		_dust_mat = ShaderMaterial.new()
 		_dust_mat.shader = DUST
+	return _dust_mat
+
+
+## In the compound turned over the dust falls, and down is up there (scripts/overturned.gd).
+static func dust_rises(on: bool) -> void:
+	_dusts().set_shader_parameter("rise", 1.0 if on else 0.0)
+
+
+## Dust, drifting. `half` is half the room's floor, `count` how many specks.
+static func dust(parent: Node3D, half: Vector2, count: int, color: Color, r: RandomNumberGenerator) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in count:
@@ -118,7 +127,7 @@ static func dust(parent: Node3D, half: Vector2, count: int, color: Color, r: Ran
 			st.set_color(Color(color.r, color.g, color.b, r.randf_range(0.25, 0.7) if c.x < 0 else 0.45))
 			st.set_uv(c)
 			st.add_vertex(p)
-	_add(parent, st.commit(), _dust_mat, Vector3.ZERO)
+	_add(parent, st.commit(), _dusts(), Vector3.ZERO)
 
 
 ## The film over the finished picture. Returns its material, for `grade`.
@@ -146,7 +155,13 @@ const GRADES := {
 }
 
 
-static func grade(m: ShaderMaterial, region: String) -> void:
+## And turned over (scripts/overturned.gd), each part is printed through the tonic's green as well.
+const INVERTED := [Color(0.010, 0.040, 0.012), Color(0.86, 1.08, 0.74)]
+
+
+static func grade(m: ShaderMaterial, region: String, inverted := false) -> void:
 	var g: Array = GRADES.get(region, GRADES.residence)
+	if inverted:
+		g = [(g[0] as Color).lerp(INVERTED[0], 0.75), (g[1] as Color) * INVERTED[1]]
 	m.set_shader_parameter("lift", g[0])
 	m.set_shader_parameter("gain", g[1])

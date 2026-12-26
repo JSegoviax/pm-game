@@ -116,8 +116,6 @@ func cut(at: Vector3, look: Vector3, seconds: float, fov := 48.0) -> void:
 	_cut_cam.fov = fov
 	_cut_cam.global_position = at
 	_cut_cam.look_at(look, Vector3.UP)
-	if GameState.mode == "overturned":
-		_cut_cam.rotate_object_local(Vector3(0, 0, 1), PI)   # the compound turned over (overturned.gd)
 	_cut_cam.cull_mask = 0xFFFFF
 	if main._current_zone >= 0 and main._current_zone < main.zones.size():
 		_cut_cam.cull_mask = (main.zones[main._current_zone].camera as Camera3D).cull_mask

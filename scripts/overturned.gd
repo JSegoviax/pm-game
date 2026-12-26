@@ -11,7 +11,12 @@ extends Node
 ##   show a small green light above his head, holding him up. It's Subject Zero, from the jar in
 ##   Cold Storage: WILL TRY ANY BODY. Keep looking and the compound turns over.
 ## - The compound turned over is a way to play of its own ("overturned", like the Long Night: the
-##   story's compound with every door the story opened, awake). Every camera hangs upside down.
+##   story's compound with every door the story opened, awake). A night in it opens upside down;
+##   then the whole view turns upright and stays upright (Jaime, 26 Dec: "I think we start the game
+##   upside down but then the whole game screen should rotate so the player is left with the normal
+##   view while understanding that he's in the inverted castle"). What says where you are from then
+##   on: the name as it turns, on the map and on the pause menu, a green film, dust that falls
+##   upward, and pictures that hang on their heads.
 ## - The Kept are worse: quicker, harder to put down, and every blow takes two.
 ## - Each reporter has Dracula's Sword in hand: one blow puts any of the Kept down, and it stays down.
 ## - Subject Zero is in five of the Kept, a green light over each head, seen through the
@@ -28,6 +33,10 @@ const ORB_HEIGHT := 2.05
 const GREEN := Color(0.45, 1.0, 0.35)
 const ENDING := "overturned"
 const NO_HOST := ["founder", "keeper", "observer", "benefactor", "reporter", "mimic"]
+const NAME := "The Inverted Compound"
+const NAME_LINE := "You're the right way up. The house isn't."
+const HANG_TIME := 3.0      # seconds upside down, once the picture is up
+const TURN_TIME := 3.0      # and how long the view takes to come round
 const WORDS := ["no", "one", "two", "three", "four", "five"]
 
 const ENDINGS_SCRIPT := preload("res://scripts/endings.gd")
@@ -36,6 +45,7 @@ var main: Node   # set by main.gd
 var _orbs: Array = []        # [resident, orb] while the light is in them
 var _told := {}              # rooms where the light has been pointed out tonight
 var _t := 0.0
+var turning := false        # the view is still coming round: the reporter holds still for it
 
 
 static func on() -> bool:
@@ -131,7 +141,6 @@ func turn_over() -> void:
 func night_began(loaded: bool) -> void:
 	if not on():
 		return
-	flip_cameras()
 	_tint()
 	if not GameState.has_item("dracula_sword") and GameState.add_item("dracula_sword"):
 		GameState.equipped = "dracula_sword"
@@ -141,20 +150,47 @@ func night_began(loaded: bool) -> void:
 	_spawn_founder()
 	_pick_hosts()
 	if not loaded:
-		_opening()
+		turning = true
 
 
-## Every camera in the compound, rolled over: the rooms hang from their floors, as in the 1997
-## game, whose second castle is the first one rotated.
-func flip_cameras() -> void:
-	for z in main.zones:
-		var cam: Camera3D = z.camera
-		if is_instance_valid(cam) and not cam.has_meta("overturned"):
-			cam.set_meta("overturned", true)
-			cam.rotate_object_local(Vector3(0, 0, 1), PI)
+## How a night in here opens: everything hangs from the floor, then the whole view turns upright
+## with the place's name over it, and it's upright from then on. Nobody moves and nobody can be hit
+## meanwhile. main.gd calls it as the picture comes up; a paused night picked up again skips it.
+func open_night() -> void:
+	turning = true
+	main.player.frozen = true
+	var cam: Camera3D = main.get_viewport().get_camera_3d()
+	if cam != null:
+		var upright := cam.transform
+		_roll(cam, upright, 1.0)
+		GameState.hold_attacks(HANG_TIME + TURN_TIME + 1.5)
+		await get_tree().create_timer(HANG_TIME, false).timeout
+		if not is_inside_tree() or main._dead:
+			return
+		Sfx.play("bell", -4.0, 0.5)
+		main.hud.show_place(NAME, NAME_LINE, TURN_TIME + 2.4)
+		var t := create_tween()
+		t.tween_method(func(k: float) -> void: _roll(cam, upright, k), 1.0, 0.0, TURN_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await t.finished
+		if not is_inside_tree():
+			return
+		if is_instance_valid(cam):
+			cam.transform = upright
+		Sfx.play("impact", -8.0, 0.6)
+	turning = false
+	main.player.frozen = false
+	GameState.log_event("view_upright", {"room": main._room})
+	await _opening()
 
 
-## A sicker light: the lamps go amber and the dark goes faintly green.
+## The room's camera, `k` of the way over: 1 on its head, 0 as it hangs.
+static func _roll(cam: Camera3D, upright: Transform3D, k: float) -> void:
+	if is_instance_valid(cam):
+		cam.transform = upright * Transform3D(Basis(Vector3.BACK, PI * k), Vector3.ZERO)
+
+
+## A sicker light: the lamps go amber and the dark goes green. The film (air.gd "inverted") and the
+## dust, which falls upward, do the rest.
 func _tint() -> void:
 	for c in main.get_children():
 		if c is WorldEnvironment and c.environment:
@@ -174,13 +210,13 @@ func toughen(r: Node) -> void:
 
 
 func _opening() -> void:
-	await get_tree().create_timer(2.2, false).timeout
+	await get_tree().create_timer(2.6, false).timeout
 	if not is_inside_tree() or main._dead:
 		return
 	var n := left()
-	var first := "Everything hangs from the floor now, and the floor is over your head. In your hand is a sabre you've never seen before, DRACULA stamped into its guard."
+	var first := "You're standing on what used to be the ceiling. In your hand is a sabre you've never seen before, DRACULA stamped into its guard."
 	if not (GameState.meta.get("history", []) as Array).is_empty() or cut() > 0:
-		first = "The compound is still upside down, and the sabre is in your hand again, as if it had been waiting."
+		first = "The compound is still upside down, and the sabre is in your hand, as if it had been waiting."
 	main.hud.show_message(first, 6.0)
 	await get_tree().create_timer(6.4, false).timeout
 	if not is_inside_tree() or main._dead:
@@ -301,12 +337,12 @@ func tick(delta: float) -> void:
 			main.hud.show_message(r.words("Through the amber glass: a green light hangs over {his} head."), 3.0)
 
 
-## A line for the pause menu.
+## Two lines for the pause menu: where you are, and how many are left.
 func status_line() -> String:
 	var n := left()
 	if n > 0:
-		return "The green light is in %s of the Kept." % WORDS[n]
-	return "The green light has only Father Ashgrove left."
+		return NAME + "\nThe green light is in %s of the Kept." % WORDS[n]
+	return NAME + "\nThe green light has only Father Ashgrove left."
 
 
 ## Father Ashgrove at his desk, before the light has run out of bodies.

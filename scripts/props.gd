@@ -283,7 +283,9 @@ static func sofa(p: Node3D, pos: Vector3, size: Vector3, front: Vector3, kind :=
 static func picture(p: Node3D, pos: Vector3, size: Vector2, key: String, front: Vector3, frame := "gold") -> void:
 	var rot := Vector3(0, _yaw(front), 0)
 	D.box(p, Vector3(size.x + 0.12, size.y + 0.12, 0.05), pos, _m(frame), rot)
-	D.decal(p, size, pos + front * 0.03, D.mat(key, size), rot)
+	# In the compound turned over the people in the pictures are on their heads (overturned.gd)
+	var over := GameState.mode == "overturned" and (key.begins_with("portrait") or key.begins_with("painting"))
+	D.decal(p, size, pos + front * 0.03, D.mat(key, size), rot + Vector3(0, 0, PI if over else 0.0))
 
 
 ## A brass wall light with a frosted candle bulb. Looks only: it doesn't light anything.

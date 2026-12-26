@@ -31,7 +31,7 @@ const PENITENT_SPOTS := {
 	"Trial Ward": [Vector3(2.5, 0.05, 1.5), PI],
 	"Cold Storage": [Vector3(-2.0, 0.05, -1.5), PI / 2],
 }
-const MODE_NAMES := {"long_night": "Long Night", "unbroken": "Unbroken", "hardcore": "Hardcore", "randomizer": "Randomizer", "overturned": "Upside down"}
+const MODE_NAMES := {"long_night": "Long Night", "unbroken": "Unbroken", "hardcore": "Hardcore", "randomizer": "Randomizer", "overturned": "The Inverted Compound"}
 
 var _done_lauds_pack := false
 

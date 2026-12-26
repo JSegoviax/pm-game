@@ -549,7 +549,7 @@ func _draw_map() -> void:
 	var all := rooms()
 	_fit(all)
 	var area := plan_area()
-	c.draw_string(font, Vector2(area.position.x, 15), "THE COMPOUND", HORIZONTAL_ALIGNMENT_CENTER, area.size.x, 11, TEXT)
+	c.draw_string(font, Vector2(area.position.x, 15), "THE INVERTED COMPOUND" if GameState.mode == "overturned" else "THE COMPOUND", HORIZONTAL_ALIGNMENT_CENTER, area.size.x, 11, TEXT)
 	# Doors first, under the rooms
 	var shown_doors := {}
 	for l in links():
