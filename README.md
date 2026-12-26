@@ -595,14 +595,14 @@ Jaime, 22 Dec 2026, on the Deck: "There is no facial animation, the model is sti
 
 Tests: `test_voices` (names, mouths, the close camera, the props), `test_stringer`. Film: `tests/render_talk.gd`. How it works: `docs/animation.md`, "How people talk".
 
-## Lore, read aloud (after v0.9.52)
+## Lore, read aloud (v0.9.53)
 
 Jaime, 23 Dec 2026, on the front desk log: "'I said that is what we said' is a very awkward way to say something." "Please conduct a review of all lore artifacts and make sure the wording isn't awkward."
 
 - **Every file, find, puzzle text and item note read as if aloud**, and the tongue twisters, unclear "it"s and "them"s and stiff phrases reworded. Clues, codes, dates and names are as they were.
 - **Each writer keeps their own voice.** The Founder, Brother Ames and the warden stay formal. June, Tom, the night nurse and the Courier's people use contractions, as anyone in 1993 would.
 
-## The front page fits, and the keycard is where the notebook says (after v0.9.52)
+## The front page fits, and the keycard is where the notebook says (v0.9.53)
 
 Found by the first run of the verify step (`tools/verify/verify.sh`).
 
@@ -610,6 +610,10 @@ Found by the first run of the verify step (`tools/verify/verify.sh`).
 - **The Trial Keycard is always in an open lab room.** On about one night in eight it lay behind a Compline or Matins door while the notebook said "one of the lab's open rooms". On every other night nothing has moved.
 
 Tests: `test_front_page` (every front page, with up to 40 reporters lost), `test_lab_and_crypt`. Pictures: `tests/render_front_page.gd`.
+
+## Doors keep their button (v0.9.53)
+
+The nearest thing takes the button. In four random rooms (the Confessional, the Gardener's Shed, the Catwalk and the Dressing Room) an item could lie so near a door that pressing the button at the door picked the item up. Those spots moved half a step to a step and a half away. `test_templates` checks every random room's item spots against its doors.
 
 ## Debug menu (playtesting only)
 
@@ -688,6 +692,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Real animation (v0.9.45):** people move with authored clips on the game's own bodies: a real walk and run, the weapon in the reporter's hand, swings, shots, reloads, blows taken and a fall; the Kept shamble, claw and reel
 - [x] **Movement, second pass (v0.9.46):** weapons truly raised and held in both hands, falls and hits that depend on what struck and from where, feet that stay planted, heads that follow you, a hurt walk, the Tireless on all fours, the Keeper's blow
 - [x] **A new look, a new road to the lab (v0.9.47):** every surface repainted with relief, baked shade, lit air, moldings and pipes in every room, better camera angles, a painted title and an inked map; the lift needs a fuse from the far side of the house, and a Listener walks the grounds
+- [x] **The revolver every night, and lore read aloud (v0.9.53):** the revolver is always in the house, with extra rounds on unlucky nights; about 80 lines of lore reworded; the Courier's front page fits its paper; the Trial Keycard is always in an open lab room; doors keep their button
 - [ ] 4. Slice complete: all rooms, residents to talk to, the ending, sound
 - [ ] 5. Polish and ship: web build on jaimesegovia.com
 
