@@ -1795,12 +1795,26 @@
       "id": "chat.member.first.writing",
       "speaker": "member",
       "when": {
-        "room": "Guest Writing Room"
+        "room": "Guest Writing Room",
+        "reporter_at_least": 2
       },
       "priority": 0,
       "once": false,
       "ask": "\"Who uses this writing desk?\"",
       "text": "\"For guests. The last one sat just there. They wrote a great deal.\""
+    },
+    {
+      "id": "chat.member.first.writing_one",
+      "speaker": "member",
+      "when": {
+        "room": "Guest Writing Room",
+        "reporter_at_most": 1
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Who uses this writing desk?\"",
+      "text": "\"For guests. They all sit down to write home. Hardly anyone finishes.\"",
+      "note": "The first reporter: no reporter has sat there before them"
     },
     {
       "id": "chat.member.first.raking",
@@ -2250,10 +2264,23 @@
     {
       "id": "chat.member.parting.read",
       "speaker": "member",
-      "when": {},
+      "when": {
+        "reporter_at_least": 2
+      },
       "priority": 0,
       "once": false,
       "text": "\"Write whatever you like. We've read the others.\""
+    },
+    {
+      "id": "chat.member.parting.read_one",
+      "speaker": "member",
+      "when": {
+        "reporter_at_most": 1
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Write whatever you like. Father reads every word.\"",
+      "note": "The first reporter: there are no others to have read"
     },
     {
       "id": "chat.member.parting.minutes",

@@ -233,7 +233,7 @@ const FINDS := {
 		"pages": ["A brass plate on the back of the bench:\n\nIN MEMORY OF L.A., WHO RAN HERE.\n\nSomeone has scratched out IN MEMORY OF, a long time ago, and polished the rest."]},
 	"covered_walkway": {"at": ["lantern", "bench", "boards"], "prompt": "Read the lantern's plate",
 		"pages": ["A small brass plate is riveted to the lantern's frame:\n\nLIT FOR WALTER PENN, LISLE COURIER. APRIL 1964. IT IS NOT TO GO OUT.",
-			"The wick is new and the oil is topped up. Someone has kept a light for the last reporter the Courier sent, every night for twenty-nine years."]},
+			"The wick is new and the oil is topped up. Someone has kept a light for him, every night for twenty-nine years."]},
 	"footbridge": {"at": ["boards", "bank"], "prompt": "Look over the rail",
 		"pages": ["The water under the bridge is not as still as it looks. A hand comes up out of it, white and very slow, and takes hold of the boards."],
 		"then": {"scare": "Someone hauls themself up onto the bridge."}},

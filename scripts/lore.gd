@@ -21,6 +21,8 @@ extends Node
 ##   text   the words. Blank lines separate paragraphs; a page breaks between paragraphs.
 ##          "{reporter}" becomes tonight's reporter number, "{name}" their name. Only the
 ##          Courier's own papers may use {name}: the Fellowship says the number (test_names.gd).
+##   first  optional [words, other words]: what the first reporter reads instead. Nobody was sent
+##          before them, so a file that speaks of earlier reporters needs this (or "when": "later")
 ##   at     optional [x, y, z] relative to the room's centre, for a file with a set place
 ##   when   optional: "later" (only from the second reporter on), "fresh" (written anew
 ##          every night: always placed, never carried over), "fresh_later" (both)
@@ -325,6 +327,8 @@ const FILES := {
 	"attic_trunk": {
 		"title": "Label inside a trunk", "by": "A. Tate, warden", "date": "1964 to 1993", "room": "Attic",
 		"text": "TAKEN FROM GUESTS. Kept here, by the Founder's wish.\n\nOne press camera. One car key, Ford. Walter Penn's hat.\n\nUnder it, newer things, each with a tag in the same square hand: a notebook, a pencil case, a city bus pass. There are no names on the tags, only reporters' numbers.",
+		"first": ["a notebook, a pencil case, a city bus pass. There are no names on the tags, only reporters' numbers.",
+			"a wristwatch, a prayer book, a city bus pass. There are no names on the tags, only dormitory numbers."],
 	},
 	"servant_letter": {
 		"title": "Letter, never sent", "by": "Mary Doyle, housemaid", "date": "1934", "room": "Servants' Quarters",
@@ -444,6 +448,8 @@ func send_copies() -> int:
 ## A file's words, with tonight's details filled in.
 func text(id: String) -> String:
 	var t := str(info(id).get("text", ""))
+	if int(GameState.meta.reporter) <= 1 and info(id).has("first"):
+		t = t.replace(str(info(id).first[0]), str(info(id).first[1]))
 	t = t.replace("{reporter}", str(int(GameState.meta.reporter)))
 	t = t.replace("{name}", GameState.reporter_name().to_upper())
 	t = t.replace("{lost_line}", _lost_line())
