@@ -39,6 +39,7 @@ const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
 const EGGS_SCRIPT := preload("res://scripts/easter_eggs.gd")   # nods to the games that made P.M.
 const FINDS_SCRIPT := preload("res://scripts/room_finds.gd")
+const SUPPLIES_SCRIPT := preload("res://scripts/supplies.gd")
 const STORY_SCRIPT := preload("res://scripts/story_events.gd")   # the scripted events and their lines
 const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
@@ -489,6 +490,7 @@ func _start(mode: String) -> void:
 		finds.spawn()   # the caches behind the hour keys' doors, on spots nothing took
 	_spawn_wanderers()
 	if not last:
+		SUPPLIES_SCRIPT.new(self).spawn(loaded)   # a few more rounds where the night came out short
 		await lore.spawn()   # after the residents, so no file lies where someone stands
 		finds.after_files()
 	var danger := DANGER_SCRIPT.new()
