@@ -388,7 +388,8 @@ func _ending() -> void:
 	await get_tree().create_timer(2.5, false).timeout
 	get_tree().paused = true
 	await main.hud.fade(1.0, 1.6).finished
-	await main.endings.front_page(HEADLINE, SUBHEAD, STORY, int(summary.reporter), main.front_page_byline(summary))
+	await main.endings.front_page(HEADLINE, SUBHEAD, STORY, int(summary.reporter), main.front_page_byline(summary),
+		func(n: int) -> String: return main.front_page_byline(summary, n))
 	await main.endings.credits(main.CREDITS_CLOSING)
 	var lines := [
 		"%s cut Subject Zero out of the last body it had." % main._who(summary),

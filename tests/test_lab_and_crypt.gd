@@ -129,6 +129,10 @@ func _initialize() -> void:
 		var kc := marker(main, p.get("key_keycard", ""))
 		if kc.is_empty() or kc.needs.has(main.LOCK_MONITOR) or kc.needs.has(main.LOCK_CRYPT) or not kc.needs.has("lab"):
 			bad_items.append("seed %d keycard at %s" % [seed, p.get("key_keycard")])
+		for k in gs.HourKeys.KEYS:   # the notebook says one of the open rooms: not behind an hour key's door
+			for d in gs.HourKeys.KEYS[k].opens:
+				if not kc.is_empty() and kc.needs.has(d.flag):
+					bad_items.append("seed %d keycard behind the %s door at %s" % [seed, k, p.get("key_keycard")])
 		if not str(p.get("key_crypt", "")).begins_with("monitor_desk"):
 			bad_items.append("seed %d iron key at %s" % [seed, p.get("key_crypt")])
 		if not str(p.get("lead_trial", "")).begins_with("ward_"):

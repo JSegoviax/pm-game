@@ -74,8 +74,15 @@ static func title_line() -> String:
 
 # ---------------------------------------------------------------- the front page
 
+const PAGE := Vector2(300, 224)
+const PAGE_FOOT := 7.0     # clear paper under the last line
+const COLUMN := 133.0
+
 ## Shows the Courier's front page and waits for a button. `headline` is one or two lines.
-func front_page(headline: String, subhead: String, body: String, issue: int, byline := "") -> void:
+## Everything it says stays on the paper: when the story is long the lines close up, and when a
+## great many reporters share the byline, `fewer` (how many to name -> the byline) names some and
+## counts the rest. The credits name them all.
+func front_page(headline: String, subhead: String, body: String, issue: int, byline := "", fewer := Callable()) -> void:
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,35 +91,53 @@ func front_page(headline: String, subhead: String, body: String, issue: int, byl
 	root.position = o
 	var black := _rect(root, Color.BLACK, -o, GameState.ui_size())
 
+	var w := PAGE.x
 	var page := Control.new()
-	page.size = Vector2(240, 224)
-	page.position = Vector2(40, 8)
+	page.name = "FrontPage"
+	page.size = PAGE
+	page.position = Vector2((320.0 - w) / 2.0, 4)
 	page.pivot_offset = page.size / 2
 	root.add_child(page)
 	_rect(page, PAPER, Vector2.ZERO, page.size)
-	_rect(page, PAPER.darkened(0.08), Vector2(0, 0), Vector2(240, 3))
-	_label(page, "THE COURIER", 22, INK, Vector2(0, 6), 240, HORIZONTAL_ALIGNMENT_CENTER)
-	_rect(page, INK, Vector2(10, 34), Vector2(220, 1))
+	_rect(page, PAPER.darkened(0.08), Vector2(0, 0), Vector2(w, 3))
+	_label(page, "THE COURIER", 22, INK, Vector2(0, 6), w, HORIZONTAL_ALIGNMENT_CENTER)
+	_rect(page, INK, Vector2(10, 34), Vector2(w - 20, 1))
 	_label(page, "MONDAY EDITION", 6, FADED, Vector2(12, 36), 100, HORIZONTAL_ALIGNMENT_LEFT)
-	_label(page, "No. %d" % (4000 + issue), 6, FADED, Vector2(128, 36), 100, HORIZONTAL_ALIGNMENT_RIGHT)
-	_rect(page, INK, Vector2(10, 45), Vector2(220, 2))
-	var head := _label(page, headline, 13, INK, Vector2(10, 49), 220, HORIZONTAL_ALIGNMENT_CENTER)
+	_label(page, "No. %d" % (4000 + issue), 6, FADED, Vector2(w - 112, 36), 100, HORIZONTAL_ALIGNMENT_RIGHT)
+	_rect(page, INK, Vector2(10, 45), Vector2(w - 20, 2))
+	var head := _label(page, headline, 13, INK, Vector2(10, 49), w - 20, HORIZONTAL_ALIGNMENT_CENTER)
 	var y := 49.0 + _height(head) + 1.0
-	var sub := _label(page, subhead, 8, FADED, Vector2(16, y), 208, HORIZONTAL_ALIGNMENT_CENTER)
+	var sub := _label(page, subhead, 8, FADED, Vector2(12, y), w - 24, HORIZONTAL_ALIGNMENT_CENTER)
 	y += _height(sub) + 3.0
-	if byline != "":   # the true ending names everyone the paper sent
-		var by := _label(page, byline, 6, INK, Vector2(16, y - 1), 208, HORIZONTAL_ALIGNMENT_CENTER)
-		by.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# The byline (the true ending names everyone the paper sent), a rule, and the story in two columns
+	var by := _label(page, byline, 6, INK, Vector2(12, y - 1), w - 24, HORIZONTAL_ALIGNMENT_CENTER)
+	var left := _label(page, body, 7, INK, Vector2(12, 0), COLUMN, HORIZONTAL_ALIGNMENT_LEFT)
+	var right := _label(page, "", 7, INK, Vector2(w - 12 - COLUMN, 0), COLUMN, HORIZONTAL_ALIGNMENT_LEFT)
+	_columns(left, right)
+	var tall := maxf(_height(left), _height(right))
+	var line := _line(left)
+	var rows := roundi(tall / line)
+	var named := byline.count(",") + 1
+	var close := 0
+	while true:
+		var top := y + (_height(by) + 2.0 if byline != "" else 0.0) + 4.0
+		if top + rows * line - (rows - 1) * close <= PAGE.y - PAGE_FOOT:
+			break
+		if close < 2:
+			close += 1   # the letters are 9 of a line's 11 pixels, so two can go before they touch
+		elif fewer.is_valid() and named > 0:
+			named -= 1
+			by.text = fewer.call(named)
+		else:
+			push_warning("The front page \"%s\" is too long for its paper" % headline)
+			break
+	if byline != "":
 		y += _height(by) + 2.0
-	_rect(page, INK, Vector2(10, y), Vector2(220, 1))
-	# The story itself, in two columns
-	var words := body.split(" ")
-	var half := words.size() / 2
-	var left := _label(page, " ".join(words.slice(0, half)), 7, INK, Vector2(12, y + 4), 104, HORIZONTAL_ALIGNMENT_LEFT)
-	var right := _label(page, " ".join(words.slice(half)), 7, INK, Vector2(124, y + 4), 104, HORIZONTAL_ALIGNMENT_LEFT)
-	for l in [left, right]:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_rect(page, INK.lerp(PAPER, 0.6), Vector2(119, y + 4), Vector2(1, 210 - y))
+	_rect(page, INK, Vector2(10, y), Vector2(w - 20, 1))
+	for l: Label in [left, right]:
+		l.position.y = y + 4.0
+		l.add_theme_constant_override("line_spacing", -close)
+	_rect(page, INK.lerp(PAPER, 0.6), Vector2(w / 2.0, y + 4), Vector2(1, PAGE.y - PAGE_FOOT - y - 4))
 	var hint := _label(root, "", 7, Color(0.62, 0.62, 0.66), Vector2(0, 230), 316, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	# It spins in, the way front pages do
@@ -228,6 +253,23 @@ func _wait_press(hint: Label, delay: float) -> void:
 	if _wait:
 		await _pressed
 	hint.text = ""
+
+
+## Splits the story in `left` over the two columns, at the word that leaves them most nearly level
+## with the left one no shorter.
+func _columns(left: Label, right: Label) -> void:
+	var words := left.text.split(" ")
+	var n := words.size() / 2
+	for k in range(n, words.size()):
+		left.text = " ".join(words.slice(0, k))
+		right.text = " ".join(words.slice(k))
+		if _height(left) >= _height(right):
+			break
+
+
+## One line of a label's text, in pixels.
+func _line(l: Label) -> float:
+	return l.get_theme_font("font").get_height(l.get_theme_font_size("font_size"))
 
 
 ## How tall a wrapped label's text is.

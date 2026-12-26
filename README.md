@@ -601,6 +601,15 @@ Jaime, 23 Dec 2026, on the front desk log: "'I said that is what we said' is a v
 - **Every file, find, puzzle text and item note read as if aloud**, and the tongue twisters, unclear "it"s and "them"s and stiff phrases reworded. Clues, codes, dates and names are as they were.
 - **Each writer keeps their own voice.** The Founder, Brother Ames and the warden stay formal. June, Tom, the night nurse and the Courier's people use contractions, as anyone in 1993 would.
 
+## The front page fits, and the keycard is where the notebook says (after v0.9.52)
+
+Found by the first run of the verify step (`tools/verify/verify.sh`).
+
+- **The Courier's front page is wider, and all of it is on the paper.** The last lines of the true ending's story ran off the bottom. Long stories close their lines up a little, and when more reporters were lost than the byline has room for, it names the first ones and counts the rest ("and 8 more"). The credits still name everyone.
+- **The Trial Keycard is always in an open lab room.** On about one night in eight it lay behind a Compline or Matins door while the notebook said "one of the lab's open rooms". On every other night nothing has moved.
+
+Tests: `test_front_page` (every front page, with up to 40 reporters lost), `test_lab_and_crypt`. Pictures: `tests/render_front_page.gd`.
+
 ## Debug menu (playtesting only)
 
 Press **F4** or the **backtick key (`)**, or pick **Debug** in the pause menu. On a Mac, F4 may need **fn**. The menu is there when the game runs from the project folder, and in a build only when a file named `debug-tools.txt` sits beside the game (or the build was exported with the `debug_tools` feature tag). Jaime's own Deck zips carry the file. For an outside playtester, delete it from the folder before zipping and the menu and its key are gone.
