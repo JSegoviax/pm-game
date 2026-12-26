@@ -474,6 +474,8 @@ func heal(amount: int) -> void:
 
 
 func take_hit(from: Vector3, amount := 1) -> void:
+	if GameState.debug.no_hurt:
+		return   # Debug > Can't be hurt
 	if health <= 0 or _stagger > 0.0 or _mercy > 0.0:
 		return
 	_mercy = MERCY_TIME

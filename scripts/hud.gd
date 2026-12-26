@@ -708,6 +708,8 @@ func _update_debug() -> void:
 		text += "\nReporter #%d\nSeed %d" % [int(GameState.meta.reporter), GameState.night_seed]
 	if GameState.debug.infinite_ammo:
 		text += "\nDEBUG: unlimited ammo"
+	if GameState.debug.no_hurt:
+		text += "\nDEBUG: can't be hurt"
 	_debug.text = text
 
 

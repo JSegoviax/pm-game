@@ -193,6 +193,11 @@ func open_night() -> void:
 	turning = false
 	main.player.frozen = false
 	GameState.log_event("view_upright", {"room": main._room})
+	if GameState.debug.has("then"):   # Debug > The Inverted Compound sent you in for something
+		var to := str(GameState.debug.then)
+		GameState.debug.erase("then")
+		await main.debug_tools.arrive(to)
+		return
 	await _opening()
 
 
@@ -514,6 +519,20 @@ func _keeper_dead(r: Node3D) -> void:
 
 
 # ---------------------------------------------------------------- the last fight
+
+## Debug > Go to the last fight: the light is out of all five, and Father Ashgrove is on his feet.
+func skip_to_last() -> void:
+	GameState.meta.world["zero_cut"] = HOSTS
+	GameState.save_meta()
+	for r in main.residents:
+		if not is_instance_valid(r):
+			continue
+		if r.kind != "founder" and is_host(r):
+			r.remove_meta("zero_host")
+			_release(r)
+		elif r.kind == "founder" and not r.is_dead() and not r.takeable:
+			_wake_founder(r)
+
 
 func is_boss(r: Node) -> bool:
 	return on() and r != null and r.kind == "founder"

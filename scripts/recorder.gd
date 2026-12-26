@@ -278,7 +278,7 @@ func timeline() -> String:
 	var lines := [
 		"P.M. v%s  Reporter #%d  Seed %d" % [GameState.VERSION, int(GameState.meta.reporter), GameState.night_seed],
 		"Started %s  Status: %s%s" % [_started_at, outcome.get("status", "in_progress"),
-			"  DEBUG: unlimited ammo" if GameState.debug.infinite_ammo else ""],
+			("  DEBUG: unlimited ammo" if GameState.debug.infinite_ammo else "") + ("  DEBUG: can't be hurt" if GameState.debug.no_hurt else "")],
 		"Placed tonight: " + ", ".join(placed.keys().map(func(k) -> String: return "%s at %s" % [k, placed[k]])),
 		"",
 	]

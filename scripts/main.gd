@@ -19,6 +19,7 @@ const INTRO_SCRIPT := preload("res://scripts/intro.gd")      # the opening: the 
 const HARDCORE_HP := 8
 const HARDCORE_DOWN_TIME := 28.0
 const TIRELESS_SCRIPT := preload("res://scripts/tireless.gd")   # fast, leaps; in its room
+const DEBUG_TOOLS := preload("res://scripts/debug_tools.gd")
 const KEEPER_SCRIPT := preload("res://scripts/keeper.gd")       # follows you from room to room
 const DANGER_SCRIPT := preload("res://scripts/danger.gd")       # GameState.chase, for the music
 const RESIDENT_SCRIPTS := {"listener": LISTENER_SCRIPT, "tireless": TIRELESS_SCRIPT, "keeper": KEEPER_SCRIPT}
@@ -169,6 +170,7 @@ var _flicker_lights: Array = []
 var _bounds := {}               # room name -> AABB, so residents stay in their room
 var residents: Array = []
 var lore: Node                 # the files lying around tonight (lore.gd)
+var debug_tools := DEBUG_TOOLS.new(self)   # the debug menu's newer switches
 var keeper: Node3D             # the Keeper, who follows you (keeper.gd)
 var _was_aiming := false
 var _locked_lamps: Array = []  # {flag, bulb, light}: red until the lock is open for good
@@ -6050,7 +6052,8 @@ func _debug_menu(from_pause := false) -> bool:
 	var shot_note := ""
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
-		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Keys on the map: " + ("ON" if GameState.debug.keys_on_map else "OFF"), "Go to a room", "Turn the compound over", "Close"]
+		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Keys on the map: " + ("ON" if GameState.debug.keys_on_map else "OFF"), "Go to a room", "Turn the compound over",
+			"Can't be hurt: " + ("ON" if GameState.debug.no_hurt else "OFF"), "Put an enemy in front of me", "The Inverted Compound", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -6112,13 +6115,20 @@ func _debug_menu(from_pause := false) -> bool:
 			if GameState.mode == "overturned":
 				shot_note = "The compound is already upside down."
 				continue
-			_busy = false
-			get_tree().paused = false
-			if GameState.mode != "story":
-				GameState.leads.clear()   # another mode's notebook isn't the story's
-			GameState.back_to_story()
-			await overturned.turn_over()
+			await _debug_turn_over()
 			return true
+		elif i == 12:
+			GameState.debug.no_hurt = not GameState.debug.no_hurt
+			GameState.log_event("debug", {"no_hurt": GameState.debug.no_hurt})
+		elif i == 13:
+			if await debug_tools.pick_enemy():
+				get_tree().paused = false
+				_busy = false
+				_ui_cd = 0.3
+				return true
+		elif i == 14:
+			if await debug_tools.inverted_menu():
+				return true
 		else:
 			break
 	if from_pause:
@@ -6127,6 +6137,15 @@ func _debug_menu(from_pause := false) -> bool:
 	_busy = false
 	_ui_cd = 0.3
 	return false
+
+
+func _debug_turn_over() -> void:
+	_busy = false
+	get_tree().paused = false
+	if GameState.mode != "story":
+		GameState.leads.clear()   # another mode's notebook isn't the story's
+	GameState.back_to_story()
+	await overturned.turn_over()
 
 
 ## Debug > Go to a room (v0.9.41, Jaime: "I need the ability to teleport to rooms. It would make
