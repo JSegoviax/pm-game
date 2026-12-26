@@ -422,6 +422,7 @@ func _start(mode: String) -> void:
 	lore.main = self
 	add_child(lore)
 	_settle_lift()
+	P.on_their_heads = OVERTURNED_SCRIPT.on()
 	_build_foyer()
 	_build_hallway()
 	_build_records_room()

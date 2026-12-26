@@ -279,12 +279,14 @@ static func sofa(p: Node3D, pos: Vector3, size: Vector3, front: Vector3, kind :=
 
 # ---------------------------------------------------------------- walls and fittings
 
+## In the compound turned over the people in the pictures are on their heads (main.gd sets it for the night).
+static var on_their_heads := false
+
 ## A framed picture on a wall. `front` points into the room.
 static func picture(p: Node3D, pos: Vector3, size: Vector2, key: String, front: Vector3, frame := "gold") -> void:
 	var rot := Vector3(0, _yaw(front), 0)
 	D.box(p, Vector3(size.x + 0.12, size.y + 0.12, 0.05), pos, _m(frame), rot)
-	# In the compound turned over the people in the pictures are on their heads (overturned.gd)
-	var over := GameState.mode == "overturned" and (key.begins_with("portrait") or key.begins_with("painting"))
+	var over := on_their_heads and (key.begins_with("portrait") or key.begins_with("painting"))
 	D.decal(p, size, pos + front * 0.03, D.mat(key, size), rot + Vector3(0, 0, PI if over else 0.0))
 
 
