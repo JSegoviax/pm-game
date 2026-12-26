@@ -4,8 +4,7 @@ extends SceneTree
 ## - nothing the game reads or shows has the old name in it: scripts, story data, scenes, the
 ##   words the sign painter is given, the names of the textures, the README and the docs;
 ## - the new names are where they belong: the Courier's sign, the road sign, the gate book, the
-##   intro's cards, and the files that name the town, the river and the springs;
-## - the longer name still fits: the two painted signs' words, and the words drawn on the papers.
+##   intro's cards, and the files that name the town, the river and the springs.
 ## Run: godot --headless --path . -s tests/test_town_name.gd
 
 const OLD := "lis" + "le"   # in two halves, so this file doesn't find itself
@@ -38,6 +37,8 @@ func _initialize() -> void:
 	var all := files("res://", [])
 	var named := []
 	var said := []
+	var article := []
+	var a_atlas := RegEx.create_from_string("(?i)\\ba atlas\\b")   # "a" was right before the old name; it's "an" now
 	var read := 0
 	for f in all:
 		if str(f).get_file().to_lower().contains(OLD):
@@ -50,9 +51,13 @@ func _initialize() -> void:
 			n += 1
 			if line.to_lower().contains(OLD):
 				said.append("%s:%d" % [f, n])
+			if a_atlas.search(line) and not str(f).ends_with("test_town_name.gd"):
+				article.append("%s:%d" % [f, n])
 	check(read > 150, "the project's words were read (%d files)" % read)
 	check(named.is_empty(), "no file is named after the old town %s" % str(named))
 	check(said.is_empty(), "no line, sign or paper says the old town's name %s" % str(said))
+
+	check(article.is_empty(), "it's \"an Atlas City\" paper, never \"a\" %s" % str(article))
 
 	# ---- the new one is where it belongs
 	var LORE = load("res://scripts/lore.gd")

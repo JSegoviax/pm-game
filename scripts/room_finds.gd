@@ -159,7 +159,7 @@ const FINDS := {
 	"pump_room": {"at": ["pump", "floor"], "prompt": "Read the sight glass",
 		"pages": ["The glass shows what runs in the pipe: green, then clear, then green again. A note taped beside it:\n\n\"Spring lower again. Mixing in more herb to make up the volume. Do not tell Father. L.P.\""]},
 	"incinerator": {"at": ["ash", "cart", "corner"], "prompt": "Rake the ash",
-		"pages": ["Half-burnt paper. Most of it is gone. One scrap is a Atlas City Courier press card from 1964: the name has burned off, but the photograph still shows a man in a hat.",
+		"pages": ["Half-burnt paper. Most of it is gone. One scrap is an Atlas City Courier press card from 1964: the name has burned off, but the photograph still shows a man in a hat.",
 			"Under the ash, missed by the fire, a few revolver rounds."],
 		"then": {"item": "rounds"}},
 	"specimen_store": {"at": ["jar", "floor"], "prompt": "Read the oldest jar",
