@@ -19,7 +19,7 @@ func frames(n: int) -> void:
 const NAME_OK := {
 	"game_state.gd": ["new_night", "reporter_name", "lost_names", "end_night",
 		"drink_tonic", "recover_last_carried"],   # the press pass after the tonic; the turned reporter's things
-	"main.gd": ["_night_intro_text", "_who", "front_page_byline", "_post_mortem_text", "_post_mortem_pages", "_on_player_died",
+	"main.gd": ["_night_intro_text", "_notebook_text", "_who", "front_page_byline", "_post_mortem_text", "_post_mortem_pages", "_on_player_died",
 		"_long_night_dawn", "_ending_expose", "_ending_his_story"],
 	"endings.gd": ["reporter_lines"],
 	"inventory_ui.gd": ["_refresh"],

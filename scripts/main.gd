@@ -579,6 +579,13 @@ func _night_intro_text() -> String:
 			else ("\nThe story ran. The Kept are awake." if awake() else "")))
 
 
+## The office, when the reporter before this one went with the compound as it turned over
+## (overturned.gd) and what they had never sent came back without them.
+func _notebook_text(prev: int) -> String:
+	return "%s's notebook has turned up at the office. What was never sent is in yours now: the %s." % [GameState.reporter_name(prev),
+		_and_list((GameState.flags.notebook_from_before as Array).map(func(id) -> String: return GameState.item_name(str(id)).to_lower()))]
+
+
 ## The opening beat of a night: who you are, and what the earlier reporters sent home.
 func _night_intro() -> void:
 	var n: int = GameState.meta.reporter
@@ -593,9 +600,7 @@ func _night_intro() -> void:
 			return   # the reporter who turned it over is still in there: nobody left the office
 	await get_tree().create_timer(3.4, false).timeout
 	if GameState.mode == "story" and not _dead and not (GameState.flags.get("notebook_from_before", []) as Array).is_empty():
-		# The reporter before this one went with the compound when it turned over (overturned.gd)
-		var prev := GameState.reporter_name(n - 1)
-		hud.show_message("%s's notebook has turned up at the office. What was never sent is in yours now: the %s." % [prev, _and_list((GameState.flags.notebook_from_before as Array).map(func(id) -> String: return GameState.item_name(str(id)).to_lower()))], 7.0)
+		hud.show_message(_notebook_text(n - 1), 7.0)
 	if brief.is_empty() or _intro_briefed:
 		# The first reporter has nothing to read yet (a later one may have read it in the intro) but
 		# the editor's note and the board. Neither
