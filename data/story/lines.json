@@ -193,6 +193,24 @@
       "text": "\"And when you have seen enough, come down to me. I am awake. I am always awake.\""
     },
     {
+      "id": "telex.overturned.first",
+      "speaker": "telex",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "UPSIDE DOWN. HAVE YOU BEEN DRINKING THE TONIC. WHICHEVER WAY UP YOU ARE KEEP TYPING. F.D.",
+      "note": "Frank's wire back to COMPOUND IS UPSIDE DOWN STOP, from the compound turned over (scripts/overturned.gd)."
+    },
+    {
+      "id": "telex.overturned.again",
+      "speaker": "telex",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "SO I HAVE HEARD. IS THERE ANYTHING IN THAT HOUSE BUT TONIC. KEEP TYPING. F.D.",
+      "note": "The same, when a reporter before this one has already wired it."
+    },
+    {
       "id": "telex.reply.first",
       "speaker": "telex",
       "when": {

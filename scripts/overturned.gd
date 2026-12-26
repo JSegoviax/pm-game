@@ -129,7 +129,7 @@ func turn_over() -> void:
 	Sfx.play("impact", -2.0, 0.6)
 	await hud.fade(1.0, 1.2).finished
 	GameState.story_record("overturned_open", true)
-	GameState.begin_mode("overturned")
+	GameState.begin_mode("overturned", true)
 	GameState.pending = "night"
 	get_tree().paused = false
 	get_tree().reload_current_scene()
@@ -335,6 +335,25 @@ func tick(delta: float) -> void:
 		if room == main._room and not _told.has(room) and not r.is_dead():
 			_told[room] = true
 			main.hud.show_message(r.words("Through the amber glass: a green light hangs over {his} head."), 3.0)
+
+
+# ---------------------------------------------------------------- the typewriter
+
+## There is always one thing to send home from in here (Jaime, 26 Dec: "I'm upside down but I have
+## nothing to send back? Very odd"): once a night. Frank wires back.
+const WIRE := {"line": "COMPOUND IS UPSIDE DOWN", "said": "The whole compound is upside down, or so the wire says."}
+
+static func can_wire() -> bool:
+	return on() and not GameState.flags.get("wired_upside_down", false)
+
+
+## Marks it sent and returns what the office wires back.
+func wired() -> String:
+	GameState.flags["wired_upside_down"] = true
+	var before := GameState.world("wired_upside_down")
+	GameState.remember("wired_upside_down")
+	GameState.log_event("wired_upside_down", {})
+	return main.story.line("telex.overturned.again" if before else "telex.overturned.first") if main.story else ""
 
 
 ## Two lines for the pause menu: where you are, and how many are left.

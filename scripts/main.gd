@@ -584,7 +584,15 @@ func _night_intro() -> void:
 	var peace: String = eggs.at_peace_text() if eggs else ""
 	# X01: the evidence board, what the true ending still needs (the full board is in the papers)
 	var board: String = story.board_text(true) if story else ""
+	if OVERTURNED_SCRIPT.on():
+		board = ""   # the story has run: Legal has what it wanted
+		if (GameState.meta.get("history", []) as Array).is_empty():
+			return   # the reporter who turned it over is still in there: nobody left the office
 	await get_tree().create_timer(3.4, false).timeout
+	if GameState.mode == "story" and not _dead and not (GameState.flags.get("notebook_from_before", []) as Array).is_empty():
+		# The reporter before this one went with the compound when it turned over (overturned.gd)
+		var prev := GameState.reporter_name(n - 1)
+		hud.show_message("%s's notebook has turned up at the office. What was never sent is in yours now: the %s." % [prev, _and_list((GameState.flags.notebook_from_before as Array).map(func(id) -> String: return GameState.item_name(str(id)).to_lower()))], 7.0)
 	if brief.is_empty() or _intro_briefed:
 		# The first reporter has nothing to read yet (a later one may have read it in the intro) but
 		# the editor's note and the board. Neither
@@ -6070,6 +6078,8 @@ func _debug_menu(from_pause := false) -> bool:
 				continue
 			_busy = false
 			get_tree().paused = false
+			if GameState.mode != "story":
+				GameState.leads.clear()   # another mode's notebook isn't the story's
 			GameState.back_to_story()
 			await overturned.turn_over()
 			return true
@@ -6518,13 +6528,21 @@ func _save_prompt(title := "The typewriter") -> void:
 		_ui_cd = 0.3
 		return
 	var can_send := GameState.sendable()
+	var news: bool = OVERTURNED_SCRIPT.can_wire()   # the compound turned over: that's worth a wire by itself
 	var opts := []
 	if not can_send.is_empty():
 		opts.append("Send evidence home (%d)" % can_send.size())
+	elif news:
+		opts.append("Send word home")
 	opts.append("Pause the night")
 	opts.append("Leave it")
-	var sub := "Nothing to send yet. Evidence you find goes in your notebook until you send it." if can_send.is_empty() \
-		else "Ready to send: %s.\nOnce sent, it's safe even if you don't make it out. The night goes on." % ", ".join(can_send.map(func(id) -> String: return GameState.item_name(id)))
+	var ready_ := can_send.map(func(id) -> String: return GameState.item_name(id))
+	if news:
+		ready_.append("the compound is upside down")
+	var sub := "Nothing to send yet. Evidence you find goes in your notebook until you send it." if ready_.is_empty() \
+		else "Ready to send: %s.\nOnce sent, it's safe even if you don't make it out. The night goes on." % ", ".join(ready_)
+	if ready_.is_empty() and OVERTURNED_SCRIPT.on():
+		sub = "Nothing new to send. The office knows which way up you are. Evidence you find goes in your notebook until you send it."
 	# Copies of the files you've read go down the line too, so the next reporter has them
 	var copies: int = lore.send_copies() if lore else 0
 	if copies > 0:
@@ -6535,12 +6553,18 @@ func _save_prompt(title := "The typewriter") -> void:
 	if pick.begins_with("Send"):
 		endgame.typewriter_used()
 		var sent_now: Array = GameState.sendable()
-		var lines: Array = GameState.send_leads()
-		if story:
+		var lines: Array = GameState.send_leads(OVERTURNED_SCRIPT.WIRE if news else {})
+		if story and not sent_now.is_empty():
 			story.trigger("dispatch_sent", {"room": _room, "lines": lines, "ids": sent_now})
 		hud.paper_next()
 		await hud.choose("Dispatch sent", ["Keep going"], false,
 			lines[0] + "\n\n" + "\n".join(lines.slice(1)) + "\n\nSafe now, even if you don't come back.")
+		if news:
+			var back: String = overturned.wired()
+			if back != "":
+				Sfx.play("typewriter")
+				hud.paper_next()
+				await hud.choose("The Courier, by wire", ["Keep going"], false, "TO REPORTER %d  %s\n\n%s" % [int(GameState.meta.reporter), GameState.clock_time(), back])
 	elif pick == "Pause the night":
 		var c: int = await hud.choose("Pause here and return to the title?", ["Pause", "Keep going"], true,
 			"You can pick up from this spot later. It won't save you if you die.")

@@ -748,10 +748,23 @@ func back_to_story() -> void:
 
 ## Starts an endgame mode in its own compound. Long Night is the awake compound with every door
 ## the story opened; Unbroken starts from nothing; Hardcore carries on from its last reporter.
-func begin_mode(m: String) -> void:
+## `carry`: tonight's reporter goes straight in, with what's in their notebook (overturned.gd turn_over).
+func begin_mode(m: String, carry := false) -> void:
 	var story_world: Dictionary = meta.get("world", {}).duplicate() if profile == "main" else {}
 	var story_names: Dictionary = (story_meta().get("names", {}) as Dictionary).duplicate()
 	var story_reporter := int(story_meta().get("reporter", 0))
+	# The compound turning over takes the reporter with it, and the notebook in their hand: what the
+	# office has, and what they've found and not sent yet
+	var told := {}
+	var notebook := {}
+	if carry and profile == "main":
+		for k in ["sent", "facts", "dispatches", "channel"]:
+			told[k] = meta.get(k).duplicate(true) if meta.get(k) is Array or meta.get(k) is Dictionary else meta.get(k)
+		notebook = _pack_notebook()
+		if not notebook.is_empty():
+			# The story keeps a copy until it's sent, for its next reporter: turning over loses nothing
+			meta["notebook"] = notebook.duplicate(true)
+			save_meta()
 	mode = m
 	profile = "main" if m == "story" else m
 	load_meta()
@@ -779,7 +792,64 @@ func begin_mode(m: String) -> void:
 				meta.tutorial_done = true
 				meta.names = names
 				meta.reporter = maxi(0, story_reporter - 1)   # the same reporter goes on, under the same name
+				meta.merge(told, true)
+			else:
+				for id in told.get("sent", []):
+					if not is_sent(id):
+						meta.sent.append(id)
+			if not notebook.is_empty():
+				meta["notebook"] = notebook
 	save_meta()
+
+
+## What's in tonight's notebook and not sent, to be picked up in another night (new_night): the
+## leads, and what tonight's facts were, since a lead can hold one ({cabinet_code}).
+func _pack_notebook() -> Dictionary:
+	var out := []
+	var facts := {}
+	for id in leads:
+		if is_sent(id):
+			continue
+		out.append(id)
+		if LEADS[id].has("reveals"):
+			facts[LEADS[id].reveals] = fact(LEADS[id].reveals)
+	return {} if out.is_empty() else {"leads": out, "facts": facts}
+
+
+## Opens a notebook kept from another night. Its leads aren't lying about to be found again.
+func _open_notebook() -> void:
+	var nb: Dictionary = meta.get("notebook", {}) if meta.get("notebook", {}) is Dictionary else {}
+	meta.erase("notebook")
+	var got := []
+	for f in nb.get("facts", {}):
+		night_facts[str(f)] = str(nb.facts[f])
+	for raw in nb.get("leads", []):
+		var id := str(raw)
+		if LEADS.has(id) and not is_sent(id):
+			add_lead(id)
+			flags["picked_" + id] = true
+			got.append(id)
+	if not got.is_empty():
+		flags["notebook_from_before"] = got
+
+
+## Evidence sent home from the compound turned over reaches the same office as the story's: it has
+## it from now on, and the story's copy of that notebook is that much shorter.
+func _tell_story(entry: Dictionary) -> void:
+	var out := story_meta()
+	if int(out.get("format", 1)) > SAVE_FORMAT:
+		return
+	for id in entry.ids:
+		if not (out.sent as Array).has(id):
+			out.sent.append(id)
+		if LEADS[id].has("reveals"):
+			out.facts[LEADS[id].reveals] = fact(LEADS[id].reveals)
+	out.dispatches.append(entry.duplicate(true))
+	if out.get("notebook", {}) is Dictionary and out.get("notebook", {}).has("leads"):
+		out.notebook.leads = (out.notebook.leads as Array).filter(func(id) -> bool: return not (out.sent as Array).has(id))
+		if out.notebook.leads.is_empty():
+			out.erase("notebook")
+	SAFE.write(META_PATH, JSON.stringify(out), true)
 
 
 ## The story's own memory, read without leaving the current profile (records the modes keep).
@@ -881,9 +951,10 @@ func new_night() -> void:
 		force_seed = 0
 	meta.reporter = int(meta.reporter) + 1
 	reporter_name()   # tonight's reporter gets their name now, and keeps it
+	log_event("night_start", {"reporter": meta.reporter, "night_seed": night_seed})
+	_open_notebook()
 	save_meta()
 	clear_save()
-	log_event("night_start", {"reporter": meta.reporter, "night_seed": night_seed})
 
 
 # ---------------------------------------------------------------- reporter names
@@ -1583,10 +1654,11 @@ func sendable() -> Array:
 	return leads.filter(func(id) -> bool: return int(LEADS[id].channel) <= int(meta.channel))
 
 
-## Sends evidence home. Returns the dispatch as telegram lines. What's sent is permanent.
-func send_leads() -> Array:
+## Sends evidence home. Returns the dispatch as telegram lines. What's sent is permanent. `also` goes
+## on the end of it: {"line": what the wire says, "said": the same as the office tells it}.
+func send_leads(also := {}) -> Array:
 	var ids := sendable()
-	if ids.is_empty():
+	if ids.is_empty() and also.is_empty():
 		return []
 	var lines := []
 	for id in ids:
@@ -1597,7 +1669,13 @@ func send_leads() -> Array:
 		meta.sent.append(id)
 		leads.erase(id)
 	var header := "TO CITY DESK FROM REPORTER %d  %s" % [int(meta.reporter), clock_time()]
-	meta.dispatches.append({"reporter": meta.reporter, "header": header, "lines": lines, "ids": ids.duplicate()})
+	var entry := {"reporter": meta.reporter, "header": header, "lines": lines, "ids": ids.duplicate()}
+	if mode == "overturned" and not ids.is_empty():
+		_tell_story(entry)
+	if not also.is_empty():
+		lines.append(str(also.line) + " STOP")
+		entry["said"] = [str(also.said)]
+	meta.dispatches.append(entry)
 	log_event("dispatch", {"ids": ids, "lines": lines})
 	save_meta()
 	return [header] + lines
@@ -1638,6 +1716,7 @@ func briefing_notes() -> Array:
 			for id in d.ids:
 				if LEADS.has(id):
 					said.append(lead_text(id, "said"))
+			said.append_array(d.get("said", []))
 		else:
 			# Sent before the dispatches kept their leads: read each telegram back
 			for line in d.get("lines", [d.get("text", "")] if d.has("text") else []):
