@@ -39,6 +39,7 @@ const MAP_SCRIPT := preload("res://scripts/map_screen.gd")
 const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
 const EGGS_SCRIPT := preload("res://scripts/easter_eggs.gd")   # nods to the games that made P.M.
 const FINDS_SCRIPT := preload("res://scripts/room_finds.gd")
+const SUPPLIES_SCRIPT := preload("res://scripts/supplies.gd")
 const STORY_SCRIPT := preload("res://scripts/story_events.gd")   # the scripted events and their lines
 const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
@@ -489,6 +490,7 @@ func _start(mode: String) -> void:
 		finds.spawn()   # the caches behind the hour keys' doors, on spots nothing took
 	_spawn_wanderers()
 	if not last:
+		SUPPLIES_SCRIPT.new(self).spawn(loaded)   # a few more rounds where the night came out short
 		await lore.spawn()   # after the residents, so no file lies where someone stands
 		finds.after_files()
 	var danger := DANGER_SCRIPT.new()
@@ -3605,6 +3607,11 @@ const MARKERS := [
 ]
 
 
+## Where the revolver can be: the item spots of two rooms that are never locked, one off each side
+## of the Foyer. Between them they have five spots, more than anything placed before it can take.
+const GUN_ROOMS := ["welcome_", "dorm_"]
+
+
 func _spawn_pickups() -> void:
 	for p in _annex_pickups:
 		_pickup(p[0], p[1])   # set where the annex put them, every night alike
@@ -3687,11 +3694,21 @@ func _spawn_pickups() -> void:
 	# Something to fight with is always within reach; the rest is luck.
 	place.call("pipe", no_locks, true)
 	var axe: bool = chance.call(0.5)
-	var gun: bool = chance.call(0.35)
-	var rounds: int = (1 + int(chance.call(0.5))) if gun else int(chance.call(0.25))
+	var well_supplied: bool = chance.call(0.35)
+	var rounds: int = (1 + int(chance.call(0.5))) if well_supplied else int(chance.call(0.25))
 	var extra_oil: bool = chance.call(0.35)
 	place.call("fire_axe", above_crypt, axe and not awake())
-	place.call("revolver", above_crypt, gun and not awake())
+	# The revolver is in the house every night, in the Welcome Hall or the Dormitory: which one is
+	# luck, that it's there isn't (Jaime, Dec 26: "Add the revolver"). Through v0.9.52 it turned up on
+	# about one night in three, and on the others the rounds found before the crypt had no gun.
+	var gun_rooms: Array = GUN_ROOMS.duplicate()
+	if GameState.rng("gun_room").randf() < 0.5:
+		gun_rooms.reverse()
+	for prefix in gun_rooms:
+		var in_gun_room: Callable = only_ids.call(prefix)
+		if free.any(in_gun_room):
+			place.call("revolver", above_crypt, true, in_gun_room)
+			break
 	for i in 2:
 		place.call("rounds#%d" % i, above_crypt, i < rounds)
 	place.call("lamp_oil", above_crypt, true)
@@ -3710,7 +3727,7 @@ func _spawn_pickups() -> void:
 	if awake():
 		# A fight every night now: the compound leaves you something to fight with.
 		place.call("fire_axe", above_crypt, true)
-		place.call("revolver", above_crypt, true)
+		place.call("revolver", above_crypt, false)   # it's in the house already; the spot is still drawn
 		for id in ["rounds#3", "rounds#4", "lamp_oil#3", "bandages#3"]:
 			place.call(id, no_locks, true)
 		for id in ["rounds#5", "lamp_oil#4"]:

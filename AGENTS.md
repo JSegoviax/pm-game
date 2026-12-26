@@ -15,6 +15,7 @@ P.M. (Postmortem) is a PS1-style survival horror game. It ships on Steam for Win
 - `scenes/main.tscn` + `scripts/main.gd`: builds the whole compound in code, rooms, doors, cameras and the night.
 - `scripts/game_state.gd` (autoload `GameState`): the night, the reporter, the inventory and the compound's memory.
 - Rooms: `scripts/rooms_*.gd` and `scripts/regions.gd` (random rooms between the story rooms, Dead Cells style).
+- Items: `_spawn_pickups` in `main.gd` and the `_spawn_*` after it. `supplies.gd` then counts the night's weapons and rounds against its Kept and tops up what came out short; if you change a weapon's damage, a Kept's health or who is where, run `tests/test_supplies.gd`.
 - Enemies: `resident.gd`, `listener.gd`, `tireless.gd`, `keeper.gd`, and the endgame Kept (`penitent.gd`, `mimic.gd`, `choir_pack.gd`, `shepherd.gd`).
 - Play log: `play_log.gd` (autoload `PlayLog`), one readable file per session in `~/PMLogs` (see `docs/play-log.md`). New things the player does should go through `GameState.log_event` so the log sees them.
 - Movement: `anim_clips.gd` (the clip library), `character_model.gd` `animate()`/`play()`, the per-weapon table `ARMS` in `player.gd`, the gaits, blows (`BLOWS`) and falls (`FALLS`) in `resident.gd`. How it fits together: `docs/animation.md`. Tools: `tools/anim/`.
