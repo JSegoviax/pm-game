@@ -1084,8 +1084,8 @@ def newspaper_00():
 
 
 def newspaper_01():
-    img = press("np1", "THE GAZETTE", "SOCIETY: A GARDEN PARTY AT")
-    text(img, 152, 47, "THE QUIET HOUR", INK, 0.88, center=True)
+    img = press("np1", "THE GAZETTE", "THE SOCIETY PAGE")
+    text(img, 152, 47, "GARDEN PARTY AT THE QUIET HOUR", INK, 0.88, center=True)
     H, W = 74 * S, 156 * S
     y, x = grid(H, W)
     r = rng("party")
