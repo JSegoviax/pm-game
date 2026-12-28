@@ -50,7 +50,7 @@ add("floor_monitor", lambda: rubber("floor_monitor"), rough=0.45, spec=0.45, **F
 add("floor_lounge", lambda: shag("floor_lounge", (0.46, 0.33, 0.19)), rough=1.0, spec=0.05, **FLOOR)
 add("floor_stone", lambda: concrete("floor_stone", (0.44, 0.42, 0.375)), rough=0.6, spec=0.4, **FLOOR)
 add("floor_mud", lambda: concrete("floor_mud", (0.29, 0.21, 0.135), 0, stony=0.7), rough=0.5, spec=0.5, **FLOOR)
-add("floor_grass", lambda: grass("floor_grass", (0.17, 0.235, 0.10)), rough=0.9, spec=0.2, **FLOOR)
+add("floor_grass", lambda: grass("floor_grass", (0.27, 0.35, 0.16)), rough=0.9, spec=0.2, **FLOOR)
 add("floor_gravel", lambda: gravel("floor_gravel", (0.50, 0.465, 0.41)), rough=0.7, spec=0.3, **FLOOR)
 add("floor_water", lambda: water("floor_water"), gain=1.9, rough=0.12, spec=0.9, **FLOOR)
 add("dock_top", lambda: concrete("dock_top", (0.50, 0.48, 0.44), 5, joints=2.0), rough=0.7, spec=0.3, **FLOOR)
