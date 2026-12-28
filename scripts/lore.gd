@@ -179,6 +179,11 @@ const FILES := {
 		"text": "TO: ALL STAFF. RE: TRIAL SEVEN (ENDURANCE).\n\nTrial Seven is closed. The formula gave the subjects strength without fatigue, as promised. It gave them nothing else. They do not sleep and they do not stop.\n\nThe surviving subjects are confined to cold storage, the corridors below the lift and, when the gate is open, the halls above. Do not run near them: they hear running.\n\nIf one drops flat and shrieks, it is about to leap straight at the spot where you are standing. Step aside. It cannot turn in the air, and it needs a moment to get up again.\n\nL.P.",
 	},
 
+	"bath_orders": {
+		"title": "Standing orders, Bath No. 3", "by": "Matron, Atlas Springs Sanatorium", "date": "1911", "room": "Lab Corridor",
+		"text": "1. The current is never to be put on while a patient is in the water. This has been said before.\n\n2. Both switches are to stand open between treatments. Each wants a while to build again after it's thrown. The lamp over it shows green when it has.\n\n3. Attendants keep to the dry tile. Water on the floor carries as well as water in the bath. Mop it up.\n\n4. A patient who will not lie down in the bath is to be left to stand up in it, and sent for.\n\n(Below, typed on a later machine: BATH CLOSED 1949. OUT OF SERVICE. DO NOT DRAW.)",
+	},
+
 	# ------------------------------------------------------------ Trial Ward
 	"ward_chart": {
 		"title": "Ward chart, Trial Nine", "by": "Night nurse", "date": "November 1993", "room": "Trial Ward",
@@ -724,7 +729,7 @@ const GRID := 0.25           # how finely rooms are searched for a place to put 
 const ON := {
 	"visitor_rules": "wall", "door_lamps": "wall", "line_card": "wall", "warden_rule": "wall",
 	"portrait_plaque": "plaque", "gallery_label": "plaque", "lift_notice": "wall", "bunk_roster": "wall",
-	"gate_notice": "wall", "lab_placard": "wall", "ward_chart": "wall", "shift_notice": "wall",
+	"gate_notice": "wall", "lab_placard": "wall", "bath_orders": "wall", "ward_chart": "wall", "shift_notice": "wall",
 	"drawer_index": "wall", "choir_rule": "wall", "kitchen_rota": "wall", "bell_card": "wall",
 	"clippings": "wall",
 	"desk_log": "book", "dosing_log": "book", "pryce_1987": "book", "pryce_1991": "book",
@@ -746,7 +751,7 @@ const TRY := {
 	"": ["surface", "drawer", "stand", "shelf"],
 }
 
-const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Infirmary"]
+const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Bath Hall", "Infirmary"]
 const CRYPT := ["Basement Stairs", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 
 var _clutter := {}           # room -> [AABB]: what the room's dressing takes up, read before it's merged

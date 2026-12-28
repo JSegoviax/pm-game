@@ -235,3 +235,169 @@ func lumber(phase: float, moving: bool, delta: float) -> void:
 ## all of him behind it; the ring stays on the floor in front of him while he gets it up again.
 func bring_down(seconds: float, after := 1.0) -> void:
 	play("slam_two", {"land": [CLIPS.mark("slam_two", "hit"), maxf(0.1, seconds)], "speed": after, "free": true, "fade": 0.2, "out": 0.5})
+
+
+# ---------------------------------------------------------------- the Stringer, turned
+
+const SLICKER := Color(0.56, 0.43, 0.10)      # it was brighter when he came in
+const DROWNED := Color(0.55, 0.61, 0.56)
+
+## The Stringer (stringer_boss.gd): what the bath made of the Gazette's man. The slicker has split
+## down the front and gone on being worn. He had his camera up to his eye when they put him under,
+## and he has grown round it: under the hood there's the flash pan, and no face. One arm has run on
+## like something poured; the other is all sleeve, swollen to a club with what he soaked up.
+func build_stringer() -> void:
+	kind = "stringer"
+	var skin := DROWNED
+	look = {"skin": skin, "hair": "bald", "turned": true}
+	_begin(1.30, 1.16)
+	_swing = 0.8
+	_legs(Color(0.12, 0.12, 0.14), Color(0.07, 0.06, 0.05))
+	_torso(skin, Color(0.12, 0.12, 0.14))
+	# The coat, open from the collar down: the paint of it leaves the drowned chest showing
+	_shell(SLICKER, 0.045)
+	var R := R_TORSO
+	var low := _torso_row(_hip_y - 0.02)
+	for y in range(0, low):
+		var k := float(y) / float(low)
+		var wide := int(round(lerpf(2.0, 9.0, sin(k * PI) * 0.8 + k * 0.35)))
+		var jag := (y * 7) % 3 - 1
+		_pr(R, 32 - wide + jag, y, 31 + wide - jag, y, skin.darkened(0.10 + 0.05 * (y % 2)))
+		_pp(R, 31 - wide + jag, y, SLICKER.darkened(0.55))
+		_pp(R, 32 + wide - jag, y, SLICKER.darkened(0.55))
+		if y % 5 == 2 and y > 6:      # ribs, and between them the tonic, still lit
+			_pr(R, 33 - wide, y, 30 + wide, y, skin.darkened(0.38))
+		if y % 5 == 4 and y > 8:
+			_pr(R, 30, y, 33, y, VEIN.lightened(0.25))
+	for x in [26, 37, 29]:
+		for y in range(5, low):
+			_pp(R, x + (1 if y % 6 > 2 else 0), y, VEIN, 0.7)
+	_skirt(SLICKER, 0.50 * _h, 1.55)
+	var S := R_SKIRT
+	for x in range(26, 38):          # open below, too, and torn up from the hem
+		for y in range(0, S.size.y):
+			_pp(S, x, y, Color(0.09, 0.09, 0.10))
+	for x in 64:
+		var tear := int(6 + 7 * absf(sin(x * 1.7)) + 5 * absf(sin(x * 0.61)))
+		for y in range(S.size.y - tear, S.size.y):
+			_pp(S, x, y, SLICKER.darkened(0.62), 0.85)
+	# The badge, still pinned to what's left of the lapel
+	_patch(-0.145, _shoulder_y - 0.20, 0.075, 0.055, Color(0.92, 0.90, 0.82))
+	_patch(-0.145, _shoulder_y - 0.19, 0.055, 0.012, Color(0.62, 0.10, 0.08))
+	_stringer_arms(skin)
+	for r: Rect2i in [R_TORSO, R_SKIRT, R_ARM]:
+		_run_down(r)
+	_stringer_head(skin)
+	_head_skin = skin
+	_finish()
+
+
+## Black mould and the bath's own green, run down the cloth in streaks.
+func _run_down(r: Rect2i) -> void:
+	for x in r.size.x:
+		var n := absf(sin(x * 2.399 + r.position.y))
+		if n < 0.45:
+			continue
+		var from := int(fposmod(x * 7.31, float(r.size.y) * 0.7))
+		var to := mini(r.size.y - 1, from + int(6 + n * 22.0))
+		for y in range(from, to):
+			_pp(r, x, y, Color(0.07, 0.08, 0.04) if x % 3 != 0 else Color(0.10, 0.20, 0.07), 0.55 * (1.0 - float(y - from) / float(to - from) * 0.6))
+
+
+## The left is the club, the right the long one (his right: the side the picture sees on the left).
+func _stringer_arms(skin: Color) -> void:
+	_cloth(R_ARM, SLICKER, 51, 0.05)
+	_shade(R_ARM, 0, 0, 2, 47, 0.14)
+	_shade(R_ARM, 29, 0, 31, 47, 0.14)
+	for y in [9, 17, 26, 34, 41]:
+		_shade(R_ARM, 0, y, 31, y, 0.16)
+		_shade(R_ARM, 0, y + 1, 31, y + 1, -0.08)
+	_cloth(R_HAND, skin, 53, 0.03)
+	var el := _elbow()
+	# The club: the sleeve full of water, tied off by its own cuff, and what's left of the hand
+	var o: Vector3 = _pivot("arm_l")
+	var b := B_ARM_L
+	var club := [
+		_ring(0.05, 0.05, 0.06, 0.06, 0.0, [b, 1.0], 0.0),
+		_ring(-0.03, 0.095, 0.10, 0.10, 0.0, [b, 1.0]),
+		_ring(el * 0.6, 0.085, 0.09, 0.09, 0.0, [b, 1.0]),
+		_ring(el, 0.10, 0.11, 0.10, 0.0, [b, 0.5, b + 1, 0.5]),
+		_ring(el * 1.5, 0.145, 0.155, 0.15, -0.01, [b + 1, 1.0]),
+		_ring(el * 1.95, 0.165, 0.175, 0.17, -0.015, [b + 1, 1.0]),
+		_ring(el * 2.25, 0.105, 0.11, 0.11, -0.01, [b + 1, 1.0], 1.0),
+	]
+	_set_v(club)
+	_tube("arm_l", o, club, 9, R_ARM, Color.WHITE, 3, 0.9)
+	_force_bone = b + 1
+	for k in 4:
+		_box("arm_l", Vector3(-0.055 + k * 0.036, el * 2.33, -0.03 + 0.02 * (k % 2)), Vector3(0.030, 0.12, 0.034), skin.darkened(0.12), Vector2(0.6, 0.6))
+	_force_bone = -1
+	# The long one: out of the sleeve at the elbow, bare from there, and a second elbow below it
+	o = _pivot("arm_r")
+	b = B_ARM_R
+	var sleeve := [
+		_ring(0.05, 0.045, 0.055, 0.055, 0.0, [b, 1.0], 0.0),
+		_ring(-0.03, 0.078, 0.08, 0.08, 0.0, [b, 1.0]),
+		_ring(el * 0.7, 0.066, 0.07, 0.07, 0.0, [b, 1.0]),
+		_ring(el * 1.02, 0.088, 0.09, 0.09, 0.0, [b, 0.5, b + 1, 0.5], 1.0),
+	]
+	_set_v(sleeve)
+	_tube("arm_r", o, sleeve, 8, R_ARM, Color.WHITE, 3, 0.9)
+	var bare := [
+		_ring(el * 0.95, 0.044, 0.046, 0.046, 0.0, [b + 1, 1.0], 0.0),
+		_ring(el * 1.6, 0.036, 0.040, 0.040, 0.0, [b + 1, 1.0]),
+		_ring(el * 1.75, 0.056, 0.058, 0.064, 0.0, [b + 1, 1.0]),
+		_ring(el * 1.9, 0.038, 0.040, 0.040, 0.0, [b + 1, 1.0]),
+		_ring(el * 2.7, 0.034, 0.036, 0.036, -0.01, [b + 1, 1.0], 1.0),
+	]
+	_set_v(bare)
+	_tube("arm_r", o, bare, 7, R_WHITE, skin, 3, 0.9)
+	_force_bone = b + 1
+	_box("arm_r", Vector3(0, el * 2.78, -0.015), Vector3(0.085, 0.09, 0.05), skin.darkened(0.05))
+	for k in 5:      # fingers as long as pencils, black at the ends from a thousand typed pages
+		var x := -0.044 + k * 0.022
+		_box("arm_r", Vector3(x, el * 2.78 - 0.13, -0.02), Vector3(0.020, 0.22, 0.022), skin, Vector2(0.8, 0.8), Vector2(x * 0.4, -0.02))
+		_box("arm_r", Vector3(x * 1.35, el * 2.78 - 0.30, -0.035), Vector3(0.017, 0.14, 0.018), Color(0.07, 0.07, 0.08), Vector2(0.5, 0.5), Vector2(0, -0.012))
+	_force_bone = -1
+
+
+## The hood up, the press camera where the face was, and the pan of its flash.
+func _stringer_head(skin: Color) -> void:
+	_head += Vector3(0, -0.05, -0.13)
+	_head_and_face(skin, skin.darkened(0.3), true, "none", 0.0, true)
+	var hc := _head
+	var black := Color(0.07, 0.07, 0.08)
+	var steel := Color(0.70, 0.73, 0.74)
+	_force_bone = B_HEAD
+	# The hood, stretched over it: a peak in front, and the back of it run down into the shoulders
+	_box("body", hc + Vector3(0, 0.085, 0.045), Vector3(0.36, 0.30, 0.34), SLICKER, Vector2(0.50, 0.62), Vector2(-0.03, 0.05))
+	_box("body", hc + Vector3(0, -0.11, 0.13), Vector3(0.40, 0.28, 0.22), SLICKER.darkened(0.18), Vector2(0.90, 1.0))
+	_box("body", hc + Vector3(-0.170, -0.05, -0.12), Vector3(0.030, 0.36, 0.15), SLICKER.darkened(0.10), Vector2(1.0, 0.55), Vector2(0.01, 0.04), Vector3(0, -0.14, 0.04))
+	_box("body", hc + Vector3(0.175, -0.10, -0.09), Vector3(0.030, 0.26, 0.10), SLICKER.darkened(0.22), Vector2(1.0, 0.4), Vector2(0, 0.04), Vector3(0, 0.2, -0.08))
+	_box("body", hc + Vector3(-0.01, 0.20, -0.12), Vector3(0.33, 0.026, 0.20), SLICKER.darkened(0.05), Vector2(0.7, 0.75), Vector2.ZERO, Vector3(-0.30, 0, 0.06))
+	_box("body", hc + Vector3(0, 0.02, -0.055), Vector3(0.29, 0.30, 0.02), Color(0.025, 0.025, 0.02))   # the dark in it
+	# The camera, sunk in where the eyes were, its one glass eye in front, and the skin run up over it
+	_box("body", hc + Vector3(-0.03, 0.02, -0.115), Vector3(0.20, 0.18, 0.12), black)
+	_box("body", hc + Vector3(-0.03, 0.02, -0.205), Vector3(0.105, 0.105, 0.09), black.lightened(0.07), Vector2(0.92, 0.92))
+	_box("body", hc + Vector3(-0.03, 0.02, -0.252), Vector3(0.082, 0.082, 0.012), steel.darkened(0.45))
+	_box("body", hc + Vector3(-0.03, 0.02, -0.259), Vector3(0.056, 0.056, 0.010), Color(0.10, 0.17, 0.20))
+	_box("body", hc + Vector3(-0.045, 0.036, -0.265), Vector3(0.014, 0.014, 0.004), Color(0.85, 0.95, 0.90))
+	for q: Array in [[Vector3(-0.115, -0.045, -0.135), 0.5], [Vector3(0.055, -0.060, -0.140), -0.4], [Vector3(-0.105, 0.085, -0.13), 1.1], [Vector3(0.050, 0.10, -0.12), -1.0]]:
+		_box("body", hc + q[0], Vector3(0.06, 0.09, 0.09), skin.darkened(0.05), Vector2(0.5, 0.4), Vector2.ZERO, Vector3(0, 0, q[1]))
+	# The flash gun up the side of it: the battery tube, and on top the pan, bent, as wide as the head
+	_box("body", hc + Vector3(0.125, -0.02, -0.17), Vector3(0.042, 0.30, 0.042), steel.darkened(0.35))
+	var c := hc + Vector3(0.150, 0.165, -0.22)
+	for i in 12:
+		var a := TAU * (i + 0.5) / 12.0
+		var out := 0.112 if i not in [2, 3] else 0.098      # where it hit something
+		_box("body", c + Vector3(cos(a) * out, sin(a) * out, -0.020), Vector3(0.064, 0.034, 0.030), steel.darkened(0.10 + 0.30 * (0.5 - 0.5 * sin(a))), Vector2.ONE, Vector2.ZERO, Vector3(0, 0, a + PI / 2))
+	for i in 2:
+		_box("body", c + Vector3(0, 0, 0.006), Vector3(0.165, 0.165, 0.012), steel.darkened(0.05), Vector2.ONE, Vector2.ZERO, Vector3(0, 0, PI / 4 * i))
+	_box("body", c + Vector3(0, 0, -0.030), Vector3(0.050, 0.058, 0.060), Color(0.98, 0.97, 0.86), Vector2(0.8, 0.8))
+	# Under it, the jaw: down on his chest, and what they filled him with running out of it
+	_box("body", hc + Vector3(-0.01, -0.160, -0.075), Vector3(0.135, 0.20, 0.09), Color(0.17, 0.02, 0.03), Vector2(1.0, 0.9))
+	_box("body", hc + Vector3(-0.01, -0.275, -0.095), Vector3(0.150, 0.045, 0.14), skin.darkened(0.08), Vector2(0.9, 0.9), Vector2.ZERO, Vector3(0.30, 0, 0))
+	for k in 6:
+		_box("body", hc + Vector3(-0.064 + k * 0.022, -0.240, -0.150), Vector3(0.011, 0.036, 0.010), Color(0.88, 0.85, 0.70))
+	_box("body", hc + Vector3(0.02, -0.36, -0.165), Vector3(0.022, 0.18, 0.012), TONIC.darkened(0.1), Vector2(0.6, 1.0))
+	_force_bone = -1

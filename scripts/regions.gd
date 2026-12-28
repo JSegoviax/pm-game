@@ -92,7 +92,7 @@ const SPECIAL_TAGS := ["garden", "safe", "storage", "dead_end", "wellhead"]
 const DECAY := {
 	"Foyer": 0.0, "Welcome Hall": 0.0, "East Hallway": 0.30, "Chapel": 0.35, "Records Room": 0.42,
 	"Dormitory": 0.52, "Infirmary": 0.68, "Basement Stairs": 0.72, "Lab Corridor": 0.75, "Staff Lounge": 0.78,
-	"Monitor Room": 0.80, "Trial Ward": 0.85, "Cold Storage": 0.90, "Ossuary": 0.95, "Choir Nave": 1.0, "Ashgrove's Sanctum": 1.0,
+	"Monitor Room": 0.80, "Trial Ward": 0.85, "Bath Hall": 0.88, "Cold Storage": 0.90, "Ossuary": 0.95, "Choir Nave": 1.0, "Ashgrove's Sanctum": 1.0,
 }
 const OUTSIDE := 0.35   # weather gets at the grounds however well the house is kept
 

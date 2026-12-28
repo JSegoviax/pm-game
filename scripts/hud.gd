@@ -89,6 +89,8 @@ var _debug_t := 0.0
 var _vp_rid: RID
 
 var _choice_active := false
+var _white: ColorRect          # white_out
+var _white_t: Tween
 var _overlay := false   # a full screen of its own (the item screen) is up: play text stays hidden
 var _options: Array = []
 var _sel := 0
@@ -112,6 +114,7 @@ func _ready() -> void:
 			_know_pad(device))
 
 	_flash = _rect(Color(0.6, 0, 0, 0))
+	_white = _rect(Color(1, 1, 1, 0))
 	_fade = _rect(Color(0, 0, 0, 0))
 
 	_message_band = _Band.new()
@@ -444,6 +447,20 @@ func show_condition(c: String, seconds := 2.5) -> void:
 func flash() -> void:
 	_flash.color.a = 0.55
 	create_tween().tween_property(_flash, "color:a", 0.0, 0.6)
+
+
+## A camera's flash in the reporter's eyes (stringer_boss.gd, and the flash gun): one, never a flicker.
+## It comes up over a few frames and goes slowly. With Settings > Reduce flashing on it isn't white at
+## all: the picture dims to grey, more slowly, and clears.
+func white_out(strength: float, seconds: float) -> void:
+	var calm: bool = GameState.settings.get("less_flash", false)
+	if _white_t != null:
+		_white_t.kill()
+	_white.color = Color(0.30, 0.31, 0.33, 0.0) if calm else Color(0.93, 0.95, 0.96, 0.0)
+	_white_t = create_tween()
+	_white_t.tween_property(_white, "color:a", strength * (0.85 if calm else 0.95), 0.40 if calm else 0.10)
+	_white_t.tween_interval(seconds * 0.25)
+	_white_t.tween_property(_white, "color:a", 0.0, seconds * 0.75).set_trans(Tween.TRANS_SINE)
 
 
 func fade(to_alpha: float, seconds: float) -> Tween:

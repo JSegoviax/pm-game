@@ -51,6 +51,7 @@ const FILED := {
 	"keepers_log": {"by": "The doorkeeper", "date": "1931"},
 	"ticket_1152": {"by": "The reporter before you", "date": "Last night"},
 	"sticky_note": {"by": "Unsigned", "date": "Undated"},
+	"stringer_notes": {"by": "", "date": "Friday"},
 	"float_confession": {"by": "The bell-ringer", "date": "Founding Day, 1931"},
 }
 
@@ -66,6 +67,10 @@ const DOCUMENTS := {
 	"stringer": {
 		"title": "The man on the floor",
 		"text": "A man in a raincoat, face down. He's been here a while.\n\nThe press badge on his lapel reads THE GAZETTE. STRINGER.\n\nA stringer isn't on the staff. The paper pays him by the story. He came out on Friday for this one, and never filed it.",
+	},
+	"stringer_notes": {
+		"title": "A page in the raincoat",
+		"text": "One page, typed on a portable and folded in eight to keep it dry.\n\nTHE ATLAS CITY GAZETTE\nBY\n\n(There's nothing after BY. He'd left it till last.)\n\nThe Fellowship of the Quiet Hour says that nobody has ever died in its care. I have been here since Friday, and I believe them.\n\nThey gave me a cup of something when I came in out of the rain. They have given me another every time I've stood up. I asked four of them how long they've lived here and got the same answer from each: since the bell.\n\nThere's a bath below that nobody will show me. Hold the front page. I'll have pictures.",
 	},
 	"subject_zero": {
 		"title": "A specimen jar",

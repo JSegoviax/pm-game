@@ -51,6 +51,8 @@ static func next(main: Node) -> Dictionary:
 		return _at("lead.next.forms", "Trial Ward")
 	if not _have("lead_tapes"):
 		if not GameState.world("door_monitor_open") and not GameState.has_item("key_keycard"):
+			if main.get("bath") != null and main.bath.holds_card():
+				return _at("lead.next.keycard_bath", "Bath Hall")
 			return _at("lead.next.keycard", "Lab Corridor")
 		return _at("lead.next.tapes", "Monitor Room")
 	# The way down to him

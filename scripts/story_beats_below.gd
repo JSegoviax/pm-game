@@ -356,6 +356,9 @@ func shut_door_used(d: Dictionary) -> void:
 		"keys":
 			Sfx.play_at("door_locked", d.pos)
 			main.hud.show_message(_line("keeper.lamp.tried"), 3.0)
+		"bath":
+			Sfx.play_at("door_locked", d.pos)
+			main.hud.show_message(_line("stringer.bath.shut"), 2.5)
 		"walk":
 			main.hud.show_message(main.last_walk.not_that_way(), 3.5)
 		"bar_there":

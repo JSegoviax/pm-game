@@ -66,6 +66,8 @@ static func _build(n: Node3D, item: String, kind: String, count: int) -> bool:
 			_lamp_oil(n)
 		"mend":
 			_tape(n)
+		"flash":
+			_flashgun(n)
 		"pack":
 			_satchel(n)
 		"part":
@@ -694,6 +696,22 @@ static func _iodine(n: Node3D) -> void:
 	D.box(n, Vector3(0.050, 0.008, 0.005), Vector3(0, 0.042, 0.0328), _c(Color(0.24, 0.11, 0.04)))
 	D.box(n, Vector3(0.030, 0.004, 0.005), Vector3(0, 0.026, 0.0328), _c(Color(0.30, 0.24, 0.20)))
 	D.box(n, Vector3(0.005, 0.048, 0.003), Vector3(-0.024, 0.034, 0.024), _c(Color(0.80, 0.52, 0.26), 0.2), Vector3(0, -0.6, 0))
+
+
+## The Stringer's flashgun, lying on its back: the battery case for a handle, a bright dished pan with
+## the bulb in the middle of it, and a red button under the thumb.
+static func _flashgun(n: Node3D) -> void:
+	var dark := _c(Color(0.16, 0.16, 0.18))
+	var steel := _c(Color(0.62, 0.64, 0.68))
+	D.cyl(n, 0.020, 0.150, Vector3(-0.070, 0.022, 0), dark, 8, -1.0, Vector3(0, 0, PI / 2))
+	D.cyl(n, 0.022, 0.014, Vector3(-0.146, 0.022, 0), steel, 8, -1.0, Vector3(0, 0, PI / 2))
+	D.cyl(n, 0.022, 0.010, Vector3(0.002, 0.022, 0), steel, 8, -1.0, Vector3(0, 0, PI / 2))
+	D.box(n, Vector3(0.050, 0.020, 0.030), Vector3(0.024, 0.018, 0), dark)
+	D.cyl(n, 0.030, 0.016, Vector3(0.078, 0.014, 0), dark, 10, 0.064)
+	D.cyl(n, 0.064, 0.010, Vector3(0.078, 0.026, 0), steel, 12)
+	D.cyl(n, 0.054, 0.004, Vector3(0.078, 0.032, 0), _c(Color(0.86, 0.88, 0.92), 0.25), 12)
+	D.cyl(n, 0.016, 0.026, Vector3(0.078, 0.044, 0), _c(Color(0.66, 0.80, 0.92), 0.35), 8, 0.010)
+	D.box(n, Vector3(0.012, 0.006, 0.012), Vector3(-0.030, 0.044, 0), _c(Color(0.66, 0.10, 0.08)))
 
 
 ## A field dressing: a thick folded pad, the iodine soaked brown through the middle of it,

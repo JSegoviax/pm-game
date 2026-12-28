@@ -8,7 +8,7 @@ var main: Node   # set by main.gd
 const WebShare := preload("res://scripts/web_share.gd")
 const ROWS := [
 	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"], ["sound", "Sound"],
-	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["direct_keys", "WASD"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
+	["brightness", "Brightness"], ["less_flash", "Reduce flashing"], ["fullscreen", "Full screen"], ["direct_keys", "WASD"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
 	["intro", "Intro"], ["show_stats", "Performance stats"], ["play_log", "Play log"], ["record_runs", "Save run reports"],
 ]
 

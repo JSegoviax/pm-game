@@ -203,6 +203,14 @@ const ITEMS := {
 		"kind": "pack",
 		"slots": 2,
 	},
+	# What the Stringer leaves (bath_hall.gd): one light for everybody in the room, three times over
+	"flash_gun": {
+		"name": "Flashgun",
+		"desc": "A press photographer's flashgun, off its camera, still wet. Three bulbs in the clip. Use it and everyone in the room who's looking stops where they stand.",
+		"kind": "flash",
+		"uses": 3,
+		"secret": "Scratched on the back of the pan, small and straight: IF FOUND, RETURN TO. The rest is worn away.",
+	},
 	# Halves of something: put together by hand on the item screen (scripts/combine.gd)
 	# Jaime, 12 Dec: the tonic as an item, built now. A full heal that costs the reporter their name.
 	"tonic": {
@@ -601,6 +609,7 @@ var settings := {
 	"music": 8,
 	"effects": 8,
 	"brightness": 5,       # 0 to 10; 5 is as designed
+	"less_flash": false,   # full-screen flashes of light come as a slow dimming instead (hud.gd white_out)
 	"fullscreen": true,    # fills the screen (the Steam Deck's included); off for a window
 	"rumble": true,        # controller vibration when you're hit or fire
 	"show_stats": false,   # the FPS / frame time readout in the corner
@@ -1321,7 +1330,7 @@ func add_item(id: String) -> bool:
 		set_loaded("shotgun", 2)   # it comes off the rack loaded: two shells, in the barrels
 	elif id == "revolver":
 		set_loaded("revolver", 0)  # "Six chambers, mostly empty": load it from your rounds
-	if ITEMS.get(id, {}).get("kind", "") == "melee":
+	if ITEMS.get(id, {}).get("kind", "") in ["melee", "flash"]:
 		wear[id] = int(ITEMS[id].uses)
 	if equipped == "" and ITEMS.get(id, {}).get("kind", "") in ["melee", "gun"]:
 		equipped = id
@@ -1496,7 +1505,7 @@ func stack_of(id: String, slot := -1) -> Dictionary:
 		st.n = maxi(1, pack_at(at))
 	elif GUN_HOLDS.has(id):
 		st.loaded = int(flags.get(id + "_loaded", 0))
-	elif ITEMS.get(id, {}).get("kind", "") == "melee":
+	elif ITEMS.get(id, {}).get("kind", "") in ["melee", "flash"]:
 		st.wear = int(wear.get(id, ITEMS[id].get("uses", 0)))
 	return st
 
@@ -1575,6 +1584,10 @@ func take_stack(st: Dictionary) -> bool:
 		# A second gun of a kind you carry: you keep what was loaded in it
 		var n := int(st.get("loaded", 0))
 		return n <= 0 or (add_shells(n) if ammo_slot(id) == SHELLS else add_rounds(n))
+	if kind == "flash" and not inventory.has(id):
+		inventory.append(id)
+		wear[id] = int(st.get("wear", ITEMS[id].uses))
+		return true
 	if kind in ["melee", "gun"] and not inventory.has(id):
 		inventory.append(id)
 		if kind == "melee":

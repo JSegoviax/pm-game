@@ -25,6 +25,10 @@ extends SceneTree
 ##   pole_hold    a rake stood upright in the right hand (arms);  pole_work  raking with it, both hands
 ##   haul_lift    down with both hands to someone on the floor, a grip on him, and up with the weight (once)
 ##   haul_hold    his weight held low in front (arms)
+##   tall_*       the Stringer's own (stringer_boss.gd): tall_rise, up out of the bath and on up; tall_idle;
+##                tall_look, his head up and his arms back, the flash coming; tall_sweep, the long right arm
+##                from behind him all the way across; tall_club, the left one overhead and down; tall_short,
+##                the current through him (a loop); tall_sink, onto his knees and over (once)
 ##   note_take    the left arm writing in a notebook the right one holds up
 
 const FPS := 24.0
@@ -53,7 +57,7 @@ func _initialize() -> void:
 	var per := TRACKS * 4 + 3
 	for name_: String in head.clips:
 		if name_ in ["desk_type", "desk_phone", "desk_lean", "desk_tap", "offer", "note_take", "crouch_over", "crouch_still", "crouch_rise",
-				"book_hold", "book_write", "page_turn", "point_up", "pin_touch", "pole_hold", "pole_work", "haul_lift", "haul_hold"]:
+				"book_hold", "book_write", "page_turn", "point_up", "pin_touch", "pole_hold", "pole_work", "haul_lift", "haul_hold"] or name_.begins_with("tall_"):
 			continue
 		var c: Dictionary = head.clips[name_]
 		var at := int(c.at)
@@ -66,9 +70,12 @@ func _initialize() -> void:
 			["crouch_over", 7.0, _crouch], ["crouch_still", 4.0, _still], ["crouch_rise", 3.8, _rise],
 			["book_hold", 5.0, _book_hold], ["book_write", 3.2, _book_write], ["page_turn", 1.7, _page], ["point_up", 3.4, _point],
 			["pin_touch", 2.2, _pin], ["pole_hold", 5.0, _pole_hold], ["pole_work", 2.6, _pole_work],
-			["haul_lift", 3.0, _haul_lift], ["haul_hold", 4.0, _haul_hold]]:
+			["haul_lift", 3.0, _haul_lift], ["haul_hold", 4.0, _haul_hold],
+			["tall_rise", 3.6, _tall_rise], ["tall_idle", 4.0, _tall_idle], ["tall_look", 2.2, _tall_look], ["tall_sweep", 2.3, _tall_sweep],
+			["tall_club", 2.9, _tall_club], ["tall_short", 1.0, _tall_short], ["tall_sink", 4.0, _tall_sink]]:
 		var frames := int(round(float(spec[1]) * FPS))
-		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": not spec[0] in ["offer", "crouch_rise", "book_write", "page_turn", "point_up", "pin_touch", "haul_lift"], "stride": 0.0, "hit": 0.0}
+		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": not spec[0] in ["offer", "crouch_rise", "book_write", "page_turn", "point_up", "pin_touch", "haul_lift",
+			"tall_rise", "tall_look", "tall_sweep", "tall_club", "tall_sink"], "stride": 0.0, "hit": 0.0}
 		if spec[0] == "desk_type":
 			entry["taps"] = taps.map(func(t: Array) -> float: return snappedf(t[0], 0.001))
 			entry["bell"] = BELL
@@ -494,3 +501,107 @@ func _haul_lift(t: float) -> Vector3:
 
 func _haul_hold(t: float) -> Vector3:
 	return _haul(0.0, 1.0, t)
+
+
+# ---------------------------------------------------------------- the Stringer, turned
+
+## A body bent `bend` over (0 upright), its hips `low` down, turned `twist` at the waist, the head
+## `up`; the arms are set after it. Legs a little apart, one foot ahead.
+func _tall(bend: float, low: float, twist := 0.0, up := 0.0, side := 0.0) -> Vector3:
+	var ankle: float = m._rest[m.B_LEG_L + 2].y
+	var x: float = absf(m._rest[m.B_LEG_L].x)
+	var hip := Vector3(0.02 * side, -low, 0.10 * bend)
+	_start(hip, Vector3(-0.22 * bend, twist * 0.35, 0), Vector3(-0.62 * bend, twist * 0.65, 0.10 * side), Vector3(0.62 * bend + up, -twist * 0.7, 0.16))
+	_foot(true, Vector3(-x - 0.05, ankle, -0.12), Vector3(0, 0.15, 0), hip)
+	_foot(false, Vector3(x + 0.05, ankle, 0.10), Vector3(0, -0.20, 0), hip)
+	return hip
+
+
+## An arm by its own angles: `out` from the side, `ahead` round toward the front, and the elbow.
+func _swing_arm(left: bool, out: float, ahead: float, elbow: float) -> void:
+	var s := -1.0 if left else 1.0
+	q[m.B_ARM_L if left else m.B_ARM_R] = Quaternion(Vector3.UP, s * ahead) * Quaternion(Vector3.BACK, s * out)
+	q[m.B_FORE_L if left else m.B_FORE_R] = Quaternion.from_euler(Vector3(elbow, 0, 0))
+	q[m.B_HAND_L if left else m.B_HAND_R] = Quaternion.IDENTITY
+
+
+func _hung(t: float, amount := 1.0) -> void:
+	_swing_arm(false, 0.34 + 0.03 * sin(TAU * t / 4.0) * amount, 0.55, 0.30)
+	_swing_arm(true, 0.30 + 0.02 * sin(TAU * t / 4.0 + 1.0) * amount, 0.45, 0.12)
+
+
+func _tall_idle(t: float) -> Vector3:
+	var b := 0.02 * sin(TAU * t / 4.0)
+	var hip := _tall(0.80 + b, 0.05, 0.05 * sin(TAU * t / 4.0), 0.0, sin(TAU * t / 4.0))
+	_hung(t)
+	return hip
+
+
+## Up out of the water bent double. He stands. Then he goes on standing up.
+func _tall_rise(t: float) -> Vector3:
+	var a := smoothstep(0.0, 1.3, t)
+	var b := smoothstep(1.7, 2.7, t)
+	var c := smoothstep(2.9, 3.6, t)
+	var bend := lerpf(lerpf(lerpf(1.75, 1.15, a), 0.10, b), 0.80, c)
+	var hip := _tall(bend, lerpf(lerpf(0.30, 0.14, a), 0.0, b) + 0.05 * c, 0.0, -0.45 * (1.0 - b) + 0.18 * b * (1.0 - c))
+	_hung(t)
+	return hip
+
+
+## His head comes up and round to you; the arms go back, out of the picture.
+func _tall_look(t: float) -> Vector3:
+	var u := smoothstep(0.0, 0.7, t) * (1.0 - smoothstep(1.75, 2.2, t))
+	var pop := _bump(t, 1.42, 0.05, 0.30)
+	var hip := _tall(lerpf(0.80, 0.18, u) - 0.12 * pop, 0.05 * (1.0 - u), 0.0, 0.16 * u + 0.10 * pop)
+	_swing_arm(false, lerpf(0.34, 0.62, u), lerpf(0.55, -0.75, u), lerpf(0.30, 0.10, u))
+	_swing_arm(true, lerpf(0.30, 0.55, u), lerpf(0.45, -0.65, u), 0.12)
+	return hip
+
+
+## Back behind him till 0.85, then all the way across.
+func _tall_sweep(t: float) -> Vector3:
+	var back := smoothstep(0.0, 0.7, t)
+	var over := smoothstep(0.85, 1.12, t)
+	var home := smoothstep(1.45, 2.3, t)
+	var twist := lerpf(lerpf(-0.75 * back, 0.95, over), 0.0, home)
+	var hip := _tall(lerpf(0.80, 0.55, back * (1.0 - home)) + 0.15 * over * (1.0 - home), 0.05 + 0.08 * over * (1.0 - home), twist)
+	_swing_arm(false, lerpf(lerpf(lerpf(0.34, 1.25, back), 1.05, over), 0.34, home), lerpf(lerpf(lerpf(0.55, -0.70, back), 1.75, over), 0.55, home), lerpf(0.30, 0.08, back * (1.0 - home)))
+	_swing_arm(true, 0.45, lerpf(0.45, -0.3, over * (1.0 - home)), 0.12)
+	return hip
+
+
+## Up over his head till 1.05, and down in front of him. It takes him a while to get it up again.
+func _tall_club(t: float) -> Vector3:
+	var up := smoothstep(0.0, 0.9, t)
+	var down := smoothstep(1.05, 1.22, t)
+	var home := smoothstep(2.1, 2.9, t)
+	var bend := lerpf(lerpf(lerpf(0.80, -0.10, up), 1.35, down), 0.80, home)
+	var hip := _tall(bend, 0.05 + 0.16 * down * (1.0 - home), 0.25 * up * (1.0 - down))
+	q[m.B_ARM_L] = Quaternion.from_euler(Vector3(lerpf(lerpf(lerpf(0.5, 2.75, up), 1.15, down), 0.5, home), 0, -0.22))
+	q[m.B_FORE_L] = Quaternion.from_euler(Vector3(lerpf(lerpf(0.12, 0.55, up), 0.05, down), 0, 0))
+	q[m.B_HAND_L] = Quaternion.IDENTITY
+	_swing_arm(false, 0.5, lerpf(0.55, -0.4, up * (1.0 - home)), 0.3)
+	return hip
+
+
+func _tall_short(t: float) -> Vector3:
+	var k := sin(TAU * t * 9.0)
+	var j := sin(TAU * t * 7.0 + 1.0)
+	var hip := _tall(-0.18 + 0.05 * k, 0.07 + 0.012 * j, 0.06 * j, 0.42 + 0.07 * k, k)
+	_swing_arm(false, 0.72 + 0.07 * j, 0.15 + 0.06 * k, 0.45 + 0.10 * j)
+	_swing_arm(true, 0.66 + 0.06 * k, 0.10 + 0.06 * j, 0.35 + 0.08 * k)
+	return hip
+
+
+func _tall_sink(t: float) -> Vector3:
+	var knees := smoothstep(0.3, 1.2, t)
+	var over := smoothstep(2.0, 3.6, t)
+	var ankle: float = m._rest[m.B_LEG_L + 2].y
+	var x: float = absf(m._rest[m.B_LEG_L].x)
+	var bend := lerpf(lerpf(0.80, 0.35, knees), 1.9, over)
+	var hip := Vector3(0, -0.47 * knees - 0.10 * over, 0.10 * knees)
+	_start(hip, Vector3(-0.25 * bend, 0, 0), Vector3(-0.60 * bend, 0, 0.08 * knees), Vector3(0.55 * bend * (1.0 - over) + 0.15 * knees - 0.4 * over, 0, 0.16))
+	_foot(true, Vector3(-x - 0.05, ankle + 0.04 * knees, 0.42 * knees - 0.12 * (1.0 - knees)), Vector3(-1.2 * knees, 0.10, 0), hip)
+	_foot(false, Vector3(x + 0.05, ankle + 0.04 * knees, 0.46 * knees + 0.10 * (1.0 - knees)), Vector3(-1.2 * knees, -0.10, 0), hip)
+	_hung(t, 0.0)
+	return hip

@@ -3629,6 +3629,15 @@
       "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
     },
     {
+      "id": "lead.next.keycard_bath",
+      "speaker": "notebook",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Below, in the lab: the Monitor Room needs a keycard. The door marked OUT OF SERVICE is open.",
+      "note": "The reporter's next lead (scripts/next_lead.gd) while the Stringer has the keycard on him (scripts/bath_hall.gd)."
+    },
+    {
       "id": "lead.next.tapes",
       "speaker": "notebook",
       "when": {},
@@ -3945,6 +3954,84 @@
       "priority": 0,
       "once": false,
       "text": "A man in a raincoat is lying face down on the floor. He isn't moving."
+    },
+    {
+      "id": "stringer.bath.first",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The man in the raincoat is face down in the water.",
+      "note": "Bath No. 3 (scripts/bath_hall.gd): the first look at him. For every reporter."
+    },
+    {
+      "id": "stringer.bath.stands",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "He stands up. He keeps standing up."
+    },
+    {
+      "id": "stringer.bath.shut",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The door won't give. The water has swelled it into the frame."
+    },
+    {
+      "id": "stringer.bath.over",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The water runs out through the floor. Only his raincoat is left on the tiles."
+    },
+    {
+      "id": "stringer.boss.first",
+      "speaker": "stringer",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Hold still.\"",
+      "note": "The Stringer, turned (scripts/stringer_boss.gd)."
+    },
+    {
+      "id": "stringer.boss.look",
+      "speaker": "stringer",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Look this way.\"",
+      "note": "He's about to set the flash off."
+    },
+    {
+      "id": "stringer.boss.caught",
+      "speaker": "stringer",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"One more, for the front page.\"",
+      "note": "It caught the reporter."
+    },
+    {
+      "id": "stringer.boss.climbs",
+      "speaker": "stringer",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Don't go. I'm on deadline.\"",
+      "note": "He leaves the bath."
+    },
+    {
+      "id": "stringer.boss.last",
+      "speaker": "stringer",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Did you get my name?\"",
+      "note": "Nobody did."
     },
     {
       "id": "tom.drawer",

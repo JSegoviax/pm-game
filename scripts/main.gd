@@ -26,7 +26,7 @@ const DEBUG_TOOLS := preload("res://scripts/debug_tools.gd")
 const KEEPER_SCRIPT := preload("res://scripts/keeper.gd")       # follows you from room to room
 const DANGER_SCRIPT := preload("res://scripts/danger.gd")       # GameState.chase, for the music
 const JUNE_SCRIPT := preload("res://scripts/june.gd")
-const RESIDENT_SCRIPTS := {"june": JUNE_SCRIPT, "listener": LISTENER_SCRIPT, "tireless": TIRELESS_SCRIPT, "keeper": KEEPER_SCRIPT}
+const RESIDENT_SCRIPTS := {"june": JUNE_SCRIPT, "listener": LISTENER_SCRIPT, "tireless": TIRELESS_SCRIPT, "keeper": KEEPER_SCRIPT, "stringer": STRINGER_BOSS_SCRIPT}
 ## After the story runs, the Kept are awake: faster, tougher, quicker to rise, and they turn on sight.
 const AWAKE_FURY := 1.4
 const AWAKE_HP := 9
@@ -49,6 +49,8 @@ const STORY_SCRIPT := preload("res://scripts/story_events.gd")   # the scripted 
 const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const PHOTO_SCRIPT := preload("res://scripts/press_photo.gd")
 const LAST_WALK_SCRIPT := preload("res://scripts/last_walk.gd")
+const BATH_SCRIPT := preload("res://scripts/bath_hall.gd")
+const STRINGER_BOSS_SCRIPT := preload("res://scripts/stringer_boss.gd")
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const Regions := preload("res://scripts/regions.gd")   # Dead Cells-style random rooms
 const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://scripts/rooms_residence_2.gd"),
@@ -85,7 +87,7 @@ const OSSUARY := Vector3(0, 0, 120)
 const CHOIR := Vector3(40, 0, 120)
 const SANCTUM := Vector3(80, 0, 120)
 const SAFE_ROOMS := ["Records Room", "Staff Lounge"]   # the story's two; is_safe_room() adds every typewriter room
-const LAB_ROOMS := ["Lab Corridor", "Trial Ward", "Monitor Room", "Cold Storage"]
+const LAB_ROOMS := ["Lab Corridor", "Trial Ward", "Monitor Room", "Cold Storage", "Bath Hall"]
 const CRYPT_ROOMS := ["Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 
 ## One key opens both infirmary doors.
@@ -201,6 +203,7 @@ var _free_markers: Array = []  # the item spots nothing was placed on tonight
 var _layout := {}              # room name -> tonight's layout, for the rooms that vary
 var _spots := {}               # room name -> [[pos, yaw]]: where residents can stand tonight
 var _slots := {}               # lab side room -> the corridor door it's behind tonight
+var bath: Node                 # Bath No. 3, and the Stringer in it (bath_hall.gd)
 var last_walk: Node            # the Founder's Stair, the Belfry, and how each ending walks out (last_walk.gd)
 var _feeds: Array = []         # the Monitor Room's live screens
 var _link_doors := {}          # link id -> {"a": door, "b": door}: story-room doors random rooms go between
@@ -458,8 +461,13 @@ func _start(mode: String) -> void:
 	P.on_their_heads = OVERTURNED_SCRIPT.on()
 	P.seen.clear()
 	await _breath(0.02)
+	bath = BATH_SCRIPT.new()
+	bath.name = "Bath"
+	bath.main = self
+	add_child(bath)
+	bath.settle(loaded)   # whether he's down there tonight: the corridor's door and the keycard go by it
 	var story_rooms: Array[Callable] = [_build_foyer, _build_hallway, _build_records_room, _build_welcome_hall, _build_chapel,
-		_build_infirmary, _build_dormitory, _build_stairs, _build_lab, _build_crypt]
+		_build_infirmary, _build_dormitory, _build_stairs, _build_lab, bath.build, _build_crypt]
 	for i in story_rooms.size():
 		story_rooms[i].call()
 		await _breath(0.02 + 0.10 * (i + 1) / story_rooms.size())
@@ -544,6 +552,7 @@ func _start(mode: String) -> void:
 		SUPPLIES_SCRIPT.new(self).spawn(loaded)   # a few more rounds where the night came out short
 		await lore.spawn()   # after the residents, so no file lies where someone stands
 		finds.after_files()
+		bath.stock()   # after the count of what the night needs: this is for one fight
 	var danger := DANGER_SCRIPT.new()
 	danger.name = "Danger"
 	danger.main = self
@@ -1435,8 +1444,8 @@ func tpl_stand(c: Dictionary, local_pos: Vector3, yaw: float) -> void:
 func _door_look(door: Node3D, style: String, local_in: Vector3) -> void:
 	if style == "hole":
 		return   # an opening in the rock: the room around it draws it
-	var frame_key := {"": "wood_dark", "steel": "steel", "sealed": "steel_dark", "lift": "steel_dark", "gate": "iron", "crypt": "stone"}
-	var leaf_key := {"": "door_wood", "steel": "door_steel", "sealed": "door_sealed", "lift": "door_lift", "crypt": "door_crypt"}
+	var frame_key := {"": "wood_dark", "steel": "steel", "sealed": "steel_dark", "bath": "steel_dark", "lift": "steel_dark", "gate": "iron", "crypt": "stone"}
+	var leaf_key := {"": "door_wood", "steel": "door_steel", "sealed": "door_sealed", "bath": "door_sealed", "lift": "door_lift", "crypt": "door_crypt"}
 	var trim := D.mat(frame_key.get(style, "wood_dark"))
 	# Frame
 	D.box(door, Vector3(0.14, 2.6, 0.24), Vector3(-0.72, 1.3, 0), trim)
@@ -1473,7 +1482,7 @@ func _door_look(door: Node3D, style: String, local_in: Vector3) -> void:
 			D.box(door, Vector3(0.08, 0.3, 0.04), Vector3(0.2, 1.0, 0) + local_in * 0.06, D.mat("leather"))
 			D.box(door, Vector3(0.12, 0.22, 0.03), Vector3(0.9, 1.25, 0) + local_in * 0.12, D.mat("brass"))
 			D.box(door, Vector3(0.05, 0.05, 0.03), Vector3(0.9, 1.3, 0) + local_in * 0.14, D.flat(Color(1.0, 0.85, 0.5), 1.5))
-		"steel", "sealed":
+		"steel", "sealed", "bath":
 			# A push bar
 			D.box(door, Vector3(0.8, 0.06, 0.06), Vector3(0.1, 1.05, 0) + local_in * 0.08, D.mat("steel"))
 			D.box(door, Vector3(0.06, 0.1, 0.06), Vector3(-0.28, 1.05, 0) + local_in * 0.06, D.mat("steel"))
@@ -1559,7 +1568,7 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 	node.add_child(look)
 	_item_look(look, item, kind, int(drop.get("n", 0)))
 	ItemModels.weld(look)   # one mesh, a draw call per colour: the rooms have a draw-call budget
-	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book" or kind == "curio" or kind == "mend" or kind == "pack":
+	if kind == "key" or kind == "ammo" or kind == "heal" or kind == "seal" or kind == "book" or kind == "curio" or kind == "mend" or kind == "pack" or kind == "flash":
 		look.scale = Vector3.ONE * 1.5   # small things, drawn a little big so they read at 320x240
 	if kind == "key":
 		look.scale = Vector3.ONE * 2.0   # a key is the thing you came for: bigger, and it shines more
@@ -1594,6 +1603,7 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 		func() -> String: return "Read" if is_lead else "Pick up",
 		Callable())
 	entry.map = "item"
+	entry.node = node
 	entry.item = item   # what lies here (the map, and tools/audit_rooms.gd)
 	if kind == "key":
 		entry.key = item   # the map marks a room with a key still lying in it
@@ -1603,6 +1613,18 @@ func _pickup(id: String, pos: Vector3, turn := Vector3.ZERO, drop := {}) -> void
 		entry.action = func() -> void: _take_dropped(drop, node, entry)
 		return
 	entry.action = func() -> void: _take(id, node, entry)
+
+
+## Somebody else has it now: `item` is gone from where it lay, and won't be put out again tonight.
+func take_up(item: String) -> void:
+	for it in interactables.duplicate():
+		if str(it.get("item", "")) == item:
+			interactables.erase(it)
+			(it.node as Node3D).queue_free()
+	for st in GameState.dropped.duplicate():
+		if str(st.id) == item:
+			GameState.dropped.erase(st)
+	GameState.flags["picked_" + item] = true
 
 
 ## Every key still lying somewhere tonight: item id -> the room it's in.
@@ -1844,6 +1866,10 @@ func _item_look(n: Node3D, item: String, kind: String, count := 0, glow := 0.45)
 			D.box(n, Vector3(0.09, 0.07, 0.072), Vector3(0, 0.08, 0), D.mat("label_tonic", Vector2(0.09, 0.07), Color(1.2, 1.0, 0.6), g))
 			D.cyl(n, 0.012, 0.05, Vector3(0.04, 0.18, 0), brass, 6, 0.008)
 			D.box(n, Vector3(0.06, 0.012, 0.02), Vector3(-0.02, 0.17, 0), steel)
+		"flash":
+			# The Stringer's flashgun: a battery case and a bright pan (item_models.gd draws the good one)
+			D.cyl(n, 0.02, 0.15, Vector3(-0.07, 0.022, 0), D.flat(Color(0.16, 0.16, 0.18), g), 8, -1.0, Vector3(0, 0, PI / 2))
+			D.cyl(n, 0.064, 0.012, Vector3(0.078, 0.026, 0), steel, 12)
 		"mend":
 			# A roll of black cloth tape on a card core, a loose end hanging off it
 			D.cyl(n, 0.04, 0.025, Vector3(0, 0.0125, 0), D.flat(Color(0.07, 0.07, 0.08), g), 10)
@@ -2653,6 +2679,10 @@ func _build_lab_corridor(order: Array) -> void:
 	for i in order.size():
 		var to: String = order[i]
 		var s: Vector3 = SLOTS[i]
+		if to == "" and bath.here():
+			_slots[bath.NAME] = s
+			bath.door = _door(room, s, bath.AT + bath.ENTRY, PI / 2, bath.NAME, bath.door_lock())
+			continue
 		if to == "":
 			_door(room, s, s, 0.0, "Sealed door", SEALED_LOCK)
 			continue
@@ -3854,7 +3884,7 @@ func _spawn_pickups() -> void:
 	# The infirmary key is in the chapel's reliquary now (the hymn board opens it). Its spot is
 	# still drawn, so everything placed after it lands where it always did for this seed.
 	place.call("key_infirmary", not_behind.call(LOCK_INFIRMARY), false)
-	place.call("key_keycard", lab_open, not GameState.world(LOCK_MONITOR), hour_free)
+	place.call("key_keycard", lab_open, not GameState.world(LOCK_MONITOR) and not bath.holds_card(), hour_free)
 	place.call("key_crypt", only_ids.call("monitor_desk"), not GameState.world(LOCK_CRYPT))
 	# The hour keys, each in its own region's random rooms, on a spot made for a key, never
 	# behind its own doors or a later key's (so every night can be finished in order)
@@ -4830,6 +4860,8 @@ func _on_room_entered(room: String) -> void:
 		GameState.flags["below_tonight"] = true   # the reporter's next lead and the Keeper's rule
 	if eggs:
 		eggs.on_room(room)
+	if bath:
+		bath.on_room(room)
 	if story:
 		story.trigger("room_entered", {"room": room})
 	match room:
@@ -4937,7 +4969,7 @@ func _use_door(d: Dictionary) -> void:
 		return
 	if d.has("key") and not GameState.flags.get("through_" + d.flag, false):
 		GameState.flags["through_" + d.flag] = true
-		if GameState.meta.reporter > 1 and GameState.events.filter(func(e) -> bool: return e.type == "opened").is_empty():
+		if d.get("always", false) or (GameState.meta.reporter > 1 and GameState.events.filter(func(e) -> bool: return e.type == "opened").is_empty()):
 			hud.show_message(str(d.get("before", "The lock hangs open. Someone came through here before you.")), 3.0)
 			_busy = true
 			player.frozen = true
@@ -5491,7 +5523,7 @@ func _on_resident_hostile(r: Node3D) -> void:
 	GameState.log_event("resident_hostile", {"who": r.resident_id})
 	if r.kind == "choir":
 		_choir_turns(r)
-	if not GameState.flags.get("hint_shove", false):
+	if not GameState.flags.get("hint_shove", false) and r.kind != "stringer":
 		GameState.flags["hint_shove"] = true
 		var how := "[{interact}] Shove to break free"
 		if GameState.equipped != "":
@@ -6119,7 +6151,7 @@ func _fire_shotgun(item: Dictionary) -> void:
 				t._knock = (t._knock as Vector3) * SHOTGUN_THROW
 			if t.has_method("hit_pose"):
 				t.hit_pose(w, player.global_position)
-			thrown += 1
+			thrown += int(t.kind != "stringer")   # nothing throws him
 		if not down and t.has_method("hit_line"):
 			hud.show_message(t.hit_line(), 1.5)
 	_hit_stop(hits, 0.09)
@@ -6352,7 +6384,7 @@ func _debug_menu(from_pause := false) -> bool:
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
 		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Keys on the map: " + ("ON" if GameState.debug.keys_on_map else "OFF"), "Go to a room", "Turn the compound over",
-			"Can't be hurt: " + ("ON" if GameState.debug.no_hurt else "OFF"), "Put an enemy in front of me", "The Inverted Compound", "Try an ending", "Close"]
+			"Can't be hurt: " + ("ON" if GameState.debug.no_hurt else "OFF"), "Put an enemy in front of me", "The Inverted Compound", "Try an ending", "Fight the Stringer", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -6431,6 +6463,11 @@ func _debug_menu(from_pause := false) -> bool:
 		elif i == 15:
 			if await debug_tools.endings_menu():
 				return true
+		elif i == 16:
+			if debug_tools.stringer():
+				_ui_cd = 0.3
+				return true
+			shot_note = "Bath No. 3 isn't in this compound: start a new one, as the first reporter."
 		else:
 			break
 	if from_pause:

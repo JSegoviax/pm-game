@@ -674,6 +674,31 @@ func _build_all() -> void:
 # ---------------------------------------------------------------- the Lab's and the Crypt's events
 
 func _build_below() -> void:
+	# The Stringer (stringer_boss.gd): the flash charging, the flash, the current, and his feet in water
+	_takes("pan_whine", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.5)
+		_tone(b, 0.0, 1.45, 640.0, 5200.0, 0.55, 0.1, 0.35)
+		_tone(b, 0.0, 1.45, 648.0, 5290.0, 0.35, 0.1, 0.35)
+		_tone(b, 0.0, 1.4, 60.0, 62.0, 0.30, 0.2, 0.2)
+		return _wav(b, 0.45))
+	_takes("pan_pop", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.8)
+		_noise(b, 0.0, 0.12, 800.0, 9000.0, 1.0, 5.0)
+		_tone(b, 0.0, 0.25, 220.0, 70.0, 0.8, 5.0)
+		_tone(b, 0.05, 0.7, 3100.0, 2900.0, 0.12, 2.0, 0.01)
+		return _wav(b, 0.8))
+	_takes("shock", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.6)
+		_noise(b, 0.0, 0.08, 500.0, 8000.0, 1.0, 5.0)
+		for k in 9:
+			_noise(b, 0.10 + k * 0.13 + 0.03 * (k % 3), 0.07, 1200.0, 7000.0, 0.8 - k * 0.06, 5.0)
+		_saw(b, 0.0, 1.4, 60.0, 58.0, 900.0, 0.8, 0.02)
+		return _wav(b, 0.7))
+	_takes("wade", 3, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.55)
+		_noise(b, 0.0, 0.30, 180.0 + i * 40.0, 1700.0, 0.9, 3.5, 0.02)
+		_noise(b, 0.16, 0.30, 600.0, 3200.0, 0.35, 4.0, 0.03)
+		return _wav(b, 0.5))
 	# Someone who hasn't breathed in weeks, breathing in once
 	_takes("breath", 1, func(_i: int) -> AudioStreamWAV:
 		var b := _buf(1.1)

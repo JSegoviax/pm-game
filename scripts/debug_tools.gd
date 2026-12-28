@@ -98,6 +98,22 @@ func _floor_ahead() -> Vector3:
 	return p.global_position + fwd * 1.2 + Vector3(0, 0.05, 0)
 
 
+## Debug > The Stringer's fight: straight into Bath No. 3 with him in the water, as often as you like.
+## False when tonight's compound has no Bath No. 3 (the Monitor Room was open before he came, or it isn't
+## the story).
+func stringer() -> bool:
+	var h: Node = main.bath
+	GameState.log_event("debug", {"stringer": "fight"})
+	if h.room == null or h.fighting:
+		return false
+	h._be("below")
+	h.refill()
+	main.get_tree().paused = false
+	main._busy = false
+	main._travel(h.AT + h.ENTRY, PI / 2, h.NAME)
+	return true
+
+
 ## Debug > The Inverted Compound. True when it has already taken you somewhere.
 ## Debug > Try an ending: straight to the end of any of the three, from wherever you stand. True once
 ## it's on its way (the menu closes on it).

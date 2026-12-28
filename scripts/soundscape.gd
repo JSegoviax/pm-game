@@ -15,7 +15,7 @@ const FLOOR := {
 	"Ossuary": "stone", "Choir Nave": "stone", "Ashgrove's Sanctum": "stone", "Basement Stairs": "stone",
 	"Chapel": "wood", "Dormitory": "wood", "Welcome Hall": "wood",
 }
-const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage"]
+const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Bath Hall"]
 
 var _last_pos := Vector3.ZERO
 var _walked := 0.0

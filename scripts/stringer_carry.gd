@@ -472,7 +472,7 @@ func lab_trail() -> void:
 		return
 	var sealed := {}
 	for d in main.door_dicts:
-		if str(d.get("flag", "")) == "never_open" and _room_of(d) == GOAL:
+		if str(d.get("flag", "")) in ["never_open", main.bath.BELOW] and _room_of(d) == GOAL:
 			sealed = d
 	if sealed.is_empty():
 		return
@@ -491,4 +491,3 @@ func lab_trail() -> void:
 		var p := _along(way, i * 0.55)
 		points.append(Vector3(p.x, hall.y, p.z))
 	_lay(_puddles("StringerTrailLab", 128), points)
-	sealed["text"] = main.story.line("stringer.sealed_door")

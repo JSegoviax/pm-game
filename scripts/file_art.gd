@@ -38,14 +38,14 @@ const KIND := {
 	"board_minutes": "Minutes", "kept_roll": "Roll", "last_sample": "Sample note", "warden_cell": "Card",
 	"egg_float_confession": "Torn page", "egg_keepers_log": "Door book",
 	"egg_ticket_1152": "Notebook", "egg_sticky_note": "Sticky note",
-	"egg_stringer": "Press badge", "egg_subject_zero": "Specimen jar", "egg_roadmap": "Whiteboard",
+	"egg_stringer": "Press badge", "egg_stringer_notes": "Typescript", "bath_orders": "Notice", "egg_subject_zero": "Specimen jar", "egg_roadmap": "Whiteboard",
 	"egg_clock": "Tall clock", "egg_figurine": "Figurine",
 	"hours_vespers": "Book page", "hours_compline": "Book page", "hours_matins": "Book page", "hours_lauds": "Book page",
 }
 
 ## The small mark beside a file in the list: letter, book, notice, card, plaque, stone, music or sheet.
 const FAMILY := {
-	"Letter": "letter", "Letters": "letter", "Log book": "book", "Diary": "book", "Lab book": "book",
+	"Letter": "letter", "Letters": "letter", "Typescript": "letter", "Log book": "book", "Diary": "book", "Lab book": "book",
 	"Journal": "book", "Ledger": "book", "Gate book": "book", "Roll": "book", "Door book": "book",
 	"Notebook": "book", "Book page": "book", "Music book": "music", "Hymn sheet": "music", "Scrapbook": "book",
 	"Printed notice": "notice", "Notice": "notice", "Sign": "notice", "Placard": "notice",
@@ -2352,6 +2352,41 @@ class Picture extends Control:
 		box(54, 30, 4, 4, Color(0.30, 0.30, 0.34))
 		# rain, long dried
 		damp(34, 70, 5, Color(0.2, 0.16, 0.10, 0.2))
+
+	## The page out of his raincoat: typed, folded in eight, wet through, and nobody's name on it.
+	func _f_egg_stringer_notes() -> void:
+		paper(22, 6, 68, 100, Color(0.80, 0.80, 0.70))
+		for k in [31, 56, 81]:
+			box(22, k, 68, 1, Color(0, 0, 0, 0.16))
+			box(22, k + 1, 68, 1, Color(1, 1, 1, 0.18))
+		box(56, 6, 1, 100, Color(0, 0, 0, 0.14))
+		tiny_c("THE ATLAS CITY", 56, 12, BLACK)
+		text_c("GAZETTE", 56, 19, BLACK)
+		box(28, 30, 56, 1, Color(BLACK, 0.6))
+		text("BY", 30, 35, BLACK)
+		box(46, 43, 36, 1, Color(BLACK, 0.45))
+		for i in 9:
+			typed(28, 51 + i * 5, 56, 1, 5, BLACK, 0.85 if i % 4 != 3 else 0.45)
+		for i in 7:
+			damp(_r.randi_range(28, 84), _r.randi_range(60, 102), _r.randi_range(5, 11), Color(0.10, 0.30, 0.16, 0.13))
+
+	## The sanatorium's standing orders for the bath: a printed card in a tin frame, and the line
+	## somebody typed under it when the bath was closed.
+	func _f_bath_orders() -> void:
+		box(14, 6, 84, 100, Color(0.34, 0.38, 0.40))
+		frame(14, 6, 84, 100, Color(0.18, 0.20, 0.22))
+		paper(20, 12, 72, 88, Color(0.84, 0.82, 0.70))
+		text_c("BATH NO. 3", 56, 17, BLACK)
+		tiny_c("STANDING ORDERS", 56, 28, BLACK)
+		box(28, 36, 56, 1, Color(BLACK, 0.6))
+		for i in 4:
+			tiny(str(i + 1) + ".", 25, 41 + i * 9, BLACK)
+			typed(34, 42 + i * 9, 52, 2, 4, BLACK, 0.9)
+		# The switch, open, with its lamp
+		box(50, 78, 12, 10, Color(0.40, 0.42, 0.44))
+		line(56, 84, 64, 76, Color(0.62, 0.34, 0.16))
+		disc(56, 75, 2, Color(0.20, 0.52, 0.24))
+		typed(28, 93, 56, 1, 5, RED, 0.9)
 
 	## The specimen jar: the lid pushed off from the inside.
 	func _f_egg_subject_zero() -> void:

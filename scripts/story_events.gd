@@ -25,7 +25,7 @@ const TRIGGERS := ["room_entered", "room_exited", "alert_raised", "dispatch_sent
 const ALERT_NAMES := {"calm": 0, "uneasy": 1, "roused": 2}
 ## The story rooms: every event hangs on one of these, on an alert change, or on a tagged slot.
 const STORY_ROOMS := ["Foyer", "East Hallway", "Records Room", "Basement Stairs", "Welcome Hall",
-	"Chapel", "Infirmary", "Dormitory", "Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge",
+	"Chapel", "Infirmary", "Dormitory", "Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Bath Hall",
 	"Cold Storage", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 const SAFE_ROOMS := ["Records Room", "Staff Lounge"]
 ## The moments main.gd announces with trigger("moment", {"name": ...}).
@@ -70,7 +70,7 @@ const CHAT_SHARES := {"kell": "nurse"}
 const STORY_REGIONS := {"Foyer": "residence", "East Hallway": "residence", "Records Room": "residence",
 	"Basement Stairs": "residence", "Welcome Hall": "residence", "Chapel": "residence",
 	"Infirmary": "residence", "Dormitory": "residence", "Lab Corridor": "lab", "Trial Ward": "lab",
-	"Monitor Room": "lab", "Staff Lounge": "lab", "Cold Storage": "lab", "Ossuary": "crypt",
+	"Monitor Room": "lab", "Bath Hall": "lab", "Staff Lounge": "lab", "Cold Storage": "lab", "Ossuary": "crypt",
 	"Choir Nave": "crypt", "Ashgrove's Sanctum": "crypt"}
 const REGIONS := ["residence", "grounds", "lab", "crypt"]
 ## Who may say a reporter's name. The Courier knows its people by name; the Fellowship, and

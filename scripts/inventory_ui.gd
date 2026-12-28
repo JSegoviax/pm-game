@@ -45,7 +45,7 @@ const TYPE_RATE := 260.0     # characters a second the description types out at
 const KIND_NAMES := {
 	"key": "Key", "seal": "Seal", "book": "Book", "heal": "Medicine", "melee": "Weapon",
 	"gun": "Firearm", "finisher": "Supply", "ribbon": "Supply", "curio": "Keepsake", "mend": "Supply",
-	"ammo": "Ammunition",
+	"ammo": "Ammunition", "flash": "Supply",
 }
 
 var player: Node  # set by main
@@ -1165,6 +1165,13 @@ func _use() -> void:
 			_refresh(Combine.load_gun(id))
 		"curio":
 			_refresh("It isn't any use here. Maybe somewhere else. Try examining it.")
+		"flash":
+			if not main.hostile_here():
+				Sfx.play("ui_deny", -6.0)
+				_refresh("There's nobody here to use it on. The bulbs won't come again.")
+				return
+			close()
+			main.bath.use_flash()
 		"mend":
 			_refresh("Not on its own. Choose Combine and pick a weapon to wind it round.")
 
@@ -1187,6 +1194,9 @@ func _kind_line(id: String) -> String:
 		if GameState.unlimited():
 			return "Ready" if ready else "Firearm"
 		return "%s, %d loaded" % ["Ready" if ready else "Firearm", GameState.loaded(id)]
+	if k == "flash":
+		var bulbs := int(GameState.wear.get(id, 0))
+		return "%d %s" % [bulbs, "bulb" if bulbs == 1 else "bulbs"]
 	if id == GameState.BANDAGES:
 		var rolls := GameState.pack_at(_sel)
 		return "Medicine, %d %s" % [rolls, "roll" if rolls == 1 else "rolls"]

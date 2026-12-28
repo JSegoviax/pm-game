@@ -201,6 +201,7 @@ func they_come() -> void:
 	GameState.flags["stringer"] = "gone"
 	GameState.flags["stringer_told"] = true
 	_take_away("")
+	main.bath.he_is_below()
 	carry.lab_trail()
 	main.story.beats.end_cut()
 	main._update_camera(true)
@@ -635,6 +636,7 @@ func on_room(room: String) -> void:
 		return
 	if state == "here" and room != _room:
 		f["stringer"] = "gone"
+		main.bath.he_is_below()
 		_take_away(room)
 		_sound_alarm()
 		return

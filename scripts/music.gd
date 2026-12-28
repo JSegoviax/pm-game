@@ -52,7 +52,7 @@ const DEFAULT_RELEASE := 4.0
 
 ## Which area a room belongs to, and how deep it is (deeper is worse).
 const SAFE := ["Records Room", "Staff Lounge"]   # without a night; with one, main.is_safe_room() (every typewriter room)
-const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage"]
+const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Bath Hall"]
 const CRYPT := ["Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 
 var main: Node = null          # the night being played, while there is one

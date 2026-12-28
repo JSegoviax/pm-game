@@ -9,7 +9,7 @@ extends Node
 ##   0.35  the Keeper is close: you can hear the keys
 ##   0.5   the Keeper is in the room, down on one knee
 ##   0.6   a Tireless is after you in this room
-##   1.0   the Keeper is in the room with you
+##   1.0   the Keeper is in the room with you, or the Stringer (bath_hall.gd)
 
 var main: Node
 
@@ -35,5 +35,7 @@ func level() -> float:
 			continue
 		if not box.has_point(r.global_position + Vector3(0, 0.5, 0)):
 			continue
+		if r.kind == "stringer":
+			return 1.0   # shut in with him
 		out = maxf(out, 0.6 if r.kind == "tireless" else 0.3)
 	return out

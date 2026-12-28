@@ -113,9 +113,9 @@ var never_kneels := false
 
 ## Safe rooms are main.is_safe_room(): the Records Room, the Staff Lounge and every typewriter room.
 const SANCTUM := "Ashgrove's Sanctum"
-const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage"]
+const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Bath Hall"]
 const CRYPT := ["Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
-const BELOW := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
+const BELOW := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Bath Hall", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 const ARRIVE_LINES := [
 	"The door behind you opens. Keys.",
 	"Keys, right behind you. He's here.",
@@ -505,6 +505,8 @@ func follows() -> bool:
 
 ## He stands outside the door you went through and waits for you to come back out.
 func _safe(room: String) -> bool:
+	if room == "Bath Hall":
+		return true   # not into the water, and not in on that fight (bath_hall.gd)
 	return main.is_safe_room(room) if main.has_method("is_safe_room") else room in ["Records Room", "Staff Lounge"]
 
 

@@ -218,6 +218,7 @@ func _follow(key: String, room: String) -> void:
 				_step("Down in the lift")
 		"forms": await _take("lead_trial")
 		"keycard": await _take("key_keycard")
+		"keycard_bath": await _stringer(room)
 		"tapes": await _take("lead_tapes")
 		"iron_key": await _take("key_crypt")
 		"who":
@@ -253,6 +254,23 @@ func _follow(key: String, room: String) -> void:
 					await _until(func() -> bool: return not _playing() or not main._busy, DRY_SECONDS, true)
 		_:
 			_stop("the notebook gave a lead the play-through doesn't know: " + key)
+
+
+## The Stringer has the keycard on him (bath_hall.gd): in through the door marked OUT OF SERVICE, and the
+## fight, with nothing but the two switches. He may win it; the next reporter finds him there.
+func _stringer(room: String) -> void:
+	if not await _go_to(room):
+		return
+	_step("Bath No. 3")
+	var f = load("res://tests/stringer_fighter.gd").new(main, false, _key)
+	root.add_child(f)
+	var h = main.bath
+	await _until(func() -> bool: return not _playing() or gs.world(h.BEATEN) and not h._way_out.has("shut"), 240.0)
+	f.let_go()
+	f.queue_free()
+	if _playing():
+		_step("The Stringer")
+		await _take("key_keycard")
 
 
 ## The morning ending needs its key and a reason to say what he's told: the tag on the bell rope is one.
