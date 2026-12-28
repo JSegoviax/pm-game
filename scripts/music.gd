@@ -389,6 +389,13 @@ func step(delta: float) -> void:
 	intensity = intensity_of(levels)
 
 
+## Takes every layer back `seconds`: in a browser that much was mixed and never heard (web_sound.gd).
+func back(seconds: float) -> void:
+	for p: AudioStreamPlayer in _players.values():
+		if p.playing:
+			p.seek(fposmod(p.get_playback_position() - seconds * p.pitch_scale, LOOP))
+
+
 func _apply(duck_db: float) -> void:
 	for l in _players:
 		var p: AudioStreamPlayer = _players[l]

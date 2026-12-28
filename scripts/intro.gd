@@ -85,7 +85,7 @@ func play() -> void:
 	_menu_down = Input.is_action_pressed("pause")
 	_story = STORY.new()
 	_story.load_data()
-	await WEB_SOUND.hold(get_tree(), WEB_SOUND.LONG, 6)
+	await WEB_SOUND.hold(get_tree(), WEB_SOUND.LONG, true)
 	_build()
 	_cam = Camera3D.new()
 	_cam.fov = 52.0
@@ -100,7 +100,7 @@ func play() -> void:
 		await WARM_UP.view(self, _cam, func(done: float) -> void: hud.card_progress(done * 0.7))
 		await _warm_shots()
 		hud.hide_card(0.0, 0.01)
-	WEB_SOUND.release(true)
+	WEB_SOUND.release(true, WEB_SOUND.SCENE)
 	if version == "full":
 		await _letter()
 		await _newsroom_full()
@@ -142,6 +142,9 @@ func _warm_shots() -> void:
 	for i in WARM_SHOTS.size():
 		var s: Array = WARM_SHOTS[i]
 		_cam.fov = s[3]
+		if s[0] != Vector3.ZERO:   # the car is in the road's shots and in the gate's
+			_car.position = ORIGIN + ROAD + Vector3(LANE, 0, 6) if s[0] == ROAD else ORIGIN + GATE + Vector3(-3.6, 0, 8.5)
+			_car.rotation.y = 0.0 if s[0] == ROAD else 0.3
 		_cam.look_at_from_position(ORIGIN + s[0] + s[1], ORIGIN + s[0] + s[2])
 		await get_tree().process_frame   # drawn at the end of this one
 		hud.card_progress(0.7 + 0.3 * float(i + 1) / WARM_SHOTS.size())
