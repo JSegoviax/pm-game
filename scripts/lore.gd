@@ -196,7 +196,7 @@ const FILES := {
 	# ------------------------------------------------------------ Monitor Room
 	"pryce_1987": {
 		"title": "Lab book, 1987", "by": "Dr. Lowell Pryce", "date": "1987", "room": "Monitor Room",
-		"text": "First week. The founder of this church is one hundred and three years old by the parish records and looks fifty. I have taken his blood. It is no trick.\n\nThe active agent is a mould that lives in the spring and on bone: the members call it the bloom. Taken by mouth in small doses it slows everything. Ageing. Healing. Will.\n\nThat last one is the problem, and the reason the company is paying me. In most people the will goes before the years come back. They become very calm and very obedient, and then they are Kept, which is the church's word, and a good one.\n\nPerennial wants the years without the obedience. I think they are the same thing.",
+		"text": "First week. The founder of this church is ninety-seven years old by the parish records and looks fifty. I have taken his blood. It is no trick.\n\nThe active agent is a mould that lives in the spring and on bone: the members call it the bloom. Taken by mouth in small doses it slows everything. Ageing. Healing. Will.\n\nThat last one is the problem, and the reason the company is paying me. In most people the will goes before the years come back. They become very calm and very obedient, and then they are Kept, which is the church's word, and a good one.\n\nPerennial wants the years without the obedience. I think they are the same thing.",
 	},
 	"pryce_1991": {
 		"title": "Lab book, 1991", "by": "Dr. Lowell Pryce", "date": "1991", "room": "Monitor Room",

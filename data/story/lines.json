@@ -1388,7 +1388,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"Whatever you're carrying if you go missing goes missing with you.\""
+      "text": "\"If you go missing, anything you haven't sent goes with you.\""
     },
     {
       "id": "intro.newsroom.mission",
@@ -1518,7 +1518,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"Everyone signs the book. Just your name. The time is already in.\""
+      "text": "\"Everyone signs the book. Just your name. The time's already filled in.\""
     },
     {
       "id": "intro.gate.number",
@@ -2820,7 +2820,7 @@
       "priority": 0,
       "once": false,
       "ask": "\"What do you study in here?\"",
-      "text": "\"They sleep beautifully in here. The trouble is the other thing.\""
+      "text": "\"They sleep beautifully in here. The trouble is waking them.\""
     },
     {
       "id": "chat.nurse.first.dose",
