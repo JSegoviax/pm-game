@@ -790,23 +790,24 @@ func _look_at(p: Dictionary) -> void:
 		face = head
 	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	var box: AABB = main._bounds[p.room]
-	for far: float in [2.3, 1.9, 2.7, 1.5]:
-		for turn: float in [0.5, -0.5, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0]:
-			var eye := n + dir.rotated(Vector3.UP, turn) * far + Vector3(0, 1.9 if low else 1.55, 0)
-			if not box.grow(-0.35).has_point(eye):
-				continue
-			var clear := true
-			for to: Vector3 in [face, face - Vector3(0, 0.15 if low else 0.5, 0)]:
-				var q := PhysicsRayQueryParameters3D.create(eye, to)
-				q.exclude = [main.player.get_rid()]
-				clear = clear and space.intersect_ray(q).is_empty()
-			var past: Vector3 = main.player.global_position + Vector3(0, 1.4, 0)   # nor the back of the reporter's head
-			if Geometry3D.get_closest_point_to_segment(past, eye, face).distance_to(past) < 0.45:
-				clear = false
-			if clear:
-				main.story.beats.hold_player(LOOK)
-				main.story.beats.cut(eye, face - Vector3(0, 0.0 if low else 0.18, 0), LOOK, 44.0)
-				return
+	for gap: float in [0.85, 0.45]:   # out of the reporter's way, or failing that not through their head
+		for far: float in [2.3, 1.9, 2.7, 1.5]:
+			for turn: float in [0.5, -0.5, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0]:
+				var eye := n + dir.rotated(Vector3.UP, turn) * far + Vector3(0, 1.9 if low else 1.55, 0)
+				if not box.grow(-0.35).has_point(eye):
+					continue
+				var clear := true
+				for to: Vector3 in [face, face - Vector3(0, 0.15 if low else 0.5, 0)]:
+					var q := PhysicsRayQueryParameters3D.create(eye, to)
+					q.exclude = [main.player.get_rid()]
+					clear = clear and space.intersect_ray(q).is_empty()
+				var past: Vector3 = main.player.global_position + Vector3(0, 1.4, 0)   # nor the back of the reporter's head
+				if Geometry3D.get_closest_point_to_segment(past, eye, face).distance_to(past) < gap:
+					clear = false
+				if clear:
+					main.story.beats.hold_player(LOOK)
+					main.story.beats.cut(eye, face - Vector3(0, 0.0 if low else 0.18, 0), LOOK, 44.0)
+					return
 
 
 const LOOK := 2.8    # seconds: long enough to see who it is
