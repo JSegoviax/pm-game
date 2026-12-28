@@ -208,7 +208,7 @@ func _read_night() -> Dictionary:
 	var box: AABB = main._bounds.get(room, AABB())
 	var any_hostile := false
 	for r in main.residents:
-		if not is_instance_valid(r) or r.is_dead() or p == null:
+		if not is_instance_valid(r) or not r.is_inside_tree() or r.is_dead() or p == null or not p.is_inside_tree():
 			continue
 		if not box.has_point(r.global_position + Vector3(0, 0.5, 0)):
 			continue
