@@ -6,7 +6,7 @@ extends RefCounted
 
 
 static func available() -> bool:
-	return OS.has_feature("web") and JavaScriptBridge.eval("typeof window.pmShare === 'object'", true) == true
+	return OS.has_feature("web") and str(JavaScriptBridge.eval("typeof window.pmShare", true)) == "object"
 
 
 ## Sends the play log to Claude. False where the page can't (then offer saving instead).

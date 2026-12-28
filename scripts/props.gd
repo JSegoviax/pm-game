@@ -282,10 +282,15 @@ static func sofa(p: Node3D, pos: Vector3, size: Vector3, front: Vector3, kind :=
 ## In the compound turned over the people in the pictures are on their heads (main.gd sets it for the night).
 static var on_their_heads := false
 
+## Every picture and paper put up tonight, for looks.gd: {"parent", "pos", "front", "key", "wall"}.
+static var seen: Array[Dictionary] = []
+
+
 ## A framed picture on a wall. `front` points into the room.
 static func picture(p: Node3D, pos: Vector3, size: Vector2, key: String, front: Vector3, frame := "gold") -> void:
 	var rot := Vector3(0, _yaw(front), 0)
 	D.box(p, Vector3(size.x + 0.12, size.y + 0.12, 0.05), pos, _m(frame), rot)
+	seen.append({"parent": p, "pos": pos, "front": front, "key": key, "wall": true})
 	var over := on_their_heads and (key.begins_with("portrait") or key.begins_with("painting"))
 	D.decal(p, size, pos + front * 0.03, D.mat(key, size), rot + Vector3(0, 0, PI if over else 0.0))
 
@@ -494,6 +499,7 @@ static func mug(p: Node3D, pos: Vector3) -> void:
 
 
 static func papers(p: Node3D, pos: Vector3, yaw := 0.0, key := "paper") -> void:
+	seen.append({"parent": p, "pos": pos, "front": Vector3.UP, "key": key, "wall": false})
 	D.box(p, Vector3(0.3, 0.02, 0.4), pos + Vector3(0, 0.01, 0), D.mat(key, Vector2(0.3, 0.4)), Vector3(0, yaw, 0))
 
 

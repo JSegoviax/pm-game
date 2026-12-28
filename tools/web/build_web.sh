@@ -14,6 +14,10 @@ cd "$(dirname "$0")/../.."
 GODOT="${GODOT:-godot}"
 rm -rf build/web build/web-small
 mkdir -p build/web
+# The score is made here and shipped with the page (scripts/music.gd SHIPPED), not kept in the
+# repository or in any other build
+trap 'rm -rf data/web' EXIT
+"$GODOT" --headless --path . -s tools/web/bake_score.gd
 "$GODOT" --headless --path . --export-release "Web" build/web/index.html
 test -s build/web/index.wasm
 python3 -I tools/web/web_audio.py build/web/index.html

@@ -80,7 +80,7 @@ func _initialize() -> void:
 	await frames(30)
 	var hud = main.hud
 	check(hud._choice_active and hud._menu_big, "the title is up")
-	check(hud._options.size() == 9, "after an ending the title has 9 options: %s" % str(hud._options))
+	check(hud._options.size() == 10, "after an ending the title has 10 options: %s" % str(hud._options))
 	_title_fits(hud, "as opened")
 	# The screen changes size while the title is up (headless, the picture stays 320x240, so the
 	# title is knocked out of place by hand): it's laid out again for the screen it's on.

@@ -51,7 +51,7 @@ func things_in(main, room: String) -> Array:
 	var out := []
 	for e in main.interactables:
 		var p: Vector3 = e.pos.call()
-		if not box.has_point(p):
+		if not box.has_point(p) or e.has("look"):   # a picture to look at isn't a find
 			continue
 		if doors.any(func(q) -> bool: return (q as Vector3).distance_to(p) < 0.05):
 			continue

@@ -62,7 +62,7 @@ func _nearest(main: Node, at: Vector3):
 	var best_d := INF
 	for it in main.interactables:
 		var p: Vector3 = it.pos.call()
-		if absf(p.y - at.y) > 10.0:
+		if absf(p.y - at.y) > 10.0 or it.has("look"):   # a picture comes after a door (tests/test_looks.gd)
 			continue
 		var dd := _flat(p, at)
 		if dd <= it.range and dd < best_d and str(it.prompt.call()) != "":
