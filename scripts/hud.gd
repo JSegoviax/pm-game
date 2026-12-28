@@ -10,7 +10,7 @@ const Voices := preload("res://scripts/voices.gd")   # who is speaking
 const KEYS := {
 	"move": "W/S", "turn": "A/D", "run": "Shift", "interact": "E",
 	"inventory": "Tab", "cancel": "Esc", "debug": "F3", "debug_menu": "F4 or `", "aim": "Q / Right-click",
-	"fire": "E / Left-click", "pause": "Esc", "map": "M", "adjust": "A/D", "flag": "F9", "heal": "H",
+	"fire": "E / Left-click", "pause": "Esc", "map": "M", "adjust": "A/D", "flag": "F9", "heal": "H", "mute": "N",
 }
 const PAD := {
 	"move": "D-pad up/down", "turn": "D-pad left/right", "run": "B", "interact": "A",
@@ -232,6 +232,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_screen_changed)
 
 	_debug_on = bool(GameState.settings.get("show_stats", false))
+	_sound_was = GameState.settings.sound
+	GameState.settings_saved.connect(_on_settings_saved)
 	_vp_rid = get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
 
@@ -481,6 +483,9 @@ func set_black(on: bool) -> void:
 ## It stays until hide_card().
 var _held: Label         # a long line still being read while a newer one shows under it
 var _held_t := 0.0
+var _sound_was := true
+var _sound_note: Label
+var _sound_tween: Tween
 var _card: Label
 var _card_bar: ColorRect
 var _card_fill: ColorRect
@@ -650,6 +655,35 @@ func page_fits(title: String, sub: String, options: Array, scr := Vector2.ZERO) 
 	var fixed := 8.0 + title_h + 2.0 + 7.0 + 6.0 + 14.0 + 6.0
 	var room := scr.y - 12.0 - fixed
 	return sh <= room - (mini(options.size(), 3) * 12.0 + 8.0) + 0.5
+
+
+## The next menu opens on this option.
+func start_on(sel: int) -> void:
+	_next_sel = sel
+
+
+## The sound was switched: say so for a moment, over whatever is up, and put the menus' row right.
+func _on_settings_saved() -> void:
+	for i in _options.size():
+		if str(_options[i]).begins_with("Sound: "):
+			_options[i] = "Sound: " + ("On" if GameState.settings.sound else "Off")
+			if _choice_active:
+				_refresh_menu()
+	if _sound_was == bool(GameState.settings.sound):
+		return
+	_sound_was = GameState.settings.sound
+	if _sound_note == null:
+		_sound_note = _label(8, HORIZONTAL_ALIGNMENT_LEFT, UI.BRASS)
+		_sound_note.position = Vector2(8, 6)
+		_sound_note.size = Vector2(200, 12)
+	_sound_note.move_to_front()
+	_sound_note.text = "Sound on" if _sound_was else keys("Sound off" if pad else "Sound off. {mute} turns it back on.")
+	_sound_note.modulate.a = 1.0
+	if _sound_tween != null:
+		_sound_tween.kill()
+	_sound_tween = create_tween()
+	_sound_tween.tween_interval(2.0)
+	_sound_tween.tween_property(_sound_note, "modulate:a", 0.0, 0.5)
 
 
 func choose_at(title: String, options: Array, allow_cancel: bool, subtitle: String, sel: int) -> int:

@@ -666,6 +666,8 @@ func _nearest(at := Vector3.INF):
 	var best = null
 	var best_d := INF
 	for it in main.interactables:
+		if it.has("look"):
+			continue   # a picture comes after whatever you're turned to (looks.gd)
 		var q: Vector3 = it.pos.call()
 		var d := Vector2(p.x - q.x, p.z - q.z).length()
 		if d <= it.range and d < best_d and _prompt(it) != "":

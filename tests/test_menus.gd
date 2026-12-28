@@ -62,7 +62,7 @@ func _initialize() -> void:
 	var on_disk = JSON.parse_string(FileAccess.get_file_as_string(gs.SETTINGS_PATH))
 	check(typeof(on_disk) == TYPE_DICTIONARY and int(on_disk.music) == 9, "settings are saved")
 	# Brightness changes the picture
-	for i in 2: await tap("move_back")   # row 4: Brightness
+	for i in 3: await tap("move_back")   # row 5: Brightness (Sound, on or off, is over it)
 	await tap("turn_right")
 	var env: Environment = null
 	for we in root.find_children("*", "WorldEnvironment", true, false):

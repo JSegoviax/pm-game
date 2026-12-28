@@ -15,6 +15,7 @@ const SHEPHERD_SCRIPT := preload("res://scripts/shepherd.gd")
 const ENDGAME_SCRIPT := preload("res://scripts/endgame.gd")
 const OVERTURNED_SCRIPT := preload("res://scripts/overturned.gd")
 const WARM_UP := preload("res://scripts/warm_up.gd")
+const LOOKS_SCRIPT := preload("res://scripts/looks.gd")
 const INTRO_SCRIPT := preload("res://scripts/intro.gd")      # the opening: the letter, the newsroom, the road, the gate
 ## Hardcore's Kept take a little more and get up sooner, but still talk as they do in the story.
 const HARDCORE_HP := 8
@@ -170,6 +171,7 @@ var endgame: Node   # the endgame's Kept and modes
 var overturned: Node   # the compound turned over: the spectacles' ending (scripts/overturned.gd)
 
 var zones: Array = []          # { box, camera, room }
+var looks: Node                 # the pictures and papers you can stop at (looks.gd)
 var interactables: Array = []  # { pos: Callable, range, prompt: Callable, action: Callable }
 var item_boxes: Array = []     # every item box built tonight (add_item_box), one per safe room
 var _flicker_lights: Array = []
@@ -306,6 +308,7 @@ func _title_screen() -> String:
 	Music.title()
 	PlayLog.title_screen()
 	GameState.back_to_story()
+	var sel := 0
 	while true:
 		var opts := []
 		var paused_mode := GameState.save_mode()
@@ -323,6 +326,7 @@ func _title_screen() -> String:
 		opts.append("Watch the intro")
 		opts.append("Controls")   # also in Settings: a new player looks before the first night starts
 		opts.append("Settings")
+		opts.append(menus.sound_label())
 		if ENDINGS_SCRIPT.found().has("expose"):
 			opts.append("Credits")
 		if GameState.has_history():
@@ -339,7 +343,13 @@ func _title_screen() -> String:
 			_save_notice_shown = true
 			tag = GameState.save_notice()
 			PlayLog.note("Save files: " + tag)
+		hud.start_on(sel)
+		sel = 0
 		var i: int = await hud.choose("P.M.", opts, false, tag, true)
+		if str(opts[i]).begins_with("Sound: "):   # (the key may have changed the label meanwhile)
+			GameState.toggle_sound()
+			sel = i
+			continue
 		if opts[i] == cont:
 			return "continue"
 		match opts[i]:
@@ -459,6 +469,7 @@ func _start(mode: String) -> void:
 	add_child(lore)
 	_settle_lift()
 	P.on_their_heads = OVERTURNED_SCRIPT.on()
+	P.seen.clear()
 	await _breath(0.02)
 	var story_rooms: Array[Callable] = [_build_foyer, _build_hallway, _build_records_room, _build_welcome_hall, _build_chapel,
 		_build_infirmary, _build_dormitory, _build_stairs, _build_lab, _build_crypt]
@@ -554,6 +565,13 @@ func _start(mode: String) -> void:
 		_debug_give_gun()
 	overturned.night_began(loaded)   # the compound turned over: its light, the sword, the five
 	Recorder.flush()
+	if looks:
+		looks.queue_free()
+	looks = LOOKS_SCRIPT.new()
+	looks.name = "Looks"
+	looks.main = self
+	add_child(looks)
+	looks.build()   # last: it only names what's there
 	_key_lights()
 	await _breath(0.88)
 	await _layer_rooms()
@@ -4489,15 +4507,26 @@ func _physics_process(delta: float) -> void:
 	var best = null
 	var best_d := INF
 	var best_prompt := ""
+	var look = null
+	var look_dot := -1.0
 	for it in interactables:
 		var p: Vector3 = it.pos.call()
 		var d := Vector2(player.global_position.x - p.x, player.global_position.z - p.z).length()
+		if it.has("look"):
+			# A picture comes after anything else you could use here, unless it's what you're turned to
+			if it.look == _room and d <= it.range and (not it.has("faces") or _faces_door(p, it.faces)) and _turned_to(p) > look_dot:
+				look = it
+				look_dot = _turned_to(p)
+			continue
 		if d <= it.range and d < best_d and (not it.has("faces") or _faces_door(p, it.faces)):
 			var text: String = it.prompt.call()
 			if text != "":
 				best = it
 				best_d = d
 				best_prompt = text
+	if look != null and (best == null or (look_dot > 0.9 and _turned_to(best.pos.call()) < 0.6)):
+		best = look
+		best_prompt = look.prompt.call()
 	hud.set_prompt("" if best == null or player.frozen else "[{interact}] " + best_prompt)
 	if best != null and player.interest == Vector3.INF and best.has("item"):
 		player.interest = best.pos.call() + Vector3(0, 0.1, 0)   # something to pick up: they look at it
@@ -4909,6 +4938,13 @@ func _faces_door(at: Vector3, inward: Vector3) -> bool:
 	var to := at - player.global_position
 	to.y = 0.0
 	return fwd.dot(-inward) > 0.1 or (to.length() > 0.4 and fwd.dot(to.normalized()) > 0.4)
+
+
+## How squarely the reporter is turned to a place: 1 straight at it (or standing on it), -1 away.
+func _turned_to(at: Vector3) -> float:
+	var to := at - player.global_position
+	to.y = 0.0
+	return 1.0 if to.length() < 0.5 else (-player.global_transform.basis.z).dot(to.normalized())
 
 
 func _door_prompt(d: Dictionary) -> String:

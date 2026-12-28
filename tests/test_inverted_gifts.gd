@@ -145,8 +145,13 @@ func _initialize() -> void:
 	main._finish_body(k)
 	await secs(0.2)
 	check(k.is_dead() and gs.world("keeper_slain"), "and he's dead")
-	await secs(2.2)
-	var lies = main.interactables.filter(func(e) -> bool: return e.get("item", "") == "keepers_plate")
+	# His last two seconds stop while a line holds the game, so wait for the plate and not the clock
+	var lies := []
+	for i in 40:
+		lies = main.interactables.filter(func(e) -> bool: return e.get("item", "") == "keepers_plate")
+		if not lies.is_empty():
+			break
+		await secs(0.25)
 	check(lies.size() == 1, "his plate is on the floor")
 	check(k.visible and k.where == k.Where.HERE and k._body._posed, "and he lies there, still")
 	k.release_now(1.0)

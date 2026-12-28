@@ -7,7 +7,7 @@ var main: Node   # set by main.gd
 ## How each setting reads in the menu, in order.
 const WebShare := preload("res://scripts/web_share.gd")
 const ROWS := [
-	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"],
+	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"], ["sound", "Sound"],
 	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["direct_keys", "WASD"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
 	["autosave", "Game mode"], ["intro", "Intro"], ["show_stats", "Performance stats"], ["play_log", "Play log"], ["record_runs", "Save run reports"],
 ]
@@ -30,11 +30,12 @@ func pause() -> void:
 	get_tree().paused = true
 	GameState.log_event("pause_menu", {})
 	var done := false
+	var sel := 0
 	while not done:
 		var opts := ["Resume"]
 		if main.has_method("open_map"):
 			opts.append("Map")
-		opts.append_array(["Controls", "Settings"])
+		opts.append_array(["Controls", "Settings", sound_label()])
 		if PlayLog.enabled():
 			opts.append("Play log")
 		if GameState.debug_tools() and main.has_method("_debug_menu"):
@@ -42,8 +43,13 @@ func pause() -> void:
 		if GameState.mode in GameState.SUSPEND_MODES and str(main.last_walk.kind) == "":   # not on the way out
 			opts.append("Suspend the night")   # the endgame's own save: picked up once
 		opts.append("Quit to title")
-		var i: int = await hud.choose("Paused", opts, true, _status())
+		var i: int = await hud.choose_at("Paused", opts, true, _status(), sel)
+		sel = 0
 		var pick: String = opts[i] if i >= 0 else "Resume"
+		if pick.begins_with("Sound: "):   # (the key may have changed the label meanwhile)
+			GameState.toggle_sound()
+			sel = i
+			continue
 		match pick:
 			"Map":
 				await main.open_map()
@@ -203,6 +209,10 @@ func play_log() -> void:
 ## Settings with named choices. An on/off one names off first; a numbered one names each value from 0.
 const CHOICES := {"autosave": MODES, "direct_keys": ["Tank (A and D turn)", "Regular"], "direct_move": ["Tank", "Direct"], "intro": ["Off", "Short", "Full"]}
 
+func sound_label() -> String:
+	return _label("sound", "Sound")
+
+
 func _label(key: String, title: String) -> String:
 	var v = GameState.settings[key]
 	if CHOICES.has(key):
@@ -235,6 +245,8 @@ func _change(row: int, dir: int) -> void:
 		GameState.settings[key] = posmod(int(v) + dir, CHOICES[key].size())
 	else:
 		GameState.settings[key] = clampi(int(v) + dir, 0, 10)
+	if key in ["master", "music", "effects"] and dir > 0:
+		GameState.settings.sound = true   # turned up, so they want to hear it
 	if key == "show_stats" and main != null:
 		main.hud.set_stats(GameState.settings.show_stats)
 	GameState.apply_settings()
@@ -306,7 +318,10 @@ func controls() -> void:
 	]
 	if main.has_method("open_map"):
 		rows.append(["Map", "{map}"])
-	rows.append(["Pause", "{pause}"])
+	# (a controller has no button to spare for the sound, and its page no line)
+	rows.append(["Pause", "{pause}, and Sound on or off" if hud.pad else "{pause}"])
+	if not hud.pad:
+		rows.append(["Sound on or off", "{mute}"])
 	if not hud.pad:
 		if direct:
 			rows.insert(5, ["Turn your aim (weapon raised)", "{turn}"])
