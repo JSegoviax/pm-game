@@ -80,7 +80,7 @@ func build() -> void:
 	var f: Dictionary = GameState.flags
 	var state := str(f.get("stringer", ""))
 	if state != "" and not f.has("stringer_at"):
-		# A night from before v0.9.58, when he lay in the East Hallway: that's been and gone
+		# A night from before v0.9.59, when he lay in the East Hallway: that's been and gone
 		f["stringer"] = "gone"
 		f["stringer_told"] = true
 		return
