@@ -54,7 +54,7 @@ The version number and performance stats (FPS, CPU and GPU frame time, draw call
 - If the reporter dies or goes missing, there's no going back to a save. The post-mortem reviews the night, and the next reporter is sent, briefed on everything that reached the office.
 - The compound remembers. Doors and locks you open stay open for every reporter after you. A code you send home stays the same, and the next reporter knows it.
 - The typewriter can also pause the night so you can quit and pick it up later. Pausing never protects you from death.
-- **Classic or Modern** (v0.9.58): New Game asks how the game saves, and **Settings > Game mode** changes it any time. Classic is the paragraph above: only a typewriter saves. Modern also saves by itself when you come into a room, pick something up, clear a room or send evidence home, so closing the game costs you a moment and not the night. Nothing else is different, and dying still ends the reporter. See "Classic and Modern" below.
+- **Classic or Modern** (v0.9.59): New Game asks how the game saves, and **Settings > Game mode** changes it any time. Classic is the paragraph above: only a typewriter saves. Modern also saves by itself when you come into a room, pick something up, clear a room or send evidence home, so closing the game costs you a moment and not the night. Nothing else is different, and dying still ends the reporter. See "Classic and Modern" below.
 - **Start over** on the title screen erases everything and begins again from the first reporter.
 
 ## The compound
@@ -167,7 +167,7 @@ To see them without playing, render pictures of the whole cast (needs a screen):
 godot --path . -s tests/render_characters.gd -- ~/Desktop/pm-cast
 ```
 
-## Classic and Modern (v0.9.58)
+## Classic and Modern (v0.9.59)
 
 A playtester closed the game for a meeting and lost her night. Jaime, 28 Dec 2026: Classic keeps the old games' rules and Modern adds autosaving on entering rooms, picking items up and clearing a room ("Yes, build both modes"). `scripts/autosave.gd`, and the setting `autosave` (off is Classic).
 
@@ -729,7 +729,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Controls before you start (v0.9.56):** a Controls page on the title screen and first in Settings, with the names of the keys, the controller's buttons or the on-screen ones, whichever is in use. A playtester asked for it.
 - [x] **Regular WASD (v0.9.56):** W, A, S and D walk the way you press on the screen, and tank controls are a choice in Settings. In a browser a controller's buttons get the names printed on it (Xbox, PlayStation, Switch), and pulling one out pauses the night. A door takes the button only from somebody turned to it, so a press meant for a line on the screen no longer sends you back out. Every line of the intro types itself out, and New Game doesn't play it again right after Watch the intro.
 - [x] **The browser build starts without hanging (v0.9.57):** in a browser the compound is built a little at a time, with a bar on the card, and the first rooms are drawn behind it, so the page keeps answering. It was one piece of work of ten seconds or more, with 23,000 waits on the graphics card, and Chrome offered to close the page. Everywhere else a night is built as before, a little quicker, and comes out the same.
-- [x] **Classic and Modern (v0.9.58):** two game modes, asked at New Game. Classic saves only at a typewriter. Modern also saves on entering a room, picking something up and clearing a room. Death ends the reporter in both.
+- [x] **Classic and Modern (v0.9.59):** two game modes, asked at New Game. Classic saves only at a typewriter. Modern also saves on entering a room, picking something up and clearing a room. Death ends the reporter in both.
 - [x] **The Inverted Compound (v0.9.54):** a night in there opens upside down and turns upright, the sword takes limbs and heads, the notebook comes along and the dispatch gets out, the Observer's bandana, a Keeper who can be killed and the plate he leaves, and Debug switches to try it all.
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall
