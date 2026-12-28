@@ -16,6 +16,7 @@ extends Node3D
 
 const D := preload("res://scripts/dressing.gd")
 const WARM_UP := preload("res://scripts/warm_up.gd")
+const WEB_SOUND := preload("res://scripts/web_sound.gd")
 const P := preload("res://scripts/props.gd")
 const MODEL := preload("res://scripts/character_model.gd")
 const LORE := preload("res://scripts/lore.gd")
@@ -46,6 +47,7 @@ var skipped := false
 var briefed := false    # the short version showed what the earlier reporters sent
 var shots: Array = []   # the name of every shot shown, in order (tests and the stills tool read it)
 var n := 1              # tonight's reporter
+var keys_heard := {}    # shot -> typewriter keys heard in it (for tests)
 
 var _cam: Camera3D
 var _story: Node
@@ -83,6 +85,7 @@ func play() -> void:
 	_menu_down = Input.is_action_pressed("pause")
 	_story = STORY.new()
 	_story.load_data()
+	await WEB_SOUND.hold(get_tree(), WEB_SOUND.LONG, 6)
 	_build()
 	_cam = Camera3D.new()
 	_cam.fov = 52.0
@@ -96,6 +99,7 @@ func play() -> void:
 		_cam.look_at_from_position(ORIGIN + Vector3(1.6, 2.4, 3.2), ORIGIN + Vector3(-0.2, 1.0, -1.6))
 		await WARM_UP.view(self, _cam, hud.card_progress)
 		hud.hide_card(0.0, 0.01)
+	WEB_SOUND.release(true)
 	if version == "full":
 		await _letter()
 		await _newsroom_full()
@@ -121,7 +125,7 @@ func _letter() -> void:
 		return
 	hud.set_black(true)
 	_shot("letter", Vector3(0.15, 1.45, -1.25), Vector3(0.15, 0.76, -1.52))
-	Sfx.play("typewriter", -6.0)
+	Sfx.play("paper", -6.0)   # the letter comes out of its envelope
 	await _wait(1.2)
 	hud.fade(0.0, 1.4)
 	Sfx.play("tick", -4.0)   # the lamp's switch
@@ -713,7 +717,16 @@ func _staff_tick(delta: float) -> void:
 				m.animate(one.phase, moving, false, delta)
 
 
-## Each key as it goes down, at the back of the room; quieter still under a voice.
+## Each key as it goes down, at the back of the room, while the whole room is the picture. Under the
+## letter, the title and Frank's talk nobody types on the screen, so nothing is heard of it: it used
+## to go on through all of them (Jaime, v0.9.57: "the type writer sound continously plays through
+## most of the opening scene").
+const TYPING_SHOTS := ["newsroom_wide"]
+
+func typing_heard() -> bool:
+	return not skipped and not shots.is_empty() and shots[-1] in TYPING_SHOTS
+
+
 func _type_sounds(one: Dictionary) -> void:
 	var ear: AudioStreamPlayer = one.ear
 	var len_ := MODEL.CLIPS.length("desk_type")
@@ -735,8 +748,9 @@ func _type_sounds(one: Dictionary) -> void:
 	if now >= bell + 0.40 and not one.get("back", false):
 		one.back = true
 		what = "type_return"
-	if what == "" or skipped:
+	if what == "" or not typing_heard():
 		return
+	keys_heard[shots[-1]] = int(keys_heard.get(shots[-1], 0)) + 1
 	ear.stream = Sfx.take(what, int(one.tap) * 7)
 	ear.pitch_scale = float(one.pitch) * (1.0 + 0.03 * sin(float(one.tap) * 2.4))
 	ear.volume_db = float(one.far) - 7.0 * _hush + 2.0 * sin(float(one.tap) * 1.7)

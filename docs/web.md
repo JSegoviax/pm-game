@@ -51,6 +51,21 @@ What's different on the web, and only there:
   to Claude** writes the log into the page's data (`playlogs/...`), and **Save the log** and
   **Debug > Save a screenshot** go through the page's Save (the share sheet on iPad). Without
   `pmShare` (the plain `build/web` on any other host) they fall back to Godot's own download.
+- **Sound that doesn't tear while the page works** (v0.9.58). The browser asks the page for the next
+  twentieth of a second of sound on the same thread the game runs on, and if the game is busy
+  (a room's first picture, a shader, a step of the build) it plays the last piece again. Jaime heard
+  it in the opening and on the loading card. So Godot's ScriptProcessor isn't a real one here:
+  `steadyOutput()` in `tools/web/pm_audio.js` stands in its place, mixes ahead and gives the browser
+  each piece with the time it plays at, and the browser's own sound thread does the rest. It keeps
+  0.12 to 0.35 seconds in hand by how slow the page has been lately. Work that will hold the page
+  longer asks for more first: `WebSound.hold(tree, seconds, frames)` before it and `release()` after
+  (`scripts/web_sound.gd`; the opening, the build and every door do). `release(true)` lets go of what
+  was mixed ahead, so the next sound isn't late. The play log's Audio line says how often it ran out
+  and for how long. The score is made before the export (`tools/web/bake_score.gd`, 1.7 MB,
+  `Music.SHIPPED`), since making it on the title screen took ten seconds of half-second holds.
+  `tests/test_web_sound.gd` runs the page's half in Node.
+- **A true from the page is the number 1.** `JavaScriptBridge.eval()` gives a JavaScript `true` back
+  as 1, and `1 == true` stops the script without a word in an exported build. Ask for a string.
 - **Never hold the page still** (v0.9.57). A page that works for more than a few seconds without
   giving the browser a turn is offered to its reader as "Page Unresponsive". So in a browser
   `main.gd` builds the night in breaths (`_breath`, `in_breaths`): a frame every 40 ms with the game

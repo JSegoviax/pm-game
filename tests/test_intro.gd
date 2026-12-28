@@ -107,6 +107,7 @@ func _initialize() -> void:
 	for s in ["letter", "newsroom_wide", "frank", "reporter", "corkboard", "wire_room", "road_follow", "guardrail", "road_sign", "gate_wide", "member", "gate_book", "gate_walk"]:
 		check(intro_shots.has(s), "the whole intro shows the %s shot" % s)
 	check(said("Someone who will look in the cellars."), "Nell's letter is read out")
+	check(_keys.keys() == ["newsroom_wide"] and int(_keys.newsroom_wide) > 0, "typing is heard while the whole newsroom shows and in no other shot (%s)" % str(_keys))
 	check(said("%s. Sit. You've read it?" % gs.reporter_name()), "Frank calls the reporter by name")
 	check(said("Find Tom Garrow. Find out what Perennial is doing."), "Frank gives the mission")
 	check(said("THE COURIER  PRESS"), "the press pass comes up in the newsroom")
@@ -175,6 +176,7 @@ func _initialize() -> void:
 # The intro frees itself; what it showed is kept here as it goes
 var _last_shots: Array = []
 var _last_skipped := false
+var _keys := {}
 # How far the car's nose was off the way it moved, at worst, and how near the lantern came to the
 # member's head
 var _worst_skid := 0.0
@@ -187,6 +189,7 @@ func _process(_delta: float) -> bool:
 	if intro:
 		_last_shots = intro.shots.duplicate()
 		_last_skipped = intro.skipped
+		_keys = intro.keys_heard.duplicate()
 		if is_instance_valid(intro._car):
 			var went: Vector3 = intro._car.global_position - _car_was
 			# A jump of more than a metre is a cut to another stretch of road

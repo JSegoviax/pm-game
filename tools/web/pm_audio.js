@@ -16,6 +16,14 @@
 // audio/driver/driver.web and audio/general/default_playback_type.web), and as a second line, if a
 // helper script fails to load from its file, this loads the copy written into the page below.
 //
+// The browser asks for the ScriptProcessor's next twentieth of a second on the page's one thread, the
+// one the game runs on. If the game is busy just then (a room's first picture, a shader), the browser
+// plays what it has again, and the sound breaks up. So the game's output doesn't go to a real
+// ScriptProcessor here: steadyOutput() mixes ahead and hands the browser each piece with the time it
+// is to be played at, and the browser's own sound thread plays them whatever the page is doing. How
+// far ahead goes by how long the page has been kept waiting lately (LEAD_MIN to LEAD_MAX). Before
+// work that will hold the page longer (the loading bar), the game asks for more with hold().
+//
 // window.pmAudio.summary() says what happened; the play log writes it in its Audio line.
 (function () {
 	const W = window;
@@ -25,6 +33,10 @@
 		taps: 0,
 		resumes: 0,
 		unlocked: 0,
+		outputs: [],
+		want: 0,        // seconds of sound the game asked to have in hand (hold)
+		breaks: 0,      // times it ran out all the same
+		broken: 0,      // the longest of those, in seconds
 		errors: [],
 	};
 	W.pmAudio = st;
@@ -94,11 +106,174 @@
 		}
 	}
 
+	const LEAD_MIN = 0.12;      // seconds of sound in hand when the page answers quickly
+	const LEAD_MAX = 0.35;      // and when it's slow: any more and a shot is heard after its flash
+	const LEAD_HIDDEN = 2.5;    // in a tab at the back, where the browser runs timers once a second
+	const FADE = 0.012;         // if it does run out, it goes and comes back softly instead of with a crack
+	const CROSS = 0.4;          // how long the old sound takes to die away under the new (release)
+	const TURN_MS = 25;         // mixing at one go, so that filling up is no hold of its own
+
+	// Stands where Godot expects its ScriptProcessor: a node it connects to the output, with an
+	// onaudioprocess it sets.
+	function steadyOutput(ctx, size, channels) {
+		const node = ctx.createGain();
+		const rate = ctx.sampleRate;
+		const silence = ctx.createBuffer(2, size, rate);
+		let line = null;        // what's in hand: {gain, queue, end, up}
+		let from = 0;           // the last time pump() had a turn
+		let slowest = 0;        // the longest it waited for one lately
+		node.bufferSize = size;
+		node.onaudioprocess = null;
+
+		// A run of pieces with a volume of its own, starting at `at`. `end` is the frame after the
+		// last piece handed over; `up` is when it has come all the way up.
+		function begin(at, rise) {
+			const gain = ctx.createGain();
+			gain.connect(node);
+			line = { gain: gain, queue: [], end: Math.ceil(at * rate), up: at + rise, rise: rise };
+			gain.gain.setValueAtTime(0, 0);
+		}
+
+		function lead() {
+			const usual = Math.min(LEAD_MAX, Math.max(LEAD_MIN, slowest * 1.5 + 0.03));
+			return Math.max(usual, st.want, document.visibilityState === 'hidden' ? LEAD_HIDDEN : 0);
+		}
+
+		// How loud the run is at `t`: coming up at its start, going down at the end of what's in hand.
+		function level(t) {
+			const down = (line.end / rate - t) / FADE;
+			return Math.min(1, Math.max(0, Math.min(down, 1 - (line.up - t) / line.rise)));
+		}
+
+		function shape(now, was) {
+			const g = line.gain.gain;
+			g.cancelScheduledValues(0);
+			g.setValueAtTime(was, now);
+			let full = now;
+			if (was < 1) {
+				full = Math.max(line.up, now + FADE);
+				if (full - line.rise > now) {
+					g.setValueAtTime(was, full - line.rise);
+				}
+				g.linearRampToValueAtTime(1, full);
+			}
+			const stop = line.end / rate;
+			g.setValueAtTime(1, Math.max(full, stop - FADE));
+			g.linearRampToValueAtTime(0, Math.max(full + FADE, stop));
+		}
+
+		// Fills what's in hand up to `goal` (a frame), for one turn at most.
+		function fill(goal) {
+			const began = performance.now();
+			while (line.end < goal) {
+				const out = ctx.createBuffer(channels, size, rate);
+				node.onaudioprocess({ inputBuffer: silence, outputBuffer: out });
+				const src = ctx.createBufferSource();
+				src.buffer = out;
+				src.connect(line.gain);
+				src.start(line.end / rate);
+				line.queue.push([src, line.end]);
+				line.end += size;
+				if (performance.now() - began > TURN_MS) {
+					break;
+				}
+			}
+		}
+
+		function pump() {
+			if (!node.onaudioprocess || ctx.state === 'closed') {
+				return;
+			}
+			const now = ctx.currentTime;
+			if (ctx.state === 'running' && from > 0) {
+				slowest = Math.max(slowest * 0.998, Math.min(1, now - from));
+			}
+			from = now;
+			if (line === null) {
+				begin(now + 0.01, FADE);
+			}
+			while (line.queue.length && (line.queue[0][1] + size) / rate < now) {
+				line.queue.shift();
+			}
+			const goal = (now + lead()) * rate;
+			if (line.end >= goal) {
+				return;
+			}
+			let was = level(now);
+			if (line.end / rate < now + 0.003) {
+				if (line.queue.length || line.end / rate < now) {
+					st.breaks++;
+					st.broken = Math.max(st.broken, now - line.end / rate);
+				}
+				line.end = Math.ceil((now + 0.01) * rate);
+				line.up = now + 0.01 + FADE;
+				line.rise = FADE;
+				was = 0;
+			}
+			fill(goal);
+			shape(now, was);
+		}
+
+		// Starts a new run from what the game plays now and lets the old one die away under it, so
+		// nothing is heard seconds late once the loading is over.
+		function drop() {
+			const now = ctx.currentTime;
+			if (line === null || !node.onaudioprocess || line.end / rate - now < LEAD_MAX) {
+				return;
+			}
+			const old = line;
+			const was = level(now);
+			const gone = Math.min(old.end / rate, now + CROSS);
+			old.gain.gain.cancelScheduledValues(0);
+			old.gain.gain.setValueAtTime(was, now);
+			old.gain.gain.linearRampToValueAtTime(0, gone);
+			old.queue.forEach(function (q) {
+				try {
+					q[0].stop(gone);
+				} catch (e) {
+					note(e);
+				}
+			});
+			W.setTimeout(function () {
+				old.gain.disconnect();
+			}, CROSS * 1000 + 500);
+			begin(now + 0.02, CROSS);
+			fill((now + LEAD_MIN) * rate);
+			shape(now, 0);
+		}
+
+		st.outputs.push({ pump: pump, drop: drop });
+		W.setInterval(pump, 10);
+		return node;
+	}
+
+	// Asks for `seconds` of sound in hand, until release(). `sharp` drops what's left of it then.
+	st.hold = function (seconds) {
+		st.want = Math.min(6, Math.max(0, +seconds || 0));
+	};
+	st.release = function (sharp) {
+		st.want = 0;
+		if (sharp) {
+			st.outputs.forEach(function (o) {
+				o.drop();
+			});
+		}
+	};
+
 	// Godot makes its context with `new (window.AudioContext || window.webkitAudioContext)(opts)`.
 	class PMAudioContext extends Real {
 		constructor(opts) {
 			super(opts);
 			track(this);
+		}
+
+		createScriptProcessor(size, inputs, outputs) {
+			try {
+				return steadyOutput(this, size, outputs || 2);
+			} catch (e) {
+				note(e);
+				return super.createScriptProcessor(size, inputs, outputs);
+			}
 		}
 	}
 	W.AudioContext = PMAudioContext;
@@ -166,6 +341,7 @@
 		});
 		return 'Web Audio: ' + (ctxs.length ? ctxs.join(', ') : 'no context yet') +
 			'; taps ' + st.taps + ', starts asked ' + st.resumes + ', unlocked ' + st.unlocked +
+			'; ran out ' + st.breaks + ' times' + (st.breaks ? ', longest ' + Math.round(st.broken * 1000) + ' ms' : '') +
 			(wk.length ? '; helper scripts: ' + wk.join(', ') : '') +
 			(st.errors.length ? '; errors: ' + st.errors.join(' | ') : '');
 	};
