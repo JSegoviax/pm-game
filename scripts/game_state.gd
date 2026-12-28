@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.59"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
+const VERSION := "0.9.60"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -206,7 +206,7 @@ const ITEMS := {
 	# What the Stringer leaves (bath_hall.gd): one light for everybody in the room, three times over
 	"flash_gun": {
 		"name": "Flashgun",
-		"desc": "A press photographer's flashgun, off its camera, still wet. Three bulbs in the clip. Use it and everyone in the room who's looking stops where they stand.",
+		"desc": "A press photographer's flashgun, off its camera, still wet. Three bulbs in the clip. Use it and everyone in the room who's looking stops where they stand. Something is scratched on the back of the pan.",
 		"kind": "flash",
 		"uses": 3,
 		"secret": "Scratched on the back of the pan, small and straight: IF FOUND, RETURN TO. The rest is worn away.",

@@ -228,6 +228,7 @@ func _open_everything() -> void:
 	for k in gs.HourKeys.KEYS:
 		for d in gs.HourKeys.KEYS[k].opens:
 			gs.remember(d.flag)
+	gs.remember("stringer_beaten")   # nobody gets up in Bath No. 3: tests/test_stringer_fight.gd is that
 	for d in main.doors:
 		if d.flag != "" and d.flag != "never_open" and d.style != "sealed":
 			gs.remember(d.flag)

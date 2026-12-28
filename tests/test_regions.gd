@@ -224,6 +224,8 @@ func walk(main: Node) -> Array:
 		items_in[room].append(str(item).get_slice("#", 0))
 	# Puzzles give their rewards to whoever reaches their room (tests/test_puzzles.gd solves them)
 	var rewards := {"Chapel": ["key_infirmary"], "Welcome Hall": ["seal_word"], "Cold Storage": ["seal_blood"], "Ossuary": ["seal_bone"]}
+	if main.bath.holds_card():
+		rewards[main.bath.NAME] = [main.bath.KEYCARD]   # on him (tests/test_stringer_fight.gd takes it off him)
 	for room in rewards:
 		if not items_in.has(room): items_in[room] = []
 		items_in[room].append_array(rewards[room])
@@ -248,6 +250,8 @@ func walk(main: Node) -> Array:
 				ok = true
 			if not ok and d.flag == main.puzzles.SANCTUM_OPEN and ["seal_word", "seal_blood", "seal_bone"].all(func(x) -> bool: return keys.has(x)):
 				ok = true
+			if not ok and d.flag == main.bath.BELOW and not open.is_empty():
+				ok = true   # they carry him down there as soon as the first locked door is opened
 			if not ok and d.bar:
 				open[d.flag] = true
 				ok = true

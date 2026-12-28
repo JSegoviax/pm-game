@@ -25,6 +25,7 @@ var rec
 func night(seed: int) -> Node:
 	gs.force_seed = seed
 	gs.pending = "night"
+	gs.meta.world["stringer_beaten"] = true   # or the keycard is on him, from the second reporter on (tests/test_stringer_fight.gd)
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in 600:

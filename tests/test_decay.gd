@@ -33,7 +33,7 @@ func _initialize() -> void:
 
 	# The story rooms, in the order the night opens them up
 	var way_in := ["Foyer", "Welcome Hall", "East Hallway", "Chapel", "Records Room", "Dormitory", "Infirmary", "Basement Stairs",
-		"Lab Corridor", "Staff Lounge", "Monitor Room", "Trial Ward", "Cold Storage", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
+		"Lab Corridor", "Staff Lounge", "Monitor Room", "Trial Ward", "Bath Hall", "Cold Storage", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 	check(way_in.size() == Regions.DECAY.size() and way_in.all(func(r) -> bool: return Regions.DECAY.has(r)), "every story room has its wear set")
 	var grows := true
 	for i in range(1, way_in.size()):

@@ -43,6 +43,7 @@ func _initialize() -> void:
 ## A night, with `world` already remembered by the compound.
 func night(reporter := 1, world := {}, mode := "", seed_ := 7100) -> Node:
 	paused = false
+	gs.back_to_story()
 	gs.reset_all()
 	if mode != "":
 		gs.begin_mode(mode)

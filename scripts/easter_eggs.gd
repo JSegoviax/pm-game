@@ -51,7 +51,7 @@ const FILED := {
 	"keepers_log": {"by": "The doorkeeper", "date": "1931"},
 	"ticket_1152": {"by": "The reporter before you", "date": "Last night"},
 	"sticky_note": {"by": "Unsigned", "date": "Undated"},
-	"stringer_notes": {"by": "", "date": "Friday"},
+	"stringer_notes": {"by": "No name on it", "date": "Friday"},
 	"float_confession": {"by": "The bell-ringer", "date": "Founding Day, 1931"},
 }
 
