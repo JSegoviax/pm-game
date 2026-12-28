@@ -4670,6 +4670,8 @@ func _update_camera(force := false) -> void:
 func _rouse(level: int, why: String, where := "") -> void:
 	if level <= GameState.alert():
 		return
+	if eggs and eggs.stringer and eggs.stringer.hold(level, why):
+		return   # the first night: not before the man in the raincoat has been found (stringer.gd)
 	GameState.flags["alert"] = level
 	GameState.log_event("alert", {"level": level, "why": why})
 	if level >= 2:
