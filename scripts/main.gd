@@ -184,6 +184,7 @@ var _room := ""
 var _current_zone := -1
 var front_lamp := {}           # the lamp over the front door: {light, bulb, door}. R01 turns it red
 var _started := false
+var _intro_watched := false   # Watch the intro was picked on this title screen
 var _intro_asked := false   # tonight started from the title or a post-mortem, so it may get its intro
 var _intro_briefed := false # the intro already showed what the earlier reporters sent
 var intro_skipped := false  # Menu skipped tonight's intro (the play log and the tests read it)
@@ -355,6 +356,7 @@ func _title_screen() -> String:
 				var was: int = GameState.meta.reporter
 				GameState.meta.reporter = was + 1
 				await play_intro("full")
+				_intro_watched = true
 				GameState.meta.reporter = was
 				Music.title()
 			"The last edition":
@@ -392,6 +394,8 @@ func _start(mode: String) -> void:
 		GameState.new_night()
 	player.dress(int(GameState.meta.reporter))   # tonight's reporter, in their own clothes
 	var intro := INTRO_SCRIPT.version_for(_intro_asked, loaded, last, awake())
+	if intro == "full" and _intro_watched:
+		intro = ""   # they've just watched it from the title: straight to the front door
 	if intro != "":
 		await play_intro(intro)
 	if last:
