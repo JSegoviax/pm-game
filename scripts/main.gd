@@ -4468,7 +4468,7 @@ func _physics_process(delta: float) -> void:
 				best = it
 				best_d = d
 				best_prompt = text
-	if look != null and (best == null or (look_dot > 0.9 and _turned_to(best.pos.call()) < 0.6)):
+	if look != null and (best == null or (not best.has("faces") and look_dot > 0.9 and _turned_to(best.pos.call()) < 0.6)):   # (a door is only best when you're turned to it)
 		best = look
 		best_prompt = look.prompt.call()
 	hud.set_prompt("" if best == null or player.frozen else "[{interact}] " + best_prompt)
