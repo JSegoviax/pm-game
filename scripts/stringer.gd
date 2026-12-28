@@ -80,7 +80,7 @@ func build() -> void:
 	var f: Dictionary = GameState.flags
 	var state := str(f.get("stringer", ""))
 	if state != "" and not f.has("stringer_at"):
-		# A night from before v0.9.59, when he lay in the East Hallway: that's been and gone
+		# A night from before v0.9.60, when he lay in the East Hallway: that's been and gone
 		f["stringer"] = "gone"
 		f["stringer_told"] = true
 		return
@@ -121,6 +121,13 @@ func hold(level: int, why: String) -> bool:
 	if level > int(was[0]):
 		GameState.flags["stringer_alarm"] = [level, why]
 	return true
+
+
+## Between two things a save couldn't put back (autosave.gd): he's been laid out and not found yet, or
+## he has been taken and the house is about to wake.
+func busy() -> bool:
+	var state := str(GameState.flags.get("stringer", ""))
+	return (state == "" and body != null) or (state == "gone" and GameState.flags.has("stringer_alarm"))
 
 
 ## Whether he's on the floor of `room` now.

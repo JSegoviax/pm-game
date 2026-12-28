@@ -99,7 +99,7 @@ func ask(main: Node, ames: Node) -> Array:
 func _initialize() -> void:
 	gs = root.get_node("GameState")
 	var parts := OS.get_cmdline_user_args()   # one of the parts, or all of them
-	for part in ["door_records_open", "door_infirmary_open", "door_vespers_grounds", "leaving", "fought", "shot", "saves"]:
+	for part in ["door_records_open", "door_infirmary_open", "door_vespers_grounds", "leaving", "fought", "shot", "saves", "modern"]:
 		if parts.is_empty() or part in parts:
 			if WAYS.has(part): await way(part)
 			else: await call(part)
@@ -325,3 +325,47 @@ func saves() -> void:
 	main = await night(1, {"stringer": "gone", "stringer_told": true, "man_found": true, "stringer_at": {"room": "Records Room", "x": 80.0, "y": 0.0, "z": -0.4, "yaw": 0.0}, "alert": 1, "stringer_trail": [[80.0, 0.0, -0.4], [79.0, 0.0, 0.0]], "stringer_way": "Basement Stairs"})
 	check(main.eggs.stringer.body == null and main.has_node("StringerTrail") and main.has_node("StringerTrailLab"), "typed up after they took him, the water is still on the floor")
 	await gone(main)
+
+
+## Modern saves by itself (autosave.gd). Close the game anywhere round the scene, and the night that
+## comes back still has it, and still wakes after it.
+func modern() -> void:
+	var was: bool = gs.settings.autosave
+	gs.settings.autosave = true
+	var main = await night(1)
+	await through(main, "door_records_open")
+	await watch(main)
+	await frames(20)
+	check(gs.has_save() and str(gs.saved_as.get("room", "")) == "Records Room" and str(gs.flags.get("stringer", "")) == "here", "Modern: the night is saved once he's been found")
+	await gone(main)
+	main = await picked_up()
+	var s = main.eggs.stringer
+	check(s.body != null and s.ames.can_talk() and gs.alert() == 0 and main._room == "Records Room", "picked up there, he's on the floor, Ames is by him and the house sleeps")
+	s._stood = s.PATIENCE - 1.0
+	var saves_: int = main.autosave.saves
+	var seen := await carried(main)
+	check(seen.moved > 0.7 and gs.alert() >= 1, "they come for him, and the house wakes")
+	await frames(30)
+	check(str(gs.flags.get("stringer", "")) == "gone" and not gs.flags.has("stringer_alarm"), "and it's not left waiting")
+	main.autosave.due = "room"
+	for i in 1800:   # the bell from below first (R04): a save waits for that
+		if main.autosave.saves > saves_ or not main.autosave.due == "room": break
+		await physics_frame
+	check(main.autosave.saves > saves_, "after which it's saved again")
+	await gone(main)
+	main = await picked_up()
+	check(main.eggs.stringer.body == null and gs.alert() >= 1, "picked up after it, he's gone and the house is awake")
+	await gone(main)
+	gs.settings.autosave = was
+
+
+func picked_up() -> Node:
+	paused = false
+	gs.pending = "continue"
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in 900:
+		if main._started: break
+		await process_frame
+	for i in 200: await physics_frame
+	return main

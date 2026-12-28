@@ -306,6 +306,8 @@ func _nearest_interactable():
 	var best = null
 	var best_d := INF
 	for it in main.interactables:
+		if it.has("look"):
+			continue   # a picture or a note comes after a door you're turned to (looks.gd)
 		# The residents were sent 50 m below the floor in before_test; flat distance alone would
 		# still let one standing under a door take its prompt
 		if absf(it.pos.call().y - main.player.global_position.y) > 10.0:

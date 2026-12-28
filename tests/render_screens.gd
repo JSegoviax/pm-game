@@ -81,6 +81,12 @@ func _initialize() -> void:
 	await shot("04_endgame_menu")
 	await tap("cancel")
 	await ticks(10)
+	await tap("interact")    # New Game: which way it saves
+	await shot("04b_mode_classic")
+	await tap("move_back")
+	await shot("04c_mode_modern")
+	await tap("cancel")
+	await ticks(10)
 	main.queue_free()
 	await ticks(5)
 
@@ -97,6 +103,8 @@ func _initialize() -> void:
 	main.hud.fade(0.0, 0.01)
 	await ticks(60)
 	await shot("05_hud_foyer", 30)
+	main.hud.show_saved()
+	await shot("05a_saved", 24)
 	main.hud.show_message("A chain as thick as your wrist, and new. It's hooked on the far side, out of reach. Somewhere below, a choir is singing.", 6.0)
 	# Hold the game still so the prompt it sets each frame stays as set here
 	main.set_physics_process(false)

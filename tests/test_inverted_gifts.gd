@@ -114,6 +114,15 @@ func _initialize() -> void:
 	check(gs.worn("bandana"), "taken, it's on the reporter")
 	check(ob._body.kind == "observer_inverted" and ob._body.get_node("Mesh").layers == layers, "and off him, drawn by the same cameras")
 	check(main.player._body.look.get("bandana", false), "it shows on the reporter")
+	# talk() presses until he's done, so its last press can be the start of another talk: read that out
+	# too, or its line holds the game (paused) all through what comes next
+	await frames(10)
+	for i in 600:
+		if not main.overturned._talking and not main._busy: break
+		Input.action_press("interact")
+		await process_frame
+		Input.action_release("interact")
+		await process_frame
 	await secs(4.6)
 	check(gs.has_item("revolver"), "with no gun, he hands over a revolver")
 	gs.equipped = "revolver"

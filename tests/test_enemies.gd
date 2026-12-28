@@ -337,7 +337,7 @@ const RISE_WAIT := 2.2
 
 ## Did he drop `slot` (the item and which knockdown it was, as "rounds#keeper1")?
 func _dropped(slot: String) -> bool:
-	return gs.flags.get("keeper_dropped_" + slot, false)
+	return gs.flags.has("keeper_dropped_" + slot)
 
 
 ## A spot `d` metres from the Tireless, as near `dir` as can be, with nothing in between
