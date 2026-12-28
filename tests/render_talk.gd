@@ -147,11 +147,14 @@ func _stringer(main: Node) -> void:
 	await _stand_at(p, s.ames.global_position + Vector3(0.75, 0, 1.25), s.ames.global_position)
 	await _talk_to(main, s.ames)
 	await _talk_to(main, s.ames)
-	_film = false
-	s.on_room("Foyer")
-	s.on_room(s._room)
-	_film = true
-	await _shoot(4.0)
+	# And they come for him
+	for i in 60 * FPS:
+		await _step()
+		if main.hud.talking:
+			await _read(main.hud)
+		if str(gs.flags.get("stringer", "")) == "gone":
+			break
+	await _shoot(5.0)
 
 
 func _stand_at(p: CharacterBody3D, at: Vector3, look: Vector3) -> void:

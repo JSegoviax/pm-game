@@ -23,6 +23,8 @@ extends SceneTree
 ##   point_up     the right hand points at the ceiling, thinks again, and points at the floor (once)
 ##   pin_touch    the right hand to the lapel, a thumb over the pin (once)
 ##   pole_hold    a rake stood upright in the right hand (arms);  pole_work  raking with it, both hands
+##   haul_lift    down with both hands to someone on the floor, a grip on him, and up with the weight (once)
+##   haul_hold    his weight held low in front (arms)
 ##   note_take    the left arm writing in a notebook the right one holds up
 
 const FPS := 24.0
@@ -51,7 +53,7 @@ func _initialize() -> void:
 	var per := TRACKS * 4 + 3
 	for name_: String in head.clips:
 		if name_ in ["desk_type", "desk_phone", "desk_lean", "desk_tap", "offer", "note_take", "crouch_over", "crouch_still", "crouch_rise",
-				"book_hold", "book_write", "page_turn", "point_up", "pin_touch", "pole_hold", "pole_work"]:
+				"book_hold", "book_write", "page_turn", "point_up", "pin_touch", "pole_hold", "pole_work", "haul_lift", "haul_hold"]:
 			continue
 		var c: Dictionary = head.clips[name_]
 		var at := int(c.at)
@@ -63,9 +65,10 @@ func _initialize() -> void:
 	for spec: Array in [["desk_type", 9.0, _type], ["desk_phone", 8.0, _phone], ["desk_lean", 8.0, _lean], ["desk_tap", 6.0, _tap], ["offer", 3.4, _offer], ["note_take", 4.0, _note],
 			["crouch_over", 7.0, _crouch], ["crouch_still", 4.0, _still], ["crouch_rise", 3.8, _rise],
 			["book_hold", 5.0, _book_hold], ["book_write", 3.2, _book_write], ["page_turn", 1.7, _page], ["point_up", 3.4, _point],
-			["pin_touch", 2.2, _pin], ["pole_hold", 5.0, _pole_hold], ["pole_work", 2.6, _pole_work]]:
+			["pin_touch", 2.2, _pin], ["pole_hold", 5.0, _pole_hold], ["pole_work", 2.6, _pole_work],
+			["haul_lift", 3.0, _haul_lift], ["haul_hold", 4.0, _haul_hold]]:
 		var frames := int(round(float(spec[1]) * FPS))
-		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": not spec[0] in ["offer", "crouch_rise", "book_write", "page_turn", "point_up", "pin_touch"], "stride": 0.0, "hit": 0.0}
+		var entry := {"at": data.size(), "frames": frames, "fps": FPS, "loop": not spec[0] in ["offer", "crouch_rise", "book_write", "page_turn", "point_up", "pin_touch", "haul_lift"], "stride": 0.0, "hit": 0.0}
 		if spec[0] == "desk_type":
 			entry["taps"] = taps.map(func(t: Array) -> float: return snappedf(t[0], 0.001))
 			entry["bell"] = BELL
@@ -459,3 +462,35 @@ func _pole_work(t: float) -> Vector3:
 		var x := (-f).cross(along)
 		_hand(left, top + along * (0.36 if left else 0.0) + Vector3(0.0, 0.0, 0.03), f, -x if left else x, hip)
 	return hip
+
+
+# ---------------------------------------------------------------- a man carried between two
+
+## Both hands under him: the grip at the floor, and where the weight hangs once they're up.
+const GRIP := Vector3(0.15, 0.17, -0.50)
+const HANG := Vector3(0.15, 0.60, -0.42)
+
+func _haul(down: float, held: float, t: float) -> Vector3:
+	var ankle: float = m._rest[m.B_LEG_L + 2].y
+	var x: float = absf(m._rest[m.B_LEG_L].x)
+	var hip := Vector3(0.0, -0.33 * down, 0.13 * down + 0.03 * held)
+	_start(hip, Vector3(-0.50 * down + 0.03 * held, 0, 0), Vector3(-0.62 * down + 0.08 * held, 0, 0), Vector3(0.45 * down - 0.16 * held, 0, 0))
+	_foot(true, Vector3(-x - 0.05, ankle, -0.10 * down), Vector3(0, 0.12, 0), hip)
+	_foot(false, Vector3(x + 0.05, ankle, 0.08 * down), Vector3(0, -0.12, 0), hip)
+	var b := 0.005 * sin(TAU * t / 4.0) * held
+	for left in [true, false]:
+		var s := -1.0 if left else 1.0
+		var side := REST_L if left else REST_R
+		var up := Vector3(s * HANG.x, HANG.y + b, HANG.z)
+		var at := side.lerp(Vector3(s * GRIP.x, GRIP.y, GRIP.z), down).lerp(up.lerp(Vector3(s * GRIP.x, GRIP.y, GRIP.z), down), held)
+		_hand(left, at, DOWN.lerp(Vector3(-s * 0.35, -0.5, -0.8), maxf(down, held)), Vector3(s, 0, 0).lerp(Vector3(s * 0.7, -0.6, 0.1), maxf(down, held)), hip)
+	return hip
+
+
+func _haul_lift(t: float) -> Vector3:
+	var down := smoothstep(0.0, 0.95, t) * (1.0 - smoothstep(1.5, 2.6, t))
+	return _haul(down, smoothstep(1.0, 1.4, t), 0.0)
+
+
+func _haul_hold(t: float) -> Vector3:
+	return _haul(0.0, 1.0, t)

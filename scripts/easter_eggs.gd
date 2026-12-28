@@ -636,6 +636,8 @@ func filed_page(summary: Dictionary) -> String:
 ## Four passes, one thing different each time. The fifth time, it's the Records Room again.
 ## Returns true when it has taken the door over.
 func door_override(d: Dictionary) -> bool:
+	if stringer != null and stringer.at_the_door():
+		return true
 	if press_state == "falling" and str(d.get("_from", "")) == press_room:
 		main.hud.show_message("The door won't move. Its lock has dropped on its own.", 3.0)
 		return true

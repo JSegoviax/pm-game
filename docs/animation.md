@@ -55,7 +55,7 @@ one hinge) so that the hand or foot lands where the paw does, scaled to the Tire
 Nobody has recorded a man typing at a desk with our proportions, so `tools/anim/hand_clips.gd` poses
 those itself and writes them into the same file: people at desks (`desk_type`, `desk_phone`,
 `desk_lean`, `desk_tap`), taking notes, crouched over somebody (`crouch_over`, `crouch_still`,
-`crouch_rise`), and the small things the talk lines speak of (`book_hold`, `book_write`, `page_turn`,
+`crouch_rise`), two of them carrying a man (`haul_lift`, `haul_hold`; he hangs by `character_model.gd` `hang`), and the small things the talk lines speak of (`book_hold`, `book_write`, `page_turn`,
 `point_up`, `pin_touch`, `pole_hold`, `pole_work`, `offer`). Each clip is a function of time that says
 where the hips are, how the trunk is turned and where each hand and foot goes; the limbs are bent to
 get there. **Run it again after `bake_clips.gd`**, which writes the file from scratch:

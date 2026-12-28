@@ -99,7 +99,7 @@ func ask(main: Node, ames: Node) -> Array:
 func _initialize() -> void:
 	gs = root.get_node("GameState")
 	var parts := OS.get_cmdline_user_args()   # one of the parts, or all of them
-	for part in ["door_records_open", "door_infirmary_open", "door_vespers_grounds", "fought", "shot", "saves"]:
+	for part in ["door_records_open", "door_infirmary_open", "door_vespers_grounds", "leaving", "fought", "shot", "saves"]:
 		if parts.is_empty() or part in parts:
 			if WAYS.has(part): await way(part)
 			else: await call(part)
@@ -131,7 +131,7 @@ func way(flag: String) -> void:
 	check(not main.player.frozen and ames._body.gait.idle != "crouch_over" and ames.can_talk() and not ames.is_hostile(), "then he's on his feet and the reporter has the stick back")
 	var safe: bool = main.is_safe_room(room)
 	var level := 2 if flag == "door_infirmary_open" else 1
-	check(gs.alert() == (level if safe else 0), "the house wakes %s (%d)" % ["as he gets up, in a safe room" if safe else "only once the reporter leaves", gs.alert()])
+	check(gs.alert() == 0, "and the house sleeps on, with the man still there%s" % (", safe room or not" if safe else ""))
 	check(not main.hostile_here() and s.body != null, "nobody in here is after the reporter, and the man is still there")
 
 	# Which of them the button is for
@@ -149,13 +149,24 @@ func way(flag: String) -> void:
 	var badge := await ask(main, ames)
 	check(badge.size() == 5 and str(badge[0]).contains("stringer") and str(badge[-1]).contains("Father hopes you will"), "with the badge read it's another conversation %s" % [badge])
 
-	# Out again: the house is awake, and Ames is one of the Kept again
+	# There's nothing left to ask. Two of the members come in, and carry him out
+	var seen := await carried(main)
+	check(seen.men == 2 and seen.held, "then two of the members come for him, and the reporter stands back")
+	check(seen.up > 0.35 and seen.moved > 0.7, "they lift him (%.2f m) and carry him to the door (%.1f m)" % [seen.up, seen.moved])
+	check(seen.asleep, "the house sleeps till he's out of the room")
+	check(str(seen.said).contains("Where are you taking him?") and str(seen.said).contains("bath drawn for him"), "the reporter asks where, and Ames says %s" % [seen.said])
+	check(gs.alert() == level, "and right after it, the house is awake (%d)" % gs.alert())
+	check(gs.flags.stringer == "gone" and s.body == null and s.carry.men.is_empty() and not main.player.frozen and root.get_camera_3d().name != "StoryCut", "he's gone, they're gone, and the reporter has the stick back")
+	check(main.has_node("WetPatch") == not s._outside() and main.has_node("StringerTrail") == not s._outside(), "what dripped from him is on the floor%s" % (", or would be without the rain" if s._outside() else ""))
+	check(main.has_node("StringerTrailLab"), "and in the Lab Corridor, as far as the door nobody uses")
+	var to: String = {"door_records_open": "Basement Stairs"}.get(flag, str(gs.flags.stringer_way))
+	check(str(gs.flags.stringer_way) == to and to != "", "out by the way to the lab (%s)" % gs.flags.stringer_way)
+
+	# Out of the room: Ames is one of the Kept again
 	var out: Dictionary = main.door_dicts.filter(func(x) -> bool: return str(x.get("_from", "")) == room and str(x.room) != room and (not x.has("flag") or gs.world(x.flag)))[0]
 	main._travel(out.to, out.yaw, out.room)
 	await settled(main)
 	await frames(6)
-	check(gs.alert() == level, "walking out, the house is awake (%d)" % gs.alert())
-	check(gs.flags.stringer == "gone" and s.body == null and main.has_node("WetPatch") == not s._outside(), "and he's gone%s" % ("" if s._outside() else ", all but the wet"))
 	if room == "Records Room":
 		for i in 60 * 12:
 			await process_frame
@@ -164,6 +175,74 @@ func way(flag: String) -> void:
 	else:
 		check(main._bounds["East Hallway"].has_point(ames.global_position + Vector3(0, 0.5, 0)) and ames._things.has("ledger"), "Ames is back in the hall with his ledger")
 	check(ames.wants_you() or ames.is_hostile(), "and he's after the reporter now")
+	await gone(main)
+
+
+## Watches them come and take him, pressing past what is said.
+func carried(main: Node) -> Dictionary:
+	var s = main.eggs.stringer
+	var from: Vector3 = s._at
+	var out := {"men": 0, "held": true, "up": 0.0, "moved": 0.0, "asleep": true, "said": []}
+	var began := false
+	for i in 60 * 60:
+		await process_frame
+		if s.carry.on:
+			began = true
+			out.men = maxi(out.men, s.carry.men.filter(func(b) -> bool: return b.m.visible).size())
+			out.held = out.held and main.player.frozen
+			out.asleep = out.asleep and gs.alert() == 0
+			if s.body != null:
+				out.up = maxf(out.up, s.body.hips.global_position.y - from.y - 0.1)
+				out.moved = maxf(out.moved, Vector2(s.body.hips.global_position.x - from.x, s.body.hips.global_position.z - from.z).length())
+		if main.hud.talking:
+			out.said.append(main.hud._message.text)
+			await tap()
+		if gs.alert() > 0 and (began or i > 60 * 50): break
+	return out
+
+
+## Trying to leave brings them in, and so does standing about. Ames fought first, or no way through the
+## room, and he's only gone when you come back.
+func leaving() -> void:
+	var main = await night(1)
+	var s = main.eggs.stringer
+	var room := await through(main, "door_records_open")
+	await watch(main)
+	await frames(10)
+	var d: Dictionary = main.door_dicts.filter(func(x) -> bool: return s.carry._room_of(x) == room)[0]
+	main._use_door(d)
+	await frames(4)
+	check(main._room == room and s.carry.on, "a hand on the door, and they're on the other side of it")
+	var seen := await carried(main)
+	check(seen.moved > 1.0 and gs.alert() == 1, "they carry him out all the same")
+	main._use_door(d)
+	await frames(4)
+	check(main._busy, "and then the door is only a door")
+	await settled(main)
+	await gone(main)
+
+	main = await night(1)
+	s = main.eggs.stringer
+	await through(main, "door_records_open")
+	await watch(main)
+	s._stood = s.PATIENCE - 1.0
+	seen = await carried(main)
+	check(seen.moved > 1.0, "wait long enough, and they come")
+	await gone(main)
+
+	main = await night(1)
+	s = main.eggs.stringer
+	room = await through(main, "door_infirmary_open")
+	await watch(main)
+	s.ames.damage(1, main.player.global_position)
+	await frames(10)
+	check(gs.alert() == 2 and not s.at_the_door() and s.body != null, "strike Ames now, and the house wakes and nobody comes for the man")
+	var ames = s.ames
+	var out: Dictionary = main.door_dicts.filter(func(x) -> bool: return str(x.get("_from", "")) == room and str(x.room) != room and (not x.has("flag") or gs.world(x.flag)))[0]
+	main._travel(out.to, out.yaw, out.room)
+	await settled(main)
+	await frames(6)
+	check(gs.flags.stringer == "gone" and s.body == null, "but he's not there once the reporter has left")
 	for r in main.residents:
 		if r != ames and r.kind != "keeper": r.global_position.y -= 60.0   # nobody else comes into this
 	ames.start_dead("shot") if ames.has_method("start_dead") else null
@@ -242,4 +321,7 @@ func saves() -> void:
 	var main = await night(1, {"stringer": "here", "man_found": true, "stringer_at": {"room": "Records Room", "x": 80.0, "y": 0.0, "z": -0.4, "yaw": 0.0}, "alert": 1})
 	var s = main.eggs.stringer
 	check(s.body != null and s.ames.can_talk() and s.ames.truce and main._bounds["Records Room"].has_point(s.ames.global_position + Vector3(0, 0.5, 0)), "typed up in the Records Room with him still there, they're both there again")
+	await gone(main)
+	main = await night(1, {"stringer": "gone", "stringer_told": true, "man_found": true, "stringer_at": {"room": "Records Room", "x": 80.0, "y": 0.0, "z": -0.4, "yaw": 0.0}, "alert": 1, "stringer_trail": [[80.0, 0.0, -0.4], [79.0, 0.0, 0.0]], "stringer_way": "Basement Stairs"})
+	check(main.eggs.stringer.body == null and main.has_node("StringerTrail") and main.has_node("StringerTrailLab"), "typed up after they took him, the water is still on the floor")
 	await gone(main)

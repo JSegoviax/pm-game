@@ -3899,6 +3899,30 @@
       "text": "\"Go on through. I'll see to him.\""
     },
     {
+      "id": "stringer.taken.1",
+      "speaker": "reporter",
+      "priority": 0,
+      "when": {},
+      "once": false,
+      "text": "\"Where are you taking him?\""
+    },
+    {
+      "id": "stringer.taken.2",
+      "speaker": "ames",
+      "priority": 0,
+      "when": {},
+      "once": false,
+      "text": "\"Downstairs. There's a bath drawn for him.\""
+    },
+    {
+      "id": "stringer.sealed_door",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "OUT OF SERVICE. The paint is cracked all round the frame, and the water goes under the door."
+    },
+    {
       "id": "stringer.not_there",
       "speaker": "narration",
       "when": {},

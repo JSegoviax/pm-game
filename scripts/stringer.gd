@@ -7,15 +7,15 @@ extends Node
 ## point where the kept become hostile. it should be one of the last scripted events"). What wakes the
 ## house is the first of its doors to be opened with a key, and there are three ways that can go: the
 ## Records Room, the Infirmary, or out to the Grounds. So he lies behind whichever comes first. The
-## alarm that turning the key raises (main.gd _rouse) waits until the reporter has walked in on them:
-## in the Records Room, a safe room, it comes as Ames gets to his feet (the bell, R04), and he is the one
-## waiting outside when they leave (R06, he stops smiling). Anywhere else it comes as they walk out.
+## alarm that turning the key raises (main.gd _rouse) waits until he has been found and two of the
+## members have carried him out (stringer_carry.gd). In the Records Room, Ames is then the one waiting
+## outside (R06, he stops smiling).
 ##
 ## What the words say is what the picture shows. Coming in, Ames has his hands in the man's coat; he
 ## stops, turns his head slowly, and gets up (story event S01, beat_stringer). The reporter says what
 ## anyone would. After that Ames can be asked about him, once before the press badge has been read
-## and once after, and gives nothing away. Leave the room and come back, and the man is gone, and the
-## floor is wet where he lay. If Ames has been fought before then, the man lies there alone.
+## and once after, and gives nothing away. If Ames has been fought before then, the man
+## lies there alone, nobody comes, and he's gone when the reporter comes back.
 ##
 ## Tonight's flags (they go into the save): "stringer" is "" (not found yet), "here" (found, still
 ## there) or "gone"; "stringer_at" is where he lies; "stringer_alarm" the alarm that is waiting;
@@ -25,6 +25,7 @@ extends Node
 const D := preload("res://scripts/dressing.gd")
 const MODEL := preload("res://scripts/character_model.gd")
 const FITTINGS := preload("res://scripts/fittings.gd")
+const CARRY := preload("res://scripts/stringer_carry.gd")
 const STORY := preload("res://scripts/story_events.gd")
 const Tells := preload("res://scripts/tells.gd")
 const Voices := preload("res://scripts/voices.gd")
@@ -41,6 +42,8 @@ const LENSES := [Vector3(0.86, 0.80, 1.62), Vector3(0.86, 0.80, -1.62), Vector3(
 
 ## The rooms behind the first locked doors. "grounds" is whichever room comes first out there.
 const ROOMS := ["Records Room", "Infirmary"]
+const PATIENCE := 40.0        # how long after Ames is up they come for him, if nobody asks anything
+const SOON := 2.0             # and once there's nothing left to ask
 const HOME := "East Hallway"
 const KEY := "key_east"        # with this in the reporter's hand, the next door is the Records Room's
 
@@ -57,6 +60,8 @@ var _home := []                # where Ames stands on any other night: [position
 var _away := false             # Ames is out of the house: on his way there, or to the Records Room's door
 var _chat_was: Callable
 var _letting := false
+var carry: Node                # the two who come for him (stringer_carry.gd)
+var _stood := -1.0             # seconds since Ames got up, -1 before
 
 
 func build() -> void:
@@ -67,6 +72,11 @@ func build() -> void:
 		if is_instance_valid(r) and r.resident_id == "hall":
 			ames = r
 			_home = [r.global_position, r.rotation.y]
+	carry = CARRY.new()
+	carry.name = "Carry"
+	carry.main = main
+	carry.s = self
+	add_child(carry)
 	var f: Dictionary = GameState.flags
 	var state := str(f.get("stringer", ""))
 	if state != "" and not f.has("stringer_at"):
@@ -90,7 +100,11 @@ func build() -> void:
 		_lay_him_out()
 		if _free():
 			_bring_ames(false)
+			_stood = 0.0
 		set_process(true)
+	elif f.has("stringer_trail"):
+		carry.drip(PackedVector3Array((f.stringer_trail as Array).map(func(q: Array) -> Vector3: return Vector3(q[0], q[1], q[2]))))
+		carry.lab_trail()
 
 
 ## Whether the reporter has still to find him tonight. Until then the house stays asleep.
@@ -101,7 +115,7 @@ func pending() -> bool:
 
 ## main.gd _rouse asks first. True: the alarm waits until the reporter has walked in on them.
 func hold(level: int, why: String) -> bool:
-	if _letting or not (pending() or (str(GameState.flags.get("stringer", "")) == "here" and not main.is_safe_room(_room))):
+	if _letting or not (pending() or str(GameState.flags.get("stringer", "")) == "here"):
 		return false
 	var was: Array = GameState.flags.get("stringer_alarm", [0, ""])
 	if level > int(was[0]):
@@ -140,12 +154,18 @@ func _in(local: Vector3) -> Vector3:
 	return _at + local.rotated(Vector3.UP, _yaw)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var state := str(GameState.flags.get("stringer", ""))
 	if state == "here":
 		if is_instance_valid(ames) and ames.truce and (ames.provoked or ames.is_down() or ames.is_dead()):
 			ames.truce = false
 			_sound_alarm()   # struck, or shot at: that wakes the house too
+		elif _stood >= 0.0 and _can_come():
+			_stood += delta
+			if GameState.flags.get("stringer_read", false) and str(GameState.flags.get("stringer_asked", "")) == "badge":
+				_stood = maxf(_stood, PATIENCE - SOON)   # everything there is to ask has been asked
+			if _stood >= PATIENCE:
+				they_come()
 	elif state == "":
 		# The Brass Key is in the reporter's hand: Ames is needed behind that door, and leaves his
 		# place in the hall while nobody is looking (once he has been by with the tray, R02)
@@ -154,6 +174,42 @@ func _process(_delta: float) -> void:
 			_leave()
 	else:
 		set_process(false)
+
+
+## Nothing else is going on in here, and Ames is still calm.
+func _can_come() -> bool:
+	return body != null and not carry.on and _calm() and not main.hud.talking and not main._busy and not main.player.frozen \
+		and main.story != null and main.story._running == ""
+
+
+## The reporter has a hand on one of the room's doors (easter_eggs.gd door_override). True: they
+## don't leave yet, because the door opens from the other side.
+func at_the_door() -> bool:
+	if carry != null and carry.on:
+		return true
+	if str(GameState.flags.get("stringer", "")) != "here" or _stood < 0.0 or not _can_come():
+		return false
+	they_come()
+	return true
+
+
+## Two of the members carry him out, and then the house wakes.
+func they_come() -> void:
+	_stood = -1.0
+	if not await carry.play():
+		return   # no way through this room for them: he's only gone when the reporter comes back
+	GameState.flags["stringer"] = "gone"
+	GameState.flags["stringer_told"] = true
+	_take_away("")
+	carry.lab_trail()
+	main.story.beats.end_cut()
+	main._update_camera(true)
+	await _wait(0.5)
+	main.hud.fade(0.0, 0.5)
+	main.player.frozen = false
+	GameState.log_event("stringer", {"what": "they took him"})
+	await _wait(1.3)
+	_sound_alarm()
 
 
 func _on_screen(n: Node3D) -> bool:
@@ -229,8 +285,7 @@ func _stage(room: String) -> bool:
 ## A clear piece of floor for a man lying down and one beside him, a few steps in from `from`, with
 ## somewhere to take the picture from. {} if this room has none.
 func _find_spot(room: String, from: Vector3) -> Dictionary:
-	var best := {}
-	var most := -INF
+	var found := []
 	var box: AABB = main._bounds[room]
 	var cam: Camera3D = null
 	if main._current_zone >= 0 and main._current_zone < main.zones.size():
@@ -282,10 +337,24 @@ func _find_spot(room: String, from: Vector3) -> Dictionary:
 			if cam != null and cam.is_position_in_frustum(who + Vector3(0, 0.9, 0)) and cam.is_position_in_frustum(q) \
 					and _sees(cam.global_position, who + Vector3(0, 0.9, 0), AABB()) and _sees(cam.global_position, q + Vector3(0, 0.25, 0), AABB()):
 				score += 2.5
-			if score > most:
-				most = score
-				best = {"at": Vector3(q.x, q.y - 0.05, q.z), "yaw": yaw, "lens": lens}
-	return best
+			if clear.call(to.call(Vector3(0, 0, CARRY.HEAD_END))) and clear.call(to.call(Vector3(0, 0, CARRY.FEET_END))):
+				score += 1.5   # room for whoever comes for him
+			found.append({"at": Vector3(q.x, q.y - 0.05, q.z), "yaw": yaw, "lens": lens, "score": score})
+	if found.is_empty():
+		return {}
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score)
+	# The best of them that he can be carried out from
+	_room = room
+	var near := {}
+	for i in mini(found.size(), 40):
+		_at = found[i].at
+		_yaw = found[i].yaw
+		var p: Dictionary = carry.plan(i > 0)
+		if not p.is_empty() and CARRY.length(p.out) > 2.0:
+			return found[i]
+		if not p.is_empty() and near.is_empty():
+			near = found[i]   # a step or two from the door: better than not at all
+	return near if not near.is_empty() else found[0]
 
 
 ## Nothing in the way between `a` and `b` (people don't count); with a `box`, `a` is in it and clear.
@@ -449,13 +518,15 @@ func play() -> void:
 	if _calm():
 		await _get_up()
 	_let_go()
+	if _calm():
+		_stood = 0.0
 
 
-## He has been seen. In a safe room nobody can come for the reporter, so the house wakes now, with Ames
-## getting to his feet; anywhere else it waits until they walk out.
+## He has been seen. The house stays asleep until they've come for him. With nobody left to come with
+## (Ames has been fought) it wakes now in a safe room, and anywhere else as the reporter walks out.
 func _found() -> void:
 	GameState.flags["stringer"] = "here"
-	if main.is_safe_room(_room) or main._room != _room or (is_instance_valid(ames) and ames.provoked):
+	if (main.is_safe_room(_room) and not _calm()) or main._room != _room or (is_instance_valid(ames) and ames.provoked):
 		_sound_alarm()
 
 

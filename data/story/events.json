@@ -37,8 +37,8 @@
       "min_gap_seconds": 0,
       "if_spaced": "defer",
       "safe_room_ok": true,
-      "safe_room_why": "He lies behind the first locked door the reporter opens, and that can be the Records Room. Nobody in there turns on the reporter: Ames stays as he is until they leave.",
-      "if_abandoned": "The man is still there until the reporter leaves the room; then he is taken away.",
+      "safe_room_why": "He lies behind the first locked door the reporter opens, and that can be the Records Room. Nobody in there turns on the reporter: the man is carried out, Ames goes with him, and the house wakes behind the door.",
+      "if_abandoned": "Trying a door brings in the two who carry him out (scripts/stringer_carry.gd).",
       "steps": [
         {
           "do": "beat",
