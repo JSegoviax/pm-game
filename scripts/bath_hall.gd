@@ -503,10 +503,14 @@ func beaten() -> void:
 	var pl: Node3D = main.player
 	pl.frozen = true
 	await _wait(0.5)
-	# Down on his knees, from in front of him, or from the middle of the room if there's a wall there
-	var way: Vector3 = -boss.global_basis.z
-	if not (main._bounds[NAME] as AABB).grow(-0.4).has_point(at + way * 2.9 + Vector3(0, 1, 0)) or not main._clear_line(at + way * 0.8, at + way * 2.9):
-		way = ((AT + LIES - at) * Vector3(1, 0, 1)).normalized()
+	# Down on his knees, from as near to in front of him as the walls and pillars allow
+	var way: Vector3 = ((AT + LIES - at) * Vector3(1, 0, 1)).normalized()
+	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0]:
+		var w: Vector3 = (-boss.global_basis.z).rotated(Vector3.UP, a)
+		if (main._bounds[NAME] as AABB).grow(-0.4).has_point(at + w * 2.9 + Vector3(0, 1, 0)) and main._clear_line(at + w * 0.8, at + w * 2.9) \
+				and w.angle_to((main.player.global_position - at) * Vector3(1, 0, 1)) > 0.35:   # and not from behind the reporter
+			way = w
+			break
 	main.story.beats.cut(at + way * 2.9 + Vector3(0, 0.95, 0), at + Vector3(0, 0.95, 0), 6.0, 50.0)
 	await _wait(1.0)
 	voice("stringer.boss.last", 4.0)
