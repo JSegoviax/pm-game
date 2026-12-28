@@ -32,6 +32,7 @@ func night(seed_: int, keep := false, setup := Callable()) -> void:
 		if main._started:
 			break
 		await physics_frame
+	main.eggs.stringer.skip()   # the first night's man in the raincoat has a test of his own (test_stringer.gd)
 	await frames(4)
 
 
