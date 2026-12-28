@@ -64,7 +64,7 @@ What's different on the web, and only there:
   and for how long. The score is made before the export (`tools/web/bake_score.gd`, 1.7 MB,
   `Music.SHIPPED`), since making it on the title screen took ten seconds of half-second holds.
   `tests/test_web_sound.gd` runs the page's half in Node.
-- **Loading without a pause in the sound** (v0.9.60). Three seconds in hand were enough for any one
+- **Loading without a pause in the sound** (v0.9.61). Three seconds in hand were enough for any one
   long step, but not for several in a row: each turn of the page put back only 25 ms of mixing. Now a
   turn may spend 40% of the time since the last one on it while a hold is on, the loading screen holds
   8 seconds, and the title waits up to a second and a half for them before the work starts. Letting go

@@ -156,6 +156,7 @@ func _initialize() -> void:
 			if main._started: break
 			await physics_frame
 		await frames(12)
+		main.eggs.stringer.skip()
 		main.player.global_position = main.RECORDS + Vector3(0, 0.05, 0)
 		main._update_camera(true)
 		await frames_talking(main, 150)   # the 1.2 s wait, at 60 frames a second

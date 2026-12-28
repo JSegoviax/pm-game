@@ -3,7 +3,7 @@ extends SceneTree
 ## for as long as it takes to read. Needs a screen:
 ##   godot --path . --rendering-driver opengl3 --fixed-fps 30 -s tests/render_talk.gd -- <folder> <set> [<set> ...]
 ## Sets: newsroom, newsroom_short, gate (the intro); hall, observer, nurse, benefactor, worshipper,
-## choir (a word with one of the people in the house); founder; first_turn (the East Hallway on the
+## choir (a word with one of the people in the house); founder; first_turn (the man in the raincoat, on the
 ## first night). Writes <folder>/<set>/0001.jpg ...; turn one into a film with
 ##   ffmpeg -framerate 30 -i <folder>/<set>/%04d.jpg -pix_fmt yuv420p <set>.mp4
 ## With no set named it saves a still every second of a few of them (tools/ci/render_screenshots.sh).
@@ -137,7 +137,7 @@ func _stringer(main: Node) -> void:
 	await _shoot(1.0)
 	await _stand_at(p, s.ames.global_position + Vector3(0.75, 0, 1.25), s.ames.global_position)
 	await _talk_to(main, s.ames)
-	await _stand_at(p, main.HALL + s.HIM + Vector3(0.55, 0, 0.55), main.HALL + s.HIM)
+	await _stand_at(p, s._in(Vector3(0.55, 0, 0.55)), s._at)
 	await _shoot(0.6)
 	print("prompt over him: ", main.hud._prompt.text)
 	s._examine()
@@ -147,12 +147,14 @@ func _stringer(main: Node) -> void:
 	await _stand_at(p, s.ames.global_position + Vector3(0.75, 0, 1.25), s.ames.global_position)
 	await _talk_to(main, s.ames)
 	await _talk_to(main, s.ames)
-	_film = false
-	s.on_room("Foyer")
-	s.on_room("East Hallway")
-	_film = true
-	await _shoot(4.0)
-	await _talk_to(main, s.ames)
+	# And they come for him
+	for i in 60 * FPS:
+		await _step()
+		if main.hud.talking:
+			await _read(main.hud)
+		if str(gs.flags.get("stringer", "")) == "gone":
+			break
+	await _shoot(5.0)
 
 
 func _stand_at(p: CharacterBody3D, at: Vector3, look: Vector3) -> void:
@@ -196,8 +198,15 @@ func _house(what: String) -> void:
 		var hall: Vector3 = main._bounds["East Hallway"].get_center()
 		_film = false
 		await _shoot(16.0)   # the editor's note, in the Foyer
-		main._travel(main.HALL + Vector3(0, 0.05, 6.5), 0.0, "East Hallway")
-		print("hall at ", hall)
+		# The way in: "records", "infirmary" or "grounds" (scripts/stringer.gd)
+		var links := {"records": ["door_records_open", "Records Room"], "infirmary": ["door_infirmary_open", "Infirmary"], "grounds": ["door_vespers_grounds", ""]}
+		var way: Array = links.get(OS.get_environment("STRINGER_WAY"), links.records)
+		gs.remember(way[0])
+		# There may be a room of tonight's in between: he's in the one after it
+		var d: Dictionary = main.door_dicts.filter(func(x) -> bool:
+			return str(x.get("room", "")) == way[1] if way[1] != "" else str(x.get("flag", "")) == way[0] and str(x.get("_from", "")) in ["East Hallway", "Chapel", "Welcome Hall"])[0]
+		main._travel(d.to, d.yaw, d.room)
+		print("hall at ", hall, " way in: ", d.room)
 		_film = true
 		if main.get("eggs") != null and main.eggs.get("stringer") != null:
 			await _stringer(main)

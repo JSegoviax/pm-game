@@ -71,7 +71,8 @@ func can_save() -> bool:
 		and main.player != null and main.player.can_act() and main.player.is_on_floor() \
 		and main.last_walk.kind == "" and not main.overturned.turning \
 		and (main.story == null or not main.story.playing()) \
-		and (main.eggs == null or not main.eggs.press_state in ["falling", "rising"])
+		and (main.eggs == null or not main.eggs.press_state in ["falling", "rising"]) \
+		and (main.eggs == null or main.eggs.stringer == null or not main.eggs.stringer.busy())
 
 
 func save() -> void:

@@ -3784,7 +3784,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "Down the hall, someone is crouched over a man in a raincoat."
+      "text": "Ahead of you, someone is crouched over a man in a raincoat."
     },
     {
       "id": "stringer.turns_head",
@@ -3864,7 +3864,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"The papers always send someone. He never signed, so I never counted him.\""
+      "text": "\"He came for a story, like you. He never signed my book, so I never counted him.\""
     },
     {
       "id": "stringer.badge.3",
@@ -3899,28 +3899,52 @@
       "text": "\"Go on through. I'll see to him.\""
     },
     {
+      "id": "stringer.taken.1",
+      "speaker": "reporter",
+      "priority": 0,
+      "when": {},
+      "once": false,
+      "text": "\"Where are you taking him?\""
+    },
+    {
+      "id": "stringer.taken.2",
+      "speaker": "ames",
+      "priority": 0,
+      "when": {},
+      "once": false,
+      "text": "\"Downstairs. There's a bath drawn for him.\""
+    },
+    {
+      "id": "stringer.sealed_door",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "OUT OF SERVICE. The paint is cracked all round the frame, and the water goes under the door."
+    },
+    {
       "id": "stringer.not_there",
       "speaker": "narration",
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The man in the raincoat is gone. The runner is wet where he lay."
+      "text": "The man in the raincoat is gone. The floor is wet where he lay."
     },
     {
-      "id": "stringer.gone.1",
-      "speaker": "reporter",
+      "id": "stringer.not_there_outside",
+      "speaker": "narration",
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"Where is he? The man who was lying here.\""
+      "text": "The man in the raincoat is gone. The rain has filled in where he lay."
     },
     {
-      "id": "stringer.gone.2",
-      "speaker": "ames",
+      "id": "stringer.alone",
+      "speaker": "narration",
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"There's been nobody here tonight but you and me. The rain gets in.\""
+      "text": "A man in a raincoat is lying face down on the floor. He isn't moving."
     },
     {
       "id": "tom.drawer",

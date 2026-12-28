@@ -1609,6 +1609,39 @@ func lie_as(clip: String, at: float, mirror := false) -> void:
 	floor_pose(0.0)
 
 
+## Someone lying face down, picked up by the shoulders and the shins: `u` from 0, as they lie, to 1,
+## hanging between the two, `up` metres off the floor. The arms and the head hang; the middle sags.
+func hang(u: float, up: float, sway := 0.0) -> void:
+	if _lie.is_empty():
+		return
+	var q: Array[Quaternion] = []
+	q.append_array(_lie.q)
+	var flat: Quaternion = _lie.q[B_HIPS]
+	var yaw := Basis(Vector3.UP, 0.0)
+	var along := flat * Vector3.UP               # from the hips to the head, as they lie
+	yaw = Basis.looking_at(Vector3(along.x, 0, along.z).normalized(), Vector3.UP)
+	var level := (yaw * Basis(Vector3.RIGHT, -PI / 2)).get_rotation_quaternion()
+	q[B_HIPS] = level * Quaternion.from_euler(Vector3(-0.12, 0, sway))
+	q[B_CHEST] = Quaternion.from_euler(Vector3(0.30, 0, 0))
+	q[B_HEAD] = Quaternion.from_euler(Vector3(-0.55, 0.25, sway))
+	var trunk := q[B_HIPS] * q[B_CHEST]
+	for left in [true, false]:
+		var a := B_ARM_L if left else B_ARM_R
+		var s := -1.0 if left else 1.0
+		q[a] = trunk.inverse() * (yaw.get_rotation_quaternion() * Quaternion.from_euler(Vector3(0.20 + sway * 2.0, 0, s * 0.10)))
+		q[a + 1] = Quaternion.from_euler(Vector3(0.12, 0, 0))
+		q[B_HAND_L if left else B_HAND_R] = Quaternion.IDENTITY
+		var l := B_LEG_L if left else B_LEG_R
+		q[l] = Quaternion.from_euler(Vector3(0.20, 0, s * 0.03))
+		q[l + 1] = Quaternion.from_euler(Vector3(-0.16, 0, 0))
+		q[l + 2] = Quaternion.from_euler(Vector3(-0.5, 0, 0))
+	for i in BONES:
+		q[i] = (_lie.q[i] as Quaternion).slerp(q[i], u)
+	_put(q, (_lie.hip as Vector3) + Vector3(0, up, 0))
+	_posed = true
+	_still = false
+
+
 ## How a body lies at the end of a clip, brought to rest on the floor whatever it wears.
 func _lie_of(clip: String, at: float, mirror: bool) -> Dictionary:
 	var hip := CLIPS.sample(clip, at, _mix, BONES, mirror)

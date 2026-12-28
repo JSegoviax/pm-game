@@ -45,6 +45,7 @@ func show_talk(who: Node3D, to: Node3D, low := false) -> void:
 	if main._current_zone >= 0 and main._current_zone < main.zones.size():
 		room_cam = main.zones[main._current_zone].camera
 	if room_cam == null or (not low and not who.has_method("face_shot") and room_cam.global_position.distance_to(head) < NEAR_ENOUGH):
+		_room_shot(who)
 		return
 	if who.has_method("face_shot"):
 		var from: Vector3 = who.face_shot(to)   # someone lying down: from over the bed
@@ -73,6 +74,17 @@ func show_talk(who: Node3D, to: Node3D, low := false) -> void:
 						side = s
 					_pair = [who, to]
 					return
+	_room_shot(who)
+
+
+## No close shot of `who`: the room's camera, rather than leave the picture on the other one's face.
+func _room_shot(who: Node3D) -> void:
+	if on and not _pair.is_empty() and _pair[0] != who:
+		on = false
+		fill.visible = false
+		_pair = []
+		if cam.current:
+			main._update_camera(true)
 
 
 ## The talk goes on without a face to show (what somebody does, not what they say): the shot stays.

@@ -123,7 +123,12 @@ func _initialize() -> void:
 	var main = await night(7001)
 	var eg = main.eggs
 	check(eg.at_peace_text().contains("the city can sleep easy"), "reporter 1's editor's note says the city can sleep easy")
-	check(eg.entries.has("stringer") and main.has_node("Stringer"), "reporter 1 finds the stringer in the East Hallway")
+	check(not main.has_node("Stringer"), "nobody lies on the floor at the start of the night")
+	main._travel(main.RECORDS + Vector3(0, 0.05, 2.0), 0.0, "Records Room")
+	for i in 900:
+		await physics_frame
+		if not main._busy: break
+	check(eg.entries.has("stringer") and main.has_node("Stringer"), "reporter 1 finds the stringer behind the first locked door")
 	if eg.entries.has("stringer"):
 		gs.flags["stringer"] = "here"   # once Ames is up off him (tests/test_stringer.gd plays it through)
 		check(reachable(main, eg.entries.stringer), "the stringer can be examined from open floor")

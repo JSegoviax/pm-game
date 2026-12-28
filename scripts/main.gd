@@ -2074,17 +2074,16 @@ func _build_hallway() -> void:
 			# A wardrobe has gone over across half the hall; squeeze past on the east side
 			var w := Vector3(-0.85, 0.45, -0.4)
 			_solid(hall, Vector3(2.3, 0.9, 0.6), w)
-			D.box(hall, Vector3(2.3, 0.9, 0.6), w, D.mat("wood_dark"))
-			for s in [-1, 1]:
-				D.decal(hall, Vector2(0.8, 1.1), w + Vector3(s * 0.57, 0, 0.305), D.mat("door_wood", Vector2(0.8, 1.1)), Vector3(0, 0, PI / 2))
-				D.box(hall, Vector3(0.08, 0.03, 0.03), w + Vector3(s * 0.08, 0.05, 0.32), D.mat("brass"))
+			P.fallen_wardrobe(hall, w, Vector3(2.3, 0.9, 0.6))
 			for b in [[Vector3(1.6, 0.25, 3.2), 2.4], [Vector3(-1.6, 0.25, -4.6), 2.0]]:
 				var size := Vector3(0.6, 0.5, b[1])
 				_solid(hall, size, b[0])
 				P.bench(hall, (b[0] as Vector3) - Vector3(0, 0.25, 0), size, "wood_dark")
-			# The portraits it knocked off the wall, standing where someone propped them
-			for i in 3:
-				P.picture(hall, Vector3(-0.6 + i * 0.5, 0.42, 1.4), Vector2(0.3, 0.6), ["painting_b", "painting_a", "painting_b"][i], Vector3(0, 0, 1))
+			# The portraits it knocked off the wall: one has slid down against its side, one leans on the
+			# wall under its nail, one went down on its face, and the glass is where it landed
+			P.leaning_picture(hall, Vector3(-1.28, 0, 0.13), Vector2(0.36, 0.5), "painting_b", Vector3(0.12, 0, 1), 0.20, 0.09)
+			P.leaning_picture(hall, Vector3(-1.79, 0, 1.12), Vector2(0.36, 0.5), "painting_a", Vector3(1, 0, 0.10), 0.26, -0.13)
+			P.fallen_picture(hall, Vector3(-0.98, 0, 0.82), Vector2(0.36, 0.5), 0.62)
 			_mark("hall_bench_n", HALL + Vector3(-1.55, 0.53, -4.6), [])
 			_mark("hall_bench_s", HALL + Vector3(1.55, 0.53, 3.6), [])
 			_spots["East Hallway"] = [[HALL + Vector3(0.6, 0.05, -5.8), 0.0], [HALL + Vector3(1.2, 0.05, -2.2), -PI / 2], [HALL + Vector3(-1.0, 0.05, 2.6), PI / 2]]
@@ -3316,7 +3315,7 @@ const COVER_STEP := 0.75     # sample a standing spot every 0.75 m
 const COVER_NEEDED := 0.95   # a camera must keep you on screen across 95% of its area
 
 ## Standing spots on the floor of `room` (not on furniture), optionally limited to `box`.
-func _floor_points(room: String, box := AABB()) -> Array:
+func _floor_points(room: String, box := AABB(), step := COVER_STEP) -> Array:
 	var b: AABB = _bounds[room]
 	var out := []
 	var floor_y := b.position.y + 1.0
@@ -3333,8 +3332,8 @@ func _floor_points(room: String, box := AABB()) -> Array:
 					var on_floor := room == "Basement Stairs" or y < floor_y + 0.2
 					if on_floor:
 						out.append(Vector3(x, y + 0.05, z))
-			z += COVER_STEP
-		x += COVER_STEP
+			z += step
+		x += step
 	return out
 
 
@@ -4762,6 +4761,8 @@ func _update_camera(force := false) -> void:
 func _rouse(level: int, why: String, where := "") -> void:
 	if level <= GameState.alert():
 		return
+	if eggs and eggs.stringer and eggs.stringer.hold(level, why):
+		return   # the first night: not before the man in the raincoat has been found (stringer.gd)
 	GameState.flags["alert"] = level
 	GameState.log_event("alert", {"level": level, "why": why})
 	if level >= 2:
@@ -4907,6 +4908,9 @@ func _on_room_entered(room: String) -> void:
 			if room == "East Hallway" and not residents.any(func(r) -> bool: return is_instance_valid(r) and r.resident_id == "hall" and r.can_talk() and r.home_room == room):
 				return   # nobody stands there tonight
 			await get_tree().create_timer(float(look[0]), false).timeout
+			if eggs.stringer.lies_in(room):
+				GameState.flags.erase(flag)   # not over him: it keeps until the next time in
+				return
 			hud.show_message(look[1], float(look[2]))
 
 

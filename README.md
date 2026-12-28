@@ -234,7 +234,7 @@ Two Kept who don't behave like the rest.
 Nods to the games that made P.M.: Resident Evil, Castlevania: Symphony of the Night, Super Metroid, Dead Cells, Blasphemous, P.T., and the day job behind the title. Each one alludes to a moment or a mechanic in P.M.'s own words and looks; nothing copies another game's names, lines, art or music. They live in `scripts/easter_eggs.gd`, with their documents in its `DOCUMENTS` table. The paper ones (the Door Book, the notebook, the sticky note) go in the Files folder once read, as `egg_<id>`. The full plan, with sources, is the Claude Doc "P.M. Easter egg plan".
 
 - **Keeper's log** (Dormitory, the nightstand in the corner): the doorkeeper's book from 1931, his hand getting worse with every entry.
-- **The first turn** (reporter 1 only): someone in the East Hallway is crouched over a stringer from the other paper in town, the Gazette.
+- **The first turn** (reporter 1 only): behind the first locked door you open, someone is crouched over a stringer from the other paper in town, the Gazette. The house wakes right after.
 - **At peace** (reporter 1's briefing): the city editor's note says the city can sleep easy.
 - **Little Ashgroves**: one plaster figurine of the founder a night, on a free item spot. Smash it with any weapon. After all twelve, the **Courier Letter Opener** waits on the Foyer desk: a quick weapon that never breaks.
 - **Observer's lenses**: once you've met the Observer, his spare spectacles are in the Monitor Room. Carry them to Father Ashgrove for one more thing to see, and a lead.
@@ -631,6 +631,8 @@ Jaime, 22 Dec 2026, on the Deck: "There is no facial animation, the model is sti
 
 Since 26 Dec the man is the Gazette's stringer, from the other paper in town: the first reporter is the first the Courier sends.
 
+Since 28 Dec it isn't in the East Hallway: it's the last quiet thing on the first night, behind the first locked door you open (`docs/story-events.md`, "The man in the raincoat").
+
 Tests: `test_voices` (names, mouths, the close camera, the props), `test_stringer`. Film: `tests/render_talk.gd`. How it works: `docs/animation.md`, "How people talk".
 
 ## Lore, read aloud (v0.9.53)
@@ -733,8 +735,9 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Sound on and off (v0.9.58):** the N key anywhere, and a row on the title, in the pause menu and in Settings. The volumes stay where you left them.
 - [x] **Sound that holds in a browser (v0.9.58):** the browser build mixes its sound ahead of what the page is doing, so the opening, the loading bar and doors no longer tear it. In every build the typewriters in the newsroom are heard while the whole room is in the picture, and not under Nell's letter, the title or Frank's talk.
 - [x] **Classic and Modern (v0.9.59):** two game modes, asked at New Game. Classic saves only at a typewriter. Modern also saves on entering a room, picking something up and clearing a room. Death ends the reporter in both.
-- [x] **Pictures that fill the screen (v0.9.60):** stop at a painting, a portrait or a paper and you see it large, painted again with what its words speak of, and the words are in a strip underneath. A playtester and Jaime asked for it. `scripts/look_view.gd`, `tools/textures/closeups.py`.
-- [x] **No pause while it loads in a browser (v0.9.60):** the sound plays straight through from the opening to the first room.
+- [x] **The man in the raincoat, moved (v0.9.60):** the first reporter meets him behind the first locked door they open, the last quiet thing before the house wakes, and two of the Kept come and carry him down to the lab. The house waits for that before it wakes, on the first night only. The East Hallway is an ordinary hallway again, and its fallen portraits lean and lie where they fell.
+- [x] **Pictures that fill the screen (v0.9.61):** stop at a painting, a portrait or a paper and you see it large, painted again with what its words speak of, and the words are in a strip underneath. A playtester and Jaime asked for it. `scripts/look_view.gd`, `tools/textures/closeups.py`.
+- [x] **No pause while it loads in a browser (v0.9.61):** the sound plays straight through from the opening to the first room.
 - [x] **The Inverted Compound (v0.9.54):** a night in there opens upside down and turns upright, the sword takes limbs and heads, the notebook comes along and the dispatch gets out, the Observer's bandana, a Keeper who can be killed and the plate he leaves, and Debug switches to try it all.
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall

@@ -165,6 +165,7 @@ func _initialize() -> void:
 	main.player.global_position = (main._bounds[room] as AABB).get_center() + Vector3(0, 0, 40)
 	check(not s.holds({"near_clock": true}), "away from the clocks, no clock line")
 	# Uneasy: the files, and running
+	main.eggs.stringer.skip()
 	main._rouse(1, "test")
 	check(gs.alert() >= 1, "the compound is Uneasy")
 	check(s.react(fake, "notice").contains("You've been in the files"), "Uneasy: a member mentions the files")
