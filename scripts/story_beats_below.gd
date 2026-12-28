@@ -105,7 +105,7 @@ func beat_on_the_screen(_s: Dictionary, ctx: Dictionary) -> void:
 	var zone: Array = main.zones.filter(func(z) -> bool: return z.room == "Lab Corridor")
 	if feeds.is_empty() or zone.is_empty() or real:
 		return
-	feeds[0]["held"] = zone[0].camera   # the south camera: the far half of the corridor
+	feeds[0]["held"] = _sees_the_walk(zone.map(func(z) -> Camera3D: return z.camera))
 	_on_screen = Node3D.new()
 	_on_screen.name = "OnTheScreen"
 	main.add_child(_on_screen)
@@ -137,6 +137,23 @@ func beat_on_the_screen(_s: Dictionary, ctx: Dictionary) -> void:
 	if is_instance_valid(_on_screen):
 		_on_screen.queue_free()
 	_on_screen = null
+
+
+## The corridor's camera that has the most of his walk in it: on some nights a door has one of its own,
+## and that one would show an empty wall.
+func _sees_the_walk(cams: Array) -> Camera3D:
+	var best: Camera3D = cams[0]
+	var most := -1.0
+	for c: Camera3D in cams:
+		var seen := 0.0
+		for i in 6:
+			var at: Vector3 = main.LAB_HALL + Vector3(0.1, 1.2, 1.6 - 1.1 * i)
+			if main._cam_sees(c, at):
+				seen += 1.0 + clampf(6.0 - c.global_position.distance_to(at), 0.0, 6.0) * 0.05   # and the nearer he comes, the better
+		if seen > most:
+			most = seen
+			best = c
+	return best
 
 
 func _walk_past(delta: float) -> void:

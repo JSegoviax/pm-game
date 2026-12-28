@@ -14,6 +14,8 @@ extends SceneTree
 ##     --seed N        the first night (the next reporter gets N+1, and so on)
 ##     --out FILE      where the result goes, as JSON
 ##     --reporters N   give up after this many (8)
+##     --lose N        the first N reporters are struck down in the Foyer, so number N+1 plays the
+##                     night the later ones get (the barred door, the last one in Cold Storage)
 ##     --ending X      how to finish: expose (the true one, unless said otherwise) or morning (the
 ##                     bell: the Lauds Key, the tag on the rope, and what he's told). His own story
 ##                     needs an office with none of the trial in it, so tests/test_last_walk.gd plays that
@@ -35,6 +37,7 @@ var seed_ := 20261211
 var out := ""
 var most_reporters := 8
 var lose_first := false
+var lose := 0                 # this many reporters are struck down as they walk in (--lose)
 var ending := "expose"        # which way to finish: expose or morning (--ending)
 
 var fail := ""                # why it stopped, or ""
@@ -60,6 +63,7 @@ func _initialize() -> void:
 			"--seed": seed_ = int(args[i + 1])
 			"--out": out = args[i + 1]
 			"--lose-first": lose_first = true
+			"--lose": lose = int(args[i + 1])
 			"--ending": ending = args[i + 1]
 			"--reporters": most_reporters = int(args[i + 1])
 	await process_frame
@@ -170,6 +174,10 @@ func _night() -> void:
 		elif (frames - since) / 60.0 > GOAL_SECONDS:
 			_stop("stuck on the lead \"%s\" (%s) in %s, night %d: %s" % [key, load("res://scripts/next_lead.gd").text(main), main._room, gs.night_seed, _last_shot])
 			return
+		if int(gs.meta.reporter) <= lose:
+			main.player.take_hit(main.player.global_position + Vector3(0.5, 0, 0), 99)
+			await _tick(30)
+			continue
 		if lose_first and int(gs.meta.reporter) == 1 and gs.world("door_records_open"):
 			_step("Struck down on purpose")
 			main.player.take_hit(main.player.global_position + Vector3(0.5, 0, 0), 99)

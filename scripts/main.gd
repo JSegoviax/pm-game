@@ -2622,7 +2622,7 @@ func _build_monitor_room() -> void:
 		"bank":
 			# A bank of monitors along the west wall, the desk in front of it
 			_monitor_bank(room, Vector3(-2.7, 1.1, 0), Vector3(0.5, 2.2, 4.4), Vector3(1, 0, 0), [-1.8, 1.8])
-			screens = [[Vector3(-2.42, 1.5, -0.7), -PI / 2], [Vector3(-2.42, 1.5, 0.7), -PI / 2]]
+			screens = [[Vector3(-2.42, 1.5, -0.7), PI / 2], [Vector3(-2.42, 1.5, 0.7), PI / 2]]
 			_table(room, Vector3(-1.6, 0, 0), Vector3(0.8, 0.8, 2.0), "steel")
 			D.box(room, Vector3(0.3, 0.08, 0.9), Vector3(-1.85, 0.84, 0.5), D.mat("console", Vector2(0.3, 0.9)), Vector3(0, 0, 0.2))
 			P.mug(room, Vector3(-1.5, 0.8, 0.8))

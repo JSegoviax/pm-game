@@ -152,6 +152,10 @@ func below() -> void:
 	check(seen and main._bounds["Lab Corridor"].has_point(main.get_node("OnTheScreen").global_position + Vector3(0, 0.5, 0)), "somebody walks down the corridor on the screen")
 	var held: Array = main._feeds.filter(func(f) -> bool: return f.has("held"))
 	check(held.size() == 1 and not held[0].you, "one screen shows it, and it isn't the reporter's own")
+	check(held.size() == 1 and main._cam_sees(held[0].held, main.LAB_HALL + Vector3(0.1, 1.2, 0.5)), "from a camera that has him in it")
+	for f in main._feeds:   # they faced the wall on half the nights until v0.9.55
+		var g: Transform3D = f.glass
+		check(g.basis.z.dot(main.MONITOR - g.origin) > 0.5, "a live screen faces the room")
 	await until(func() -> bool: return main.get_node_or_null("OnTheScreen") == null, 10.0)
 	check(said("somebody very big") and (said("That's the warden") or said("You've met, then")), "and the man at the monitors says who it is")
 	check(main._feeds.all(func(f) -> bool: return not f.has("held")), "then the screen goes back to its rounds")
