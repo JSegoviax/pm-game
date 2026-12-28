@@ -58,7 +58,7 @@ Every Deck build is played start to finish, filmed and speed-tested against the 
 
 `.github/workflows/tests.yml` runs on every push, on Ubuntu with Godot 4.7.2 from lihop/setup-godot (which gives Godot a virtual screen):
 
-- **Script tests and play-through tests.** Logs and GdUnit4 reports are in the `test-logs` artifact.
+- **Script tests and play-through tests.** Two machines share the script tests (`PART=1/2 tools/ci/run_tests.sh`). Logs and GdUnit4 reports are in the `test-logs-1` and `test-logs-2` artifacts.
 - **Screenshots.** Every render set, in the `screenshots` artifact.
 - **Windows and Linux builds.** Exported release builds in `PM-windows` and `PM-linux`. The Steam builds are made separately with `tools/steam/build_steam.sh`.
 

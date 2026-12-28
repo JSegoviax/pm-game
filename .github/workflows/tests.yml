@@ -19,9 +19,14 @@ env:
 
 jobs:
   tests:
-    name: Script tests and play-through tests
+    name: Script tests and play-through tests (part ${{ matrix.part }} of 2)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    # One machine needed close to 90 minutes for all of them, so two share them
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Godot
@@ -31,9 +36,11 @@ jobs:
       - name: Import the project
         run: godot --headless --path . --import || true
       - name: Script tests (tests/test_*.gd)
+        env:
+          PART: ${{ matrix.part }}/2
         run: tools/ci/run_tests.sh ci-logs
       - name: Play-through tests (GdUnit4, tests/gdunit)
-        if: always()
+        if: always() && matrix.part == 2
         run: |
           set +e
           addons/gdUnit4/runtest.sh --godot_binary "$(command -v godot)" -a res://tests/gdunit -c
@@ -45,7 +52,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-logs
+          name: test-logs-${{ matrix.part }}
           path: |
             ci-logs/
             reports/

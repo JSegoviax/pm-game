@@ -2,6 +2,7 @@
 # Runs every tests/test_*.gd script test with Godot and writes a summary.
 # Usage: tools/ci/run_tests.sh [log folder]   (GODOT=path/to/godot to pick the binary)
 # test_recorder, test_speed and test_debug_shot run with a screen (a saved screenshot and the draw-call budget need one); the rest run headless.
+# PART=1/2 runs every second test from the first, PART=2/2 the others, so two machines can share them.
 # Exits 1 if a test fails that isn't listed in tests/known_failures.txt.
 set -u
 cd "$(dirname "$0")/../.."
@@ -13,9 +14,13 @@ NEEDS_SCREEN=" test_recorder.gd test_speed.gd test_debug_shot.gd "
 # known_checks FILE: the checks of FILE listed in tests/known_failures.txt, one per line
 known_checks() { grep -v '^#' tests/known_failures.txt 2>/dev/null | awk -F ' [|] ' -v f="$1" '$1 == f {print $2}'; }
 
+PART="${PART:-1/1}"
 unexpected=0
 rows=""
+n=0
 for t in tests/test_*.gd; do
+  n=$((n + 1))
+  [ $(( (n - 1) % ${PART#*/} + 1 )) -eq "${PART%/*}" ] || continue
   name="$(basename "$t")"
   if [[ "$NEEDS_SCREEN" == *" $name "* ]]; then
     args=(--path . --rendering-driver opengl3 -s "$t")
@@ -47,13 +52,13 @@ for t in tests/test_*.gd; do
 done
 
 {
-  echo "## Script tests"
+  echo "## Script tests, part $PART"
   echo
   echo "| Test | Result | FAIL lines | Time |"
   echo "|---|---|---|---|"
   printf '%s' "$rows"
   echo
-  echo "Full logs are in the **test-logs** artifact."
+  echo "Full logs are in the **test-logs** artifacts."
 } >> "$SUMMARY"
 
 if [ "$unexpected" -gt 0 ]; then
