@@ -8,7 +8,7 @@ var main: Node   # set by main.gd
 const WebShare := preload("res://scripts/web_share.gd")
 const ROWS := [
 	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"],
-	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
+	["brightness", "Brightness"], ["fullscreen", "Full screen"], ["direct_keys", "WASD"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
 	["intro", "Intro"], ["show_stats", "Performance stats"], ["play_log", "Play log"], ["record_runs", "Save run reports"],
 ]
 
@@ -173,7 +173,7 @@ func play_log() -> void:
 
 ## On/off settings whose two states read better as words.
 ## Settings with named choices. An on/off one names off first; a numbered one names each value from 0.
-const CHOICES := {"direct_move": ["Tank", "Direct"], "intro": ["Off", "Short", "Full"]}
+const CHOICES := {"direct_keys": ["Tank (A and D turn)", "Regular"], "direct_move": ["Tank", "Direct"], "intro": ["Off", "Short", "Full"]}
 
 func _label(key: String, title: String) -> String:
 	var v = GameState.settings[key]
@@ -255,16 +255,19 @@ func _settings_help() -> String:
 ## title, from Settings and from the pause menu; Back goes back to whichever it was.
 func controls() -> void:
 	var hud: CanvasLayer = main.hud
-	var rows := [
-		["Walk forward / back", "{move}" if hud.pad else "{move} or up/down arrow"],
-		["Turn", "{turn}" if hud.pad else "{turn} or left/right arrow"],
-		["Run", "Hold {run}"],
-		["Quick turn", "Hold back, tap {run}"],
-	]
-	if hud.pad and not hud.touching():   # the on-screen buttons have no sticks
-		rows.append(["Left stick", "walk the way you push" if GameState.settings.get("direct_move", false) else "tank, like the D-pad"])
-		# (one row for it, or the last line of the page doesn't fit on the Deck)
-		rows.append(["Right stick", "turn, aim, flick down for a quick turn"])
+	var direct: bool = hud.walks_direct()
+	var rows := []
+	if hud.pad:
+		rows = [["Walk forward / back", "{move}"], ["Turn", "{turn}"], ["Run", "Hold {run}"], ["Quick turn", "Hold back, tap {run}"]]
+		if not hud.touching():   # the on-screen buttons have no sticks
+			rows.append(["Left stick", "walk the way you push" if direct else "tank, like the D-pad"])
+			# (one row for it, or the last line of the page doesn't fit on the Deck)
+			rows.append(["Right stick", "turn, aim, flick down for a quick turn"])
+	elif direct:
+		rows = [["Walk", "W, A, S, D or the arrow keys"], ["Run", "Hold {run}"]]
+	else:
+		rows = [["Walk forward / back", "{move} or up/down arrow"], ["Turn", "{turn} or left/right arrow"],
+			["Run", "Hold {run}"], ["Quick turn", "Hold back, tap {run}"]]
 	rows += [
 		["Use, talk, pick up, shove", "{interact}"],
 		["Use the best medicine you carry", "{heal}"],
@@ -275,6 +278,12 @@ func controls() -> void:
 	if main.has_method("open_map"):
 		rows.append(["Map", "{map}"])
 	rows.append(["Pause", "{pause}"])
+	if not hud.pad:
+		if direct:
+			rows.insert(5, ["Turn your aim (weapon raised)", "{turn}"])
+		rows.append(["WASD", "walks the way you press. Tank controls are in Settings" if direct else "tank controls. Regular walking is in Settings"])
+		if OS.has_feature("web"):
+			rows.append(["Controller", WebShare.pad_line()])
 	var lines := []
 	for r in rows:
 		lines.append("%s:  %s" % [r[0], hud.keys(r[1])])

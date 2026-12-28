@@ -662,6 +662,7 @@ func _describe() -> Array[String]:
 		int(AudioServer.get_mix_rate()), int(AudioServer.get_output_latency() * 1000.0), _speakers()])
 	if OS.has_feature("web"):
 		out.append(WebShare.audio_summary())
+		out.append("Browser controllers: %s" % WebShare.pad_summary())
 	if OS.has_environment(GameState.SOUND_CHECK.RETRY_ENV):
 		out.append("Sound start: the first start found no sound output, so the game started itself again without Steam's runtime libraries. This is that second start.")
 	out.append(GameState.SOUND_CHECK.report())

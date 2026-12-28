@@ -594,6 +594,7 @@ signal meta_saved
 var settings := {
 	"aim_assist": true,    # raising a weapon turns you toward the nearest hostile resident
 	"defaults": 2,         # which set of defaults these settings started from (see load_settings)
+	"direct_keys": true,   # W, A, S and D (and the arrows) walk the way you press; off: tank controls, A and D turn
 	"direct_move": true,   # the left stick moves you the way you push it; off: tank controls on the stick too
 	"master": 8,           # volumes, 0 (off) to 10
 	"music": 8,

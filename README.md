@@ -27,14 +27,14 @@ godot --headless --path . --export-release "Linux" build/linux/PM.x86_64
 
 The Linux build also runs on Steam Deck. A build has no debug menu unless `debug-tools.txt` sits beside the game (see Debug menu below). The title screen has a **Quit** option in desktop builds.
 
-## Controls (tank controls)
+## Controls
 
 | Action | Keyboard | Gamepad (Xbox / Steam Deck) |
 |---|---|---|
-| Walk forward / back | W / S or ↑ / ↓ | D-pad or left stick |
-| Turn left / right | A / D or ← / → | D-pad or left stick |
+| Walk the way you press on the screen | W, A, S, D or the arrows | Left stick |
+| Tank controls: walk forward / back, turn | the same keys, with **Settings > WASD** on Tank | D-pad (and the stick, with **Stick movement** on Tank) |
 | Run | Hold Shift | Hold B |
-| Quick 180° turn | Hold back, tap Shift | Hold back, tap B |
+| Quick 180° turn | Tank only: hold back, tap Shift | Flick the right stick down, or hold back on the D-pad and tap B |
 | Open doors, talk, pick up, shove | E, Space or Enter | A |
 | Items | Tab or I | Y |
 | Use the best medicine you carry (not with a weapon raised) | H | X |
@@ -713,6 +713,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **The compound, upside down (v0.9.42):** the spectacles' ending: look at Father Ashgrove through them and the compound turns over, with tougher Kept, Dracula's Sword that cuts any of them down in one blow, five hosts of the green light and then him
 - [x] **Every region finished (v0.9.55):** Tom and June, eleven events below and outside, the walk out of every ending, the bell ending and lines for reporters three to ten.
 - [x] **Controls before you start (v0.9.56):** a Controls page on the title screen and first in Settings, with the names of the keys, the controller's buttons or the on-screen ones, whichever is in use. A playtester asked for it.
+- [x] **Regular WASD (v0.9.56):** W, A, S and D walk the way you press on the screen, and tank controls are a choice in Settings. In a browser a controller's buttons get the names printed on it (Xbox, PlayStation, Switch), and pulling one out pauses the night. A door takes the button only from somebody turned to it, so a press meant for a line on the screen no longer sends you back out. Every line of the intro types itself out, and New Game doesn't play it again right after Watch the intro.
 - [x] **The Inverted Compound (v0.9.54):** a night in there opens upside down and turns upright, the sword takes limbs and heads, the notebook comes along and the dispatch gets out, the Observer's bandana, a Keeper who can be killed and the plate he leaves, and Debug switches to try it all.
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall

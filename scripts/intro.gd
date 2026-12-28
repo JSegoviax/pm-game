@@ -214,6 +214,7 @@ func _road() -> void:
 	for id in ["intro.road.radio.sleep", "intro.road.radio.spoonful", "intro.road.radio.since"]:
 		hud.show_message("")   # one radio line at a time
 		hud.show_message(_line(id), 4.2)
+		hud.type_out()
 		await _wait(4.4)
 		if skipped:
 			return
@@ -223,6 +224,7 @@ func _road() -> void:
 	_drive(r + Vector3(LANE, 0, -14), r + Vector3(LANE, 0, -50), 7.0)
 	hud.show_message("")
 	hud.show_message(_line("intro.road.radio.write"), 4.0)
+	hud.type_out()
 	await _wait(4.2)
 	hud.show_message("")
 	# Square on to the board and close, so all four lines can be read
@@ -392,10 +394,16 @@ func _say(text: String, letter := false) -> void:
 		return
 	hud.show_message(text, 0.0, _from if not letter else "")
 	_voice(_from if not letter else "", text)
+	# Every line of the opening types itself out (some did and some didn't until v0.9.56: Jaime's
+	# playtester took it for a bug)
 	if letter:
-		hud.show_caption(text, 0.0, "nell")   # Nell's own words, typed out in brass
+		hud.show_caption(text, 0.0, "nell")   # Nell's own words, in brass
+	else:
+		hud.type_out()
 	hud.set_prompt("[{interact}] Continue    [{pause}] Skip")
 	await _press()
+	if hud.finish_typing():
+		await _press()   # the first press only puts the rest of the line up
 	hud.show_message("")
 	hud.set_prompt("")
 	_voice("", "")

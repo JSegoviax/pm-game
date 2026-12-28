@@ -226,6 +226,8 @@ func _ready() -> void:
 	inventory_ui = INVENTORY_SCRIPT.new()
 	hud.add_child(inventory_ui)
 	inventory_ui.closed.connect(func() -> void: _ui_cd = 0.25)
+	# A controller that's unplugged or runs flat in the reporter's hands stops the night
+	Input.joy_connection_changed.connect(_on_pad_changed)
 	box_ui = BOX_SCRIPT.new()
 	hud.add_child(box_ui)
 	menus = MENUS_SCRIPT.new()
@@ -4821,7 +4823,7 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	await get_tree().create_timer(maxf(beat.hold, ride_hold if line != "" else 0.0), false).timeout
 	ride_hold = 0.0
 	player.global_position = to
-	player.face(yaw)
+	player.arrive(yaw)
 	player.velocity = Vector3.ZERO
 	player.settle()
 	clear_doorway(room_name, to)
@@ -5418,6 +5420,8 @@ const TURN_LESSON_RANGE := 4.5
 func _quick_turn_lesson() -> void:
 	if GameState.meta.get("hint_quick_turn", false) or _busy or _dead or not player.can_act():
 		return
+	if not hud.pad and hud.walks_direct():
+		return   # with regular WASD, S already turns round: there's nothing to teach
 	var fwd := -player.global_transform.basis.z
 	for r in residents:
 		if not is_instance_valid(r) or not r.is_hostile() or r.state == r.State.STUNNED:
@@ -6046,6 +6050,11 @@ func _strike(t: Node3D, amount: int, weapon: String) -> bool:
 ## so nobody gets eaten while you're away.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		pause_if_playing()
+
+
+func _on_pad_changed(_device: int, connected: bool) -> void:
+	if not connected and is_inside_tree():
 		pause_if_playing()
 
 
@@ -7366,7 +7375,10 @@ func _tutorial_tick(delta: float) -> void:
 	var done := false
 	match _tut_step:
 		0:
-			hud.set_hint("[{move}] Walk    [{turn}] Turn")
+			if hud.walks_direct():
+				hud.set_hint("[Left stick] Walk" if hud.pad else "[WASD] Walk")
+			else:
+				hud.set_hint("[{move}] Walk    [{turn}] Turn")
 			done = player.global_position.distance_to(_tut_from) > 1.5
 		1:
 			hud.set_hint("Hold [{run}] to run")

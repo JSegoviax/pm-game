@@ -19,12 +19,22 @@ const PAD := {
 }
 ## The web build's touch buttons (touch_controls.gd) are laid out like a pad, but have only these.
 const TOUCH := {"aim": "R1", "fire": "A", "pause": "MENU", "map": "MAP"}
+## In a browser the controller can be anyone's, and its buttons are called what's printed on it.
+## (On the Deck Steam stands in front of the real one, so its own names are always right.)
+const PADS := {
+	"xbox": {"aim": "LT / RB", "fire": "RT / A", "map": "LB / View"},
+	"playstation": {"run": "Circle", "interact": "Cross", "inventory": "Triangle", "cancel": "Circle",
+		"fire": "R2 / Cross", "pause": "Options", "map": "L1 / Share", "heal": "Square"},
+	"switch": {"run": "A", "interact": "B", "inventory": "X", "cancel": "A", "aim": "ZL / R",
+		"fire": "ZR / B", "pause": "Plus", "map": "L / Minus", "heal": "Y"},
+}
 const TEXT := Color(0.92, 0.90, 0.86)
 const GOLD := Color(0.90, 0.76, 0.45)
 const DIM := Color(0.62, 0.62, 0.66)
 const TOLD := Color(0.66, 0.71, 0.78)   # the narration: cooler and quieter than what people say
 
 var pad := false
+var pad_kind := ""            # which maker's names the controller's buttons have ("" is the Deck's; see kind_of_pad)
 
 var _flash: ColorRect
 var _fade: ColorRect
@@ -66,7 +76,10 @@ var subject: Node3D          # who mustn't be written over: the reporter (main.g
 var _held_band: Control      # the same behind a kept line that went to the top of the screen
 var _held_up := false        # two lines at once would cover the reporter: the kept one is up there
 var _message_band: Control   # a soft dark band behind what's said, so it reads over a bright room
-var _typing := false         # the line types itself out (the night's opening caption)
+var _typing := false         # the line types itself out (the opening, the night's caption)
+var _typed := 0.0            # letters typed so far
+const TYPE_SPEED := 45.0     # letters a second
+const TYPE_STEP := 0.05      # and never more than this much time at once: a frame that takes half a second (a new scene's first one) doesn't put the whole line up
 var _cond_t := 0.0
 var _hint_persist := ""
 var _hint_temp := ""
@@ -91,8 +104,12 @@ func _ready() -> void:
 	layer = 10
 	# The Steam Deck's own controls count as a pad, so its buttons show from the first screen
 	pad = not Input.get_connected_joypads().is_empty()
-	Input.joy_connection_changed.connect(func(_device: int, connected: bool) -> void:
-		pad = connected or not Input.get_connected_joypads().is_empty())
+	for id in Input.get_connected_joypads():
+		_know_pad(id)
+	Input.joy_connection_changed.connect(func(device: int, connected: bool) -> void:
+		pad = connected or not Input.get_connected_joypads().is_empty()
+		if connected:
+			_know_pad(device))
 
 	_flash = _rect(Color(0.6, 0, 0, 0))
 	_fade = _rect(Color(0, 0, 0, 0))
@@ -256,9 +273,35 @@ func keys(text: String) -> String:
 	var map := PAD if pad else KEYS
 	if touching():
 		map = map.merged(TOUCH, true)
+	elif pad and PADS.has(pad_kind):
+		map = map.merged(PADS[pad_kind], true)
 	for k in map:
 		text = text.replace("{%s}" % k, map[k])
 	return text
+
+
+## The buttons take the names of the controller that was just used.
+func _know_pad(device: int) -> void:
+	if OS.has_feature("web"):
+		pad_kind = kind_of_pad(Input.get_joy_name(device))
+
+
+## Whose controller this is, from the name the browser gives it ("DualSense Wireless Controller
+## (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)"). "" when it's anyone else's.
+static func kind_of_pad(joy_name: String) -> String:
+	var s := joy_name.to_lower()
+	for k in [["playstation", ["054c", "dualsense", "dualshock", "playstation"]], ["switch", ["057e", "pro controller", "joy-con", "nintendo"]],
+			["xbox", ["045e", "xbox", "xinput", "x-box"]]]:
+		for w: String in k[1]:
+			if s.contains(w):
+				return k[0]
+	return ""
+
+
+## Whether a direction walks that way on the screen (true) or it's tank controls, for whatever is
+## in the player's hands (player.gd direct_input).
+func walks_direct() -> bool:
+	return not touching() and bool(GameState.settings.get("direct_move" if pad else "direct_keys", false))
 
 
 ## Whether the game is being played with the on-screen buttons.
@@ -340,9 +383,23 @@ func held_text() -> String:
 ## The night's opening caption: typed out in brass, then gone.
 func show_caption(text: String, seconds := 4.5, who: Variant = null) -> void:
 	show_message(text, seconds, who)
+	type_out()
+	_message.add_theme_color_override("font_color", UI.BRASS)
+
+
+## The line on the screen types itself out, in its own color.
+func type_out() -> void:
 	_typing = true
 	_message.visible_characters = 0
-	_message.add_theme_color_override("font_color", UI.BRASS)
+	_typed = 0.0
+
+
+## Puts the rest of a line that's still typing up at once. False if there was nothing left to type.
+func finish_typing() -> bool:
+	if not _typing or _message.visible_characters < 0 or _message.text == "":
+		return false
+	_message.visible_characters = -1
+	return true
 
 
 ## Shows one line of dialogue and waits until the player presses the action button.
@@ -614,6 +671,7 @@ func choose(title: String, options: Array, allow_cancel := true, subtitle := "",
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
 		pad = true
+		_know_pad(event.device)
 	elif event is InputEventScreenTouch:
 		pad = true   # the web build's touch buttons are laid out like a pad (A, B, X, Y)
 	elif event is InputEventKey or event is InputEventMouseButton:
@@ -638,7 +696,8 @@ func _process(delta: float) -> void:
 			_held.text = ""
 	_message_age += delta
 	if _typing and _message.visible_characters >= 0:
-		_message.visible_characters = int(_message_age * 45.0)
+		_typed += minf(delta, TYPE_STEP) * TYPE_SPEED
+		_message.visible_characters = int(_typed)
 		if _message.visible_characters >= _message.get_total_character_count():
 			_message.visible_characters = -1
 	# Each line comes up quickly and goes gently

@@ -48,9 +48,9 @@ func _initialize() -> void:
 	await pick("Controls")
 	check(title() == "Controls", "it opens the Controls page")
 	var t: String = hud._menu_sub.text
-	for want in ["W/S", "A/D", "arrow", "Hold Shift", "E", "Tab", "Q / Right-click", "Left-click", "Map:  M", "Pause:  Esc", "medicine you carry:  H"]:
+	for want in ["W, A, S, D", "arrow", "Turn your aim", "Tank controls are in Settings", "Hold Shift", "E", "Tab", "Q / Right-click", "Left-click", "Map:  M", "Pause:  Esc", "medicine you carry:  H"]:
 		check(t.contains(want), "a keyboard is told \"%s\"" % want)
-	check(not t.contains("stick") and not t.contains("{"), "and nothing about sticks")
+	check(not t.contains("stick") and not t.contains("Quick turn") and not t.contains("{"), "and nothing about sticks")
 	whole("keyboard")
 	await tap("cancel"); await frames(5)
 	check(title() == "P.M.", "Esc goes back to the title")
@@ -73,6 +73,16 @@ func _initialize() -> void:
 	await pick("Back")
 	check(title() == "P.M.", "and Settings' Back is still the title")
 
+	# Tank controls, picked in Settings
+	gs.settings.direct_keys = false
+	await pick("Controls")
+	t = hud._menu_sub.text
+	for want in ["Walk forward / back:  W/S", "Turn:  A/D", "Quick turn:  Hold back, tap Shift", "Regular walking is in Settings"]:
+		check(t.contains(want), "with tank controls a keyboard is told \"%s\"" % want)
+	whole("tank keyboard")
+	await tap("cancel"); await frames(5)
+	gs.settings.direct_keys = true
+
 	# A controller
 	hud.pad = true
 	await pick("Controls")
@@ -82,6 +92,22 @@ func _initialize() -> void:
 	check(not t.contains("Shift") and not t.contains("arrow"), "and no keys")
 	whole("controller")
 	await tap("cancel"); await frames(5)
+
+	# In a browser the controller can be anyone's: its own names (what each browser calls them)
+	for n in [["DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)", "playstation", "[Cross] [Options] [Square]"],
+			["Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", "xbox", "[A] [Menu] [X]"],
+			["Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)", "switch", "[B] [Plus] [Y]"],
+			["8BitDo (Vendor: 2dc8 Product: 6001)", "", "[A] [Menu] [X]"]]:
+		hud.pad_kind = hud.kind_of_pad(n[0])
+		check(hud.pad_kind == n[1] and hud.keys("[{interact}] [{pause}] [{heal}]") == n[2], "%s: %s (%s)" % [n[0].get_slice(" (", 0), n[2], hud.keys("[{interact}] [{pause}] [{heal}]")])
+	hud.pad_kind = "playstation"
+	await pick("Controls")
+	check(hud._menu_sub.text.contains("Hold Circle") and hud._menu_sub.text.contains("R2 / Cross"), "the page uses them too")
+	whole("PlayStation")
+	await tap("cancel"); await frames(5)
+	hud.pad_kind = ""
+	var web = load("res://scripts/web_share.gd")
+	check(web.pad_line("none").contains("press any button") and web.pad_line("blocked: SecurityError").contains("can't"), "a web page says how to wake a controller, or that it can't use one")
 
 	# The on-screen buttons of the web build
 	var touch = root.get_node("TouchControls")

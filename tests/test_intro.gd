@@ -18,6 +18,12 @@ var INTRO   # loaded once the autoloads are up (the script uses GameState)
 var gs
 
 
+func main_for_typing() -> CanvasLayer:
+	var h: CanvasLayer = load("res://scripts/hud.gd").new()
+	root.add_child(h)
+	return h
+
+
 func said(text: String) -> bool:
 	return gs.events.any(func(e) -> bool: return e.type == "message" and str(e.get("text", "")).contains(text))
 
@@ -32,7 +38,7 @@ func tap(action: String) -> void:
 
 ## Starts a night as a post-mortem's "Send the next reporter" would, and plays it through: taps A
 ## every few frames (or Menu once, at `skip_at` frames) until the night is running.
-func night(reporter_before: int, history: Array, skip_at := -1, dispatches := []) -> Node:
+func night(reporter_before: int, history: Array, skip_at := -1, dispatches := [], watched := false) -> Node:
 	gs.reset_all()
 	gs.tutorial_seen = true
 	gs.meta.reporter = reporter_before
@@ -43,6 +49,7 @@ func night(reporter_before: int, history: Array, skip_at := -1, dispatches := []
 	gs.intro_due = true
 	paused = false
 	var main = load("res://scenes/main.tscn").instantiate()
+	main._intro_watched = watched
 	root.add_child(main)
 	for i in 60 * 400:
 		await physics_frame
@@ -114,6 +121,22 @@ func _initialize() -> void:
 	main.queue_free()
 	await physics_frame
 
+	# ---- every line types itself out, however long a frame takes, and a press finishes it first
+	var hud = main_for_typing()
+	await physics_frame
+	hud.show_message("Find Tom Garrow. Find out what Perennial is doing. Come back.", 0.0, "editor")
+	hud.type_out()
+	hud._process(2.0)
+	check(hud._message.visible_characters >= 0 and hud._message.visible_characters < 10, "a frame of two seconds doesn't put the whole line up (%d letters)" % hud._message.visible_characters)
+	for i in 200:
+		hud._process(0.016)
+	check(hud._message.visible_characters == -1, "it types to the end by itself")
+	hud.type_out()
+	hud._process(0.016)
+	check(hud.finish_typing() and hud._message.visible_characters == -1, "a press puts the rest of it up")
+	check(not hud.finish_typing(), "and the next one moves on")
+	hud.queue_free()
+
 	# ---- the short one, for the third reporter
 	var hist := [{"reporter": 1, "cause": "caught", "rooms": ["Chapel"]}, {"reporter": 2, "cause": "caught", "rooms": ["Infirmary"]}]
 	main = await night(2, hist, -1, [{"reporter": 2, "text": "THE CHAPEL BELL RINGS ON ITS OWN."}])
@@ -134,6 +157,13 @@ func _initialize() -> void:
 	check(not said("Find Tom Garrow."), "a skipped intro says no more")
 	check(main._room == "Foyer", "a skipped intro still opens in the Foyer")
 	print("skipped night started in %d ms" % (Time.get_ticks_msec() - t0))
+	main.queue_free()
+	await physics_frame
+
+	# ---- just watched from the title (Watch the intro, then New Game): not again
+	_last_shots = []
+	main = await night(0, [], 30, [], true)
+	check(main._started and _last_shots.is_empty(), "New Game after Watch the intro goes straight to the front door (%s)" % str(_last_shots))
 	main.queue_free()
 	await physics_frame
 

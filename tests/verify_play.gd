@@ -69,6 +69,7 @@ func _initialize() -> void:
 	await process_frame
 	gs = root.get_node("GameState")
 	gs.reset_all()
+	gs.settings.direct_keys = false   # it faces where it is going itself and holds W (tests/test_wasd.gd walks the other way)
 	gs.logged.connect(_on_log)
 	load("res://scripts/intro.gd").forced = true   # a script's nights get no opening otherwise
 	change_scene_to_file("res://scenes/main.tscn")

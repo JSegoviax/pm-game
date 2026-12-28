@@ -51,3 +51,9 @@ What's different on the web, and only there:
   to Claude** writes the log into the page's data (`playlogs/...`), and **Save the log** and
   **Debug > Save a screenshot** go through the page's Save (the share sheet on iPad). Without
   `pmShare` (the plain `build/web` on any other host) they fall back to Godot's own download.
+- **Controllers** (v0.9.56). The browser hands Godot every controller it knows as a "standard
+  gamepad", so the same buttons work as on the desktop. A page sees no controller until one of its
+  buttons is pressed. The prompts take the names printed on it from the vendor in the name the
+  browser gives (`hud.gd` `PADS`, `kind_of_pad`). A page inside a frame can be refused controllers
+  (the frame's `gamepad` permission); Godot then sees none and says nothing, so the Controls page
+  and the play log's "Browser controllers" line say so (`WebShare.pad_summary()`).

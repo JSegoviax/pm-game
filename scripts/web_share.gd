@@ -35,3 +35,22 @@ static func audio_summary() -> String:
 		return ""
 	var s: Variant = JavaScriptBridge.eval("(window.pmAudio && window.pmAudio.summary) ? window.pmAudio.summary() : 'Web Audio: no sound helper on this page'", true)
 	return str(s) if s != null else ""
+
+
+## Whether the browser lets this page see a controller: "blocked" when the page it sits in doesn't
+## allow it (then Godot sees none, and says nothing about it), otherwise what each one calls itself.
+static func pad_summary() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	var s: Variant = JavaScriptBridge.eval("(function(){try{if(!navigator.getGamepads){return 'missing'}var p=Array.from(navigator.getGamepads()).filter(Boolean);return p.length?p.map(function(g){return g.id+' ['+(g.mapping||'no standard')+' mapping]'}).join(', '):'none'}catch(e){return 'blocked: '+e.name}})()", true)
+	return str(s) if s != null else "unknown"
+
+
+## The same for the Controls page, for somebody holding one. A browser shows a page no controller
+## until a button on it has been pressed.
+static func pad_line(state := pad_summary()) -> String:
+	if state.begins_with("blocked") or state == "missing":
+		return "this browser page can't use one"
+	if state in ["none", "unknown", ""]:
+		return "plug it in and press any button on it"
+	return "found. Press any button on it to use it"

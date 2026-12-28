@@ -108,7 +108,7 @@ class PromptBar extends Control:
 	static func _shape(s: String) -> String:
 		if FACE_BUTTONS.has(s):
 			return "face"
-		if s in ["L1", "L2", "R1", "R2"]:
+		if s in ["L1", "L2", "R1", "R2", "LB", "RB", "LT", "RT", "L", "R", "ZL", "ZR"]:
 			return "shoulder"
 		if s in ["Menu", "View"]:
 			return "system"

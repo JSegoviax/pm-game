@@ -180,10 +180,14 @@ func _initialize() -> void:
 	check(not gs.meta.get("hint_quick_turn", false), "a Kept that's reeling isn't a reason to turn")
 	r.state = r.State.STALKING
 	main._quick_turn_lesson()
+	check(not gs.meta.get("hint_quick_turn", false), "with regular WASD, S turns round: no lesson")
+	gs.settings.direct_keys = false
+	main._quick_turn_lesson()
 	check(gs.meta.get("hint_quick_turn", false) and hud._hint_temp.contains("turn around"), "a Kept close behind teaches the quick turn (%s)" % hud._hint_temp)
 	hud._hint_temp = ""
 	main._quick_turn_lesson()
 	check(hud._hint_temp == "", "and only once")
+	gs.settings.direct_keys = true
 	gs.reset_all()
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)

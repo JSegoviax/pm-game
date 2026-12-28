@@ -59,6 +59,7 @@ const RUN_BLEND_TIME := 0.25   # seconds to go from a walk into a full run, or b
 ## swing after a camera cut before the new camera's view takes over.
 const DIRECT_TURN := 11.0
 const CUT_HOLD := 40.0   # degrees
+const CUT_HOLD_KEYS := 60.0   # keys only go by 45: adding one for a diagonal keeps the old view, a new direction takes the new one
 
 var frozen := false
 var aiming := false     # holding Aim with a weapon ready: feet planted, turning only
@@ -78,6 +79,7 @@ var _run := 0.0     # 0 walking, 1 running: eases between the two so the change 
 var _held_cam: Camera3D = null
 var _held_basis := Basis()
 var _held_stick := Vector2.ZERO
+var _walk_in := INF      # through a door with the direction still held: walk on the way you came in, till it's let go
 var _shown := "?"       # the weapon in the hand just now ("" for the notebook)
 var _fallen := false    # the last blow landed: the body is on the floor
 ## What has the reporter's attention, in the world (INF: nothing): main.gd says who is near, what is
@@ -334,6 +336,11 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	var push := direct_input()
+	if push == Vector2.ZERO:
+		_held_cam = null
+		_walk_in = INF
+
 	if frozen or _quick_turning:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -348,20 +355,19 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# Quick turn: hold back and tap run, like the originals' 180, or flick the right stick down.
-	# With direct movement the left stick pulled down means "walk toward the camera", so there
-	# back-and-run is just a run.
-	var stick := Input.get_vector("stick_left", "stick_right", "stick_up", "stick_down")
-	var direct: bool = GameState.settings.get("direct_move", false) and stick != Vector2.ZERO
+	# With direct movement the left stick pulled down (or S) means "walk toward the camera", so
+	# there back-and-run is just a run.
+	var direct := push != Vector2.ZERO
 	var back_run := Input.is_action_pressed("move_back") and Input.is_action_just_pressed("run") and not direct
 	if back_run or Input.is_action_just_pressed("quick_turn"):
 		_held_cam = null
+		_walk_in = INF
 		_quick_turn()
 		return
 
 	if direct:
-		_direct(stick, delta)
+		_direct(push, delta)
 		return
-	_held_cam = null
 
 	var turn := Input.get_axis("turn_right", "turn_left")
 	rotation.y += turn * TURN_SPEED * delta
@@ -377,17 +383,44 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 
-## Moves the way the stick points on screen. Across a camera cut the old view holds until the stick
-## swings more than CUT_HOLD degrees or is let go.
+var _by_keys := false   # the last direct_input() came from the keyboard
+
+## Which way the reporter is told to walk on the screen (x right, y down), or zero when nobody says
+## or when it's tank controls: the left stick with Stick movement on Direct, and the keyboard with
+## WASD on Regular. The d-pad (and the web build's on-screen one) is always tank.
+func direct_input() -> Vector2:
+	if GameState.settings.get("direct_move", false):
+		var stick := Input.get_vector("stick_left", "stick_right", "stick_up", "stick_down")
+		if stick != Vector2.ZERO:
+			_by_keys = false
+			return stick
+	if GameState.settings.get("direct_keys", false):
+		var k := Input.get_vector("key_left", "key_right", "key_up", "key_down")
+		_by_keys = k != Vector2.ZERO
+		return k
+	return Vector2.ZERO
+
+
+## Comes in through a door facing `yaw`. A direction held since before the door goes on meaning
+## "walk in", whichever way the new room's camera looks: nobody turns round and walks back out.
+func arrive(yaw: float) -> void:
+	face(yaw)
+	_walk_in = yaw if _held_cam != null and direct_input() != Vector2.ZERO else INF
+
+
+## Moves the way the stick or the keys point on screen. Across a camera cut the old view holds
+## until the direction swings more than CUT_HOLD degrees or is let go.
 func _direct(stick: Vector2, delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		if _held_cam == null or not is_instance_valid(_held_cam):
 			_held_cam = cam
-		if cam == _held_cam:
+		var swing := rad_to_deg(absf(stick.angle_to(_held_stick)))
+		if cam == _held_cam and _walk_in == INF:
 			_held_basis = cam.global_basis
 			_held_stick = stick
-		elif rad_to_deg(absf(stick.angle_to(_held_stick))) > CUT_HOLD:
+		elif swing > (CUT_HOLD_KEYS if _by_keys else CUT_HOLD):
+			_walk_in = INF
 			_held_cam = cam
 			_held_basis = cam.global_basis
 			_held_stick = stick
@@ -399,7 +432,7 @@ func _direct(stick: Vector2, delta: float) -> void:
 		fwd = Vector3.FORWARD
 		right = Vector3.RIGHT
 	var dir := (right.normalized() * stick.x - fwd.normalized() * stick.y).normalized()
-	var target := atan2(-dir.x, -dir.z)
+	var target := atan2(-dir.x, -dir.z) if _walk_in == INF else _walk_in - _held_stick.angle_to(stick)
 	rotation.y = rotate_toward(rotation.y, target, DIRECT_TURN * delta)
 	var push := minf(1.0, stick.length())
 	var speed := RUN_SPEED if Input.is_action_pressed("run") else WALK_SPEED * clampf(push / 0.8, 0.4, 1.0)
