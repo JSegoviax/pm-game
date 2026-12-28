@@ -229,5 +229,50 @@ func _initialize() -> void:
 	check(seq_a.size() >= 12 and seq_a == seq_b, "the same night says the same lines in the same order")
 	await done(main)
 
+	await later_reporters()
+
 	print("\n%s: %d failure(s)" % ["OK" if fails == 0 else "FAILED", fails])
 	quit(1 if fails else 0)
+
+
+## The line pass (story spec, package 10): the later reporters hear new lines, the residents have
+## something to say about everything the office holds, and nobody says any of it twice in a night.
+func later_reporters() -> void:
+	var main = await night(6201)
+	var s = main.story
+	var leads: Array = gs.LEADS.keys()
+	check(leads.size() >= 15, "%d kinds of evidence" % leads.size())
+	for id in leads:
+		var it := {"office_has": id}
+		check(s.lines.any(func(l) -> bool: return str(l.id).begins_with("talk.member.") and l.get("when", {}) == it), "a member has something to say about %s" % gs.item_name(id))
+		check(s.lines.any(func(l) -> bool: return str(l.id).begins_with("telex.reply.") and l.get("when", {}) == {"dispatch_has": id}), "  and Frank wires back about it")
+	# A welcome over the speakers, a word at his desk and Brother Ames's line, new for every reporter
+	for key in ["ashgrove.speakers.guest", "talk.ames", "ashgrove.desk", "intro.newsroom.short.others"]:
+		var heard := {}
+		for n in range(4, 11):
+			gs.meta.reporter = n
+			heard[s.line(key)] = true
+		check(heard.size() == 7 and not heard.has(""), "%s: reporters four to ten each hear a new one" % key)
+	# One long night with everything in the office: nobody repeats a reactive line, and nobody says more than two
+	gs.meta.reporter = 7
+	gs.meta["sent"] = leads.duplicate()
+	var said := {}
+	var twice := []
+	var kinds := ["member", "member", "member", "nurse", "worshipper", "benefactor", "member", "member", "nurse", "worshipper"]
+	var reacts: Array = s.lines.filter(func(l) -> bool: return str(l.id).begins_with("talk.")).map(func(l) -> String: return s._fill(str(l.text), {}))
+	var most := 0
+	for i in kinds.size():
+		var r = fake(kinds[i], "late_%d" % i, "Chapel")
+		var mine := 0
+		for k in 5:
+			for l in talk(s, r):
+				if l in reacts:
+					mine += 1
+					if said.has(l):
+						twice.append(l)
+					said[l] = true
+		most = maxi(most, mine)
+		r.free()
+	check(twice.is_empty(), "nobody repeats what somebody else said about it: %s" % [twice])
+	check(said.size() >= 14 and most <= 2, "ten residents say %d different things about it, two each at most (%d)" % [said.size(), most])
+	await done(main)

@@ -7067,7 +7067,8 @@ func _founder_talk(r: Node3D) -> void:
 		GameState.remember("knows_founder")
 		r.put_paper_down()
 		await hud.choose(title, ["Go on"], false, founder_opening())
-		await hud.choose(title, ["Go on"], false,
+		var aside: String = story.line("ashgrove.desk")   # from the third reporter on, he has a word about them first
+		await hud.choose(title, ["Go on"], false, (aside + "\n\n" if aside != "" else "") +
 			"\"I want it printed. All of it. A man who laid that cornerstone in 1931, and still in his pulpit. Have you any notion, child, how many bottles of tonic such a headline will sell?\"")
 	await eggs.founder_lenses(title)
 	# Clara's last letter stays unspoken: he slit it open this autumn, and never says so (Jaime, 12 Dec).

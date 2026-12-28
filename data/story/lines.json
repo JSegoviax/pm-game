@@ -4677,6 +4677,1144 @@
       "priority": 0,
       "once": false,
       "text": "The bell was heard as far away as Carrow.\n\nP.M. stands for post-mortem. Also past midnight. Also product manager."
+    },
+    {
+      "id": "ashgrove.speakers.guest.number_3",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 3
+      },
+      "priority": 3,
+      "once": false,
+      "text": "The speakers crackle: \"Number three. Two have sat at my table before you, and I pressed the cup on neither. I have learned that it is better to be asked.\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.number_4",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 4
+      },
+      "priority": 3,
+      "once": false,
+      "text": "The speakers crackle: \"Number four. I asked your paper for one honest witness, and it sends me a congregation. Come in, child. There is room.\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.number_5",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 5
+      },
+      "priority": 3,
+      "once": false,
+      "text": "The speakers crackle: \"Number five. Your colleague came as far as the {last_room}, and was so very tired. There are chairs in this house. Use them.\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.number_6",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 6
+      },
+      "priority": 3,
+      "once": false,
+      "text": "The speakers crackle: \"Number six. I have begun to look forward to the headlamps on the hill. An old man has few visitors who come of their own accord.\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.number_7",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 7
+      },
+      "priority": 3,
+      "once": false,
+      "text": "The speakers crackle: \"Number seven. On the seventh day, we are told, there was rest. You have the look of someone who could do with it.\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.number_8",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 8
+      },
+      "priority": 3,
+      "once": false,
+      "text": "The speakers crackle: \"Number eight. There were eight of us on the first night, before there was a stone laid. I have every one of them still.\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.number_9",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 9
+      },
+      "priority": 3,
+      "once": false,
+      "text": "The speakers crackle: \"Number nine. Eight notebooks lie on my shelf, all the same make. Does your paper buy them by the box?\""
+    },
+    {
+      "id": "ashgrove.speakers.guest.number_10",
+      "speaker": "ashgrove_speakers",
+      "when": {
+        "reporter_is": 10
+      },
+      "priority": 3,
+      "once": false,
+      "text": "The speakers crackle: \"Number ten. Your editor will run out of children, I think, before I run out of evenings. It has only ever been the one evening.\""
+    },
+    {
+      "id": "ashgrove.desk.3",
+      "speaker": "founder",
+      "when": {
+        "reporter_is": 3
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You are younger than the last one. Or they are all younger, now.\""
+    },
+    {
+      "id": "ashgrove.desk.4",
+      "speaker": "founder",
+      "when": {
+        "reporter_is": 4
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"I have left that chair as your colleague left it. You must forgive the pencil marks.\""
+    },
+    {
+      "id": "ashgrove.desk.5",
+      "speaker": "founder",
+      "when": {
+        "reporter_is": 5
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Your paper has sent me five of its own and never once a bill.\""
+    },
+    {
+      "id": "ashgrove.desk.6",
+      "speaker": "founder",
+      "when": {
+        "reporter_is": 6
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"The members are fond of you all. They ask me every night whether the next one has come.\""
+    },
+    {
+      "id": "ashgrove.desk.7",
+      "speaker": "founder",
+      "when": {
+        "reporter_is": 7
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Do you know what your editor says of me on the telephone? I do. It is my wire.\""
+    },
+    {
+      "id": "ashgrove.desk.8",
+      "speaker": "founder",
+      "when": {
+        "reporter_is": 8
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Not there, if you please. Oh, very well. They all sit there.\""
+    },
+    {
+      "id": "ashgrove.desk.9",
+      "speaker": "founder",
+      "when": {
+        "reporter_is": 9
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"I keep your colleagues' pencils in this drawer. One ought to keep what is left in one's care.\""
+    },
+    {
+      "id": "ashgrove.desk.10",
+      "speaker": "founder",
+      "when": {
+        "reporter_is": 10
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Ten. I preached to ten, the first winter. It was enough to begin with.\""
+    },
+    {
+      "id": "intro.newsroom.short.others.4",
+      "speaker": "editor",
+      "when": {
+        "reporter_is": 4
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"I've stopped writing to the families. I telephone.\""
+    },
+    {
+      "id": "intro.newsroom.short.others.5",
+      "speaker": "editor",
+      "when": {
+        "reporter_is": 5
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"I called the county sheriff. He takes the tonic.\""
+    },
+    {
+      "id": "intro.newsroom.short.others.6",
+      "speaker": "editor",
+      "when": {
+        "reporter_is": 6
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"The publisher wants to drop it. I told him he could go up and tell them.\""
+    },
+    {
+      "id": "intro.newsroom.short.others.7",
+      "speaker": "editor",
+      "when": {
+        "reporter_is": 7
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"That's six desks out there. Nobody's to clear them.\""
+    },
+    {
+      "id": "intro.newsroom.short.others.8",
+      "speaker": "editor",
+      "when": {
+        "reporter_is": 8
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"I used to give a speech about the job. You've heard the speech.\""
+    },
+    {
+      "id": "intro.newsroom.short.others.9",
+      "speaker": "editor",
+      "when": {
+        "reporter_is": 9
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"You can say no. I'd think more of you. I'd still have to ask.\""
+    },
+    {
+      "id": "intro.newsroom.short.others.10",
+      "speaker": "editor",
+      "when": {
+        "reporter_is": 10
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"Ten. I was going to retire in the spring.\""
+    },
+    {
+      "id": "telex.reply.code",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_code"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED CODE. SO THEY LOCK UP THEIR PAPER. GOOD. OPEN IT. F.D."
+    },
+    {
+      "id": "telex.reply.benefactors",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_benefactors"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED LIST. TWO OF THOSE NAMES ADVERTISE WITH US. KEEP GOING ANYWAY. F.D."
+    },
+    {
+      "id": "telex.reply.batch",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_batch"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED. TWO GRADES OF TONIC. FIND OUT WHO GETS THE GOOD ONE. F.D."
+    },
+    {
+      "id": "telex.reply.reel",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_reel"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED REEL. A MAN THAT OLD SHOULD NOT SOUND THAT WELL. GET A SECOND SOURCE. F.D."
+    },
+    {
+      "id": "telex.reply.tapes",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_tapes"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED TAPES. HAD TO SEND THE TYPIST HOME. GO ON. F.D."
+    },
+    {
+      "id": "telex.reply.founding",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_founding"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED. 1931 CUT IN STONE. LEGAL CANNOT ARGUE WITH STONE. F.D."
+    },
+    {
+      "id": "telex.reply.shipping",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_shipping"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED ADDRESSES. ONE OF THEM IS ACROSS THE STREET FROM ME. F.D."
+    },
+    {
+      "id": "telex.reply.congregation",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_congregation"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED PHOTOGRAPH. SHOWED IT TO THREE PEOPLE HERE. THEY ALL ASKED WHEN IT WAS RETOUCHED. F.D."
+    },
+    {
+      "id": "telex.reply.sleepless",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_sleepless"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED. I HAVE NOT SLEPT MUCH EITHER BUT I SHOW IT. F.D."
+    },
+    {
+      "id": "telex.reply.roadmap",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_roadmap"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED. THEY WROTE IT DOWN AS A KNOWN ISSUE. SO WILL WE. PAGE ONE. F.D."
+    },
+    {
+      "id": "telex.reply.loop",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_loop"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "RECEIVED. IF SOMEBODY IS WATCHING THROUGH THE PICTURES THEN SMILE AND KEEP TYPING. F.D."
+    },
+    {
+      "id": "telex.reply.later.liked",
+      "speaker": "telex",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 1,
+      "once": false,
+      "text": "RECEIVED. {prev_surname_caps} WOULD HAVE LIKED THIS ONE. KEEP TYPING. F.D."
+    },
+    {
+      "id": "telex.reply.later.desk",
+      "speaker": "telex",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 1,
+      "once": false,
+      "text": "RECEIVED. WHOLE DESK IS STANDING ROUND THE MACHINE. KEEP TYPING. F.D."
+    },
+    {
+      "id": "telex.reply.later.chair",
+      "speaker": "telex",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 1,
+      "once": false,
+      "text": "RECEIVED. I HAVE MOVED MY CHAIR IN BESIDE THE MACHINE. KEEP TYPING. F.D."
+    },
+    {
+      "id": "telex.reply.later.printer",
+      "speaker": "telex",
+      "when": {
+        "reporter_at_least": 5
+      },
+      "priority": 1,
+      "once": false,
+      "text": "RECEIVED. THE PRINTERS WANT TO KNOW HOW IT ENDS. SO DO I. F.D."
+    },
+    {
+      "id": "talk.member.code",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_code"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You found the code. It's only so the damp doesn't get in.\""
+    },
+    {
+      "id": "talk.member.ledger",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_ledger"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You sent them our accounts. We're glad. We're proud of what we give.\""
+    },
+    {
+      "id": "talk.member.benefactors",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_benefactors"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"There's a list of who sits where. We're not on it. We stand.\""
+    },
+    {
+      "id": "talk.member.batch",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_batch"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Yes, there are two kinds. We don't mind. Ours is the one with more in it.\""
+    },
+    {
+      "id": "talk.member.reel",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_reel"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Did your office like the sermon? He did it in one go. He always does.\""
+    },
+    {
+      "id": "talk.member.trial",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_trial"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"I signed one of those forms. I read it afterwards. It was quite right.\""
+    },
+    {
+      "id": "talk.member.tapes",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_tapes"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"They tape us while we sleep. I asked to hear mine. It was just somebody saying Father.\""
+    },
+    {
+      "id": "talk.member.founding",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_founding"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You've seen the stone. I touch it on my way past. Everybody does. It's worn smooth.\""
+    },
+    {
+      "id": "talk.member.shipping",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_shipping"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Twelve crates on the truck. My sister's on one of those streets. She'll be so pleased.\""
+    },
+    {
+      "id": "talk.member.congregation",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_congregation"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You saw the photograph. I've looked for myself in it. Isn't that silly?\""
+    },
+    {
+      "id": "talk.member.june",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_june"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"We don't say that name in here. She has a number. It's a good number.\""
+    },
+    {
+      "id": "talk.member.tom",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_tom"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"The Garrow boy. He sang, before. He had a nice voice, before.\""
+    },
+    {
+      "id": "talk.member.sleepless",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_sleepless"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"He doesn't sleep. So we don't have to worry about anything while we do.\""
+    },
+    {
+      "id": "talk.member.roadmap",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_roadmap"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Somebody's written down that we do as we're told. Well. We do.\""
+    },
+    {
+      "id": "talk.member.loop",
+      "speaker": "member_calm",
+      "when": {
+        "office_has": "lead_loop"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"The pictures? You get used to them. I say good night to mine.\""
+    },
+    {
+      "id": "talk.nurse.batch",
+      "speaker": "nurse",
+      "when": {
+        "office_has": "lead_batch"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"The good bottles have a gold cap. If I ever pour you one of those, ask me why.\""
+    },
+    {
+      "id": "talk.nurse.trial",
+      "speaker": "nurse",
+      "when": {
+        "office_has": "lead_trial"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"They all signed. I held the pen for some of them.\""
+    },
+    {
+      "id": "talk.nurse.tapes",
+      "speaker": "nurse",
+      "when": {
+        "office_has": "lead_tapes"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"I'm on one of those tapes, I expect. I'm the one saying there, there.\""
+    },
+    {
+      "id": "talk.nurse.tom",
+      "speaker": "nurse",
+      "when": {
+        "office_has": "lead_tom"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You saw the one in twelve. We turn him twice a week. He's never any trouble.\""
+    },
+    {
+      "id": "talk.nurse.june",
+      "speaker": "nurse",
+      "when": {
+        "office_has": "lead_june"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Thirteen was asking for you. Well. She was asking.\""
+    },
+    {
+      "id": "talk.nurse.roadmap",
+      "speaker": "nurse",
+      "when": {
+        "office_has": "lead_roadmap"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Known issues. That's doctors. I'd have just called it manners.\""
+    },
+    {
+      "id": "talk.nurse.again",
+      "speaker": "nurse",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"You people never bring a bag. I've started keeping toothbrushes.\""
+    },
+    {
+      "id": "talk.nurse.bed",
+      "speaker": "nurse",
+      "when": {
+        "reporter_at_least": 6
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"There's a bed made up. I do it when I hear the car now.\""
+    },
+    {
+      "id": "talk.kell.batch",
+      "speaker": "kell",
+      "when": {
+        "office_has": "lead_batch"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"So now the paper knows how I fill the bottles. I hope you spelled my name right.\""
+    },
+    {
+      "id": "talk.kell.shipping",
+      "speaker": "kell",
+      "when": {
+        "office_has": "lead_shipping"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"Twelve crates by Friday, and one of me. You might write that down too.\""
+    },
+    {
+      "id": "talk.kell.later",
+      "speaker": "kell",
+      "when": {
+        "reporter_at_least": 3,
+        "carrying": "key_infirmary"
+      },
+      "priority": 3,
+      "once": false,
+      "text": "\"One of you takes that key every single time. I ought to get you your own.\""
+    },
+    {
+      "id": "talk.worshipper.reel",
+      "speaker": "worshipper",
+      "when": {
+        "office_has": "lead_reel"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You sent his voice down the wire. Then somebody out there is kneeling too, by now.\""
+    },
+    {
+      "id": "talk.worshipper.founding",
+      "speaker": "worshipper",
+      "when": {
+        "office_has": "lead_founding"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You read the stone. I will keep them. He has. Look at us.\""
+    },
+    {
+      "id": "talk.worshipper.congregation",
+      "speaker": "worshipper",
+      "when": {
+        "office_has": "lead_congregation"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Third row, on the left. That's my grandmother. She's just behind you.\""
+    },
+    {
+      "id": "talk.worshipper.sleepless",
+      "speaker": "worshipper",
+      "when": {
+        "office_has": "lead_sleepless"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"One of us has to stay awake. He said he would do it.\""
+    },
+    {
+      "id": "talk.worshipper.tapes",
+      "speaker": "worshipper",
+      "when": {
+        "office_has": "lead_tapes"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Twelve answers to Father now. It took nine weeks. It took me two.\""
+    },
+    {
+      "id": "talk.worshipper.count_3",
+      "speaker": "worshipper",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"He counts the ones with notebooks separately. He says you're harder to keep still.\""
+    },
+    {
+      "id": "talk.worshipper.count_5",
+      "speaker": "worshipper",
+      "when": {
+        "reporter_at_least": 5
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"I say a prayer for each of you. It's getting to be a long prayer.\""
+    },
+    {
+      "id": "talk.worshipper.count_8",
+      "speaker": "worshipper",
+      "when": {
+        "reporter_at_least": 8
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"Your paper has a pew of its own now. Second from the back.\""
+    },
+    {
+      "id": "talk.benefactor.ledger",
+      "speaker": "benefactor",
+      "when": {
+        "office_has": "lead_ledger"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"I understand your paper has our figures. I hope you noticed who was at the top.\""
+    },
+    {
+      "id": "talk.benefactor.benefactors",
+      "speaker": "benefactor",
+      "when": {
+        "office_has": "lead_benefactors"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"So it's to be printed, who dines with him. My sister-in-law will be sick with envy.\""
+    },
+    {
+      "id": "talk.benefactor.trial",
+      "speaker": "benefactor",
+      "when": {
+        "office_has": "lead_trial"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Volunteers, all of them. They're paid forty dollars a week. I'd no idea it was so much.\""
+    },
+    {
+      "id": "talk.benefactor.congregation",
+      "speaker": "benefactor",
+      "when": {
+        "office_has": "lead_congregation"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You've seen the photograph. The same chin. One does so hope it's catching.\""
+    },
+    {
+      "id": "talk.benefactor.shipping",
+      "speaker": "benefactor",
+      "when": {
+        "office_has": "lead_shipping"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"General tonic, for general people. I had some shares put by before you came.\""
+    },
+    {
+      "id": "talk.benefactor.sleepless",
+      "speaker": "benefactor",
+      "when": {
+        "office_has": "lead_sleepless"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"He tells me he hasn't slept since 1931. I said, at our age, who does?\""
+    },
+    {
+      "id": "talk.benefactor.later",
+      "speaker": "benefactor",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"Another one. I shall start to think the Courier is a sort of charity.\""
+    },
+    {
+      "id": "talk.benefactor.wager",
+      "speaker": "benefactor",
+      "when": {
+        "reporter_at_least": 6
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"The Judge had ten dollars on you not getting past the front hall. I took the Chapel.\""
+    },
+    {
+      "id": "talk.ames.number_4",
+      "speaker": "ames",
+      "when": {
+        "reporter_is": 4
+      },
+      "priority": 3,
+      "once": false,
+      "text": "\"Number {n}. You've a page to yourselves now, you and yours.\""
+    },
+    {
+      "id": "talk.ames.number_5",
+      "speaker": "ames",
+      "when": {
+        "reporter_is": 5
+      },
+      "priority": 3,
+      "once": false,
+      "text": "\"Number {n}. I ruled the column for the time you leave. I've not needed it yet.\""
+    },
+    {
+      "id": "talk.ames.number_6",
+      "speaker": "ames",
+      "when": {
+        "reporter_is": 6
+      },
+      "priority": 3,
+      "once": false,
+      "text": "\"Number {n}. The last one had a cold. I wrote that down. Somebody ought to have known it.\""
+    },
+    {
+      "id": "talk.ames.number_7",
+      "speaker": "ames",
+      "when": {
+        "reporter_is": 7
+      },
+      "priority": 3,
+      "once": false,
+      "text": "\"Number {n}. I know the car now. I have the pen ready before you're through the gate.\""
+    },
+    {
+      "id": "talk.ames.number_8",
+      "speaker": "ames",
+      "when": {
+        "reporter_is": 8
+      },
+      "priority": 3,
+      "once": false,
+      "text": "\"Number {n}. I thought I might ask what it's like out there. Then I thought better of it.\""
+    },
+    {
+      "id": "talk.ames.number_9",
+      "speaker": "ames",
+      "when": {
+        "reporter_is": 9
+      },
+      "priority": 3,
+      "once": false,
+      "text": "\"Number {n}. New book this week. The old one's full. You're on the first page.\""
+    },
+    {
+      "id": "talk.ames.number_10",
+      "speaker": "ames",
+      "when": {
+        "reporter_is": 10
+      },
+      "priority": 3,
+      "once": false,
+      "text": "\"Number {n}. I'll tell you what I told the first of you. Everyone signs in.\""
+    },
+    {
+      "id": "talk.ames.benefactors",
+      "speaker": "ames",
+      "when": {
+        "office_has": "lead_benefactors"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"That list was in my hand. The spelling is theirs.\""
+    },
+    {
+      "id": "talk.ames.shipping",
+      "speaker": "ames",
+      "when": {
+        "office_has": "lead_shipping"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Twelve crates out, twelve receipts in. If your office wants a copy, it should have asked.\""
+    },
+    {
+      "id": "talk.ames.founding",
+      "speaker": "ames",
+      "when": {
+        "office_has": "lead_founding"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"You've been down to the stone. I dust it. The date never gives me any trouble.\""
+    },
+    {
+      "id": "talk.ames.code",
+      "speaker": "ames",
+      "when": {
+        "office_has": "lead_code"
+      },
+      "priority": 2,
+      "once": false,
+      "text": "\"Someone has had the shelves open. I shall have to change it to another date. There are so few that matter.\""
+    },
+    {
+      "id": "turn.member.ran",
+      "speaker": "member_uneasy",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"The others ran, too. It's all right. It's not very far to anywhere.\""
+    },
+    {
+      "id": "turn.member.not_angry",
+      "speaker": "member_uneasy",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Nobody's angry, Number {n}. Nobody here is ever angry.\""
+    },
+    {
+      "id": "turn.member.names",
+      "speaker": "member_uneasy",
+      "when": {
+        "office_has": "lead_trial"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You sent our names away. We'd like them back.\""
+    },
+    {
+      "id": "turn.nurse.ward",
+      "speaker": "nurse",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Now you've woken the ward. Hold still for me.\""
+    },
+    {
+      "id": "turn.worshipper.count",
+      "speaker": "worshipper",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You're putting out the count.\""
+    },
+    {
+      "id": "turn.benefactor.paid",
+      "speaker": "benefactor",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"This is not what one pays for.\""
+    },
+    {
+      "id": "chat.member.first.why_come",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Why do you think we keep coming?\"",
+      "text": "\"You all ask that. You were asked nicely, I expect. So was I.\""
+    },
+    {
+      "id": "chat.member.first.what_became",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"What happened to the last reporter?\"",
+      "text": "\"Number {n_prev} is settling in. You'd hardly know they'd been a worry to anyone.\""
+    },
+    {
+      "id": "chat.member.first.any_leave",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 5
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Has any of us ever left?\"",
+      "text": "\"They all leave. They leave their coats, and their shoes, and then whatever it was that was bothering them.\""
+    },
+    {
+      "id": "chat.member.first.famous",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 6
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Do you read the Courier in here?\"",
+      "text": "\"We've started taking your paper. It comes a day late. It doesn't matter which day.\""
+    },
+    {
+      "id": "chat.member.notice.next",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Oh, good. We were just saying it was about time for another.\""
+    },
+    {
+      "id": "chat.member.notice.wager",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 5
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You're taller than the last one. I said you would be.\""
+    },
+    {
+      "id": "chat.member.notice.number",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 7
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Number {n}. I've been practising.\""
+    },
+    {
+      "id": "chat.member.parting.peg",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"There's a peg with your number on, by the door. For your coat, when you're ready.\""
+    },
+    {
+      "id": "chat.member.parting.pencil",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 6
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"If you drop your pencil, we'll look after it. We've looked after all of them.\""
+    },
+    {
+      "id": "chat.member.again.all_of_you",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"You do all have the same three questions, you know.\""
+    },
+    {
+      "id": "chat.member.again.patience",
+      "speaker": "member",
+      "when": {
+        "reporter_at_least": 7
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"We've been very patient with your paper.\""
+    },
+    {
+      "id": "chat.nurse.first.how_many",
+      "speaker": "nurse",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"How many reporters have you had in here?\"",
+      "text": "\"Of yours? I don't keep count. I only do the pillows.\""
+    },
+    {
+      "id": "chat.nurse.notice.same_bag",
+      "speaker": "nurse",
+      "when": {
+        "reporter_at_least": 3
+      },
+      "priority": 0,
+      "once": false,
+      "text": "\"Same bag, same shoes. Do they give you all the same shoes?\""
+    },
+    {
+      "id": "chat.worshipper.first.courier",
+      "speaker": "worshipper",
+      "when": {
+        "reporter_at_least": 5
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"Which of these were reporters?\"",
+      "text": "\"Next to them. There's a space. We leave one, now, on the end.\""
+    },
+    {
+      "id": "chat.benefactor.first.again",
+      "speaker": "benefactor",
+      "when": {
+        "reporter_at_least": 4
+      },
+      "priority": 0,
+      "once": false,
+      "ask": "\"I'm from the Courier.\"",
+      "text": "\"From the Courier. Yes. One of you spilled something on my wife.\""
+    },
+    {
+      "id": "chat.choir.first.reporter",
+      "speaker": "choir",
+      "when": {
+        "reporter_at_least": 5
+      },
+      "priority": 0,
+      "once": false,
+      "text": "There's a press card in the hymnal, for a bookmark. It isn't yours."
     }
   ]
 }

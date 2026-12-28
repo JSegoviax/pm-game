@@ -20,6 +20,7 @@ const ACTS := [
 	["straightens a pen", {"play": ["book_write", {"parts": "right", "from": 0.0, "to": 0.9, "out": 0.4}], "look": "floor"}],
 	["turns a page in the ledger", {"play": ["page_turn", {"parts": "right"}], "look": "floor"}],
 	["turns a page of the hymnal", {"play": ["page_turn", {"parts": "left", "mirror": true}]}],
+	["press card in the hymnal", {}],
 	["turns the hymnal", {"play": ["offer", {"parts": "right", "speed": 1.2}]}],
 	["checks the clock", {"look": "clock", "does": "nod"}],
 	["doesn't look at the clock", {}],

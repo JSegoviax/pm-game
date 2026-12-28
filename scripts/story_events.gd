@@ -290,7 +290,8 @@ static func _visited(room: String) -> bool:
 ## The text for `key`: the line with that id, or the best of the lines whose id starts with
 ## "key." and whose conditions hold. Highest priority wins, then the most specific (most
 ## conditions). A line marked once is skipped once this player has heard it.
-func line(key: String, ctx := {}) -> String:
+## `skip` holds line ids that may not be picked.
+func line(key: String, ctx := {}, skip := {}) -> String:
 	var best := {}
 	var best_rank := [-1000000, -1]
 	var ties: Array = []
@@ -299,7 +300,7 @@ func line(key: String, ctx := {}) -> String:
 		var id := str(l.get("id", ""))
 		if id != key and not id.begins_with(key + "."):
 			continue
-		if bool(l.get("once", false)) and mem.lines.has(id):
+		if skip.has(id) or (bool(l.get("once", false)) and mem.lines.has(id)):
 			continue
 		var when: Dictionary = l.get("when", {})
 		if not holds(when, ctx):
@@ -378,7 +379,15 @@ func react(r: Node, how: String) -> String:
 	if muted or r == null:
 		return ""
 	var key := ("turn." if how == "turn" else "talk.") + speaker_of(r)
-	return line(key, {"room": str(main.get("_room")) if main else "", "how": how})
+	last_id = ""
+	var said := line(key, {"room": str(main.get("_room")) if main else "", "how": how}, _react_heard)
+	if said != "":
+		_react_heard[last_id] = true   # by anyone: nobody says it again tonight
+	return said
+
+
+var _react_heard := {}       # reactive lines said tonight, line id -> true
+const REACTS_EACH := 2       # how many of them one resident says in a night, before it's their own lines
 
 
 ## Who a resident is to the line table: Brother Ames keeps the East Hallway desk, Sister Kell
@@ -399,7 +408,7 @@ static func speaker_of(r: Node) -> String:
 ##
 ##   The first time the reporter talks to them: the reporter's question (the line's `ask`), the
 ##   answer, and often a parting line. A reactive line, if one fits, takes the parting's place.
-##   Every time after: one short line from "again" (or a reactive line they haven't said yet).
+##   Every time after: one short line from "again" (or a second reactive line).
 ##   When they speak first: a "notice" line, often with a "tell" (what you see them do).
 ##
 ## Lines rotate: nobody says a line that anyone has said tonight until the whole pool has been
@@ -416,11 +425,9 @@ func chat(r: Node, how: String) -> PackedStringArray:
 	var rid := str(r.get("resident_id"))
 	var said: Dictionary = _chat_said.get(rid, {})
 	_chat_said[rid] = said
-	var extra := react(r, "talk" if how == "talk" else "notice")
-	if extra != "" and said.has("react:" + extra):
-		extra = ""   # a reactive line once per resident: after that, their own lines
+	var extra := react(r, "talk" if how == "talk" else "notice") if int(said.get("_reacts", 0)) < REACTS_EACH else ""
 	if extra != "":
-		said["react:" + extra] = true
+		said["_reacts"] = int(said.get("_reacts", 0)) + 1
 	var rng := GameState.rng("chat")
 	if how == "notice":
 		if extra != "":
@@ -459,7 +466,7 @@ func chat(r: Node, how: String) -> PackedStringArray:
 const CHAT_TELL := 0.65      # how often a resident who speaks first gets a line of what they do
 const CHAT_PARTING := 0.7    # how often a first conversation ends with a parting line
 var _chat_heard := {}        # line id -> true: said by anyone tonight (this night's runner)
-var _chat_said := {}         # resident id -> {line id or "react:<text>": true}, and "_last" per part
+var _chat_said := {}         # resident id -> "_last" line per part, and "_reacts", how many reactive lines
 
 
 ## The lines a speaker could say now for `part`, with the lines of anyone they share with.
