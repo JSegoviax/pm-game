@@ -17,9 +17,9 @@ const ROOM := Color(0.86, 0.79, 0.62)
 const HERE := Color(0.05, 0.24, 0.55)
 const UNKNOWN := Color(0.60, 0.52, 0.38)
 const TEXT := Color(0.13, 0.08, 0.05)
-const DIM := Color(0.36, 0.27, 0.18)
-const LEAD := Color(0.52, 0.13, 0.02)    # the room your next lead points to
-const KEEPER := Color(0.66, 0.07, 0.05)  # the Keeper's line, while he hunts
+const DIM := Color(0.24, 0.17, 0.10)
+const LEAD := Color(0.42, 0.08, 0.01)    # the room your next lead points to
+const KEEPER := Color(0.55, 0.02, 0.03)  # the Keeper's line, while he hunts
 const HINT := Color(0.72, 0.40, 0.02, 0.6)  # Debug: the way toward a key's room, dotted
 const WASH := {
 	"residence": Color(0.90, 0.76, 0.50), "grounds": Color(0.70, 0.77, 0.50),

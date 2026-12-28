@@ -60,6 +60,9 @@ var _menu_closed_at := -100000
 
 var _message_t := 0.0
 var _message_age := 0.0      # how long the line has been up, for its fade in
+var subject: Node3D          # who mustn't be written over: the reporter (main.gd)
+var _held_band: Control      # the same behind a kept line that went to the top of the screen
+var _held_up := false        # two lines at once would cover the reporter: the kept one is up there
 var _message_band: Control   # a soft dark band behind what's said, so it reads over a bright room
 var _typing := false         # the line types itself out (the night's opening caption)
 var _cond_t := 0.0
@@ -95,6 +98,9 @@ func _ready() -> void:
 	_message_band = _Band.new()
 	_message_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_message_band)
+	_held_band = _Band.new()
+	_held_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_held_band)
 	_message = _label(10, HORIZONTAL_ALIGNMENT_CENTER)
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1004,6 +1010,17 @@ func _height_of(l: Label, w: float) -> float:
 	return ThemeDB.fallback_font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, w, 10).y
 
 
+const HELD_TOP := 22.0   # under the condition
+
+
+## How far down the screen the reporter's feet are, or -1 when they're not on it.
+func _reporter_at(scr: Vector2) -> float:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not is_instance_valid(subject) or not subject.is_inside_tree() or cam.is_position_behind(subject.global_position):
+		return -1.0
+	return minf(cam.unproject_position(subject.global_position).y, scr.y)
+
+
 func _place_band() -> void:
 	var t := _message.text
 	_message_band.visible = t != "" and _message.visible and not (_choice_active or _overlay)
@@ -1024,18 +1041,37 @@ func _place_band() -> void:
 		_who.offset_bottom = -16.0 - h
 		widest = maxf(widest, font.get_string_size(_who.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
 		h += font.get_height(10)
-	# A line kept to be finished sits just above the new one, inside the same band
+	# A line kept to be finished sits just above the new one, inside the same band, unless the reporter
+	# stands where it would go: then it's at the top of the screen until it's been read
 	var kept := 0.0
-	if _held.text != "":
-		_held.offset_bottom = -16.0 - h - 3.0
-		kept = _height_of(_held, w) + 3.0
+	_held_band.visible = false
+	if _held.text == "":
+		_held_up = false
+	else:
+		var tall := _height_of(_held, w)
+		var name_h := font.get_height(10) if _held_who.visible else 0.0
+		if not _held_up and _hint.text == "" and (_place == null or _place.text == "") and _reporter_at(scr) > scr.y - 16.0 - h - tall - 3.0 - name_h - 4.0:
+			_held_up = true
+		var held_w := 0.0
 		for line in _held.text.split("\n"):
-			widest = maxf(widest, ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
+			held_w = maxf(held_w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
+		var foot := -16.0 - h - 3.0
+		if _held_up:
+			foot = HELD_TOP + name_h + tall - scr.y
+			var hw := minf(scr.x, minf(held_w, w) + 72.0)
+			_held_band.position = Vector2(floorf((scr.x - hw) / 2.0), HELD_TOP - 4.0)
+			_held_band.size = Vector2(hw, name_h + tall + 7.0)
+			_held_band.modulate.a = _held.modulate.a
+			_held_band.visible = true
+			_held_band.queue_redraw()
+		else:
+			widest = maxf(widest, held_w)
+			kept = tall + 3.0 + name_h
+		_held.offset_bottom = foot
 		if _held_who.visible:
-			_held_who.offset_top = -16.0 - h - kept - 14.0
-			_held_who.offset_bottom = -16.0 - h - kept
+			_held_who.offset_bottom = foot - tall
+			_held_who.offset_top = foot - tall - 14.0
 			_held_who.modulate.a = _held.modulate.a
-			kept += font.get_height(10)
 	var bw := minf(scr.x, minf(widest, w) + 72.0)
 	_message_band.position = Vector2(floorf((scr.x - bw) / 2.0), scr.y - 16.0 - h - kept - 4.0)
 	_message_band.size = Vector2(bw, h + kept + 7.0)

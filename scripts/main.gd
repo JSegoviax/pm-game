@@ -256,6 +256,7 @@ func _ready() -> void:
 	Sfx.place = sound_place
 
 	player = CharacterBody3D.new()
+	hud.subject = player
 	player.set_script(PLAYER_SCRIPT)
 	player.name = "Reporter"
 	add_child(player)
