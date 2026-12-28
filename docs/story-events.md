@@ -65,7 +65,7 @@ flags), `room`, `moment`, `event` (for lines: the event being played), `modes`,
 and `dispatches_at_least` (dispatches the office has had), `dispatch_has` (lead ids in the dispatch
 just sent), `why_mentions` (words in the reason the alert was raised, such as "Infirmary"),
 `hurt` and `running` (the reporter), `near_clock` (a wall clock within a few metres),
-`visited_tonight` (a room) and `office_has_file` (a lore file the office holds).
+`visited_tonight` (a room) `office_has_file` (a lore file the office holds) and `can_ask_for_lauds` (the Lauds Key is carried and the reporter has read why it matters: the third ending is open).
 
 Timing: a `night_time` event fires at `at_seconds`. Any event may also have `or_at_seconds`: it
 fires at that time if its own trigger hasn't come first (R03: the Welcome Hall, or six minutes in).

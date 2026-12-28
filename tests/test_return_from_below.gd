@@ -197,6 +197,14 @@ func _initialize() -> void:
 	check(_lead() == "lead.next.sanctum_door", "then the Sanctum door (%s)" % _lead())
 	gs.remember("sanctum_open")
 	check(_lead() == "lead.next.ashgrove", "then him (%s)" % _lead())
+	var plain: String = NextLead.text(main)
+	gs.inventory.append("key_lauds")
+	var with_key: String = NextLead.text(main)
+	gs.meta["files"] = ["bell_tag"]
+	var told: String = NextLead.text(main)
+	check(not plain.contains("Lauds") and with_key.contains("Chapel") and told.contains("his daughter"),
+		"with the Lauds Key the notebook says what it opens, and once you know why, to tell him")
+	gs.inventory.erase("key_lauds")
 	gs.mode = "long_night"
 	check(NextLead.next(main).is_empty(), "no lead on a Long Night")
 	check(NextLead.keeper_key(main) == "" or main.keeper.hunt >= 0, "no Keeper line while he isn't hunting")

@@ -3710,6 +3710,30 @@
       "note": "The reporter's next lead (scripts/next_lead.gd), on the map and the item screen."
     },
     {
+      "id": "lead.next.ashgrove.key",
+      "speaker": "notebook",
+      "when": {
+        "carrying": [
+          "key_lauds"
+        ]
+      },
+      "priority": 1,
+      "once": false,
+      "text": "Father Ashgrove is waiting in his Sanctum, past the Choir Nave. The Lauds Key opens a door behind his desk, and one in the Chapel that nobody has opened since 1930.",
+      "note": "The third ending: the key is carried, and the reporter doesn't know yet what it's for."
+    },
+    {
+      "id": "lead.next.ashgrove.lauds",
+      "speaker": "notebook",
+      "when": {
+        "can_ask_for_lauds": true
+      },
+      "priority": 2,
+      "once": false,
+      "text": "Father Ashgrove is waiting in his Sanctum, past the Choir Nave. You have the Lauds Key, and you know what his daughter asked for. Somebody should say it to him.",
+      "note": "The third ending is open: he can be told."
+    },
+    {
       "id": "lead.next.ashgrove",
       "speaker": "notebook",
       "when": {},

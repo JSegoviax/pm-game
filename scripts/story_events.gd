@@ -228,6 +228,7 @@ func holds(when: Dictionary, ctx := {}) -> bool:
 			"near_clock": ok = _near_clock() == bool(v)
 			"visited_tonight": ok = _as_list(v).all(func(x) -> bool: return _visited(str(x)))
 			"office_has_file": ok = _as_list(v).all(func(x) -> bool: return (GameState.meta.get("files", []) as Array).has(str(x)))
+			"can_ask_for_lauds": ok = (main != null and main.last_walk != null and main.last_walk.can_say()) == bool(v)
 			_: ok = false   # an unknown condition never holds (the validator names it)
 		if not ok:
 			return false
@@ -244,7 +245,7 @@ const CONDITIONS := ["reporter_at_least", "reporter_at_most", "reporter_is", "al
 	"fired_this_night", "not_fired_this_night", "fired_ever", "not_fired_ever", "june_at_least",
 	"june_at_most", "world", "not_world", "flag", "not_flag", "room", "moment", "event", "modes",
 	"night_time_at_least", "calm_member_here", "dispatches_at_most", "dispatches_at_least",
-	"dispatch_has", "why_mentions", "hurt", "running", "near_clock", "visited_tonight", "office_has_file",
+	"dispatch_has", "why_mentions", "hurt", "running", "near_clock", "visited_tonight", "office_has_file", "can_ask_for_lauds",
 	"region", "kind_here"]
 
 
