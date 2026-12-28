@@ -13,7 +13,7 @@ config_version=5
 config/name="P.M. Postmortem"
 config/description="A reporter. An occult compound. It is not empty."
 run/main_scene="res://scenes/main.tscn"
-config/version="0.9.57"
+config/version="0.9.58"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="PM-Postmortem"
 config/features=PackedStringArray("4.7", "GL Compatibility")
@@ -130,6 +130,11 @@ map={
 "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":77,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
 , Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":4,"pressure":0.0,"pressed":false,"script":null)
 , Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":9,"pressure":0.0,"pressed":false,"script":null)]
+}
+mute={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":78,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
 }
 quick_heal={
 "deadzone": 0.5,

@@ -87,7 +87,7 @@ func _initialize() -> void:
 	hud.pad = true
 	await pick("Controls")
 	t = hud._menu_sub.text
-	for want in ["D-pad", "Hold B", "Right stick", "L2 / R1", "R2 / A", "L1 / View", "Pause:  Menu"]:
+	for want in ["D-pad", "Hold B", "Right stick", "L2 / R1", "R2 / A", "L1 / View", "Pause:  Menu, and Sound on or off"]:
 		check(t.contains(want), "a controller is told \"%s\"" % want)
 	check(not t.contains("Shift") and not t.contains("arrow"), "and no keys")
 	whole("controller")
@@ -115,7 +115,7 @@ func _initialize() -> void:
 	check(hud.keys("[{aim}] [{fire}]") == "[R1] [A]", "on-screen: R1 aims, A fires (%s)" % hud.keys("[{aim}] [{fire}]"))
 	await pick("Controls")
 	t = hud._menu_sub.text
-	for want in ["Hold R1", ":  MAP", ":  MENU"]:
+	for want in ["Hold R1", ":  MAP", ":  MENU, and"]:
 		check(t.contains(want), "a touchscreen is told \"%s\"" % want)
 	for no in ["stick", "L2", "R2", "View"]:
 		check(not t.contains(no), "and not \"%s\", which isn't on the screen" % no)

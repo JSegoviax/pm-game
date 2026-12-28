@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.57"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
+const VERSION := "0.9.58"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -596,6 +596,7 @@ var settings := {
 	"defaults": 2,         # which set of defaults these settings started from (see load_settings)
 	"direct_keys": true,   # W, A, S and D (and the arrows) walk the way you press; off: tank controls, A and D turn
 	"direct_move": true,   # the left stick moves you the way you push it; off: tank controls on the stick too
+	"sound": true,         # off: silent, with the volumes left where they were (N, the title and the pause menu)
 	"master": 8,           # volumes, 0 (off) to 10
 	"music": 8,
 	"effects": 8,
@@ -647,6 +648,7 @@ func apply_settings() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), vol.call(settings.master))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), vol.call(settings.music))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), vol.call(settings.effects))
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), not settings.sound)
 	var dev := str(settings.get("sound_device", ""))
 	if dev != "" and dev != AudioServer.output_device and dev in AudioServer.get_output_device_list():
 		AudioServer.output_device = dev
@@ -662,6 +664,20 @@ func apply_settings() -> void:
 ## Run reports are written in test builds always, and in release builds only if switched on.
 func recording() -> bool:
 	return OS.is_debug_build() or bool(settings.record_runs)
+
+
+## Sound on or off in one press, wherever you are. A playtester late for a meeting closed the game
+## because she couldn't find how (Dec 28).
+func toggle_sound() -> void:
+	settings.sound = not settings.sound
+	apply_settings()
+	save_settings()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("mute") and not event.is_echo():
+		toggle_sound()
+		get_viewport().set_input_as_handled()
 
 
 ## A short buzz on every connected controller, unless rumble is switched off.
