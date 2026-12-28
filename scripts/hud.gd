@@ -5,6 +5,7 @@ extends CanvasLayer
 signal _picked(index: int)
 
 const UI := preload("res://scripts/ui_skin.gd")
+const LOOK_VIEW := preload("res://scripts/look_view.gd")
 const Voices := preload("res://scripts/voices.gd")   # who is speaking
 
 const KEYS := {
@@ -59,6 +60,8 @@ var _menu_bar: ColorRect
 var _menu_up: Label
 var _menu_down: Label
 var _menu_help: Control
+var _look: Control           # a picture you've stopped at, large (look_view.gd)
+var _look_done := false      # it was clicked or tapped
 var _menu_logo_line: Label
 var _menu_big := false
 var _relayout_due := false
@@ -677,7 +680,9 @@ func _screen_changed() -> void:
 
 func _relayout() -> void:
 	_relayout_due = false
-	if _choice_active:
+	if _look != null and _look.visible:
+		_look.lay_out()
+	elif _choice_active:
 		_layout_menu()
 
 
@@ -737,9 +742,40 @@ func choose(title: String, options: Array, allow_cancel := true, subtitle := "",
 	return picked
 
 
+## Something from a wall or the floor, large, with its words underneath (look_view.gd). `id` is its
+## picture's name. Any button puts it away, and so does a click or a tap anywhere.
+func look_at(what: String, id: String, words: String, on_its_head := false) -> void:
+	if _look == null:
+		_look = LOOK_VIEW.new()
+		_menu.add_sibling(_look)
+	_look.open(id, words, on_its_head)
+	_look_done = false
+	_arm = 2
+	_options = ["Back"]
+	_choice_active = true
+	_hush_touch(true)
+	_look.modulate.a = 0.0
+	create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).tween_property(_look, "modulate:a", 1.0, 0.12)
+	GameState.log_event("menu", {"title": what, "options": _options, "body": words})
+	await _picked
+	GameState.log_event("picked", {"option": "Back"})
+	_hush_touch(false)
+	_choice_active = false
+	_look.shut()
+	_menu_closed_at = Time.get_ticks_msec()
+
+
+func _hush_touch(on: bool) -> void:
+	var t := get_node_or_null("/root/TouchControls")
+	if t:
+		t.hush(on)
+
+
 # ---------------------------------------------------------------- loop
 
 func _input(event: InputEvent) -> void:
+	if _look != null and _look.visible and event.is_pressed() and (event is InputEventScreenTouch or event is InputEventMouseButton):
+		_look_done = true
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
 		pad = true
 		_know_pad(event.device)
@@ -889,6 +925,14 @@ func held(action: String, delta: float) -> bool:
 func _menu_input(delta := 0.0) -> void:
 	if _arm > 0:
 		_arm -= 1
+		return
+	if _look != null and _look.visible:
+		_look.foot.text = "Tap to go back" if touching() else keys("[{interact}] Back")
+		if _look_done or Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("cancel") \
+				or Input.is_action_just_pressed("pause"):
+			_look_done = false
+			Sfx.play("ui_back", -4.0)
+			_picked.emit(0)
 		return
 	var n := _options.size()
 	if held("move_forward", delta):

@@ -32,6 +32,8 @@ const DPAD_ACTIONS := ["move_forward", "move_back", "turn_left", "turn_right"]
 var active := false   # true in a web build on a touchscreen
 var shown := false    # the buttons are on screen (after the first touch)
 
+var hushed := false   # a picture has the whole screen: no buttons on it, and a tap puts it away
+
 var _canvas: Control
 var _touches := {}     # touch index -> "dpad" or a button index
 var _dpad_dirs := {}   # touch index -> Array of the d-pad actions that touch holds
@@ -74,7 +76,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_show(true)
-			_touch_down(event.index, event.position)
+			if not hushed:
+				_touch_down(event.index, event.position)
 		else:
 			_touch_up(event.index)
 		_canvas.queue_redraw()
@@ -92,9 +95,17 @@ func _show(on: bool) -> void:
 	if on == shown:
 		return
 	shown = on
-	_canvas.visible = on
+	_canvas.visible = on and not hushed
 	if not on:
 		_release_all()
+
+
+## Takes the buttons off the screen without forgetting that it's being played by touch.
+func hush(on: bool) -> void:
+	hushed = on
+	if active:
+		_release_all()
+		_canvas.visible = shown and not hushed
 
 
 # ---------------------------------------------------------------- where things are

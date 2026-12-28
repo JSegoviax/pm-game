@@ -30,6 +30,108 @@ func _night(seed_: int) -> Node:
 	return main
 
 
+## Every line has a picture painted for it, the size the screen shows it one for one.
+func _pictures(L: GDScript) -> void:
+	var V: GDScript = load("res://scripts/look_view.gd")
+	var none := []
+	var wrong := []
+	var used := {}
+	var ids := []
+	for wall: bool in [true, false]:
+		for k: String in (L.PICTURES if wall else L.PAPERS):
+			for again: bool in [false, true]:
+				for l: Array in L._named(wall, k, again):
+					ids.append(l[0])
+	for k: String in L.ROOMS:
+		for t: Array in L.ROOMS[k]:
+			ids.append(t[3])
+	for id: String in ids:
+		var path: String = V.file(id)
+		if path == "":
+			none.append(id)
+			continue
+		used[path.get_file()] = true
+		var t: Texture2D = load(path)
+		if t.get_size() != Vector2(V.WIDE, V.HIGH):
+			wrong.append("%s %s" % [id, t.get_size()])
+	check(none.is_empty(), "every line has its picture (%d lines; without: %s)" % [ids.size(), none])
+	check(wrong.is_empty(), "each one the size it is shown at %s" % [wrong])
+	var spare := []
+	for f: String in DirAccess.get_files_at(V.FOLDER):
+		if f.ends_with(".png") and not used.has(f) and not f.ends_with("_then.png"):
+			spare.append(f)
+	check(spare.is_empty(), "and no picture without a line %s" % [spare])
+
+
+## The words are under the picture and never over it, whatever the screen; it is only loaded while
+## it's up; every button puts it away, and so do a click and a tap.
+func _the_view(L: GDScript) -> void:
+	var V: GDScript = load("res://scripts/look_view.gd")
+	var hud: Node = load("res://scripts/hud.gd").new()
+	root.add_child(hud)
+	await process_frame
+	var path: String = V.file("portrait_04")
+	check(not ResourceLoader.has_cached(path), "no picture is loaded before it's looked at")
+	var longest := ""
+	for pool: Dictionary in [L.PICTURES, L.PAPERS]:
+		for k: String in pool:
+			for l: String in pool[k][1] + pool[k][2]:
+				longest = l if l.length() > longest.length() else longest
+	var on_head := "The frame hangs straight. What's in it is on its head, and doesn't seem to mind. " + longest
+	hud.look_at("Look at the portrait", "portrait_04", longest)
+	await process_frame
+	var view: Control = hud._look
+	var bad := []
+	# 4:3, the Deck, a wide window, an iPad, a browser window
+	for scr: Vector2 in [Vector2(320, 240), Vector2(426, 266), Vector2(640, 270), Vector2(393, 273), Vector2(480, 300)]:
+		for t: String in [longest, on_head]:
+			view.words.text = t
+			view.lay_out(scr)
+			var all := Rect2(Vector2.ZERO, scr)
+			if view.picture.intersects(view.strip) or not all.encloses(view.picture) \
+					or not all.encloses(view.strip) or view.strip.end.y > view.foot.position.y + 1.0:
+				bad.append([scr, view.picture, view.strip, view.foot.position])
+	check(bad.is_empty(), "the words are under the whole picture on every screen %s" % [bad])
+	check(view._then != null, "the eyes that follow you have a second picture")
+	view._process(view.TURN + 0.1)
+	check(view._then == null, "and it comes up while you watch")
+	hud._picked.emit(0)
+	await process_frame
+	await process_frame
+	check(not view.visible and not hud._choice_active, "put away")
+	check(not ResourceLoader.has_cached(path), "and let go of")
+	for how: String in ["interact", "cancel", "pause", "click", "tap"]:
+		hud.look_at("Look at the papers", "paper_00", "Words.")
+		for i in 6:
+			await process_frame
+		check(hud._look.visible, "up, for %s" % how)
+		var e: InputEvent = null
+		if how == "click":
+			e = InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+		elif how == "tap":
+			e = InputEventScreenTouch.new()
+		if e:
+			e.pressed = true
+			e.position = Vector2(60, 60)
+			Input.parse_input_event(e)
+		else:
+			Input.action_press(how)
+		for i in 3:
+			await process_frame
+		if e:
+			e = e.duplicate()
+			e.pressed = false
+			Input.parse_input_event(e)
+		else:
+			Input.action_release(how)
+		for i in 3:
+			await process_frame
+		check(not hud._look.visible and not hud._choice_active, "%s puts it away" % how)
+	hud.queue_free()
+	await process_frame
+
+
 func _initialize() -> void:
 	load("res://scripts/story_events.gd").muted = true
 	await process_frame
@@ -39,6 +141,8 @@ func _initialize() -> void:
 			for line: String in pool[k][1] + pool[k][2]:
 				if line.length() > 300:
 					check(false, "a line of %d characters: %s" % [line.length(), line])
+	_pictures(L)
+	await _the_view(L)
 	var first := {}
 	for s: int in SEEDS:
 		var main: Node = await _night(s)
@@ -118,6 +222,7 @@ func _initialize() -> void:
 	await process_frame
 	check(paused and again._busy, "looking holds the game")
 	check(again.hud._choice_active, "with the words up")
+	check(again.hud._look.visible and again.hud._look.words.text == one.words, "and its picture, large, with its own words")
 	for i in 60:
 		if not again._busy:
 			break
