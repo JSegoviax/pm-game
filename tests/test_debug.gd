@@ -101,7 +101,7 @@ func _initialize() -> void:
 	main.menus.pause()
 	await frames(5)
 	check(main.hud._choice_active and paused, "the pause menu opens")
-	main.hud._picked.emit(4)   # Resume, Map, Controls, Settings, Debug
+	main.hud._picked.emit(main.hud._options.find("Debug"))
 	await frames(5)
 	check(main.hud._choice_active, "Debug opens the debug menu from the pause menu")
 	main.hud._picked.emit(1)
@@ -116,7 +116,7 @@ func _initialize() -> void:
 	# Debug > Sound check: plays a test tone, says what became of it, and goes back
 	main.menus.pause()
 	await frames(5)
-	main.hud._picked.emit(4)
+	main.hud._picked.emit(main.hud._options.find("Debug"))
 	await frames(5)
 	check(main.hud._options[7] == "Sound check", "the debug menu has a sound check")
 	main.hud._picked.emit(7)
@@ -140,7 +140,7 @@ func _initialize() -> void:
 	var pz = main.puzzles
 	main.menus.pause()
 	await frames(5)
-	main.hud._picked.emit(4)
+	main.hud._picked.emit(main.hud._options.find("Debug"))
 	await frames(5)
 	check(main.hud._options[8] == "Tonight's answers", "the debug menu has tonight's answers")
 	main.hud._picked.emit(8)
@@ -174,7 +174,7 @@ func _initialize() -> void:
 		"every room tonight can be gone to (%d rooms)" % spots.size())
 	main.menus.pause()
 	await frames(5)
-	main.hud._picked.emit(4)
+	main.hud._picked.emit(main.hud._options.find("Debug"))
 	await frames(5)
 	var go: int = main.hud._options.find("Go to a room")
 	check(go >= 0, "the debug menu has Go to a room")
