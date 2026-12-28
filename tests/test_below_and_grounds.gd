@@ -146,6 +146,8 @@ func below() -> void:
 
 	# ---- L02: the Keeper on the other screen
 	await quiet(["observer", "keeper"])
+	main.keeper._park()          # if the real one is in the corridor, the scene leaves it to him
+	main.keeper.held = true
 	await go("Monitor Room", main.MONITOR + Vector3(1.0, 0.05, 0.5))
 	await offer("L02_on_the_screen", "room_entered", {"room": "Monitor Room"})
 	var seen: bool = await until(func() -> bool: return main.get_node_or_null("OnTheScreen") != null, 9.0)
