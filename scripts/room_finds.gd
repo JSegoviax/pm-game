@@ -69,7 +69,7 @@ const FINDS := {
 			"On the ledge behind it, wrapped in a glove so the damp won't get in, someone has hidden a few shotgun shells."],
 		"then": {"item": "shells"}},
 	"bone_pit": {"at": ["heap", "rim", "corner"], "prompt": "Look into the pit",
-		"first": ["a newer jacket with a press card still clipped to the pocket. ATLAS CITY COURIER.", "a yellow raincoat, still wet, with a press card in the pocket. ATLAS CITY GAZETTE."],
+		"first": ["a newer jacket with a press card still clipped to the pocket. ATLAS CITY COURIER.", "a newer jacket with a staff card still clipped to the pocket. PERENNIAL BIOSCIENCES."],
 		"pages": ["The ones who weren't founders: no plates, no names, only bones. Near the top of the heap lies a newer jacket with a press card still clipped to the pocket. ATLAS CITY COURIER. The photograph has been scratched out with a nail.",
 			"At the bottom of the pit, something begins to climb."],
 		"then": {"scare": "It comes up over the rim."}},
