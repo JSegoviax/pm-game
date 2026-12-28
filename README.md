@@ -597,6 +597,7 @@ Jaime, 28 Dec 2026: "lets make sure everything is built, all regions." What the 
 - **The way out.** Every ending is walked to the front door, past people who each have something to say. His Sanctum has a back door, up the Founder's Stair to the Chapel, and the Chapel has a Belfry above it. Both want the Lauds Key. The picture goes in close on each person as they speak.
 - **"The morning rung in".** The third ending: see "Father Ashgrove wants the story printed". It has its own front page, its own last page and its own achievement. With the Lauds Key in hand the notebook's "Next:" says what it opens, and once the reporter has read what his daughter asked for, that somebody should tell him.
 - **Lines for the later reporters.** Reporters three to ten are each greeted differently, by the speakers, by Brother Ames, by Frank and at his desk, and everyone has a word about each thing the office has been sent. Nobody repeats a remark in a night.
+- **Debug > Try an ending** goes straight to the end of any of the three, from wherever the reporter stands.
 - **Reads better.** When two lines are up at once and the reporter stands low in the picture, the older one moves to the top. The map's "Next:" and "Close" are darker.
 
 `docs/story-events.md` ("Below, and outside", "The way out") says how each part works. Tests: `test_tom_and_june`, `test_below_and_grounds`, `test_last_walk`, `test_talk_lines`; `verify_play.gd --ending morning` plays the bell ending with real key presses.

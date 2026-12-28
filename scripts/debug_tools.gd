@@ -99,6 +99,45 @@ func _floor_ahead() -> Vector3:
 
 
 ## Debug > The Inverted Compound. True when it has already taken you somewhere.
+## Debug > Try an ending: straight to the end of any of the three, from wherever you stand. True once
+## it's on its way (the menu closes on it).
+func endings_menu() -> bool:
+	var picks := ["The story runs: the walk out", "You write his story: the walk out", "The bell: talk to him, with the Lauds Key", "Back"]
+	var i: int = await main.hud.choose("Try an ending", picks, true,
+		"It counts, as if you'd got there yourself. The compound remembers it.")
+	if i < 0 or i > 2 or GameState.mode == "overturned":
+		return false
+	await try_ending(["expose", "his_story", "morning"][i])
+	return true
+
+
+func try_ending(which: String) -> void:
+	GameState.log_event("debug", {"ending": which})
+	var walk = main.last_walk
+	if str(walk.kind) != "":
+		return   # already on the way out
+	main.get_tree().paused = false
+	main._busy = false
+	GameState.remember("sanctum_open")
+	var alone: bool = main.awake()   # the story ran already: nobody's at the desk, and the bell can just be rung
+	if which == "morning":
+		if not GameState.has_item("key_lauds"):
+			GameState.add_item("key_lauds")
+		if not GameState.flags.has("files"):
+			GameState.flags["files"] = []
+		if not walk.knows_why():
+			GameState.flags.files.append("bell_tag")
+	if which == "morning" and alone:
+		await main._travel(walk.BELFRY_AT + Vector3(1.0, 0.05, 1.0), 0.0, walk.BELFRY)
+	else:
+		await main._travel(main.SANCTUM + Vector3(0, 0.05, -0.6), 0.0, SANCTUM)
+	main._ui_cd = 0.3
+	if which == "expose":
+		walk.begin(which, main._ending_expose)
+	elif which == "his_story":
+		walk.begin(which, main._ending_his_story)
+
+
 func inverted_menu() -> bool:
 	var note := ""
 	var sel := 0

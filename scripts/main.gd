@@ -6187,7 +6187,7 @@ func _debug_menu(from_pause := false) -> bool:
 	while true:
 		var on: bool = GameState.debug.infinite_ammo
 		var opts := ["Save a screenshot", "Unlimited rounds and shells: " + ("ON" if on else "OFF"), "Send the Keeper now", "Fire a scripted event", "Play the demo's ending", "Run the speed test", "Hand me the shotgun", "Sound check", "Tonight's answers", "Keys on the map: " + ("ON" if GameState.debug.keys_on_map else "OFF"), "Go to a room", "Turn the compound over",
-			"Can't be hurt: " + ("ON" if GameState.debug.no_hurt else "OFF"), "Put an enemy in front of me", "The Inverted Compound", "Close"]
+			"Can't be hurt: " + ("ON" if GameState.debug.no_hurt else "OFF"), "Put an enemy in front of me", "The Inverted Compound", "Try an ending", "Close"]
 		var i: int = await hud.choose("Debug", opts, true,
 			shot_note if shot_note != "" else "For playtesting. Every run report records which switches were on.")
 		shot_note = ""
@@ -6262,6 +6262,9 @@ func _debug_menu(from_pause := false) -> bool:
 				return true
 		elif i == 14:
 			if await debug_tools.inverted_menu():
+				return true
+		elif i == 15:
+			if await debug_tools.endings_menu():
 				return true
 		else:
 			break

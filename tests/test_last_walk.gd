@@ -278,11 +278,34 @@ func after() -> void:
 	check(main.get_node("FoundersStair").find_children("*", "MultiMeshInstance3D", true, false).is_empty(), "and none on a night he's still there")
 
 
+## Debug > Try an ending: from the front door to the end of each.
+func debug() -> void:
+	for which in [["The story runs: the walk out", "expose"], ["You write his story: the walk out", "his_story"], ["The bell: talk to him, with the Lauds Key", ""]]:
+		await night(1231, false, Callable())
+		main._debug_menu()
+		await until(func() -> bool: return main.hud._options.has("Try an ending"), 3.0)
+		await pick("Try an ending")
+		check(await pick(which[0]), "Debug > Try an ending > %s" % which[0])
+		await until(func() -> bool: return main._room == "Ashgrove's Sanctum" and not main._busy, 12.0)
+		await frames(10)
+		check(main._room == "Ashgrove's Sanctum" and not paused and str(main.last_walk.kind) == which[1],
+			"it's under way in the Sanctum (%s)" % main.last_walk.kind)
+		if which[1] == "":
+			check(main.last_walk.can_say(), "and there's something to say to him")
+		else:
+			check(main.last_walk.route.size() >= 4 and main.last_walk.route[-1] == "Foyer", "with the way out open")
+	gs.remember("story_printed")
+	await night(1231, false, func() -> void: gs.remember("story_printed"))
+	main.debug_tools.try_ending("morning")
+	await until(func() -> bool: return main._room == "The Belfry" and not main._busy, 12.0)
+	check(main._room == "The Belfry" and main.last_walk.may_ring(), "after the story has run, straight to the bell")
+
+
 func _initialize() -> void:
 	gs = root.get_node("GameState")
 	load("res://scripts/story_events.gd").muted = false
-	var only := OS.get_environment("ONLY")   # one part alone: rooms, his_story, expose, morning or after
-	for part in ["rooms", "his_story", "expose", "morning", "after"]:
+	var only := OS.get_environment("ONLY")   # one part alone: rooms, his_story, expose, morning, after or debug
+	for part in ["rooms", "his_story", "expose", "morning", "after", "debug"]:
 		if only != "" and only != part:
 			continue
 		if part in ["his_story", "expose"]:
