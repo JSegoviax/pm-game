@@ -7,7 +7,8 @@ extends Node
 ##   bell rings the hours and each hour brings something worse. Hold out until dawn.
 ## - Unbroken: one reporter, from nothing to the true ending. If they die, it's over.
 ## - Hardcore: the story again, but the typewriter needs an ink ribbon each time you use it.
-## Saving stays typewriter-only in the story. In Long Night and Unbroken you can also suspend from
+## Saving stays typewriter-only in the story, unless it's played in Modern (autosave.gd), which goes
+## with the Randomizer too but not with the other three. In Long Night and Unbroken you can also suspend from
 ## the pause menu: the suspended night is picked up once, then it's gone.
 ## Owned by main.gd, which calls in here at a few points (see "endgame" in main.gd).
 
@@ -71,7 +72,8 @@ func title_menu() -> String:
 		for o in opts.slice(4):
 			notes.append(("Erase every %s reporter and start it from the first." % str(o).trim_prefix("Start ").trim_suffix(" over")) if str(o).begins_with("Start ") else "")
 		hud.notes_next(notes)
-		var i: int = await hud.choose("Endgame", opts, true, "Ways to play after the story. Each keeps its own reporters.")
+		var i: int = await hud.choose("Endgame", opts, true, "Ways to play after the story. Each keeps its own reporters." \
+			+ (" Only the Randomizer saves as you go; the others keep their own rules." if GameState.settings.autosave else ""))
 		if i < 0 or opts[i] == "Back":
 			return ""
 		var pick: String = opts[i]

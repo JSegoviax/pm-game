@@ -31,7 +31,7 @@ func _initialize() -> void:
 	gs.settings.direct_keys = false
 	gs.settings.direct_move = false
 	var asked := OS.get_cmdline_user_args()
-	for part in ["guns", "switches", "blows", "doors", "card", "saves", "dies", "debug", "flashgun"]:
+	for part in ["guns", "switches", "blows", "doors", "card", "saves", "dies", "debug", "flashgun", "modern"]:
 		if asked.is_empty() or part in asked:
 			print("-- " + part)
 			await call(part)
@@ -414,3 +414,36 @@ func flashgun() -> void:
 	main.bath.use_flash()
 	check(not gs.has_item("flash_gun"), "after the third there's nothing left to carry")
 	await gone(main)
+
+
+## Modern saves by itself, but not while he's up: close the game in there and it's the corridor again.
+func modern() -> void:
+	var was: bool = gs.settings.autosave
+	gs.settings.autosave = true
+	var main = await night()
+	main.bath.he_is_below()
+	main._travel(main.bath.door.pos + main.bath.door._inward * 1.2, 0.0, "Lab Corridor")
+	await until(func() -> bool: return str(gs.saved_as.get("room", "")) == "Lab Corridor", 20.0)
+	check(str(gs.saved_as.get("room", "")) == "Lab Corridor", "Modern: saved in the corridor")
+	await shut_in(main)
+	var n: int = main.autosave.saves
+	main.autosave.due = "room"
+	await frames(120)
+	check(main.autosave.saves == n and main.bath.fighting, "and not once the door is shut")
+	await gone(main)
+	main = await start("continue")
+	await frames(200)
+	check(main._room == "Lab Corridor" and reachable(main) == "on him" and not main.bath.fighting, "picked up again: outside the door, with him in the water")
+	await shut_in(main)
+	n = main.autosave.saves
+	main.bath.boss.hp = 1
+	main.player.global_position = main.bath.AT + Vector3(4.6, 0.05, 0)
+	main.bath.boss.damage(2, main.player.global_position)
+	await until(func() -> bool: return main.autosave.saves > n, 20.0)
+	check(main.autosave.saves > n and gs.dropped.any(func(st) -> bool: return st.id == "key_keycard"), "beaten, it's saved, with the card on the floor")
+	await gone(main)
+	main = await start("continue")
+	await frames(200)
+	check(main._room == main.bath.NAME and reachable(main) == "lying in Bath Hall" and not main.bath.fighting and main.has_node("StringersCoat"), "and picked up again in there: the card, the coat, and nobody else")
+	await gone(main)
+	gs.settings.autosave = was

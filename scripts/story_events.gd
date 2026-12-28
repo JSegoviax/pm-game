@@ -132,6 +132,23 @@ func event(id: String) -> Dictionary:
 	return _by_id.get(id, {})
 
 
+## Whether an event is playing now (an autosave waits for it to end: autosave.gd).
+func playing() -> bool:
+	return _running != ""
+
+
+## The events waiting their turn, for an autosave to keep: it can come seconds after the door that
+## set one off. take_up() puts them back.
+func waiting() -> Array:
+	return _queue.duplicate(true)
+
+
+func take_up(queue: Array) -> void:
+	for q in queue:
+		if q is Dictionary and _by_id.has(str(q.get("id", ""))) and q.get("ctx") is Dictionary:
+			_queue.append({"id": str(q.id), "ctx": q.ctx})
+
+
 # ---------------------------------------------------------------- memory
 
 ## The compound's record of events between reporters: {"ever": {id: reporter}, "lines": {id: true}}.

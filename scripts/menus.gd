@@ -9,7 +9,7 @@ const WebShare := preload("res://scripts/web_share.gd")
 const ROWS := [
 	["master", "Volume"], ["music", "Music"], ["effects", "Sound effects"], ["sound", "Sound"],
 	["brightness", "Brightness"], ["less_flash", "Reduce flashing"], ["fullscreen", "Full screen"], ["direct_keys", "WASD"], ["direct_move", "Stick movement"], ["rumble", "Rumble"], ["aim_assist", "Aim assist"],
-	["intro", "Intro"], ["show_stats", "Performance stats"], ["play_log", "Play log"], ["record_runs", "Save run reports"],
+	["autosave", "Game mode"], ["intro", "Intro"], ["show_stats", "Performance stats"], ["play_log", "Play log"], ["record_runs", "Save run reports"],
 ]
 
 
@@ -70,7 +70,17 @@ func pause() -> void:
 					return
 			"Quit to title":
 				# Only a typewriter saves: it's how the reporter sends word home. Quitting from
-				# here keeps nothing from after the last typewriter.
+				# here keeps nothing from after the last typewriter. In Modern the night has saved
+				# itself along the way, and the screen says where it picks up.
+				var kept: String = main.autosave.where_saved()
+				if kept != "" or GameState.autosaves():
+					var ask := "The night was last saved %s. Continue the night picks up there." % kept if kept != "" else \
+						("Nothing is saved since you last paused at a typewriter. Continue the night picks up there." if GameState.has_save() \
+						else "Tonight hasn't been saved yet. Quitting now ends it.")
+					if await hud.choose("Quit to the title?", ["Keep playing", "Quit to title"], true, ask) == 1:
+						await leave()
+						return
+					continue
 				var why := "Nothing is saved since you last paused at a typewriter. Continue the night picks up there." \
 					if GameState.has_save() else \
 					"Only a typewriter saves the night. Reporter #%d's night won't be kept, and nothing you haven't sent home will reach the office." % int(GameState.meta.reporter)
@@ -108,6 +118,24 @@ func _status() -> String:
 
 static func _and(names: Array) -> String:
 	return " and ".join(names)
+
+
+## New Game asks which way the game saves. False if they backed out. It's a setting, so it can be
+## changed any time (Settings > Game mode), and every save from before there were two is Classic.
+const MODES := ["Classic", "Modern"]
+const MODE_NOTES := "Classic: only a typewriter saves, as in the old survival horror games. Close the game anywhere else and you lose what came after." \
+	+ "\n\nModern: the game also saves when you enter a room, pick something up or clear a room. If you die, that reporter is still gone." \
+	+ "\n\nYou can change it later in Settings."
+
+func pick_mode() -> bool:
+	var hud: CanvasLayer = main.hud
+	var i: int = await hud.choose_at("Game mode", MODES, true, MODE_NOTES, 1 if GameState.settings.autosave else 0)
+	if i < 0:
+		return false
+	if GameState.settings.autosave != (i == 1):
+		GameState.settings.autosave = i == 1
+		GameState.save_settings()
+	return true
 
 
 ## The typewriter's "Pause the night": saves where the reporter stands and goes back to the
@@ -179,7 +207,7 @@ func play_log() -> void:
 
 ## On/off settings whose two states read better as words.
 ## Settings with named choices. An on/off one names off first; a numbered one names each value from 0.
-const CHOICES := {"direct_keys": ["Tank (A and D turn)", "Regular"], "direct_move": ["Tank", "Direct"], "intro": ["Off", "Short", "Full"]}
+const CHOICES := {"autosave": MODES, "direct_keys": ["Tank (A and D turn)", "Regular"], "direct_move": ["Tank", "Direct"], "intro": ["Off", "Short", "Full"]}
 
 func sound_label() -> String:
 	return _label("sound", "Sound")
@@ -253,6 +281,7 @@ func settings() -> void:
 
 func _settings_help() -> String:
 	var help := "Left and right change a setting. Settings are kept even if you start over. Intro: Short plays the whole opening for the first reporter and a short one after."
+	help += " Game mode: Classic saves only at a typewriter; Modern also saves as you go."
 	help += " Sound output: %s." % GameState.SOUND_CHECK.summary()
 	help += " Version %s" % GameState.VERSION
 	help += "." if OS.has_feature("web") else ", running from %s." % OS.get_executable_path().get_base_dir()   # a page has no folder
