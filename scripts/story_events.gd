@@ -207,8 +207,8 @@ func holds(when: Dictionary, ctx := {}) -> bool:
 			"june_at_most": ok = june() <= int(v)
 			"world": ok = _as_list(v).all(func(x) -> bool: return GameState.world(str(x)))
 			"not_world": ok = not _as_list(v).any(func(x) -> bool: return GameState.world(str(x)))
-			"flag": ok = _as_list(v).all(func(x) -> bool: return bool(GameState.flags.get(str(x), false)))
-			"not_flag": ok = not _as_list(v).any(func(x) -> bool: return bool(GameState.flags.get(str(x), false)))
+			"flag": ok = _as_list(v).all(func(x) -> bool: return _flag_on(GameState.flags.get(str(x))))
+			"not_flag": ok = not _as_list(v).any(func(x) -> bool: return _flag_on(GameState.flags.get(str(x))))
 			"room": ok = str(ctx.get("room", "")) in _as_list(v)
 			"region": ok = region_of(str(ctx.get("room", ""))) in _as_list(v)
 			"moment": ok = str(ctx.get("name", "")) == str(v)
@@ -230,6 +230,11 @@ func holds(when: Dictionary, ctx := {}) -> bool:
 		if not ok:
 			return false
 	return true
+
+
+## Whether a flag is set: true, a number or a word ("name"), but not false, 0 or "".
+static func _flag_on(v: Variant) -> bool:
+	return v != null and str(v) not in ["false", "0", "0.0", ""]
 
 
 const CONDITIONS := ["reporter_at_least", "reporter_at_most", "reporter_is", "alert_at_least",
@@ -380,6 +385,7 @@ static func speaker_of(r: Node) -> String:
 	match str(r.get("resident_id")):
 		"hall": return "ames"
 		"kell": return "kell"
+		"choir_june": return "june_sings"   # she has lines of her own (main.gd)
 	return str(r.get("kind"))
 
 

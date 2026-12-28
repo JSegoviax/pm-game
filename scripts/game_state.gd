@@ -465,6 +465,20 @@ const LEADS := {
 		"said": "A 1931 photograph shows the Founder with the same face as today.",
 		"channel": 1,
 	},
+	"lead_june": {
+		"name": "June Hadley's statement",
+		"desc": "Three pages of shorthand, taken down at a gurney in the Trial Ward. \"My name is June Hadley. Carrow, 1961. They give us the cup, and they wait. When we answer to Father, they write it down.\" She made you spell her name back to her.",
+		"words": "SUBJECT THIRTEEN IS JUNE HADLEY OF CARROW AND SHE IS TALKING",
+		"said": "Subject 13 is June Hadley, of Carrow. She gave us a statement from her bed in the Trial Ward.",
+		"channel": 1,
+	},
+	"lead_tom": {
+		"name": "What was in drawer 12",
+		"desc": "Your own notes, in a bad hand. Tom Garrow, Nell's brother, in a morgue drawer with a number on his wrist. His eyes opened when you said his name. He didn't say anything.",
+		"words": "TOM GARROW FOUND IN COLD STORAGE DRAWER TWELVE DOES NOT ANSWER",
+		"said": "Tom Garrow is in a drawer in Cold Storage. He opens his eyes at his name, and doesn't answer to it.",
+		"channel": 1,
+	},
 	"lead_sleepless": {
 		"name": "The founder's admission",
 		"desc": "Through the Observer's amber spectacles, Father Ashgrove's eyes were the colour of the tonic. He said he hasn't slept since 1931.",
@@ -1822,12 +1836,52 @@ static func said_for(line: String) -> String:
 
 ## Closes the night: the reporter is gone. Unsent leads are lost. Returns the summary
 ## the post-mortem shows.
+# ---------------------------------------------------------------- June Hadley's counter
+
+## How much of June Hadley is left, 0 to 3 (Jaime, 12 Dec: it starts at 2). A reporter who says her
+## name gives her one back; a reporter who reaches the lab and doesn't costs her one. At 0 she has
+## joined the choir for good. Kept with the compound's memory (meta.story.june).
+const JUNE_START := 2
+const JUNE_MOST := 3
+
+func june() -> int:
+	var m: Variant = meta.get("story")
+	return clampi(int(m.get("june", JUNE_START)) if m is Dictionary else JUNE_START, 0, JUNE_MOST)
+
+
+func set_june(n: int) -> void:
+	if not (meta.get("story") is Dictionary):
+		meta["story"] = {}
+	meta.story["june"] = clampi(n, 0, JUNE_MOST)
+
+
+## Her name, said out loud. Once a night.
+func june_named() -> void:
+	if flags.get("june_named", false) or june() <= 0:
+		return
+	flags["june_named"] = true
+	set_june(june() + 1)
+	remember("june_named_before")
+
+
+const JUNE_ROOMS := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage"]
+
+## The night is over: did this reporter go right past her?
+func _settle_june(rooms: Array) -> void:
+	if flags.get("june_named", false) or june() <= 0 or not rooms.any(func(r) -> bool: return r in JUNE_ROOMS):
+		return
+	set_june(june() - 1)
+	if june() == 0:
+		meta.world["june_sings"] = true
+
+
 func end_night(cause: String) -> Dictionary:
 	log_event("missing", {"cause": cause})
 	var rooms := []
 	for e in events:
 		if e.type == "room" and not rooms.has(e.room):
 			rooms.append(e.room)
+	_settle_june(rooms)
 	var sent_ids := []
 	for e in events:
 		if e.type == "dispatch":

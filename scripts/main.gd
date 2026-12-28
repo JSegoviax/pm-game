@@ -22,13 +22,14 @@ const TIRELESS_SCRIPT := preload("res://scripts/tireless.gd")   # fast, leaps; i
 const DEBUG_TOOLS := preload("res://scripts/debug_tools.gd")
 const KEEPER_SCRIPT := preload("res://scripts/keeper.gd")       # follows you from room to room
 const DANGER_SCRIPT := preload("res://scripts/danger.gd")       # GameState.chase, for the music
-const RESIDENT_SCRIPTS := {"listener": LISTENER_SCRIPT, "tireless": TIRELESS_SCRIPT, "keeper": KEEPER_SCRIPT}
+const JUNE_SCRIPT := preload("res://scripts/june.gd")
+const RESIDENT_SCRIPTS := {"june": JUNE_SCRIPT, "listener": LISTENER_SCRIPT, "tireless": TIRELESS_SCRIPT, "keeper": KEEPER_SCRIPT}
 ## After the story runs, the Kept are awake: faster, tougher, quicker to rise, and they turn on sight.
 const AWAKE_FURY := 1.4
 const AWAKE_HP := 9
 const AWAKE_DOWN_TIME := 22.0
 ## Who stays calm even then: the lucid ones only turn if you attack them.
-const AWAKE_CALM := ["benefactor", "observer"]
+const AWAKE_CALM := ["benefactor", "observer", "june"]
 const HUD_SCRIPT := preload("res://scripts/hud.gd")
 const Voices := preload("res://scripts/voices.gd")
 const Tells := preload("res://scripts/tells.gd")
@@ -2740,10 +2741,10 @@ func _build_cold_storage() -> void:
 			_mark("cold_b", COLD + Vector3(-2.8, 0.06, 2.6), LAB)
 		"racks":
 			# Crate racks that make you zigzag to the far door
-			for c in [Vector3(1.0, 1.0, -1.0), Vector3(2.9, 1.0, 1.0)]:
+			for c in [Vector3(1.0, 1.0, -1.0), Vector3(2.9, 1.0, -0.1)]:   # the second leaves room for drawer 12
 				_solid(room, Vector3(0.6, 2.0, 3.6), c)
 				P.rack(room, c, Vector3(0.6, 2.0, 3.6))
-			for c in [Vector3(1.0, 2.25, -1.8), Vector3(2.9, 2.25, 0.4), Vector3(2.9, 2.25, 1.8)]:
+			for c in [Vector3(1.0, 2.25, -1.8), Vector3(2.9, 2.25, -0.7), Vector3(2.9, 2.25, 0.7)]:
 				P.crate(room, c, Vector3(0.5, 0.5, 0.6), "crate")
 			_floor_decal(room, Vector2(0.4, 0.4), Vector3(-1.0, 0, -0.5), "drain")
 			spots = [[COLD + Vector3(2.0, 0.05, -2.4), PI], [COLD + Vector3(-2.0, 0.05, 1.0), 0.0]]
@@ -3948,6 +3949,10 @@ const CAST := [
 	{"id": "choir_f", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "spots": "Choir Nave", "when": "calm"},
 	{"id": "choir_g", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave", "when": "calm"},
 	{"id": "choir_h", "kind": "choir", "room": "Choir Nave", "chance": 0.6, "threshold": 99, "turn": "The singing stops.", "spots": "Choir Nave", "when": "calm"},
+	# June Hadley, in whichever bed the ward's others left; or, once nobody has said her name for too
+	# many nights, in the Nave with the rest (june.gd). Where she sings, choir_h stands aside for her.
+	{"id": "june", "kind": "june", "room": "Trial Ward", "chance": 1.0, "threshold": 99, "turn": "Subject 13 is out of her bed.", "she": true, "spots": "Trial Ward", "when": "june"},
+	{"id": "choir_june", "kind": "choir", "room": "Choir Nave", "chance": 1.0, "threshold": 99, "turn": "The singing stops.", "she": true, "spots": "Choir Nave", "when": "june_sings"},
 ]
 
 const TALK := {
@@ -3969,6 +3974,7 @@ const TALK := {
 	},
 	"sleeper": {"notice": [], "talk": []},
 	"subject": {"notice": [], "talk": []},
+	"june": {"notice": [], "talk": []},   # june.gd
 	"listener": {"notice": [], "talk": []},
 	"tireless": {"notice": [], "talk": []},
 	"keeper": {"notice": [], "talk": []},
@@ -3998,12 +4004,25 @@ func _spawn_residents() -> void:
 			"unprinted": here = here and not GameState.world("story_printed")
 			"printed": here = here and awake()
 			"gate": here = here and GameState.world(LOCK_GATE)
-			"calm": here = here and not awake()
+			"calm": here = here and not awake() and not (c.id == "choir_h" and GameState.june() == 0)
+			"june": here = GameState.june() > 0 and GameState.mode != "overturned"
+			"june_sings": here = GameState.june() == 0 and not awake() and GameState.mode != "overturned"
+		if c.id == "june" and spot != null and not here and GameState.mode != "overturned":
+			_june_bed(spot[0])
 		if not here or spot == null:
 			continue
 		taken.append(spot)
 		_spawn_resident(c, spot[0], spot[1])
 	endgame.spawn_extras()   # the Penitent, the Mimics, the loose choir, the Shepherd
+
+
+## The bed June Hadley isn't in any more, and what she left on the wall by it.
+func _june_bed(at: Vector3) -> void:
+	_add_interactable(func() -> Vector3: return at, 1.7,
+		func() -> String: return "Look at the empty bed",
+		func() -> void:
+			GameState.log_event("june_bed", {})
+			_say(story.line("june.gone") if story else ""))
 
 
 ## Who the random rooms hold tonight: each region's own Kept, in the rooms tagged for a fight,
@@ -4095,6 +4114,9 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 	match c.kind:
 		"subject":
 			r.stir_line = "On a gurney, the straps creak."
+		"choir":
+			if c.id == "choir_june" and story:
+				r.talk_lines = PackedStringArray([story.line("june.sings.first"), story.line("june.sings.then")])
 		"observer":
 			r.talk_lines = PackedStringArray(_observer_lines())
 		"reporter":
@@ -4146,7 +4168,7 @@ func _spawn_resident(c: Dictionary, pos: Vector3, yaw: float) -> void:
 		r.start_down(float(floor_.get("t", 1.0)))
 	elif GameState.flags.get("met_" + c.id, false):
 		r.start_hostile()
-	elif c.kind in ["sleeper", "subject"]:
+	elif c.kind in ["sleeper", "subject", "june"]:
 		r.start_asleep()
 	elif c.get("kneel", false):
 		r.start_kneeling()
@@ -6973,11 +6995,19 @@ func _founder_talk(r: Node3D) -> void:
 		var asks := ["Why do you want it printed?", "The story isn't about you living forever.", "Leave"]
 		if overturned.can_look():
 			asks.insert(2, "Look at him through the spectacles")
+		for name_ in FOUNDER_NAMES:   # the two he has numbers for, once the reporter has met them tonight
+			if GameState.flags.get(FOUNDER_NAMES[name_][0], false) and not GameState.flags.get("asked_him_" + name_, false):
+				asks.insert(asks.size() - 1, FOUNDER_NAMES[name_][1])
 		var i: int = await hud.choose(title, asks, true,
 			"He waits, pen in hand, as if he's going to take notes on your answer.")
 		if i >= 0 and asks[i] == "Look at him through the spectacles":
 			if await overturned.founder_reveal(title):
 				outcome = "overturned"
+			continue
+		var of := FOUNDER_NAMES.keys().filter(func(k) -> bool: return i >= 0 and asks[i] == FOUNDER_NAMES[k][1])
+		if not of.is_empty():
+			GameState.flags["asked_him_" + str(of[0])] = true
+			await hud.choose(title, ["Go on"], false, story.line("ashgrove.sanctum." + str(of[0])))
 			continue
 		if i == asks.size() - 1:
 			i = 2   # Leave
@@ -7002,6 +7032,13 @@ func _founder_talk(r: Node3D) -> void:
 			_ending_his_story()
 		"choir":
 			_call_choir()
+
+
+## Names he has replaced with numbers: tonight's flag, and what the reporter asks him.
+const FOUNDER_NAMES := {
+	"june": ["june_named", "What have you done to June Hadley?"],
+	"tom": ["tom_asked", "Nell Garrow is looking for her brother."],
+}
 
 
 ## You tell him the story will be about what the tonic does. Whether he believes you depends on

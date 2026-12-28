@@ -409,6 +409,104 @@
       "if_abandoned": "The humming stops; nothing is left in the water.",
       "test": "tests/test_decisions.gd",
       "note": "Jaime's answer on Lenore (12 Dec): something is at the wellhead, for a bigger scare and a darker game. The player only hears her and glimpses her shape in the water; she is never shown clearly. The Well Shaft is in the Crypt every night; leaning over its rim, a child is heard humming far down, then a small pale shape turns over just under the surface and is gone."
+    },
+    {
+      "id": "L04_drawer_12",
+      "purpose": "pay_off",
+      "note": "Drawer 12 holds Tom Garrow (Nell's letter), with the Seal of the Blood under his hands. The reporter can say his name: his eyes open, and he doesn't answer (puzzles.gd _look_at_tom).",
+      "anchor": {
+        "story_room": "Cold Storage",
+        "moment": "drawer_opened"
+      },
+      "trigger": "moment",
+      "when": {},
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 4.5
+        },
+        {
+          "do": "sound",
+          "cue": "breath",
+          "volume_db": -2.0,
+          "lead_seconds": 0.6
+        },
+        {
+          "do": "message",
+          "line": "tom.breath",
+          "seconds": 4.0
+        }
+      ],
+      "test": "tests/test_tom_and_june.gd"
+    },
+    {
+      "id": "L05_subject_13",
+      "purpose": "stake",
+      "note": "June Hadley is in the bed the ward's others left (june.gd). By her number she's Kept from then on; by her name, once the office has a page of her diary, she gives a statement and the counter goes up.",
+      "anchor": {
+        "story_room": "Trial Ward"
+      },
+      "trigger": "room_entered",
+      "when": {
+        "june_at_least": 1,
+        "not_flag": "june_called"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "ends_on_leave": true,
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 1.6
+        },
+        {
+          "do": "message",
+          "line": "june.heard",
+          "seconds": 4.0
+        }
+      ],
+      "test": "tests/test_tom_and_june.gd"
+    },
+    {
+      "id": "L05b_he_heard_her_name",
+      "purpose": "dread",
+      "note": "Leaving the ward after saying June's name: Ashgrove, on the speakers, calls her by her number.",
+      "anchor": {
+        "story_room": "Trial Ward"
+      },
+      "trigger": "room_exited",
+      "when": {
+        "flag": "june_named"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "safe_room_ok": true,
+      "safe_room_why": "It answers what was said in the ward, and only over the speakers; a random lab room next door may be a safe one.",
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 2.5
+        },
+        {
+          "do": "sound",
+          "cue": "speaker",
+          "volume_db": -6.0
+        },
+        {
+          "do": "message",
+          "line": "ashgrove.june.thirteen",
+          "seconds": 6.0
+        }
+      ],
+      "test": "tests/test_tom_and_june.gd"
     }
   ]
 }

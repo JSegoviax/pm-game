@@ -480,12 +480,14 @@
       "id": "ashgrove.speakers.guest.june",
       "speaker": "ashgrove_speakers",
       "when": {
-        "flag": "june_named"
+        "flag": "june_named",
+        "not_fired_this_night": [
+          "L05b_he_heard_her_name"
+        ]
       },
       "priority": 3,
       "once": false,
-      "text": "The speakers crackle: \"You have been talking with Thirteen. Let her be. She is very nearly ready, and you will tire her.\"",
-      "note": "Waits for package 6: nothing sets june_named until June can be called by name"
+      "text": "The speakers crackle: \"You have been talking with Thirteen. Let her be. She is very nearly ready, and you will tire her.\""
     },
     {
       "id": "former.recovered",
@@ -524,8 +526,7 @@
       },
       "priority": 0,
       "once": false,
-      "text": "\"Thirteen. Yes, Father.\"",
-      "note": "Waits for package 6 (calling June)"
+      "text": "\"Thirteen. Yes, Father.\""
     },
     {
       "id": "june.named",
@@ -535,8 +536,7 @@
       },
       "priority": 0,
       "once": false,
-      "text": "\"June. Yes. June Hadley. Carrow, nineteen sixty-one. Write that down. Please write it down.\"",
-      "note": "Waits for package 6 (calling June)"
+      "text": "\"June. Yes. June Hadley. Carrow, nineteen sixty-one. Write that down. Please write it down.\""
     },
     {
       "id": "june.named.again",
@@ -547,8 +547,7 @@
       },
       "priority": 1,
       "once": false,
-      "text": "\"You came back. It's a different coat. It's always a different coat.\"",
-      "note": "Waits for package 6 (calling June)"
+      "text": "\"You came back. It's a different coat. It's always a different coat.\""
     },
     {
       "id": "board.head",
@@ -3898,6 +3897,244 @@
       "priority": 0,
       "once": false,
       "text": "\"There's been nobody here tonight but you and me. The rain gets in.\""
+    },
+    {
+      "id": "tom.drawer",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "A tall man lies in the drawer, with frost in his hair and his eyes shut. The band on his wrist says 12. The chart in the ward has a name for that number."
+    },
+    {
+      "id": "tom.drawer.known",
+      "speaker": "narration",
+      "when": {
+        "office_has": "lead_tom"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "A tall man lies in the drawer, with frost in his hair and his eyes shut. The band on his wrist says 12. The office has your notes on him already. They don't say how young he looks."
+    },
+    {
+      "id": "tom.breath",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "In the drawer, very slowly, someone breathes in."
+    },
+    {
+      "id": "tom.eyes",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "His eyes open. They don't come round to you. They stay on the ceiling, as wide as they'll go."
+    },
+    {
+      "id": "tom.no_answer",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "You wait. The pipes knock behind the wall. A little water runs from the corner of one eye into his hair. That's all the answer there is."
+    },
+    {
+      "id": "tom.again",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "His eyes are still open. He hasn't blinked."
+    },
+    {
+      "id": "june.heard",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "From one of the beds, a whisper. The same few words, over and over."
+    },
+    {
+      "id": "june.bed",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "A woman lies strapped to the gurney with her eyes open. Her lips keep moving, the same few words, and hardly any sound in them. The band on her wrist says 13."
+    },
+    {
+      "id": "june.bed.fading",
+      "speaker": "narration",
+      "when": {
+        "june_at_most": 1
+      },
+      "priority": 1,
+      "once": false,
+      "text": "A woman lies strapped to the gurney with her eyes open. Her lips move, but slowly, and they stop for a while between one word and the next. The band on her wrist says 13."
+    },
+    {
+      "id": "june.bed.strong",
+      "speaker": "narration",
+      "when": {
+        "june_at_least": 3
+      },
+      "priority": 1,
+      "once": false,
+      "text": "The woman on the gurney turns her head as you come up. Her lips are moving, and you can very nearly hear it. The band on her wrist says 13."
+    },
+    {
+      "id": "june.bed_unsent",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The diary you found could be hers. The office can look the name up, once you've sent a page of it home."
+    },
+    {
+      "id": "june.tells.trial",
+      "speaker": "june",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"They give us the cup, and they wait. When you answer to Father and not to your name, they write it down and stop the tape.\""
+    },
+    {
+      "id": "june.tells.tom",
+      "speaker": "june",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Tom Garrow held out nine weeks. I posted his letter. He's in the cold room now, and he's Twelve.\""
+    },
+    {
+      "id": "june.tells.tom.again",
+      "speaker": "june",
+      "when": {
+        "office_has": "lead_june"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"It's written down outside, then? My name? Good. Then I was here.\""
+    },
+    {
+      "id": "june.tells.last",
+      "speaker": "june",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Thirteen is what they want. June is what I've got left. Call me that. Don't call me the other thing.\""
+    },
+    {
+      "id": "june.tells.last.again",
+      "speaker": "june",
+      "when": {
+        "office_has": "lead_june"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"Tell the next one to call me June. There's always a next one, and I do lose it, in between.\""
+    },
+    {
+      "id": "june.quiet",
+      "speaker": "june",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Her eyes are shut. She's saying it out loud now, very quietly. \"June. June. June.\""
+    },
+    {
+      "id": "june.gets_up",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "She sits up against the straps, smiling at nothing. One of them gives."
+    },
+    {
+      "id": "june.gone",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The straps are done up on nobody. There's pencil on the wall by the pillow, over and over, smaller each time: MY NAME IS JUNE. The last few only say MY NAME IS."
+    },
+    {
+      "id": "june.sings.first",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "This one is younger than the rest. There's a pale stripe round her wrist, where a band used to be."
+    },
+    {
+      "id": "june.sings.then",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "She sings the same words as the others. Every few bars her lips make a different shape, a short one, and lose it again."
+    },
+    {
+      "id": "ashgrove.june.thirteen",
+      "speaker": "ashgrove_speakers",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The speakers crackle: \"You have been talking with Thirteen. She is very nearly ready, child. Do not tire her.\""
+    },
+    {
+      "id": "telex.reply.tom",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_tom"
+      },
+      "priority": 4,
+      "once": false,
+      "text": "RECEIVED. I WILL TELL NELL GARROW MYSELF. GET THE REST AND GET OUT. F.D."
+    },
+    {
+      "id": "telex.reply.june",
+      "speaker": "telex",
+      "when": {
+        "dispatch_has": "lead_june"
+      },
+      "priority": 4,
+      "once": false,
+      "text": "RECEIVED. CARROW COUNTY CLERK HAS A JUNE HADLEY BORN 1961. SHE IS REAL. TELL HER WE HAVE IT. F.D."
+    },
+    {
+      "id": "means.lead_june",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Subject 13 has a name, a birthday and a home town. She told us all three herself."
+    },
+    {
+      "id": "means.lead_tom",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Nell Garrow's brother is in a drawer with a number on it. He isn't dead. He isn't anything else, either."
+    },
+    {
+      "id": "ashgrove.sanctum.june",
+      "speaker": "founder",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Who?\" He isn't pretending. It takes him a moment. \"Ah. Thirteen. She was so very unhappy with that name, child. I have been taking it from her a little at a time, so that it should not hurt.\""
+    },
+    {
+      "id": "ashgrove.sanctum.tom",
+      "speaker": "founder",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"One of my children posted his letter for him. It was kindly meant, and I have not punished it.\" He turns a page. \"You may tell Miss Garrow that her brother wants for nothing. He does not want at all.\""
     }
   ]
 }

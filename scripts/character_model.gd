@@ -19,7 +19,7 @@ extends Node3D
 
 ## Everyone the game can build.
 const KINDS := ["reporter", "member", "benefactor", "worshipper", "nurse", "sleeper", "subject",
-	"observer", "choir", "founder", "editor", "staff"]
+	"june", "tom", "observer", "choir", "founder", "editor", "staff"]
 
 const SKIN_TONES := [
 	Color(0.96, 0.82, 0.70), Color(0.90, 0.72, 0.58), Color(0.80, 0.60, 0.45),
@@ -425,6 +425,32 @@ func build_kind(what: String, seed_text := "", she := false) -> void:
 			_box("arm_r", Vector3(0, -0.56 * _h, 0), Vector3(0.095, 0.03, 0.10), Color(0.95, 0.90, 0.35))
 			_head_and_face(skin, hair_c, turned, "none")
 			_hair("buzz" if r.randf() < 0.7 else "bald", hair_c.lerp(Color(0.5, 0.5, 0.5), 0.3))
+		"june", "tom":
+			# The two on Trial Nine's chart with names. June Hadley, Subject 13, still herself: a
+			# month down here, dark hair growing out of its cut, tired eyes, no smile. Tom Garrow,
+			# Subject 12, out of a cold drawer: grey, frost in his hair, and nothing on his face.
+			var is_june := what == "june"
+			turned = false
+			look.turned = false
+			h = 0.96 if is_june else 1.02
+			_begin(h, 0.90 if is_june else 0.96)
+			var gown := Color(0.70, 0.80, 0.86) if is_june else Color(0.62, 0.72, 0.80)
+			hair_c = Color(0.16, 0.10, 0.07) if is_june else Color(0.42, 0.34, 0.26)
+			skin = Color(0.86, 0.74, 0.66) if is_june else Color(0.66, 0.72, 0.74)
+			_legs(skin, skin.darkened(0.15), true)
+			_torso(gown, gown)
+			_skirt(gown, 0.55 * h, 1.1)
+			_box("body", Vector3(0, _shoulder_y - 0.02, _surface_z(_shoulder_y) - 0.008), Vector3(0.14 * _w, 0.03, 0.01), gown.darkened(0.3))
+			_arms(gown, skin, false, 1.0, true)
+			_box("arm_l", Vector3(0, -0.40 * _h, 0), Vector3(0.10, 0.07, 0.105), Color(0.95, 0.95, 0.92))
+			_box("arm_r", Vector3(0, -0.56 * _h, 0), Vector3(0.095, 0.03, 0.10), Color(0.95, 0.90, 0.35))
+			_head_and_face(skin, hair_c, false, "none" if is_june else "stubble", 1.0, true)
+			_hair("bob" if is_june else "short", hair_c)
+			if not is_june:
+				# Frost along the brow and on the stubble
+				for x in range(24, 40, 2):
+					_pp(R_HEAD, x, 8 + (x / 2) % 2, Color(0.90, 0.95, 0.97), 0.8)
+					_pp(R_HEAD, x, 34 + (x / 2) % 2, Color(0.88, 0.93, 0.95), 0.55)
 		"observer_inverted", "observer_bandana":
 			# The Observer in the compound turned over (overturned.gd): what was up for him still is,
 			# so his hair, his tie and his coat's collar hang toward the floor he used to stand on.
@@ -833,6 +859,13 @@ func hold_paper(on := true) -> void:
 
 func speaking() -> bool:
 	return face != null and face.speaking()
+
+
+## Opens or shuts the eyes of someone who does nothing else (Tom Garrow in his drawer, puzzles.gd).
+func eyes(wide: bool) -> void:
+	if face != null:
+		face.closed = not wide
+		face._show("", 0 if wide else 2, 0)
 
 
 ## Someone listening nods along.

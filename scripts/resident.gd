@@ -52,7 +52,7 @@ const STIR_TIME := 1.5      # back away while he stirs and he settles again
 const WAKE_RISE := 2.8      # a woken sleeper takes this long to get out of bed
 ## Who sleeps on what: the top of the mattress (or the gurney's sheet) above the floor, and half
 ## its width. Every bed and gurney a sleeper or subject lies on is long along z, pillow at -z.
-const BED := {"sleeper": [0.6, 0.475], "subject": [0.86, 0.35]}
+const BED := {"sleeper": [0.6, 0.475], "subject": [0.86, 0.35], "june": [0.86, 0.35]}
 
 const NOTICE_RANGE := 2.4   # walks up on you without talking first
 const TALK_RANGE := 3.2     # how far away you can start a conversation
@@ -70,7 +70,7 @@ const LINE_TIME := 3.0
 const FALL_TIME := 0.45     # how long a body takes to hit the floor
 ## How each kind gets back up. Most push up onto hands and knees and bring a foot under; the
 ## ones from the infirmary fold up from the hips, head last; the devout come up through kneeling.
-const FLOOR_STYLE := {"nurse": "pike", "sleeper": "pike", "subject": "pike", "observer": "pike",
+const FLOOR_STYLE := {"nurse": "pike", "sleeper": "pike", "subject": "pike", "june": "pike", "observer": "pike",
 	"worshipper": "kneel", "choir": "kneel", "benefactor": "kneel"}
 const STEER_LOOK := 0.7     # metres ahead it feels for furniture
 const STEER_THINK := 0.12   # seconds between feeling ahead
@@ -518,7 +518,7 @@ func words(text: String) -> String:
 		# We don't know who they were, only that they were one of us
 		return text.replace("{He}", "The reporter").replace("{His}", "The reporter's").replace("{he}", "the reporter") \
 			.replace("{him}", "the reporter").replace("{his}", "the reporter's")
-	var f := she or kind in ["worshipper", "nurse"]
+	var f := she or kind in ["worshipper", "nurse", "june"]
 	return text.replace("{He}", "She" if f else "He").replace("{His}", "Her" if f else "His").replace("{he}", "she" if f else "he") \
 		.replace("{him}", "her" if f else "him").replace("{his}", "her" if f else "his")
 

@@ -19,7 +19,7 @@ const SWINGS_EACH := 2.0
 const ROUNDS_EACH := 2.0
 const TAPE_SWINGS := 4.0   # combine.gd TAPE_SWINGS
 ## People who never come for you, and the Keeper, who can't be put down for good.
-const NOT_COUNTED := ["founder", "observer", "benefactor", "keeper"]
+const NOT_COUNTED := ["founder", "observer", "benefactor", "keeper", "june"]
 const DOOR_GAP := 1.6
 const PARTS := ["house", "grounds", "lab", "crypt"]
 ## The rounds in June's hollow hymnal are a secret, so they aren't counted on.

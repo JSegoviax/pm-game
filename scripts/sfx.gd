@@ -668,6 +668,54 @@ func _build_all() -> void:
 			_tone(b, 0.45 + k * 0.22, 0.08, 1400.0 - k * 90.0, 900.0, 0.25, 6.0)
 		return _wav(b, 0.6))
 
+	_build_below()
+
+
+# ---------------------------------------------------------------- the Lab's and the Crypt's events
+
+func _build_below() -> void:
+	# Someone who hasn't breathed in weeks, breathing in once
+	_takes("breath", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.1)
+		_noise(b, 0.0, 0.7, 500.0, 2600.0, 0.6, 1.0, 0.45)
+		_noise(b, 0.75, 0.3, 300.0, 1500.0, 0.25, 3.0, 0.05)
+		return _wav(b, 0.35))
+	# A leather strap taking weight, and the buckle letting go
+	_takes("strap", 2, func(i: int) -> AudioStreamWAV:
+		var b := _buf(1.0)
+		_creak(b, 0.0, 0.62, 26.0 + i * 5.0, 70.0, 620.0, 1.4)
+		_noise(b, 0.66, 0.05, 1200.0, 6000.0, 0.9, 6.0)
+		_tone(b, 0.66, 0.2, 2100.0, 1900.0, 0.4, 4.0)
+		_tone(b, 0.74, 0.16, 1700.0, 1600.0, 0.25, 5.0)
+		return _wav(b, 0.6))
+	# A skull coming off a shelf: once, twice, and a roll across flagstones
+	_takes("skull_roll", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.9)
+		for hit in [[0.0, 1.0], [0.24, 0.6], [0.40, 0.35]]:
+			_tone(b, hit[0], 0.12, 640.0, 520.0, hit[1], 7.0)
+			_noise(b, hit[0], 0.06, 500.0, 3500.0, hit[1], 7.0)
+		for k in 9:
+			var at := 0.55 + k * (0.10 + k * 0.006)
+			_tone(b, at, 0.07, 420.0 - k * 9.0, 380.0, 0.30 - k * 0.028, 6.0)
+			_noise(b, at, 0.05, 250.0, 1600.0, 0.22 - k * 0.02, 5.0)
+		return _wav(b, 0.7))
+	# The speakers pulled out in the middle of a word: the hum, a pop, and nothing
+	_takes("speaker_cut", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.5)
+		_tone(b, 0.0, 0.18, 120.0, 118.0, 0.4, 0.5, 0.01)
+		_noise(b, 0.18, 0.03, 200.0, 5000.0, 1.0, 5.0)
+		_tone(b, 0.18, 0.1, 80.0, 40.0, 0.8, 5.0)
+		return _wav(b, 0.6))
+	# A lock on one door, turned by someone on the other side of it
+	_takes("lock_turn", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.7)
+		_noise(b, 0.0, 0.05, 1500.0, 5000.0, 0.5, 5.0)
+		_creak(b, 0.05, 0.25, 40.0, 60.0, 1500.0, 0.6)
+		_noise(b, 0.34, 0.05, 300.0, 2600.0, 1.0, 5.0)
+		_tone(b, 0.34, 0.2, 130.0, 85.0, 1.0, 5.0)
+		return _wav(b, 0.7))
+
+
 # ---------------------------------------------------------------- the Tireless and the Keeper
 
 func _build_creatures() -> void:

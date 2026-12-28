@@ -16,7 +16,7 @@ const YOU := "You: "     # starts a talk line that the reporter says (story_even
 const WRITTEN := ["telex", "nell"]
 
 ## Conversations held in a menu: its title names who is talking.
-const TITLES := {"Father Silas Ashgrove": "founder"}
+const TITLES := {"Father Silas Ashgrove": "founder", "Subject 13": "june", "Drawer 12": "tom"}
 
 ## speaker -> name, or [what you'd call them, name, the words that give the name away]
 const NAMES := {
@@ -29,7 +29,7 @@ const NAMES := {
 	"observer": ["Man at the monitors", "The Observer", ["the Observer", "The Observer", "Now I only watch"]],
 	"ashgrove_speakers": ["Voice on the speakers", "Father Ashgrove", []],
 	"founder": ["Old man at the desk", "Father Ashgrove", []],
-	"june": ["Subject Thirteen", "June Hadley", ["June Hadley."]],
+	"june": ["Woman in the bed", "June Hadley", ["June Hadley."]],
 	"former": "Someone in a wet coat", "shepherd": "Woman with the lantern",
 }
 

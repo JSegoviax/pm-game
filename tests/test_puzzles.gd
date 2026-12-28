@@ -170,6 +170,8 @@ func _initialize() -> void:
 				bad_clues.append("seed %d debug answers: %s" % [seed, k])
 		# Every puzzle's interactables can be stood at and used
 		for key in pz.entries:
+			if key == "drawer_12":
+				continue   # nothing to look at until it's open: checked with the coolant panel, below
 			if not reachable(main, pz.entries[key]):
 				bad_reach.append("seed %d %s (%s/%s)" % [seed, key, main._layout.get("Ossuary"), main._layout.get("Cold Storage")])
 		var door = sanctum_door(main)
@@ -244,6 +246,8 @@ func _initialize() -> void:
 	await tap("cancel")
 	await frames(6)
 	check(gs.world("drawer12_open") and pz.temperature() == pz.cold.target, "coolant panel set to %d°C with valves %s" % [pz.cold.target, turns])
+	await frames(3)
+	check(reachable(main, pz.entries.drawer_12), "the open drawer can be looked into (%s)" % main._layout.get("Cold Storage"))
 	seal = pickup_at(main, pz._drawer_spot())
 	check(seal != null, "drawer 12 holds the Seal of the Blood")
 	if seal:

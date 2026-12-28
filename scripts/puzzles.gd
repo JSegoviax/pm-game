@@ -9,7 +9,7 @@ extends Node
 ##   The guest book on the check-in lectern seats the Founder's Sunday table by gift.
 ##   Reward: the Seal of the Word.
 ## - Cold Storage: the coolant panel. Bring drawer 12 to the temperature on its tag with three
-##   valves. Reward: the Seal of the Blood.
+##   valves. Tom Garrow is in it, and the reward is under his hands: the Seal of the Blood.
 ## - Ossuary: the founders' niches. The tomb names one of them in a riddle; turn that skull.
 ##   A wrong skull falls, and the blind Kept hear it. Reward: the Seal of the Bone.
 ## - Choir Nave: the Sanctum door takes all three seals.
@@ -471,7 +471,7 @@ func solve_donor() -> void:
 # ---------------------------------------------------------------- cold storage: the coolant panel
 
 func _drawer_spot() -> Vector3:
-	return main.COLD + Vector3(3.1, 1.02, 3.35)
+	return main.COLD + DRAWER_AT + Vector3(0, 0.29, -0.46)   # on his chest, under his hands
 
 
 func _build_coolant() -> void:
@@ -490,8 +490,16 @@ func _build_coolant() -> void:
 	var dc := Vector3(3.1, 0.9, 3.62)
 	main._solid(room, Vector3(0.8, 1.8, 0.56), dc)
 	D.box(room, Vector3(0.8, 1.8, 0.56), dc, D.mat("steel"))
-	for y in [0.45, 1.25]:
+	for y in [0.40, 1.52]:
 		D.decal(room, Vector2(0.7, 0.35), Vector3(dc.x, y, dc.z - 0.285), D.mat("morgue", Vector2(0.7, 0.35)), Vector3(0, D.yaw_to(Vector3(0, 0, -1)), 0))
+	_drawer = Node3D.new()
+	_drawer.name = "Drawer12"
+	main.add_child(_drawer)
+	_drawer.global_position = main.COLD + DRAWER_AT
+	if GameState.world(DRAWER_DONE):
+		_open_drawer()
+	else:
+		D.decal(_drawer, Vector2(0.7, 0.46), Vector3(0, 0.18, -0.006), D.mat("morgue", Vector2(0.7, 0.46)), Vector3(0, D.yaw_to(Vector3(0, 0, -1)), 0))
 	var lamp := Node3D.new()
 	main.add_child(lamp)
 	lamp.global_position = main.COLD + dc + Vector3(0.3, 0.95, -0.29)
@@ -502,7 +510,102 @@ func _build_coolant() -> void:
 		_use_coolant)
 	_add("drawer_tag", main.COLD + Vector3(3.0, 0, 2.95), 0.7,
 		func() -> String: return "" if GameState.world(DRAWER_DONE) else "Read the drawer tag",
-		func() -> void: _read("Drawer 12", drawer_tag()))
+		func() -> void: _read("Drawer 12's tag", drawer_tag()))
+	_add("drawer_12", main.COLD + DRAWER_AT + Vector3(-0.7, 0, -0.7), 0.95,
+		func() -> String: return "Look in the drawer" if GameState.world(DRAWER_DONE) else "",
+		_look_at_tom)
+
+
+# ---------------------------------------------------------------- drawer 12: Tom Garrow (L04)
+
+## The middle of drawer 12's front, at the bottom edge of the drawer.
+const DRAWER_AT := Vector3(3.1, 0.78, 3.34)
+const TRAY := 1.18                  # how far it comes out: as far as his waist
+const MODEL := preload("res://scripts/character_model.gd")
+var _drawer: Node3D
+var tom: Node3D                     # the man in it, once it's open
+
+
+## The drawer out as far as it goes, and Tom Garrow lying in it, head first. He's who Nell's
+## letter asks for, and he's past answering to his name (story spec, L04).
+func _open_drawer() -> void:
+	for c in _drawer.get_children():
+		c.queue_free()
+	var dark := D.flat(Color(0.02, 0.025, 0.03))
+	D.box(_drawer, Vector3(0.72, 0.48, 0.02), Vector3(0, 0.2, -0.002), dark)
+	var steel := D.mat("steel")
+	D.box(_drawer, Vector3(0.64, 0.03, TRAY), Vector3(0, -0.02, -TRAY / 2), steel)
+	for x in [-0.32, 0.32]:
+		D.box(_drawer, Vector3(0.02, 0.09, TRAY), Vector3(x, 0.03, -TRAY / 2), steel)
+	D.box(_drawer, Vector3(0.7, 0.46, 0.03), Vector3(0, 0.18, -TRAY - 0.015), D.mat("morgue", Vector2(0.7, 0.46)))
+	D.box(_drawer, Vector3(0.46, 0.05, 0.24), Vector3(0, 0.015, -TRAY + 0.16), D.flat(Color(0.78, 0.80, 0.78)))   # the pillow
+	main._solid(_drawer, Vector3(0.66, 1.0, TRAY), Vector3(0, -0.28, -TRAY / 2))
+	D.merge(_drawer)
+	tom = MODEL.new()
+	tom.name = "Tom"
+	_drawer.add_child(tom)
+	tom.build_kind("tom", "tom", false)
+	# On his back, head out, the way the ones on the beds lie (resident.gd _bed_pose)
+	var turn := Basis.from_euler(Vector3(PI / 2, PI, 0))
+	var hip := Vector3(0, 0.12, -TRAY + 1.02)
+	tom.transform = Transform3D(turn, hip - turn * Vector3(0, tom._hip_y, 0))
+	for limb: Array in [["arm_l", Vector3(0.20, 0, -0.12)], ["arm_r", Vector3(0.22, 0, 0.12)], ["fore_l", Vector3(1.40, -1.30, 0)], ["fore_r", Vector3(1.45, 1.30, 0)],
+			["head_node", Vector3(-0.12, 0, 0)]]:
+		(tom.get(limb[0]) as Node3D).rotation = limb[1]
+	tom.sync()
+	tom.eyes(false)
+	# The sheet over the rest of him
+	var sheet := D.flat(Color(0.80, 0.84, 0.86))
+	D.box(_drawer, Vector3(0.56, 0.16, 0.5), Vector3(0, 0.16, -0.24), sheet, Vector3(0.05, 0, 0))
+	_out_of_the_way()
+
+
+## Whoever stood where the drawer comes out is beside it now.
+func _out_of_the_way() -> void:
+	if main.player == null or not main.player.is_inside_tree():
+		return
+	var at: Vector3 = main.player.global_position - (main.COLD + DRAWER_AT)
+	if absf(at.x) < 0.75 and at.z > -TRAY - 0.4 and at.z < 0.3:
+		main.player.global_position.x = main.COLD.x + DRAWER_AT.x - 0.8
+
+
+## Tom, by the name on Nell's letter. His eyes open. Nothing else does.
+func _look_at_tom() -> void:
+	main._busy = true
+	get_tree().paused = true
+	var story = main.story
+	var before := GameState.world("found_tom")
+	var asked := bool(GameState.flags.get("tom_asked", false))
+	var beats = story.beats if story else null
+	if beats != null:
+		var head: Vector3 = tom.head_point()
+		beats.cut(head + Vector3(-0.12, 0.92, 0.40), head + Vector3(0.0, 0.0, 0.20), 6.0, 46.0)   # his face over the panel
+	GameState.remember("found_tom")
+	if asked:
+		await main.hud.choose("Drawer 12", ["Leave him"], true, _tom_line("tom.again"))
+	else:
+		var say: String = _tom_line("tom.drawer")
+		var i: int = await main.hud.choose("Drawer 12", ["Tom Garrow?", "Leave him"], true, say)
+		if i == 0:
+			GameState.flags["tom_asked"] = true
+			GameState.log_event("talk", {"who": "tom"})
+			tom.eyes(true)
+			Sfx.play("breath", -8.0)
+			await main.hud.choose("Drawer 12", ["\"Nell is looking for you.\""], false, _tom_line("tom.eyes"))
+			await main.hud.choose("Drawer 12", ["Leave him"], false, _tom_line("tom.no_answer"))
+			GameState.add_lead("lead_tom")
+	tom.eyes(bool(GameState.flags.get("tom_asked", false)))
+	if beats != null:
+		beats.end_cut()
+	get_tree().paused = false
+	main._busy = false
+	main._ui_cd = 0.3
+	if not before:
+		GameState.log_event("found_tom", {})
+
+
+func _tom_line(key: String) -> String:
+	return main.story.line(key) if main.story else ""
 
 
 func _use_coolant() -> void:
@@ -549,9 +652,12 @@ func solve_coolant() -> void:
 	if _drawer_lamp:
 		_drawer_lamp.albedo_color = Color(0.2, 1.0, 0.3)
 		_drawer_lamp.emission = Color(0.2, 1.0, 0.3)
+	_open_drawer()
 	if not GameState.world("seal_blood_set"):
 		main._pickup("seal_blood", _drawer_spot())
-	main.hud.show_message("The needle settles. Drawer 12's lamp turns green and the drawer slides out an inch. It's empty except for a disc of red metal.", 5.0)
+	main.hud.show_message("The needle settles. Drawer 12's lamp turns green, and the drawer rolls out as far as it goes. There's a man in it, with a disc of red metal under his hands.", 5.5)
+	if main.story:
+		main.story.trigger("moment", {"room": "Cold Storage", "name": "drawer_opened"})   # L04
 
 
 # ---------------------------------------------------------------- ossuary: the founders' niches

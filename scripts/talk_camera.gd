@@ -44,8 +44,14 @@ func show_talk(who: Node3D, to: Node3D, low := false) -> void:
 	var room_cam: Camera3D = null
 	if main._current_zone >= 0 and main._current_zone < main.zones.size():
 		room_cam = main.zones[main._current_zone].camera
-	if room_cam == null or (not low and room_cam.global_position.distance_to(head) < NEAR_ENOUGH):
+	if room_cam == null or (not low and not who.has_method("face_shot") and room_cam.global_position.distance_to(head) < NEAR_ENOUGH):
 		return
+	if who.has_method("face_shot"):
+		var from: Vector3 = who.face_shot(to)   # someone lying down: from over the bed
+		if from != Vector3.INF:
+			_cut(from, head, room_cam, low)
+			_pair = [who, to]
+			return
 	var way := (_head(to) - head) * Vector3(1, 0, 1)
 	way = way.normalized() if way.length() > 0.1 else -who.global_basis.z
 	if who.get("praying") == true:
