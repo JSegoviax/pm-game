@@ -65,7 +65,8 @@ var intensity := 0.0           # 0 calm .. 1 as bad as it gets, for tests and th
 var _players := {}             # layer -> AudioStreamPlayer
 var _sting: AudioStreamPlayer
 var _stings := {}              # name -> AudioStreamWAV
-var _web_queue: Array = []     # web build only: pieces still to build, one a frame
+var _web_queue: Array = []     # web build only: pieces still to take up, one a frame
+var _shipped := {}             # web build only: name -> AudioStreamWAV, made before the export
 var _pending: Array = []       # stems built on the worker, waiting to be handed to a player
 var _mutex := Mutex.new()
 var _task := -1
@@ -92,8 +93,10 @@ func _ready() -> void:
 	_gs.logged.connect(_on_event)
 	if OS.has_feature("web"):
 		# The web build has no worker threads, so a task here would run all at once and hold the
-		# page on a black screen while the whole score builds. Build one piece a frame instead.
+		# page on a black screen while the whole score builds. It comes ready made (SHIPPED), or, in
+		# a build without that file, is made one piece a frame.
 		_web_queue = BUILD_ORDER.duplicate()
+		_shipped = shipped()
 	else:
 		_task = WorkerThreadPool.add_task(_build_all, false, "Build the score")
 
@@ -330,7 +333,7 @@ static func intensity_of(t: Dictionary) -> float:
 func _process(delta: float) -> void:
 	if not _web_queue.is_empty():
 		var name: String = _web_queue.pop_front()
-		_pending.append([name, to_pcm(build(name))])
+		_pending.append([name, _shipped[name] if _shipped.has(name) else to_pcm(build(name))])
 	_take_pending()
 	_combat = maxf(0.0, _combat - delta)
 	_chase = maxf(0.0, _chase - delta)
@@ -428,7 +431,7 @@ func _take_pending() -> void:
 	_mutex.unlock()
 	for item in got:
 		var name: String = item[0]
-		var w := _wav(item[1], name in LAYERS)
+		var w: AudioStreamWAV = item[1] if item[1] is AudioStreamWAV else _wav(item[1], name in LAYERS)
 		if name in STINGERS:
 			_stings[name] = w
 			continue
@@ -448,6 +451,45 @@ func _take_pending() -> void:
 		var log := get_node_or_null("/root/PlayLog")
 		if log != null:
 			log.sound_started("music", name, "Music")
+
+
+## The score, made before the web build was exported (tools/web/bake_score.gd). Each piece takes the
+## page a third of a second or more to make, and the sound tears every time.
+const SHIPPED := "res://data/web/score.res"
+
+static func shipped(path := SHIPPED) -> Dictionary:
+	if not ResourceLoader.exists(path):
+		return {}
+	var res := ResourceLoader.load(path)
+	return res.get_meta("pieces", {}) if res != null else {}
+
+
+## A piece as SHIPPED keeps it: the same samples, pressed to a fifth of the size.
+static func pressed(data: PackedByteArray, loop: bool) -> AudioStreamWAV:
+	var w := AudioStreamWAV.load_from_buffer(_wav_file(data), {"compress/mode": 2, "edit/trim": false, "edit/normalize": false})
+	if loop:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = data.size() / 2
+	return w
+
+
+static func _wav_file(data: PackedByteArray) -> PackedByteArray:
+	var f := StreamPeerBuffer.new()
+	f.put_data("RIFF".to_ascii_buffer())
+	f.put_u32(36 + data.size())
+	f.put_data("WAVEfmt ".to_ascii_buffer())
+	f.put_u32(16)
+	f.put_u16(1)
+	f.put_u16(1)
+	f.put_u32(RATE)
+	f.put_u32(RATE * 2)
+	f.put_u16(2)
+	f.put_u16(16)
+	f.put_data("data".to_ascii_buffer())
+	f.put_u32(data.size())
+	f.put_data(data)
+	return f.data_array
 
 
 static func _wav(data: PackedByteArray, loop: bool) -> AudioStreamWAV:

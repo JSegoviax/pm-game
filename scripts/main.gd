@@ -16,6 +16,7 @@ const ENDGAME_SCRIPT := preload("res://scripts/endgame.gd")
 const OVERTURNED_SCRIPT := preload("res://scripts/overturned.gd")
 const WARM_UP := preload("res://scripts/warm_up.gd")
 const LOOKS_SCRIPT := preload("res://scripts/looks.gd")
+const WEB_SOUND := preload("res://scripts/web_sound.gd")
 const INTRO_SCRIPT := preload("res://scripts/intro.gd")      # the opening: the letter, the newsroom, the road, the gate
 ## Hardcore's Kept take a little more and get up sooner, but still talk as they do in the story.
 const HARDCORE_HP := 8
@@ -434,6 +435,7 @@ func _start(mode: String) -> void:
 	hud.show_card(_wait_card_text(loaded, last))
 	await get_tree().process_frame
 	await get_tree().process_frame
+	await WEB_SOUND.hold(get_tree(), WEB_SOUND.LONG, 6)
 	var build_from := Time.get_ticks_msec()
 	_breath_from = build_from
 	_breath_done = 0.0
@@ -583,6 +585,7 @@ func _start(mode: String) -> void:
 		await _clear_the_way_back()
 	_started = true
 	autosave.night_began(loaded)
+	WEB_SOUND.release(true)
 	Music.begin_night(self)   # the score follows the night from here (scripts/music.gd)
 
 	# How long the black lasted, for the play log: the number to watch on a real Deck
@@ -5006,6 +5009,7 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	var beat := door_beat(_room, room_name, line != "")
 	if line == "":
 		player.try_door(float(beat.fade))   # a hand to it as the light goes
+	WEB_SOUND.hold(get_tree(), WEB_SOUND.DOOR)
 	await hud.fade(1.0, beat.fade).finished
 	await get_tree().create_timer(maxf(beat.hold, ride_hold if line != "" else 0.0), false).timeout
 	ride_hold = 0.0
@@ -5016,6 +5020,7 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	clear_doorway(room_name, to)
 	_update_camera(true)
 	await hud.fade(0.0, beat.fade).finished
+	WEB_SOUND.release()
 	var shown_name := room_name
 	if line == "" and not GameState.meta.get("map_tip", false) and GameState.meta.get("tutorial_done", false):
 		# Once: the map has a button of its own (Jaime on the Deck: "I have to pause the game
