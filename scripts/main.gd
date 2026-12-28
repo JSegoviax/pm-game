@@ -1096,11 +1096,12 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 	var entry := {"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", "")),
 		"key": str(lock.get("key", "")), "bar": lock.has("bar"), "style": style}
 	doors.append(entry)
-	_add_interactable(
+	var it := _add_interactable(
 		func() -> Vector3: return p,
 		DOOR_REACH,
 		func() -> String: return _door_prompt(d),
 		func() -> void: _use_door(d))
+	it["faces"] = inward
 	d["_inward"] = inward
 	d["_entry"] = entry
 	return d
@@ -4337,7 +4338,7 @@ func _physics_process(delta: float) -> void:
 	for it in interactables:
 		var p: Vector3 = it.pos.call()
 		var d := Vector2(player.global_position.x - p.x, player.global_position.z - p.z).length()
-		if d <= it.range and d < best_d:
+		if d <= it.range and d < best_d and (not it.has("faces") or _faces_door(p, it.faces)):
 			var text: String = it.prompt.call()
 			if text != "":
 				best = it
@@ -4741,6 +4742,16 @@ func far_side(d: Dictionary) -> Dictionary:
 		if e != d and str(e.get("_from", "")) == str(d.room) and (e.pos as Vector3).distance_to(d.to) < 1.3:
 			return e
 	return {}
+
+
+## Whether the reporter is turned to a door enough to use it. Until v0.9.56 a door behind them took
+## the button too, and since a door puts you down with your back to it, a press meant for the line on
+## the screen sent you straight back (Jaime: "i need to change that").
+func _faces_door(at: Vector3, inward: Vector3) -> bool:
+	var fwd := -player.global_transform.basis.z
+	var to := at - player.global_position
+	to.y = 0.0
+	return fwd.dot(-inward) > 0.1 or (to.length() > 0.4 and fwd.dot(to.normalized()) > 0.4)
 
 
 func _door_prompt(d: Dictionary) -> String:
