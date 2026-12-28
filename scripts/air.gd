@@ -7,6 +7,8 @@
 ## merge into a draw call each. None of them casts or takes a shadow.
 extends RefCounted
 
+const D := preload("res://scripts/dressing.gd")
+
 const BEAM := preload("res://scripts/shaders/beam.gdshader")
 const DUST := preload("res://scripts/shaders/dust.gdshader")
 const FILM := preload("res://scripts/shaders/film.gdshader")
@@ -55,7 +57,7 @@ static func cone(parent: Node3D, top: Vector3, r_top: float, r_foot: float, heig
 			st.set_color(Color(color.r, color.g, color.b, strength if j < 2 else 0.0))
 			st.set_uv(Vector2(0.5, 0.0 if j < 2 else 1.0))
 			st.add_vertex(p[j])
-	return _add(parent, st.commit(), _beams(), top)
+	return _add(parent, D.commit(st), _beams(), top)
 
 
 ## Light falling in through an opening `size` big at `at`, along `way`, for `length` metres.
@@ -82,7 +84,7 @@ static func shaft(parent: Node3D, at: Vector3, right: Vector3, size: Vector2, wa
 			st.set_color(Color(color.r, color.g, color.b, strength if j < 2 else 0.0))
 			st.set_uv(Vector2(0.0 if j == 0 or j == 3 else 1.0, 0.0 if j < 2 else 1.0))
 			st.add_vertex(p[j])
-	_add(parent, st.commit(), _beams(), Vector3.ZERO)
+	_add(parent, D.commit(st), _beams(), Vector3.ZERO)
 
 
 ## Moonlight through a window `size` big whose sill is at `sill`, on the wall `wall` (x along it, z
@@ -105,7 +107,7 @@ static func moonlight(wall: Node3D, x: float, size: Vector2, sill: float, slant:
 				st.set_uv(Vector2(0.5, 0.5))
 				st.set_color(Color(c.r, c.g, c.b, 0.34 - 0.03 * j))
 				st.add_vertex(p[k])
-	_add(wall, st.commit(), _beams(), Vector3.ZERO)
+	_add(wall, D.commit(st), _beams(), Vector3.ZERO)
 
 
 static func _dusts() -> ShaderMaterial:
@@ -132,7 +134,7 @@ static func dust(parent: Node3D, half: Vector2, count: int, color: Color, r: Ran
 			st.set_color(Color(color.r, color.g, color.b, r.randf_range(0.25, 0.7) if c.x < 0 else 0.45))
 			st.set_uv(c)
 			st.add_vertex(p)
-	_add(parent, st.commit(), _dusts(), Vector3.ZERO)
+	_add(parent, D.commit(st), _dusts(), Vector3.ZERO)
 
 
 ## The film over the finished picture. Returns its material, for `grade`.

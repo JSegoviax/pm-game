@@ -101,10 +101,13 @@ func dress(room: Node3D) -> void:
 
 ## The marks go on last, once the cameras know what stands in their way: a stain is flat against its
 ## wall, but the whole room's marks are one mesh, as big as the room.
-func wear() -> void:
-	for a: Array in _later:
-		_wear(a[0], a[1], a[2], a[3], a[4])
-	_later.clear()
+## One room a call; false once there are none left.
+func wear_one() -> bool:
+	if _later.is_empty():
+		return false
+	var a: Array = _later.pop_front()
+	_wear(a[0], a[1], a[2], a[3], a[4])
+	return true
 
 
 func _walls(room: Node3D, half: Vector2, key: String) -> Array[Wall]:
@@ -526,7 +529,7 @@ func _wear(room: Node3D, walls: Array[Wall], half: Vector2, key: String, r: Rand
 		_st.generate_tangents()
 		var mi := MeshInstance3D.new()
 		mi.name = "Wear"
-		mi.mesh = _st.commit()
+		mi.mesh = D.commit(_st)
 		mi.material_override = _marks_mat()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		room.add_child(mi)
@@ -540,7 +543,7 @@ func _wear(room: Node3D, walls: Array[Wall], half: Vector2, key: String, r: Rand
 			_quad(Transform3D(Basis(Vector3.UP, r.randf() * TAU) * flat, p), Vector2(s, s), Rect2(0, 0, 1, 1), false)
 		var pool := MeshInstance3D.new()
 		pool.name = "Puddles"
-		pool.mesh = _st.commit()
+		pool.mesh = D.commit(_st)
 		pool.material_override = _puddle_mat()
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		room.add_child(pool)

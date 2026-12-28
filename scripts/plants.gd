@@ -406,10 +406,7 @@ class _Build:
 		arr[Mesh.ARRAY_NORMAL] = n
 		arr[Mesh.ARRAY_TEX_UV] = uv
 		arr[Mesh.ARRAY_INDEX] = idx
-		var m := ArrayMesh.new()
-		if not v.is_empty():
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		return m
+		return ArrayMesh.new() if v.is_empty() else D.mesh_of(arr)
 
 	static func _uv(cell: Vector2i) -> Rect2:
 		var ix := 0.5 / (CELL * COLS)
@@ -460,9 +457,7 @@ static func _blob_mesh(radii: Vector3, seg := 8, rings := 5, jitter := 0.15, sd 
 	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return m
+	return D.mesh_of(arr)
 
 
 ## A steady number 0..1 from a sd and a slot: the same plant always grows the same way.

@@ -314,15 +314,20 @@ static func column(p: Node3D, pos: Vector3, size: Vector3, stone := "stone") -> 
 	D.box(p, Vector3(size.x, 0.3, size.z), b + Vector3(0, size.y - 0.15, 0), s)
 
 
+static var _rings := {}   # radius -> its mesh
+
+
 ## The Perennial sigil: a ring with the sprouting stem painted inside it. `front` into the room.
 static func sigil(p: Node3D, pos: Vector3, radius: float, front: Vector3) -> void:
 	var ring := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = radius * 0.8
-	t.outer_radius = radius
-	t.rings = 12
-	t.ring_segments = 6
-	ring.mesh = t
+	if not _rings.has(radius):
+		var t := TorusMesh.new()
+		t.inner_radius = radius * 0.8
+		t.outer_radius = radius
+		t.rings = 12
+		t.ring_segments = 6
+		_rings[radius] = t
+	ring.mesh = _rings[radius]
 	ring.material_override = _m("iron")
 	p.add_child(ring)
 	ring.position = pos

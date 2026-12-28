@@ -117,9 +117,7 @@ static func _place(r: Node3D, what: String) -> Vector3:
 
 static func _part(size: Vector3, at: Vector3, color: Color, turn := Vector3.ZERO) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	m.mesh = b
+	m.mesh = D.cuboid(size)
 	m.material_override = D.flat(color)
 	m.position = at
 	m.rotation = turn
@@ -170,7 +168,7 @@ static func _one(n: Node3D) -> Node3D:
 	var tint := PackedColorArray()
 	var idx := PackedInt32Array()
 	for m: MeshInstance3D in n.get_children():
-		var a := m.mesh.surface_get_arrays(0)
+		var a := D.arrays_of(m.mesh, 0)
 		var base := v.size()
 		v.append_array(m.transform * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array))
 		for d: Vector3 in a[Mesh.ARRAY_NORMAL]:

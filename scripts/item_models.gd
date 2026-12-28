@@ -108,9 +108,12 @@ static func weld(n: Node3D) -> void:
 		n.remove_child(ch)
 		ch.free()
 	var mesh := ArrayMesh.new()
+	var all := []
 	for m in order:
-		(tools[m] as SurfaceTool).commit(mesh)
+		all.append((tools[m] as SurfaceTool).commit_to_arrays())
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all[-1])
 		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+	mesh.set_meta(D.ARRAYS, all)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	n.add_child(mi)
@@ -135,7 +138,7 @@ static func weld_plain(n: Node3D) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
-	mi.mesh = st.commit()
+	mi.mesh = D.commit(st)
 	mi.material_override = mat
 	n.add_child(mi)
 
@@ -149,7 +152,7 @@ static func _gather_plain(n: Node, xf: Transform3D, st: SurfaceTool) -> bool:
 			for s in mi.mesh.get_surface_count():
 				var m := mi.get_active_material(s) as BaseMaterial3D
 				var col := m.albedo_color if m != null else Color.WHITE
-				var arrays := mi.mesh.surface_get_arrays(s)
+				var arrays := D.arrays_of(mi.mesh, s)
 				var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 				var normals = arrays[Mesh.ARRAY_NORMAL]
 				var index = arrays[Mesh.ARRAY_INDEX]
@@ -181,8 +184,30 @@ static func _gather(n: Node, xf: Transform3D, tools: Dictionary, order: Array[Ma
 					st.begin(Mesh.PRIMITIVE_TRIANGLES)
 					tools[m] = st
 					order.append(m)
-				(tools[m] as SurfaceTool).append_from(mi.mesh, s, t)
+				_append(tools[m], D.arrays_of(mi.mesh, s), t)
 		_gather(ch, t, tools, order)
+
+
+## SurfaceTool.append_from, from arrays at hand (it would read them back from the graphics card).
+static func _append(st: SurfaceTool, a: Array, t: Transform3D) -> void:
+	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var index := PackedInt32Array(range(verts.size()))
+	if a[Mesh.ARRAY_INDEX] != null and (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() > 0:
+		index = a[Mesh.ARRAY_INDEX]
+	# Every corner says all of it, whether this part has it or not: one surface holds one kind
+	var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+	var uvs: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+	var colours: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+	var ways: PackedFloat32Array = a[Mesh.ARRAY_TANGENT] if a[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+	for i in index:
+		st.set_normal(t.basis * normals[i] if i < normals.size() else Vector3.UP)
+		st.set_uv(uvs[i] if i < uvs.size() else Vector2.ZERO)
+		st.set_color(colours[i] if i < colours.size() else Color.WHITE)
+		if i * 4 + 3 < ways.size():
+			st.set_tangent(Plane(t.basis * Vector3(ways[i * 4], ways[i * 4 + 1], ways[i * 4 + 2]), ways[i * 4 + 3]))
+		else:
+			st.set_tangent(Plane(Vector3.RIGHT, 1.0))
+		st.add_vertex(t * verts[i])
 
 
 # ---------------------------------------------------------------- shapes
@@ -217,10 +242,8 @@ class _Mesh:
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = v
 		arr[Mesh.ARRAY_NORMAL] = nr
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
+		mi.mesh = D.mesh_of(arr)
 		mi.material_override = m
 		mi.position = pos
 		mi.rotation = rot

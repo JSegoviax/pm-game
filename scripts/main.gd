@@ -409,6 +409,8 @@ func _start(mode: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var build_from := Time.get_ticks_msec()
+	_breath_from = build_from
+	_breath_done = 0.0
 	# Tonight's seed exists now: draw every room's layout, then frame every room
 	markers = MARKERS.duplicate()
 	if puzzles:
@@ -439,24 +441,22 @@ func _start(mode: String) -> void:
 	add_child(lore)
 	_settle_lift()
 	P.on_their_heads = OVERTURNED_SCRIPT.on()
-	_build_foyer()
-	_build_hallway()
-	_build_records_room()
-	_build_welcome_hall()
-	_build_chapel()
-	_build_infirmary()
-	_build_dormitory()
-	_build_stairs()
-	_build_lab()
-	_build_crypt()
+	await _breath(0.02)
+	var story_rooms: Array[Callable] = [_build_foyer, _build_hallway, _build_records_room, _build_welcome_hall, _build_chapel,
+		_build_infirmary, _build_dormitory, _build_stairs, _build_lab, _build_crypt]
+	for i in story_rooms.size():
+		story_rooms[i].call()
+		await _breath(0.02 + 0.10 * (i + 1) / story_rooms.size())
 	for region in Regions.REGIONS:
-		_build_random_rooms(region)
+		await _build_random_rooms(region)
+		await _breath(_breath_done + 0.14 / Regions.REGIONS.size())
 	_build_dogs_way()
 	last_walk = LAST_WALK_SCRIPT.new()
 	last_walk.name = "LastWalk"
 	last_walk.main = self
 	add_child(last_walk)
 	last_walk.build()   # the Founder's Stair and the Belfry, before anything is laid in them
+	await _breath(0.27)
 	puzzles.build()
 	eggs.build()
 	if last:
@@ -470,15 +470,22 @@ func _start(mode: String) -> void:
 		finds.main = self
 		add_child(finds)
 		finds.build()   # before the pickups, so nothing lands on a find; before the survey, for its pages
+	await _breath(0.29)
 	lore.survey()   # where the dressing stands, for the files' places, before it's merged
-	_fit_out()
+	await _breath(0.31)
+	await _fit_out()
+	await _breath(0.36)
 	_lens_index()   # and for the cameras, so none ends up with a pipe or a beam over its lens
-	_fill_air()
+	await _breath(0.38)
+	await _fill_air()
 	# Each room's looks become a few big meshes, so the game draws them in few calls
 	for c in get_children():
 		if c is Node3D and c.has_meta("half"):
+			await _breath(0.43 + 0.17 * float(c.get_index()) / get_child_count())
 			D.merge(c)
+	await _breath(0.60)
 	await _plan_cameras()
+	await _breath(0.80)
 	P.W.settle(self)
 	player.health = GameState.health
 	if loaded:
@@ -501,7 +508,8 @@ func _start(mode: String) -> void:
 		_spawn_pickups()
 		_spawn_dropped()
 		puzzles.spawn_rewards()
-	_spawn_residents()
+	await _breath(0.81)
+	await _spawn_residents()
 	if not last and story and story.beats:
 		story.beats.place_coat()   # R08, from reporter two
 		story.beats.place_bar()    # X03, from reporter three
@@ -514,7 +522,8 @@ func _start(mode: String) -> void:
 		_spawn_satchel()
 		_spawn_crypt_cache()
 		finds.spawn()   # the caches behind the hour keys' doors, on spots nothing took
-	_spawn_wanderers()
+	await _spawn_wanderers()
+	await _breath(0.90)
 	if not last:
 		SUPPLIES_SCRIPT.new(self).spawn(loaded)   # a few more rounds where the night came out short
 		await lore.spawn()   # after the residents, so no file lies where someone stands
@@ -528,7 +537,8 @@ func _start(mode: String) -> void:
 	overturned.night_began(loaded)   # the compound turned over: its light, the sword, the five
 	Recorder.flush()
 	_key_lights()
-	_layer_rooms()
+	await _breath(0.97)
+	await _layer_rooms()
 	_update_camera(true)
 	_started = true
 	Music.begin_night(self)   # the score follows the night from here (scripts/music.gd)
@@ -583,6 +593,36 @@ func sound_place(at: Vector3) -> Dictionary:
 
 const CARD_READ := 2.4   # seconds the card over the build is up at least
 var build_ms := 0        # how long tonight's compound took to build
+
+
+## In a browser the build is done a little at a time. A page that works for seconds without giving
+## the browser a turn is offered to its reader as "Page Unresponsive", so every BREATH_MS the build
+## lets a frame go by, and the card's bar shows how far it has got. The game is held still
+## meanwhile: nobody walks about a half-built compound, and the night comes out as it would have in
+## one go (tests/test_web_build.gd). Everywhere else it is one go, as it always was, and quicker.
+static var in_breaths := OS.has_feature("web")
+const BREATH_MS := 40
+var _breath_from := 0
+var _breath_done := 0.0
+var breath_longest := 0    # the longest the browser was kept waiting, in ms, and how far along that was
+var breath_worst := 0.0
+
+
+func _breath(done: float) -> void:
+	_breath_done = maxf(_breath_done, done)
+	if not in_breaths:
+		return
+	var held := Time.get_ticks_msec() - _breath_from
+	if held < BREATH_MS:
+		return
+	if held > breath_longest:
+		breath_longest = held
+		breath_worst = _breath_done
+	hud.card_progress(_breath_done)
+	get_tree().paused = true
+	await get_tree().process_frame
+	get_tree().paused = false
+	_breath_from = Time.get_ticks_msec()
 
 
 ## What the black screen says while the night is built (hud.show_card).
@@ -727,13 +767,15 @@ func _fit_out() -> void:
 	for room in get_children():
 		if room is Node3D and room.has_meta("half"):
 			_fittings.dress(room)
+			await _breath(_breath_done)
 
 
 ## Lit air under the ceiling lights, and dust. Built after the cameras have learnt what stands in
 ## front of them, since nobody needs a camera to keep clear of a sunbeam.
 func _fill_air() -> void:
 	AIR.dust_rises(OVERTURNED_SCRIPT.on())
-	_fittings.wear()
+	while _fittings.wear_one():
+		await _breath(_breath_done)
 	_fittings = null
 	for b: Array in _moonbeams:
 		AIR.moonlight(b[0], b[1], b[2], b[3], b[4])
@@ -752,6 +794,7 @@ func _fill_air() -> void:
 		var r := RandomNumberGenerator.new()
 		r.seed = hash(room.name)   # looks only, so it stays off the night's own dice
 		var tone := Color(0.62, 0.70, 0.85) if room.get_meta("open_air", false) else Color(1.0, 0.90, 0.72)
+		await _breath(_breath_done)
 		AIR.dust(room, half, clampi(int(half.x * half.y * 1.6), 14, 60), tone, r)
 
 
@@ -1199,6 +1242,7 @@ func _build_random_rooms(region: String) -> void:
 		if room.get_meta("open_air", false):
 			# Railings along the open sides, with a gap for each gate (outdoors.gd)
 			OUTDOORS.fences(room, size.x, size.y, room.get_meta("open_air_edges"), r.used.keys().map(func(k) -> Vector3: return t.sockets[k]))
+		await _breath(_breath_done)
 	var door_of := func(e: Dictionary) -> Dictionary:
 		if e.has("link"):
 			return _link_doors[e.link][e.side]
@@ -3140,8 +3184,8 @@ func _plan_cameras() -> void:
 	if not todo.is_empty():
 		await get_tree().physics_frame
 		await get_tree().physics_frame
-		_ensure_room_coverage(todo)
-		_ensure_door_views(todo)
+		await _ensure_room_coverage(todo)
+		await _ensure_door_views(todo)
 		_shot_marks.clear()
 		for room in todo:
 			_plan_cache[_room_key(room)] = zones.filter(func(z) -> bool: return z.room == room).map(func(z) -> Dictionary:
@@ -3208,6 +3252,7 @@ func _ensure_room_coverage(only := {}) -> void:
 		if not _bounds.has(room) or not only.has(room):
 			i += 1
 			continue
+		await _breath(0.60 + 0.12 * i / zones.size())
 		var pts := _floor_points(room, z.box)
 		var clear := lens_clear(z.camera)
 		var covers := clear and _coverage(z.camera, pts) >= COVER_NEEDED
@@ -3217,14 +3262,14 @@ func _ensure_room_coverage(only := {}) -> void:
 		if covers:
 			# It does its job, but a wall or a shelf fills too much of the picture: take another
 			# angle, if there's one that covers the same ground by itself.
-			var better: Array = _plan_box(room, (z.box as AABB).intersection(_bounds[room]), 3)
+			var better: Array = await _plan_box(room, (z.box as AABB).intersection(_bounds[room]), 3)
 			if better.size() == 1 and _coverage(better[0].camera, pts) >= COVER_NEEDED and lens_clear(better[0].camera) \
 					and _crowding(better[0].camera, room) < _crowding(z.camera, room) - 0.03:
 				zones[i] = better[0]
 			i += 1
 			continue
 		var area: AABB = (z.box as AABB).intersection(_bounds[room])
-		var replacement: Array = _keep_directed(room, area, z.camera, 0) if clear and z.get("directed", false) else _plan_box(room, area, 0)
+		var replacement: Array = (await _keep_directed(room, area, z.camera, 0)) if clear and z.get("directed", false) else (await _plan_box(room, area, 0))
 		zones.remove_at(i)
 		for r in replacement:
 			zones.insert(i, r)
@@ -3240,7 +3285,7 @@ func _keep_directed(room: String, box: AABB, cam: Camera3D, depth: int) -> Array
 	if _coverage(cam, pts) >= COVER_NEEDED:
 		return [{"box": box.grow(0.01), "camera": cam, "room": room, "directed": true}]
 	if depth >= 2:
-		return _plan_box(room, box, 2)
+		return await _plan_box(room, box, 2)
 	var half := box
 	var other := box
 	if box.size.x >= box.size.z:
@@ -3251,7 +3296,8 @@ func _keep_directed(room: String, box: AABB, cam: Camera3D, depth: int) -> Array
 		half.size.z /= 2.0
 		other.size.z /= 2.0
 		other.position.z += half.size.z
-	return _keep_directed(room, half, cam, depth + 1) + _keep_directed(room, other, cam, depth + 1)
+	var one: Array = await _keep_directed(room, half, cam, depth + 1)
+	return one + (await _keep_directed(room, other, cam, depth + 1))
 
 
 var _shot_marks := {}   # [room, spot, aim] -> [crowding, share of the room in frame], while planning
@@ -3273,6 +3319,7 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 	# checked for walls and furniture in the way, which isn't, until no angle left could win.
 	var shots := []
 	for spot: Vector3 in _camera_spots(b):
+		await _breath(_breath_done)
 		var low := spot.y - floor_y < 3.0
 		for aim: Vector3 in aims:
 			if Vector2(spot.x - aim.x, spot.z - aim.z).length() < 2.0:
@@ -3297,6 +3344,7 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 	for s: Array in shots:
 		if s[0] <= best_score:
 			break
+		await _breath(_breath_done)
 		probe.global_transform = s[2]
 		# What crowds the lens is looked at only now, for the angles that could still win
 		if s[3][0] < 0.0:
@@ -3342,7 +3390,8 @@ func _plan_box(room: String, box: AABB, depth: int) -> Array:
 		half.size.z /= 2.0
 		other.size.z /= 2.0
 		other.position.z += half.size.z
-	return _plan_box(room, half, depth + 1) + _plan_box(room, other, depth + 1)
+	var one: Array = await _plan_box(room, half, depth + 1)
+	return one + (await _plan_box(room, other, depth + 1))
 
 
 # ---------------------------------------------------------------- door views
@@ -3357,6 +3406,7 @@ func _ensure_door_views(only := {}) -> void:
 		var room := _room_at(stand)
 		if room == "" or not only.has(room):
 			continue
+		await _breath(maxf(_breath_done, 0.72))
 		# The area in front of the door
 		var side := Vector3(d.inward.z, 0, -d.inward.x).abs()
 		var center: Vector3 = d.pos + d.inward * (DOOR_ZONE_DEPTH / 2.0)
@@ -3382,6 +3432,7 @@ func _ensure_door_views(only := {}) -> void:
 		for fov: float in [62.0, 72.0, 82.0]:
 			var shots := []
 			for c: Vector3 in _camera_spots(_bounds[room]):
+				await _breath(_breath_done)
 				for turn: float in [0.0, 0.2, 0.4]:   # square on the door, or turned a little toward the room
 					var at := aim.lerp(Vector3(mid.x, aim.y, mid.z), turn)
 					if c.distance_to(at) < 1.5:
@@ -3402,6 +3453,7 @@ func _ensure_door_views(only := {}) -> void:
 			for s: Array in shots:
 				if s[0] <= best_mark:
 					break
+				await _breath(_breath_done)
 				probe.global_transform = s[1]
 				var mark: float = s[0] - _crowding(probe, room) * 16.0
 				if mark > best_mark and _door_visible(probe, d, stand) and _coverage(probe, pts) >= COVER_NEEDED and lens_clear(probe):
@@ -4066,6 +4118,7 @@ func _spawn_residents() -> void:
 			continue
 		taken.append(spot)
 		_spawn_resident(c, spot[0], spot[1])
+		await _breath(minf(_breath_done + 0.002, 0.86))
 	endgame.spawn_extras()   # the Penitent, the Mimics, the loose choir, the Shepherd
 
 
@@ -4102,6 +4155,7 @@ func _spawn_wanderers() -> void:
 		var c := {"id": "wander_" + str(info.id), "kind": kind, "room": name_, "threshold": int(spec.get("threshold", 1)),
 			"turn": (spec.get("turn_she", "") if she else spec.get("turn", "")), "she": she}
 		_spawn_resident(c, spot[0], spot[1])
+		await _breath(minf(_breath_done + 0.002, 0.90))
 	if not awake():
 		_spawn_groundskeeper(names)
 
@@ -4481,6 +4535,9 @@ func _layer_rooms() -> void:
 	for n in names:
 		boxes[n] = (_bounds[n] as AABB).grow(1.5)
 	for node in find_children("*", "VisualInstance3D", true, false):
+		if not is_instance_valid(node):
+			continue   # let go of while the build drew breath
+		await _breath(_breath_done)
 		var v := node as VisualInstance3D
 		if v.layers != 1 or v.is_ancestor_of(player) or player.is_ancestor_of(v) or v is GPUParticles3D or v is CPUParticles3D:
 			continue

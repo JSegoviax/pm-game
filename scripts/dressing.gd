@@ -180,6 +180,38 @@ static func cutout(key: String, glow := 0.0) -> StandardMaterial3D:
 
 # ================================================================ meshes
 
+## A mesh of one surface that keeps its own copy of the arrays it was made from, for merge() and
+## the other welders. Godot's surface_get_arrays asks the graphics card for them, and in a browser
+## every ask holds the page still until the card has caught up: a night asked 23,000 times, and the
+## page froze (v0.9.56). So read a mesh with arrays_of(), and make one that will be read with this.
+static func mesh_of(arr: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mesh.set_meta(ARRAYS, [arr])
+	return mesh
+
+
+## A SurfaceTool's mesh, made with mesh_of().
+static func commit(st: SurfaceTool) -> ArrayMesh:
+	return mesh_of(st.commit_to_arrays())
+
+
+## What surface_get_arrays gives, from the copy the mesh carries. One that carries none is read from
+## the graphics card once.
+static func arrays_of(mesh: Mesh, surface: int) -> Array:
+	if not mesh.has_meta(ARRAYS) or (mesh.get_meta(ARRAYS) as Array).size() != mesh.get_surface_count():
+		var all := []
+		for s in mesh.get_surface_count():
+			all.append(mesh.surface_get_arrays(s))
+			card_reads += 1
+		mesh.set_meta(ARRAYS, all)
+	return (mesh.get_meta(ARRAYS) as Array)[surface]
+
+
+const ARRAYS := "arrays"
+static var card_reads := 0   # how often arrays_of had to ask the card (tests/test_web_build.gd)
+
+
 ## A box whose UVs are in metres on every face (v runs down from the top edge), so a material's
 ## `tile` decides how big the texture is, whatever the box's size. `step` cuts each face into
 ## squares about that many metres across, so the corners of a big wall or floor can be shaded.
@@ -233,8 +265,7 @@ static func cuboid(size: Vector3, step := 0.0) -> ArrayMesh:
 	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_TANGENT] = tan
 	arr[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mesh := mesh_of(arr)
 	_meshes[key] = mesh
 	return mesh
 
@@ -254,13 +285,7 @@ static func box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rot :=
 static func cyl(parent: Node3D, radius: float, height: float, pos: Vector3, m: Material, sides := 6, top_radius := -1.0, rot := Vector3.ZERO) -> MeshInstance3D:
 	var key := "cyl|%.3f|%.3f|%.3f|%d" % [radius, height, top_radius, sides]
 	if not _meshes.has(key):
-		var c := CylinderMesh.new()
-		c.bottom_radius = radius
-		c.top_radius = radius if top_radius < 0.0 else top_radius
-		c.height = height
-		c.radial_segments = sides
-		c.rings = 0
-		_meshes[key] = c
+		_meshes[key] = mesh_of(drum(radius, radius if top_radius < 0.0 else top_radius, height, sides))
 	var mi := MeshInstance3D.new()
 	mi.mesh = _meshes[key]
 	mi.material_override = m
@@ -268,6 +293,51 @@ static func cyl(parent: Node3D, radius: float, height: float, pos: Vector3, m: M
 	mi.rotation = rot
 	parent.add_child(mi)
 	return mi
+
+
+## A cylinder's arrays, corner for corner what Godot's CylinderMesh makes with no rings
+## (tests/test_web_build.gd), worked out here so merge() needn't read them back (see mesh_of).
+static func drum(bottom: float, top: float, height: float, sides: int) -> Array:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var tan := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	var slope := (bottom - top) / height
+	for j in 2:
+		for i in sides + 1:
+			var x := sin(TAU * i / sides) if i < sides else 0.0
+			var z := cos(TAU * i / sides) if i < sides else 1.0
+			var r := top if j == 0 else bottom
+			v.append(Vector3(x * r, height * (0.5 - j), z * r))
+			n.append(Vector3(x, slope, z).normalized())
+			uv.append(Vector2(float(i) / sides, j * 0.5))
+			tan.append_array([z, 0.0, -x, 1.0])
+	for i in range(1, sides + 1):
+		var low := sides + 1 + i
+		idx.append_array([i - 1, i, low - 1, i, low, low - 1])
+	for cap: Array in [[top, 1.0], [bottom, -1.0]]:
+		if cap[0] <= 0.0:
+			continue
+		var up: bool = cap[1] > 0.0
+		var mid := v.size()
+		for i in range(-1, sides + 1):
+			var x := sin(TAU * i / sides) if i in range(0, sides) else 0.0
+			var z := cos(TAU * i / sides) if i in range(0, sides) else (1.0 if i == sides else 0.0)
+			v.append(Vector3(x * cap[0], height * 0.5 * cap[1], z * cap[0]))
+			n.append(Vector3(0, cap[1], 0))
+			uv.append(Vector2((x + 1.0) * 0.25, 0.5 + (z + 1.0) * 0.25) if up else Vector2(0.5 + (x + 1.0) * 0.25, 1.0 - (z + 1.0) * 0.25))
+			tan.append_array([1.0, 0.0, 0.0, 1.0])
+			if i > 0:
+				idx.append_array([mid, mid + i + 1, mid + i] if up else [mid, mid + i, mid + i + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TANGENT] = tan
+	arr[Mesh.ARRAY_INDEX] = idx
+	return arr
 
 
 ## A texture that shows at its own painted colours however dark the room is (night seen through
@@ -297,9 +367,7 @@ static func decal(parent: Node3D, size: Vector2, pos: Vector3, m: Material, rot 
 		if metres:
 			_meshes[key] = _quad_m(size)
 		else:
-			var q := QuadMesh.new()
-			q.size = size
-			_meshes[key] = q
+			_meshes[key] = _quad_m(size, false)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _meshes[key]
 	mi.material_override = m
@@ -309,12 +377,13 @@ static func decal(parent: Node3D, size: Vector2, pos: Vector3, m: Material, rot 
 	return mi
 
 
-## A quad facing +z with UVs in metres, v running down from the top edge.
-static func _quad_m(size: Vector2) -> ArrayMesh:
+## A quad facing +z with UVs in metres (or 0 to 1), v running down from the top edge.
+static func _quad_m(size: Vector2, metres := true) -> ArrayMesh:
+	var u := size if metres else Vector2.ONE
 	var w := size.x / 2
 	var h := size.y / 2
 	var v := PackedVector3Array([Vector3(-w, h, 0), Vector3(w, h, 0), Vector3(w, -h, 0), Vector3(-w, -h, 0)])
-	var uv := PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(0, size.y)])
+	var uv := PackedVector2Array([Vector2(0, 0), Vector2(u.x, 0), u, Vector2(0, u.y)])
 	var n := PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -323,9 +392,7 @@ static func _quad_m(size: Vector2) -> ArrayMesh:
 	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_TANGENT] = PackedFloat32Array([1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1])
 	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return mesh
+	return mesh_of(arr)
 
 
 ## The yaw that turns a +z-facing decal to face `dir` (a unit vector on the floor plane).
@@ -385,7 +452,7 @@ static func merge(root: Node3D) -> void:
 			var nb := xf.basis.inverse().transposed()
 			var small: bool = shaded and shade.small(xf * mesh.get_aabb())
 			for s in mesh.get_surface_count():
-				var a := mesh.surface_get_arrays(s)
+				var a := arrays_of(mesh, s)
 				var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 				var norms := PackedVector3Array()
 				if a[Mesh.ARRAY_NORMAL] != null:
@@ -435,6 +502,8 @@ static func merge(root: Node3D) -> void:
 		var out_mesh := ArrayMesh.new()
 		out_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		out_mesh.surface_set_material(0, key[0])
+		if not root.has_meta("half"):
+			out_mesh.set_meta(ARRAYS, [arr])   # a door, say: its room's merge folds it in again
 		var out := MeshInstance3D.new()
 		out.mesh = out_mesh
 		out.cast_shadow = key[3]

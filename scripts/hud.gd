@@ -460,6 +460,8 @@ func set_black(on: bool) -> void:
 var _held: Label         # a long line still being read while a newer one shows under it
 var _held_t := 0.0
 var _card: Label
+var _card_bar: ColorRect
+var _card_fill: ColorRect
 var _card_hold := -1.0   # seconds left before the card starts to go; under 0, it stays
 var _card_fade := 0.8
 
@@ -470,12 +472,38 @@ func show_card(text: String) -> void:
 	_card.modulate.a = 1.0
 	_card.visible = text != ""
 	_card_hold = -1.0
+	card_progress(-1.0)
+
+
+## A thin line under the card that fills as the compound is built (0 to 1); under 0, no line. Only
+## a browser shows it (main.gd _breath).
+func card_progress(done: float) -> void:
+	if _card_bar == null:
+		if done < 0.0:
+			return
+		_card_bar = ColorRect.new()
+		_card_bar.color = Color(UI.BRASS, 0.25)
+		_card_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_card_bar.offset_left = -60
+		_card_bar.offset_right = 60
+		_card_bar.offset_top = -34
+		_card_bar.offset_bottom = -32
+		_card_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_card_fill = ColorRect.new()
+		_card_fill.color = UI.BRASS
+		_card_fill.size = Vector2(0, 2)
+		_card_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_card_bar.add_child(_card_fill)
+		_card.add_child(_card_bar)   # so it comes and goes with the card
+	_card_bar.visible = done >= 0.0
+	_card_fill.size.x = maxf(roundf(120.0 * clampf(done, 0.0, 1.0)), 0.0)
 
 
 ## The card stays `hold` seconds more, then goes over `seconds`.
 func hide_card(hold := 0.0, seconds := 0.8) -> void:
 	if not _card.visible:
 		return
+	card_progress(-1.0)
 	_card_hold = maxf(hold, 0.0)
 	_card_fade = maxf(seconds, 0.01)
 
