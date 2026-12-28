@@ -74,6 +74,8 @@ var _combat := 0.0             # seconds of "a fight just happened" left
 var _chase := 0.0              # seconds of "the choir is after you" left
 var _over := 0.0               # the night has ended: fade time
 var _seen_areas := {}          # areas reached tonight, for the drop when you go deeper
+var _hush_choir := 0.0         # seconds the singing has stopped for (story event C03)
+var choir_pitch := 1.0         # the hymn drops a tone for every seal in the Sanctum's door (C02)
 var _filter: AudioEffectLowPassFilter
 var _bus := -1
 var _gs: Node
@@ -161,6 +163,11 @@ func _on_event(e: Dictionary) -> void:
 				stinger("taken")
 
 
+## The singing stops, all at once, for `seconds`. Then it goes on.
+func hush_choir(seconds: float) -> void:
+	_hush_choir = seconds
+
+
 func stinger(name: String, delay := 0.0) -> void:
 	if not _stings.has(name):
 		return
@@ -193,6 +200,7 @@ func _read_night() -> Dictionary:
 	s.alert = _gs.alert()
 	s.awake = main.awake()
 	s.night_time = _gs.night_time
+	s["seals"] = ["seal_word_set", "seal_blood_set", "seal_bone_set"].filter(func(k) -> bool: return _gs.world(k)).size()
 	var p: Node3D = main.player
 	if p != null:
 		s.health = int(p.health)
@@ -318,6 +326,7 @@ func _process(delta: float) -> void:
 	_take_pending()
 	_combat = maxf(0.0, _combat - delta)
 	_chase = maxf(0.0, _chase - delta)
+	_hush_choir = maxf(0.0, _hush_choir - delta)
 	if mode == "night" and (main == null or not is_instance_valid(main)):
 		mode = "idle"   # the scene went away (a new night, or back to the title)
 	match mode:
@@ -331,6 +340,7 @@ func _process(delta: float) -> void:
 			for l in LAYERS:
 				targets[l] = 0.0
 	step(delta)
+	choir_pitch = move_toward(choir_pitch, tone_for(int(state.get("seals", 0)) if mode == "night" else 0), delta * 0.04)
 	var menu: bool = mode == "night" and state.get("menu", false)
 	var hp: int = state.get("health", 5) if mode == "night" else 5
 	# Muffled under the pause menu, and when you're close to the end
@@ -344,6 +354,11 @@ func _process(delta: float) -> void:
 	if _filter != null:
 		_filter.cutoff_hz = lerpf(_filter.cutoff_hz, cutoff, clampf(delta * 3.0, 0.0, 1.0))
 	_apply(-5.0 if menu else 0.0)
+
+
+## How low the hymn has gone, with this many seals in the door: a whole tone for each.
+static func tone_for(seals: int) -> float:
+	return pow(2.0, -2.0 * clampi(seals, 0, 3) / 12.0)
 
 
 ## Moves every layer toward its target. Separate from _process so tests can run it offline.
@@ -368,6 +383,10 @@ func _apply(duck_db: float) -> void:
 		var p: AudioStreamPlayer = _players[l]
 		var lv: float = levels[l]
 		p.volume_db = -80.0 if lv < 0.002 else GAIN_DB[l] + linear_to_db(lv) + duck_db
+		if l == "choir":
+			if _hush_choir > 0.0:
+				p.volume_db = -80.0
+			p.pitch_scale = choir_pitch
 
 
 func _setup_bus() -> void:

@@ -189,6 +189,20 @@ or added to the briefing screen. Its words are the `board.*` lines.
 - **The founder on Clara's letter** is gone (`ashgrove.sanctum.clara`): it stays unspoken.
 - **The tonic** is an item (`tonic` in GameState.ITEMS, `costs_name`). `GameState.drink_tonic` adds the reporter's number to `meta.nameless`, and `reporter_name` gives "Number N" for them from then on.
 
+## Below, and outside (package 7)
+
+`scripts/story_beats_below.gd` extends `story_beats.gd` (the runner makes one of these) and holds the
+beats of the Lab, the Crypt and the Grounds. New moments: `keeper_hunts` (a stretch of the Keeper's
+hunt opens), `forms_taken` (the consent forms, once read), and `seal_set` and `lift_ride`, which now
+fire. New condition: `kind_here` (someone of that kind is in the event's room).
+
+- **L01_going_down** asks `_travel` for a longer ride through `main.ride_hold` and draws the shaft over the black.
+- **L02_on_the_screen** holds the second live screen (`_feeds[1].held`) on the Lab Corridor and walks a stand-in Keeper down it.
+- **L03_red_lamp** and the barred door (**X03**) shut a door with `main.shut_door(d, kind)`, whatever its lock says, and open it with `open_door`. `L03` never takes the only way out of a room, and lasts 40 seconds. `X03` is `place_bar()`, from reporter three: one of the Infirmary's two doors, from the `barred` stream, kept in `flags.keeper_bar`; the other door is always the way round.
+- **C02_keep_singing** says the line; `music.gd` lowers the choir a tone for each seal by itself (`tone_for`). **C03_the_door_takes_three** calls `Music.hush_choir(1.0)`.
+- **G01_the_river**, **G02_the_small_stone** and **G03_the_rope** belong to rooms that don't stand every night, so their anchor is a slot and `when.room` names the room.
+- Once the strays have been let out (`egg_strays`), the gap under the Kennel's boards goes through to the Grounds' safe room on every later night (`_build_dogs_way`).
+
 ## Tests of other systems
 
 Main rebuilds the runner each night, so a test that isn't about the story sets

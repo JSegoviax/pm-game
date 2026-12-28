@@ -25,7 +25,7 @@ P.M. (Postmortem) is a PS1-style survival horror game. It ships on Steam for Win
 - Wear: `DECAY` in `regions.gd` says how run-down each room is (0 at the front door, 1 in the Sanctum), and `D.aged` picks the texture for it. Front rooms stay clean; don't put cracks or litter in them.
 - UI: `hud.gd`, `inventory_ui.gd`, `menus.gd`, `map_screen.gd`. Story files: `lore.gd`, and their pictures: `file_art.gd` (every file has a drawing of its own; a new file needs a `_f_<id>` drawing and a `KIND` entry there, or `tests/test_file_art.gd` fails). Steam: `steam_service.gd`, `achievements.gd`.
 - The Inverted Compound (`overturned` mode): `overturned.gd` runs it (the turn, the five, the Observer's gifts, the last fight). Things worn there are items of `kind: "worn"` (`GameState.worn`), shown by `build_reporter`; Dracula's Sword is `_sword_cut` and `_dismember` in `main.gd`, `sever` in `character_model.gd` and `severed.gd`. `debug_tools.gd` has the Debug switches to reach all of it.
-- Scripted events: `story_events.gd` (one per night, `main.story`) runs the events in `data/story/events.json` and the lines in `data/story/lines.json`. New story beats and lines go in those files, not in main.gd; `docs/story-events.md` has the format, and `tests/test_story_events.gd` validates them.
+- Scripted events: `story_events.gd` (one per night, `main.story`) runs the events in `data/story/events.json` and the lines in `data/story/lines.json`. New story beats and lines go in those files, not in main.gd; the longer beats are in `story_beats.gd` (the house) and `story_beats_below.gd` (the Lab, the Crypt, the Grounds, and `june.gd` for Subject 13); `docs/story-events.md` has the format, and `tests/test_story_events.gd` validates them.
 
 ## Rules for the game
 

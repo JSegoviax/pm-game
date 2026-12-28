@@ -4121,7 +4121,7 @@
       "text": "Nell Garrow's brother is in a drawer with a number on it. He isn't dead. He isn't anything else, either."
     },
     {
-      "id": "ashgrove.sanctum.june",
+      "id": "ashgrove.asked.june",
       "speaker": "founder",
       "when": {},
       "priority": 0,
@@ -4129,12 +4129,162 @@
       "text": "\"Who?\" He isn't pretending. It takes him a moment. \"Ah. Thirteen. She was so very unhappy with that name, child. I have been taking it from her a little at a time, so that it should not hurt.\""
     },
     {
-      "id": "ashgrove.sanctum.tom",
+      "id": "ashgrove.asked.tom",
       "speaker": "founder",
       "when": {},
       "priority": 0,
       "once": false,
       "text": "\"One of my children posted his letter for him. It was kindly meant, and I have not punished it.\" He turns a page. \"You may tell Miss Garrow that her brother wants for nothing. He does not want at all.\""
+    },
+    {
+      "id": "ashgrove.lift",
+      "speaker": "ashgrove_speakers",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The speakers crackle: \"There is nothing down there to trouble you, child. The volunteers sleep, and the doctors are only\""
+    },
+    {
+      "id": "lift.quiet",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The speaker in the cage clicks off in the middle of the word. The brick goes by. It doesn't come back on."
+    },
+    {
+      "id": "screen.keeper",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The other screen changes. It's the corridor you just walked down, and there's somebody very big in it."
+    },
+    {
+      "id": "observer.keeper",
+      "speaker": "observer",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"That's the warden. Don't look at him, he won't look at you. He's only doing his rounds.\""
+    },
+    {
+      "id": "observer.keeper.met",
+      "speaker": "observer",
+      "when": {
+        "world": "keeper_met"
+      },
+      "priority": 1,
+      "once": false,
+      "text": "\"There he goes again. You've met, then. He never comes in here. It's the hum, I think. Or it's me.\""
+    },
+    {
+      "id": "keeper.lamp",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "A key turns in the door ahead, and the lamp over it goes red. Keys, on the other side of it, moving on."
+    },
+    {
+      "id": "keeper.lamp.tried",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Locked, from the other side, and not by you. There's another way out of this room."
+    },
+    {
+      "id": "ward.ten",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Behind you, a strap gives. Subject 10 is out of bed."
+    },
+    {
+      "id": "skull.falls",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "A skull comes off its shelf across the room, and rolls. What's standing in here turns to the noise, and away from you."
+    },
+    {
+      "id": "keeper.bar.card",
+      "speaker": "narration",
+      "when": {
+        "flag": "bar_at_chapel"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "A card is pinned to the door, in square capitals. FOUND OPEN. IT IS BARRED NOW, ON MY SIDE. THE DORMITORY DOOR WILL DO FOR THOSE WHO MUST. A. TATE, WARDEN."
+    },
+    {
+      "id": "keeper.bar.card.dorm",
+      "speaker": "narration",
+      "when": {
+        "flag": "bar_at_dorm"
+      },
+      "priority": 0,
+      "once": false,
+      "text": "A card is pinned to the door, in square capitals. FOUND OPEN. IT IS BARRED NOW, ON MY SIDE. THE CHAPEL DOOR WILL DO FOR THOSE WHO MUST. A. TATE, WARDEN."
+    },
+    {
+      "id": "keeper.bar.lifted",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "You lift the bar out of its brackets and stand it against the wall. The lamp over the door goes back to white."
+    },
+    {
+      "id": "seal.lower",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The singing below the floor drops a tone and goes on, lower."
+    },
+    {
+      "id": "river.lamps",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Off the side of the boards, under the water, two lamps come on. They're about as far apart as the lamps on a car."
+    },
+    {
+      "id": "river.dark",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "It sounded for about as long as you could hold your breath. Now the river's black again."
+    },
+    {
+      "id": "stone.kneels",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "An old man is down on one knee at the smallest stone. He's wiping it with his sleeve."
+    },
+    {
+      "id": "stone.wet",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "There's nobody there. The grass is pressed flat in front of the stone, and the stone is wet, and very clean."
+    },
+    {
+      "id": "bell.rope",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The bell rope is swinging, a hand's width each way. There's no wind in here, and nobody has let go of it."
     }
   ]
 }

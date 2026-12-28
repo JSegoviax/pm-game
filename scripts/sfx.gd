@@ -706,6 +706,21 @@ func _build_below() -> void:
 		_noise(b, 0.18, 0.03, 200.0, 5000.0, 1.0, 5.0)
 		_tone(b, 0.18, 0.1, 80.0, 40.0, 0.8, 5.0)
 		return _wav(b, 0.6))
+	# A car horn a long way down in the river, held, and let go
+	_takes("drowned_horn", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(3.6)
+		for f in [98.0, 123.5]:
+			_saw(b, 0.1, 2.9, f, f * 0.97, 340.0, 0.5, 0.35)
+		_noise(b, 0.0, 3.5, 40.0, 220.0, 0.3, 0.5, 0.6)
+		for k in 7:
+			_tone(b, 0.4 + k * 0.37, 0.14, 210.0 + 40.0 * (k % 3), 340.0 + 60.0 * (k % 2), 0.12, 3.0)
+		return _wav(b, 0.5))
+	# A bell rope taking weight in the dark, and the beam it hangs from
+	_takes("rope", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(2.4)
+		_creak(b, 0.0, 0.9, 14.0, 60.0, 420.0, 1.0)
+		_creak(b, 1.2, 1.0, 11.0, 50.0, 360.0, 0.7)
+		return _wav(b, 0.45))
 	# A lock on one door, turned by someone on the other side of it
 	_takes("lock_turn", 1, func(_i: int) -> AudioStreamWAV:
 		var b := _buf(0.7)

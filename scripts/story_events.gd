@@ -30,7 +30,7 @@ const STORY_ROOMS := ["Foyer", "East Hallway", "Records Room", "Basement Stairs"
 const SAFE_ROOMS := ["Records Room", "Staff Lounge"]
 ## The moments main.gd announces with trigger("moment", {"name": ...}).
 const MOMENTS := ["hymn_wrong", "skull_wrong", "seal_set", "drawer_opened", "lift_ride", "gate_examined",
-	"gate_reached", "sleeper_stirred", "gate_lifted", "wellhead_reached", "back_up"]
+	"gate_reached", "sleeper_stirred", "gate_lifted", "wellhead_reached", "back_up", "keeper_hunts", "forms_taken"]
 ## What a step can do, and the fields it needs. Limits from the spec: the stick is never taken
 ## for more than 3 s, a camera cut never lasts more than 6 s.
 const STEPS := {
@@ -77,7 +77,7 @@ const REGIONS := ["residence", "grounds", "lab", "crypt"]
 ## everyone else in the compound, only ever says the number (spec: "Numbers and names").
 const COURIER_SPEAKERS := ["courier", "editor", "telex", "press"]
 const Voices := preload("res://scripts/voices.gd")
-const BEATS := preload("res://scripts/story_beats.gd")
+const BEATS := preload("res://scripts/story_beats_below.gd")   # which extends story_beats.gd
 
 var main: Node3D
 var events: Array = []
@@ -217,6 +217,8 @@ func holds(when: Dictionary, ctx := {}) -> bool:
 			"night_time_at_least": ok = GameState.night_time >= float(v)
 			"calm_member_here": ok = (beats != null and main != null
 				and (beats.calm("member", str(ctx.get("room", ""))) != null) == bool(v))
+			"kind_here": ok = beats != null and main != null \
+				and beats.residents_in(str(ctx.get("room", ""))).any(func(r) -> bool: return r.kind in _as_list(v))
 			"dispatches_at_most": ok = (GameState.meta.get("dispatches", []) as Array).size() <= int(v)
 			"dispatches_at_least": ok = (GameState.meta.get("dispatches", []) as Array).size() >= int(v)
 			"dispatch_has": ok = _as_list(v).any(func(x) -> bool: return str(x) in (ctx.get("ids", []) as Array))
@@ -243,7 +245,7 @@ const CONDITIONS := ["reporter_at_least", "reporter_at_most", "reporter_is", "al
 	"june_at_most", "world", "not_world", "flag", "not_flag", "room", "moment", "event", "modes",
 	"night_time_at_least", "calm_member_here", "dispatches_at_most", "dispatches_at_least",
 	"dispatch_has", "why_mentions", "hurt", "running", "near_clock", "visited_tonight", "office_has_file",
-	"region"]
+	"region", "kind_here"]
 
 
 ## The part of the compound a room is in: residence, grounds, lab or crypt ("" if unknown).

@@ -722,6 +722,8 @@ func _open_hunt(i: int) -> void:
 	spoke.emit("Far off, a door you've never opened slams. Then keys. A lot of keys, coming closer." if first else str(HUNTS[i].line), 4.0)
 	GameState.log_event("keeper_hunt", {"stretch": HUNTS[i].id})
 	_start_coming(FIRST_DELAY / fury)
+	if main and main.get("story"):
+		main.story.trigger("moment", {"room": str(main._room), "name": "keeper_hunts"})   # L03
 
 
 ## You've reached the next part of the compound: this stretch is over, and he goes.

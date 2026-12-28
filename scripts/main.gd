@@ -175,6 +175,8 @@ var debug_tools := DEBUG_TOOLS.new(self)   # the debug menu's newer switches
 var keeper: Node3D             # the Keeper, who follows you (keeper.gd)
 var _was_aiming := false
 var _locked_lamps: Array = []  # {flag, bulb, light}: red until the lock is open for good
+var door_dicts: Array = []     # every door as _door made it: where it goes, its lock and its lamp
+var ride_hold := 0.0           # the next lift ride lasts at least this long in the dark (story_beats_below.gd, L01)
 var doors: Array = []          # {pos, inward, to_room, hidden}: every door, for the camera audit
 var _room := ""
 var _current_zone := -1
@@ -436,6 +438,7 @@ func _start(mode: String) -> void:
 	_build_crypt()
 	for region in Regions.REGIONS:
 		_build_random_rooms(region)
+	_build_dogs_way()
 	puzzles.build()
 	eggs.build()
 	if last:
@@ -483,6 +486,7 @@ func _start(mode: String) -> void:
 	_spawn_residents()
 	if not last and story and story.beats:
 		story.beats.place_coat()   # R08, from reporter two
+		story.beats.place_bar()    # X03, from reporter three
 		if GameState.flags.get("front_lamp_red", false):
 			story.beats.lamp_red(true)
 	if not last:
@@ -1068,13 +1072,15 @@ func _door(room: Node3D, local_pos: Vector3, to: Vector3, yaw: float, to_room: S
 	l.light_energy = 0.9
 	l.omni_range = 3.2
 	door.add_child(l)
-	# Locked doors get a red lamp until they're open for good
-	if lock.has("flag"):
-		_locked_lamps.append({"flag": str(lock.flag), "bulb": bulb, "light": l})
 	D.merge(door)
 
 	var d := {"pos": p, "to": to, "yaw": yaw, "room": to_room}
 	d.merge(lock)
+	d["_lamp"] = {"flag": str(lock.get("flag", "")), "bulb": bulb, "light": l, "door": d["pos"]}
+	# Locked doors get a red lamp until they're open for good
+	if lock.has("flag"):
+		_locked_lamps.append(d._lamp)
+	door_dicts.append(d)
 	var entry := {"pos": p, "inward": inward, "to_room": to_room, "hidden": lock.get("hidden", false), "flag": str(lock.get("flag", "")),
 		"key": str(lock.get("key", "")), "bar": lock.has("bar"), "style": style}
 	doors.append(entry)
@@ -1228,6 +1234,30 @@ func _build_annex(a: Dictionary) -> void:
 	var e := _door(room, -out * (hz - 0.06), Vector3.ZERO, 0.0, "", {"style": "hole", "prompt": spec.out})
 	e["_from"] = name_
 	_wire(d, e)
+
+
+## The way the strays went (easter_eggs.gd lets them out of the Kennel): every night after, the gap
+## under its boards goes through to the grounds' safe room, whichever stands there tonight.
+func _build_dogs_way() -> void:
+	if not GameState.world("egg_strays") or not random_rooms.has("Kennel"):
+		return
+	var safe := random_rooms.keys().filter(func(n) -> bool: return random_rooms[n].region == "grounds" and "safe" in random_rooms[n].tags)
+	if safe.is_empty():
+		return
+	safe.sort()
+	var into: Array = door_dicts.filter(func(d) -> bool: return str(d.get("_from", "")) == str(safe[0]))
+	if into.is_empty():
+		return
+	var room: Node3D = get_node("Kennel")
+	var at := Vector3(-2.3, 0, -2.94)   # under the back boards, beside the pens
+	D.decal(room, Vector2(1.5, 1.1), at + Vector3(0, 0.02, 0.4), D.mat("floor_mud", Vector2(1.5, 1.1), Color(0.5, 0.45, 0.4)), Vector3(-PI / 2, 0, 0.1))
+	D.box(room, Vector3(0.95, 0.42, 0.06), at + Vector3(0, 0.21, 0.02), D.flat(Color(0.015, 0.012, 0.01)))
+	for s: int in [-1, 1]:
+		D.box(room, Vector3(0.5, 0.2, 0.3), at + Vector3(s * 0.7, 0.08, 0.25), D.mat("floor_mud"), Vector3(-0.1, s * 0.4, 0))
+		D.box(room, Vector3(0.62, 0.14, 0.05), at + Vector3(s * 0.34, 0.5 + 0.05 * s, 0.06), D.mat("wall_boards"), Vector3(-0.25, 0, s * 0.22))
+	var d := _door(room, at, Vector3.ZERO, 0.0, "", {"style": "hole", "prompt": "Crawl under the boards"})
+	d["_from"] = "Kennel"
+	_wire_one(d, into[0])
 
 
 ## Where a room sits on the map, in map cells (a story room's cell is its 40 m grid square).
@@ -2641,7 +2671,7 @@ func _add_feed(room: Node3D, local_pos: Vector3, yaw: float) -> void:
 	room.add_child(screen)
 	screen.position = local_pos
 	screen.rotation.y = yaw
-	_feeds.append({"vp": vp, "cam": cam, "you": _feeds.is_empty()})
+	_feeds.append({"vp": vp, "cam": cam, "glass": screen.global_transform, "you": _feeds.is_empty()})
 
 
 func _update_feeds(delta: float) -> void:
@@ -2658,6 +2688,9 @@ func _update_feeds(delta: float) -> void:
 			if here != null:
 				(f.cam as Camera3D).global_transform = here.global_transform
 				(f.cam as Camera3D).cull_mask = here.cull_mask
+		elif f.has("held"):   # a story beat has this screen for a moment (L02)
+			(f.cam as Camera3D).global_transform = (f.held as Camera3D).global_transform
+			(f.cam as Camera3D).cull_mask = (f.held as Camera3D).cull_mask
 		elif _feed_t <= 0.0 and not others.is_empty():
 			_feed_i = (_feed_i + 1) % others.size()
 			(f.cam as Camera3D).global_transform = (others[_feed_i].camera as Camera3D).global_transform
@@ -4215,7 +4248,7 @@ func _physics_process(delta: float) -> void:
 		var dip := 0.15 if fmod(f.t, 3.7) < 0.12 or fmod(f.t, 5.3) < 0.06 else 1.0
 		l.light_energy = f.base * dip * (0.92 + 0.08 * sin(f.t * 23.0))
 	for lamp in _locked_lamps:
-		var open := GameState.world(lamp.flag)
+		var open: bool = (lamp.flag == "" or GameState.world(lamp.flag)) and not lamp.get("shut", false)
 		var c := Color(1.0, 0.8, 0.55) if open else Color(1.0, 0.25, 0.18)
 		(lamp.light as OmniLight3D).light_color = c
 		(lamp.bulb as StandardMaterial3D).emission = c * 0.8
@@ -4665,7 +4698,31 @@ func _on_room_entered(room: String) -> void:
 
 # ---------------------------------------------------------------- interactions
 
+## A door someone has shut on you tonight, whatever its lock says: the Keeper turning a key behind
+## it for a while (L03), or a bar he has let down on its other side (X03). Its lamp is red till then.
+func shut_door(d: Dictionary, kind: String) -> void:
+	d["shut"] = kind
+	d._lamp["shut"] = true
+	if not d._lamp in _locked_lamps:
+		_locked_lamps.append(d._lamp)
+
+
+func open_door(d: Dictionary) -> void:
+	d.erase("shut")
+	d._lamp.erase("shut")
+
+
+## The door on the other side of `d`, as _door made it; {} if it comes out anywhere else.
+func far_side(d: Dictionary) -> Dictionary:
+	for e in door_dicts:
+		if e != d and str(e.get("_from", "")) == str(d.room) and (e.pos as Vector3).distance_to(d.to) < 1.3:
+			return e
+	return {}
+
+
 func _door_prompt(d: Dictionary) -> String:
+	if d.has("shut"):
+		return "Lift the bar" if d.shut == "bar_here" else "Examine door"
 	if d.has("puzzle") and not GameState.world(d.flag):
 		return d.puzzle_prompt.call()
 	if d.has("key") and not GameState.world(d.flag):
@@ -4677,6 +4734,9 @@ func _door_prompt(d: Dictionary) -> String:
 
 func _use_door(d: Dictionary) -> void:
 	if eggs and eggs.door_override(d):
+		return
+	if d.has("shut"):
+		story.beats.shut_door_used(d)
 		return
 	if d.has("puzzle") and not GameState.world(d.flag):
 		d.puzzle.call()   # a door that opens by a puzzle, not a key (the Sanctum's seals)
@@ -4706,6 +4766,8 @@ func _use_door(d: Dictionary) -> void:
 			_busy = true
 			player.frozen = true
 			await get_tree().create_timer(1.5, false).timeout
+	if d.has("ride") and story:
+		story.trigger("moment", {"room": _room, "name": "lift_ride", "to": str(d.room)})   # L01
 	await _travel(d.to, d.yaw, d.room, str(d.get("ride", "")))
 
 
@@ -4718,7 +4780,8 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	if line == "":
 		player.try_door(float(beat.fade))   # a hand to it as the light goes
 	await hud.fade(1.0, beat.fade).finished
-	await get_tree().create_timer(beat.hold, false).timeout
+	await get_tree().create_timer(maxf(beat.hold, ride_hold if line != "" else 0.0), false).timeout
+	ride_hold = 0.0
 	player.global_position = to
 	player.face(yaw)
 	player.velocity = Vector3.ZERO
@@ -6485,6 +6548,8 @@ func _read_lead(id: String) -> void:
 	get_tree().paused = false
 	_busy = false
 	_ui_cd = 0.3
+	if id == "lead_trial" and story:
+		story.trigger("moment", {"room": _room, "name": "forms_taken"})   # L07
 	if not GameState.meta.get("hint_evidence", false):
 		GameState.meta["hint_evidence"] = true
 		GameState.save_meta()
@@ -7007,7 +7072,7 @@ func _founder_talk(r: Node3D) -> void:
 		var of := FOUNDER_NAMES.keys().filter(func(k) -> bool: return i >= 0 and asks[i] == FOUNDER_NAMES[k][1])
 		if not of.is_empty():
 			GameState.flags["asked_him_" + str(of[0])] = true
-			await hud.choose(title, ["Go on"], false, story.line("ashgrove.sanctum." + str(of[0])))
+			await hud.choose(title, ["Go on"], false, story.line("ashgrove.asked." + str(of[0])))
 			continue
 		if i == asks.size() - 1:
 			i = 2   # Leave

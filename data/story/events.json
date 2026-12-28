@@ -507,6 +507,303 @@
         }
       ],
       "test": "tests/test_tom_and_june.gd"
+    },
+    {
+      "id": "L01_going_down",
+      "purpose": "reveal",
+      "note": "The first ride down in a night: the lights of the floors pass the cage, and Ashgrove's voice is cut off in the middle of a word. The church ends here.",
+      "anchor": {
+        "story_room": "Infirmary",
+        "moment": "lift_ride"
+      },
+      "trigger": "moment",
+      "when": {},
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "skip",
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "going_down"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "L02_on_the_screen",
+      "purpose": "reveal",
+      "note": "One of the two live screens shows the corridor just left, with the Keeper walking down it. The Observer says who he is.",
+      "anchor": {
+        "story_room": "Monitor Room"
+      },
+      "trigger": "room_entered",
+      "when": {},
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "ends_on_leave": true,
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 4.5
+        },
+        {
+          "do": "beat",
+          "name": "on_the_screen"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "L03_red_lamp",
+      "purpose": "scare",
+      "note": "The Keeper's first stretch of the night: a door of the room locks from the other side and its lamp goes red. Never the only way out, and never for longer than 40 seconds.",
+      "anchor": {
+        "slot": "keeper",
+        "moment": "keeper_hunts"
+      },
+      "trigger": "moment",
+      "when": {},
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "skip",
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 3.0
+        },
+        {
+          "do": "beat",
+          "name": "red_lamp"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "L06_what_you_left_behind",
+      "purpose": "pay_off",
+      "note": "From reporter two, when the last reporter waits in Cold Storage: a typewriter, one key at a time, before they're seen.",
+      "anchor": {
+        "story_room": "Cold Storage"
+      },
+      "trigger": "room_entered",
+      "when": {
+        "reporter_at_least": 2,
+        "kind_here": "reporter"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 0.4
+        },
+        {
+          "do": "beat",
+          "name": "typing"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "L07_ten_is_up",
+      "purpose": "scare",
+      "note": "Taking the consent forms once the compound is roused: a strap gives, and Subject 10 is out of bed.",
+      "anchor": {
+        "story_room": "Trial Ward",
+        "moment": "forms_taken"
+      },
+      "trigger": "moment",
+      "when": {
+        "alert_at_least": "roused",
+        "kind_here": "subject"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 0.6
+        },
+        {
+          "do": "beat",
+          "name": "ten"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "C01_the_skull",
+      "purpose": "teach",
+      "note": "The first crypt room with blind Kept: a skull falls across the room, and they go to it. They hear, and they go to the noise.",
+      "anchor": {
+        "story_room": "Ossuary"
+      },
+      "trigger": "room_entered",
+      "when": {
+        "kind_here": "listener"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "ends_on_leave": true,
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 5.0
+        },
+        {
+          "do": "beat",
+          "name": "skull"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "C02_keep_singing",
+      "purpose": "dread",
+      "note": "Each seal set in the Sanctum's door drops the hymn a whole tone (music.gd). The first time, a line says so.",
+      "anchor": {
+        "story_room": "Choir Nave",
+        "moment": "seal_set"
+      },
+      "trigger": "moment",
+      "when": {
+        "not_world": "sanctum_open"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 3.6
+        },
+        {
+          "do": "message",
+          "line": "seal.lower",
+          "seconds": 3.5
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "C03_the_door_takes_three",
+      "purpose": "scare",
+      "note": "The third seal: the singing stops for one second, then goes on. Nothing is said about it.",
+      "anchor": {
+        "story_room": "Choir Nave",
+        "moment": "seal_set"
+      },
+      "trigger": "moment",
+      "when": {
+        "world": "sanctum_open"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "beat",
+          "name": "third_seal"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "G01_the_river",
+      "purpose": "reveal",
+      "note": "The Pier: Walter Penn's car, let go off the landing in 1964 (boat log), puts its lamps on under the water and sounds its horn.",
+      "anchor": {
+        "slot": "pier"
+      },
+      "trigger": "room_entered",
+      "when": {
+        "room": "Pier"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "ends_on_leave": true,
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 2.5
+        },
+        {
+          "do": "beat",
+          "name": "river"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "G02_the_small_stone",
+      "purpose": "dread",
+      "note": "The Graveyard: an old man kneeling at Lenore's headstone, gone when the lamp dips. It keeps the stone clean. Not after the story has run: he's gone by then.",
+      "anchor": {
+        "slot": "graveyard"
+      },
+      "trigger": "room_entered",
+      "when": {
+        "room": "Graveyard",
+        "not_world": "story_printed"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "ends_on_leave": true,
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 1.8
+        },
+        {
+          "do": "beat",
+          "name": "small_stone"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
+    },
+    {
+      "id": "G03_the_rope",
+      "purpose": "dread",
+      "note": "The Bell Tower Foot: the rope is swinging, and nobody has let go of it.",
+      "anchor": {
+        "slot": "bell_tower"
+      },
+      "trigger": "room_entered",
+      "when": {
+        "room": "Bell Tower Foot"
+      },
+      "repeat": "once_per_reporter",
+      "min_gap_seconds": 0,
+      "if_spaced": "defer",
+      "ends_on_leave": true,
+      "if_abandoned": "nothing_to_undo",
+      "steps": [
+        {
+          "do": "wait",
+          "seconds": 2.2
+        },
+        {
+          "do": "beat",
+          "name": "bell_rope"
+        }
+      ],
+      "test": "tests/test_below_and_grounds.gd"
     }
   ]
 }

@@ -781,6 +781,8 @@ func set_seal(s: String) -> void:
 		main.hud.show_message("The last seal turns under your hand. Deep in the door, a bar lifts.", 4.0)
 	else:
 		main.hud.show_message("The seal fits, and turns, and won't come out again. %d of 3." % seals_set(), 3.5)
+	if main.story:
+		main.story.trigger("moment", {"room": "Choir Nave", "name": "seal_set"})   # C02, C03
 
 
 func _build_seal_door() -> void:
