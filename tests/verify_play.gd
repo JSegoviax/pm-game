@@ -757,8 +757,18 @@ func _grid(room: String) -> Dictionary:
 			if room != "Basement Stairs" and y > b.position.y + 1.25:
 				continue
 			q.transform = Transform3D(Basis(), Vector3(x, y + lift, z))
-			if space.intersect_shape(q, 1).is_empty():
-				g[Vector2i(i, j)] = y
+			if not space.intersect_shape(q, 1).is_empty():
+				continue
+			if room == "Basement Stairs":   # held up off the slope, it passes over a low box: feel for those
+				var low := false
+				for off: Vector2 in [Vector2(BODY, 0), Vector2(-BODY, 0), Vector2(0, BODY), Vector2(0, -BODY)]:
+					var feel := PhysicsRayQueryParameters3D.create(Vector3(x + off.x, y + 1.0, z + off.y), Vector3(x + off.x, y - 1.0, z + off.y))
+					feel.exclude = skip
+					var on: Dictionary = space.intersect_ray(feel)
+					low = low or (not on.is_empty() and on.position.y > y + 0.3)
+				if low:
+					continue
+			g[Vector2i(i, j)] = y
 	_grids[room] = g
 	return g
 
