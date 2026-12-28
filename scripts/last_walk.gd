@@ -114,7 +114,7 @@ func _build_stair() -> void:
 	var back: Dictionary = main._door(room, Vector3(0, 0, 3.94), main.SANCTUM + Vector3(2.5, 0.05, -3.9), PI, "Ashgrove's Sanctum",
 		{"style": "crypt", "flag": LOCK_BACK, "bar": "Turn the latch", "text": "The latch turns from this side. The door gives, and there's candlelight past it."})
 	back["_from"] = STAIR
-	var up: Dictionary = main._door(room, Vector3(0.9, 0, -3.94), main.CHAPEL + Vector3(4.0, 0.05, -6.6), PI / 2, "Chapel",
+	var up: Dictionary = main._door(room, Vector3(0.9, 0, -3.94), main.CHAPEL + Vector3(3.0, 0.05, -6.9), PI, "Chapel",
 		{"flag": LOCK_CHAPEL, "bar": "Draw the bolts", "label": "the Founder's Stair", "prompt": "Climb to the Chapel",
 			"text": "Two bolts, worn bright with use. Behind the door the stair goes up a long way, and comes out beside the altar."})
 	up["_from"] = STAIR
@@ -130,7 +130,8 @@ func _build_sanctum_door() -> void:
 
 func _build_chapel_doors() -> void:
 	var room: Node3D = main.get_node("Chapel")
-	var d: Dictionary = main._door(room, Vector3(4.94, 0, -6.6), STAIR_AT + Vector3(0.9, 0.05, -3.0), PI, STAIR,
+	# In the wall behind the altar, clear of the hymn board on the east wall
+	var d: Dictionary = main._door(room, Vector3(3.0, 0, -7.94), STAIR_AT + Vector3(0.9, 0.05, -3.0), PI, STAIR,
 		{"flag": LOCK_CHAPEL, "label": "the Founder's Stair", "prompt": "Go down the Founder's Stair",
 			"puzzle_prompt": func() -> String: return "Examine door",
 			"puzzle": func() -> void: main.hud.show_message(main.story.line("stair.bolted"), 5.0)})
@@ -699,7 +700,7 @@ func _break_day() -> void:
 		if main._room_at((m as Node3D).global_position) in route or main._room_at((m as Node3D).global_position + (m.get_meta("front", Vector3.ZERO) as Vector3) * 0.4) in route:
 			_clocks.append(_running_clock(m))
 	var aisle := 4.55 if str(main._layout.get("Chapel", "")) == "aisle" else 3.4
-	footprints(main.get_node("Chapel"), [Vector3(4.3, 0, -6.6), Vector3(aisle, 0, -5.0), Vector3(aisle, 0, 6.6), Vector3(0.5, 0, 7.3)])
+	footprints(main.get_node("Chapel"), [Vector3(3.0, 0, -7.3), Vector3(aisle, 0, -5.0), Vector3(aisle, 0, 6.6), Vector3(0.5, 0, 7.3)])
 	footprints(main.get_node("WelcomeHall"), [Vector3(0.4, 0, -5.4), Vector3(0.9, 0, -2.0), Vector3(0.9, 0, 3.5), Vector3(0.3, 0, 5.4)])
 
 
