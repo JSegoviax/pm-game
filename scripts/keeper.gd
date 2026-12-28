@@ -113,6 +113,7 @@ var never_kneels := false
 
 ## Safe rooms are main.is_safe_room(): the Records Room, the Staff Lounge and every typewriter room.
 const SANCTUM := "Ashgrove's Sanctum"
+var _hush := 0.0   # what's left of a quiet he doesn't come in
 const LAB := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Bath Hall"]
 const CRYPT := ["Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
 const BELOW := ["Lab Corridor", "Trial Ward", "Monitor Room", "Staff Lounge", "Cold Storage", "Bath Hall", "Ossuary", "Choir Nave", "Ashgrove's Sanctum"]
@@ -679,6 +680,12 @@ func _stretches(delta: float) -> void:
 		var close: String = HUNTS[hunt].closes
 		if close != "" and GameState.flags.get("keeper_" + close, false):
 			_end_hunt()
+		return
+	var bath: Object = main.get("bath")
+	if bath != null and bath.fighting:
+		_hush = 8.0   # (one thing at a time: his door waits till the Stringer's down, and a breath more)
+	if _hush > 0.0:
+		_hush -= delta
 		return
 	for i in range(_last_hunt + 1, HUNTS.size()):
 		var h: Dictionary = HUNTS[i]
