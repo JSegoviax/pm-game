@@ -145,7 +145,7 @@ func _initialize() -> void:
 				if Vector2(p.x - d.pos.x, p.z - d.pos.z).length() < LORE.DOOR_CLEAR - 0.01:
 					crowded.append("%s in a doorway on night %d (%.2f)" % [id, seed, Vector2(p.x - d.pos.x, p.z - d.pos.z).length()])
 			for it in main.interactables:
-				if it == e:
+				if it == e or it.has("look"):   # a picture comes after a file (looks.gd)
 					continue
 				var o: Vector3 = it.pos.call()
 				var gap := Vector2(p.x - o.x, p.z - o.z).length()
