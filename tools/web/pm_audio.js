@@ -113,6 +113,7 @@
 	const LEAD_HIDDEN = 2.5;    // in a tab at the back, where the browser runs timers once a second
 	const FADE = 0.012;         // if it does run out, it goes and comes back softly instead of with a crack
 	const CROSS = 0.4;          // how long the old sound takes to die away under the new (release)
+	const KEEP_MAX = 1.2;       // seconds kept after a loading screen, at most (release)
 	const TURN_MS = 25;         // mixing at one go, so that filling up is no hold of its own
 	const TURN_SHARE = 0.4;     // or this much of what's in hand: while the page is loading, a turn has
 	                            // to put back all that the last long frame used up, or it runs dry
@@ -222,19 +223,24 @@
 		// Lets the run in hand die away and starts a new one under it, so nothing is heard seconds
 		// late once the loading is over. Gives back how many seconds of the old one won't be heard:
 		// the game takes its music back by that much, and then the new run (from the next pump) plays
-		// what the old one is playing, and nobody hears the change.
-		function drop() {
+		// what the old one is playing, and nobody hears the change. The old one plays on for `keep`
+		// seconds first, so there is never less in hand than that while the new one is filled.
+		function drop(keep) {
 			const now = ctx.currentTime;
 			if (line === null || !node.onaudioprocess || line.end / rate - now < LEAD_MAX) {
 				return 0;
 			}
-			const from = now + 0.04;
+			const from = Math.min(now + Math.max(0.04, keep), line.end / rate - 0.04);
 			const over = line.end / rate - from;
 			const old = line;
 			const was = level(now);
-			const gone = Math.min(old.end / rate, now + CROSS);
+			const gone = Math.min(old.end / rate, from + CROSS);
 			old.gain.gain.cancelScheduledValues(0);
 			old.gain.gain.setValueAtTime(was, now);
+			if (from - now > FADE + 0.04) {
+				old.gain.gain.linearRampToValueAtTime(1, now + FADE);
+				old.gain.gain.setValueAtTime(1, from);
+			}
 			old.gain.gain.linearRampToValueAtTime(0, gone);
 			old.queue.forEach(function (q) {
 				try {
@@ -245,7 +251,7 @@
 			});
 			W.setTimeout(function () {
 				old.gain.disconnect();
-			}, CROSS * 1000 + 500);
+			}, (gone - now) * 1000 + 500);
 			begin(from, CROSS);
 			return over;
 		}
@@ -255,7 +261,11 @@
 			return line === null ? 0 : line.end / rate - ctx.currentTime;
 		}
 
-		st.outputs.push({ pump: pump, drop: drop, inHand: inHand, node: node });
+		function slow() {
+			return slowest;
+		}
+
+		st.outputs.push({ pump: pump, drop: drop, inHand: inHand, slow: slow, node: node });
 		const plain = node.connect;
 		node.connect = function (to) {
 			// Off and on again is heard at once, whatever is in hand (mute)
@@ -278,10 +288,13 @@
 			return o.inHand() > st.want * 0.8;
 		}) ? 'yes' : 'no';
 	};
-	// Back to a moment's worth, or `keep` seconds, for the next `secs` (0: until told otherwise).
+	// Back to a moment's worth, or `keep` seconds, for the next `secs` (0: until told otherwise): more
+	// than `keep` on a machine that has been slow, since what comes next is likely to be slow too.
 	// `sharp` drops what's left and says how many seconds of it went.
 	st.release = function (sharp, keep, secs) {
-		const now = keep || 0;
+		const now = keep ? st.outputs.reduce(function (most, o) {
+			return Math.max(most, Math.min(KEEP_MAX, o.slow() * 1.2));
+		}, keep) : 0;
 		st.want = now;
 		if (now && secs) {
 			W.setTimeout(function () {
@@ -293,7 +306,7 @@
 		let over = 0;
 		if (sharp) {
 			st.outputs.forEach(function (o) {
-				over = Math.max(over, o.drop());
+				over = Math.max(over, o.drop(now));
 			});
 		}
 		return over;

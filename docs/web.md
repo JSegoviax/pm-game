@@ -69,7 +69,8 @@ What's different on the web, and only there:
   turn may spend 40% of the time since the last one on it while a hold is on, the loading screen holds
   8 seconds, and the title waits up to a second and a half for them before the work starts. Letting go
   of them at the end would skip the music on by as much, so `release()` says how much was thrown away
-  and `Music.back()` starts again from what was heard. N mutes at the page, since the game's own mute
+  and `Music.back()` starts again from what was heard. It lets go of all but half a second, or up to
+  1.2 seconds on a machine that has been slow, because the first room's first frames are slow too. N mutes at the page, since the game's own mute
   would only be heard once the 8 seconds had played.
 - **A true from the page is the number 1.** `JavaScriptBridge.eval()` gives a JavaScript `true` back
   as 1, and `1 == true` stops the script without a word in an exported build. Ask for a string.
