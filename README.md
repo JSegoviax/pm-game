@@ -81,6 +81,7 @@ The Infirmary's south wall has a service lift down to Perennial's lab. Below the
 
 - **Both the consent forms and the trial tapes, plus proof of who he is** (his reel or the cornerstone rubbing): the story runs, and it's the one he can't use. This is the true ending.
 - **Only part of that:** he rings a bell and the choir comes for you.
+- **You carry the Lauds Key and know what his daughter asked for** (v0.9.55): tell him, then ring the bell in the Belfry. The minute goes by, and it's morning. This is the third ending.
 - **Nothing about the trial:** he offers you his story. Write it and the night ends with his headline; refuse and the choir comes.
 
 **The upstairs rooms vary too (v0.6.1).** The doors between rooms stay where they are, so the map is always the same, but each room draws a layout every night:
@@ -245,7 +246,7 @@ Still to come, once the grounds have random rooms: the strays' crawl-through sho
 
 P.M. is ready to connect to Steam through [GodotSteam](https://godotsteam.com) once it has a Steam App ID. Without Steam (the editor, the plain Steam Deck build) it runs exactly as before. [docs/steam.md](docs/steam.md) has the details and the lists to enter in Steamworks.
 
-- **Achievements:** 19, for the endings, the puzzles, the gate, the endgame modes, the secrets and more (`scripts/achievements.gd`).
+- **Achievements:** 20, for the endings, the puzzles, the gate, the endgame modes, the secrets and more (`scripts/achievements.gd`).
 - **Steam overlay:** opening it during a night brings up the pause menu.
 - **Steam Cloud:** saves live in a folder of their own, `PM-Postmortem`, for Steam's Auto-Cloud. Saves from the old folder are copied over the first time.
 - **Steam builds:** `tools/steam/build_steam.sh` downloads GodotSteam's official templates, checks them and builds `build/steam/linux` and `build/steam/windows`.
@@ -345,7 +346,7 @@ The Gold Ring and the Small Gold Ring were eight small glowing boxes in a circle
 
 ## Jaime's story decisions (v0.9.30)
 
-Four of Jaime's answers to the story spec's open decisions (12 Dec 2026). The fifth, the bell ending, waits on one question.
+Four of Jaime's answers to the story spec's open decisions (12 Dec 2026). The fifth, the bell ending, is built (v0.9.55).
 
 - **Clara's last letter stays unspoken.** The founder no longer mentions it in the Sanctum. The slit envelope in her letters is all the player finds.
 - **The last reporter's evidence is everything they carried.** A reporter who goes missing is the turned reporter in Cold Storage the next night, and is always there while they have something on them. Put them down for good and everything comes back: the evidence they never sent, their weapons, rounds and medicine. What doesn't fit is left on the floor beside them. Once a night. Their notebook says so.
@@ -585,6 +586,21 @@ Jaime, 22 Dec 2026: "Do clocks move or are they stuck? Is it always the quiet ho
 
 `test_stopped_clocks` reads every string in the game for a time of day other than 11:52, or an hour that has passed or is coming.
 
+## Every region finished (v0.9.55)
+
+Jaime, 28 Dec 2026: "lets make sure everything is built, all regions." What the story spec still had open (packages 6 to 10) is in:
+
+- **The Lab.** Tom Garrow is in drawer 12 of Cold Storage, and the Seal of the Blood is under his hands. June Hadley is Subject 13 in the Trial Ward: what the reporter calls her counts, and she remembers it (`june.gd`). The first ride down passes the floors one by one, and his voice is cut off on the way. A screen in the Monitor Room shows the warden in the corridor you just left. A door locks from the other side and its lamp goes red for a while. Take the consent forms once the compound is roused and Subject 10 is out of bed. The reporter who didn't come back can be heard typing before they're seen.
+- **The Crypt.** A skull falls across the first room of the blind Kept, and they go to the noise. Each seal set in his door drops the hymn a tone, and at the third the singing stops for one second.
+- **The Grounds.** Walter Penn's car puts its lamps on under the river. An old man kneels at the smallest stone, and is gone when the lamp dips. The bell rope is swinging, and nobody has let go of it. The strays' way under the Kennel stays open once they've been let out.
+- **The house.** From the third reporter on, the warden may bar the way between the Infirmary and the Chapel or the Dormitory: his card is on one side, the bar on the other.
+- **The way out.** Every ending is walked to the front door, past people who each have something to say. His Sanctum has a back door, up the Founder's Stair to the Chapel, and the Chapel has a Belfry above it. Both want the Lauds Key.
+- **"The morning rung in".** The third ending: see "Father Ashgrove wants the story printed". It has its own front page, its own last page and its own achievement.
+- **Lines for the later reporters.** Reporters three to ten are each greeted differently, by the speakers, by Brother Ames, by Frank and at his desk, and everyone has a word about each thing the office has been sent. Nobody repeats a remark in a night.
+- **Reads better.** When two lines are up at once and the reporter stands low in the picture, the older one moves to the top. The map's "Next:" and "Close" are darker.
+
+`docs/story-events.md` ("Below, and outside", "The way out") says how each part works. Tests: `test_tom_and_june`, `test_below_and_grounds`, `test_last_walk`, `test_talk_lines`; `verify_play.gd --ending morning` plays the bell ending with real key presses.
+
 ## People who talk (v0.9.52)
 
 Jaime, 22 Dec 2026, on the Deck: "There is no facial animation, the model is stiff when talking." "We should say who is speaking." "There is a dead body and nobody is really reacting to it in a normal way."
@@ -692,6 +708,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Characters with more detail and better movement (v0.9.40):** skinned bodies with painted faces and clothes, knees and elbows, staged get-ups, bodies that rest on the floor and stairs, and a head burst for a shotgun finish on a downed enemy.
 - [x] **Rooms you can fight in and doors that fit outside (v0.9.41):** the stair Kept moves off the gate and comes for you, a fuller choir with a cache of weapons before it, outside doors for the yards and gardens, the spectacles on the night you meet the Observer, and Debug > Go to a room.
 - [x] **The compound, upside down (v0.9.42):** the spectacles' ending: look at Father Ashgrove through them and the compound turns over, with tougher Kept, Dracula's Sword that cuts any of them down in one blow, five hosts of the green light and then him
+- [x] **Every region finished (v0.9.55):** Tom and June, eleven events below and outside, the walk out of every ending, the bell ending and lines for reporters three to ten.
 - [x] **The Inverted Compound (v0.9.54):** a night in there opens upside down and turns upright, the sword takes limbs and heads, the notebook comes along and the dispatch gets out, the Observer's bandana, a Keeper who can be killed and the plate he leaves, and Debug switches to try it all.
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall

@@ -22,8 +22,8 @@ const TEMPLATES := [
 		"sockets": [Vector3(0, 0, -5.94), Vector3(0, 0, 5.94), Vector3(-1.94, 0, 1.0)],
 		"variants": ["raked", "rutted"], "build": "build_gravel_drive"},
 	{"id": "hedge_walk", "name": "Hedge Walk", "region": "grounds", "tags": ["corridor", "combat"],
-		"size": Vector2(3, 10), "floor": "floor_grass", "wall": "wall_hedge", "ceil": "ceil_night", "fixture": "none",
-		"sockets": [Vector3(0, 0, -4.94), Vector3(0, 0, 4.94), Vector3(1.44, 0, 0.0)],
+		"size": Vector2(4, 10), "floor": "floor_grass", "wall": "wall_hedge", "ceil": "ceil_night", "fixture": "none",   # any narrower and no camera can see the side door
+		"sockets": [Vector3(0, 0, -4.94), Vector3(0, 0, 4.94), Vector3(1.94, 0, 0.0)],
 		"variants": ["clipped", "overgrown"], "build": "build_hedge_walk"},
 	{"id": "covered_walkway", "name": "Covered Walkway", "region": "grounds", "tags": ["corridor", "combat"],
 		"size": Vector2(3, 12), "floor": "floor_boards_old", "wall": "wall_hedge", "ceil": "ceil_beams", "fixture": "none",
@@ -290,31 +290,31 @@ static func build_hedge_walk(m: Node3D, room: Node3D, v: String, c: Dictionary) 
 	_moon(m, room, Vector3(0, 3.3, 0), 0.6, 10.0)
 	if v == "clipped":
 		# A topiary ball in a stone tub, and a stone bench in an alcove
-		m._solid(room, Vector3(0.7, 1.6, 0.7), Vector3(-1.05, 0.8, -2.6))
-		var tub := Vector3(-1.05, 0, -2.6)
+		m._solid(room, Vector3(0.7, 1.6, 0.7), Vector3(-1.5, 0.8, -2.6))
+		var tub := Vector3(-1.5, 0, -2.6)
 		D.cyl(room, 0.3, 0.42, tub + Vector3(0, 0.21, 0), D.mat("stone"), 8, 0.35)
 		D.cyl(room, 0.38, 0.08, tub + Vector3(0, 0.46, 0), D.mat("stone"), 8)
 		D.cyl(room, 0.33, 0.02, tub + Vector3(0, 0.5, 0), PL.body_mat("soil"), 8)
 		D.cyl(room, 0.04, 0.25, tub + Vector3(0, 0.6, 0), D.mat("wood_old"), 5)
 		PL.topiary(room, tub + Vector3(0, 0.86, 0), 0.32, 1)
 		PL.topiary(room, tub + Vector3(0, 1.36, 0), 0.2, 2)
-		m._solid(room, Vector3(0.5, 0.45, 1.4), Vector3(-1.15, 0.225, 0.6))
-		P.bench(room, Vector3(-1.15, 0, 0.6), Vector3(0.5, 0.45, 1.4), "stone")
-		_post_lantern(m, room, Vector3(-1.1, 0, 2.6))
-		m.tpl_mark(c, "bench", Vector3(-1.15, 0.48, 0.3))
+		m._solid(room, Vector3(0.5, 0.45, 1.4), Vector3(-1.6, 0.225, 0.6))
+		P.bench(room, Vector3(-1.6, 0, 0.6), Vector3(0.5, 0.45, 1.4), "stone")
+		_post_lantern(m, room, Vector3(-1.55, 0, 2.6))
+		m.tpl_mark(c, "bench", Vector3(-1.6, 0.48, 0.3))
 	else:
 		# The hedges have grown into the walk; the bench is in pieces under them
-		m._solid(room, Vector3(0.8, 1.8, 1.4), Vector3(-1.1, 0.9, -1.8))
-		PL.hedge_mass(room, Vector3(-1.1, 0.9, -1.8), Vector3(0.8, 1.8, 1.4), 3)
-		m._solid(room, Vector3(0.8, 1.4, 1.0), Vector3(1.1, 0.7, 2.6))
-		PL.hedge_mass(room, Vector3(1.1, 0.7, 2.6), Vector3(0.8, 1.4, 1.0), 4)
+		m._solid(room, Vector3(0.8, 1.8, 1.4), Vector3(-1.55, 0.9, -1.8))
+		PL.hedge_mass(room, Vector3(-1.55, 0.9, -1.8), Vector3(0.8, 1.8, 1.4), 3)
+		m._solid(room, Vector3(0.8, 1.4, 1.0), Vector3(1.55, 0.7, 2.6))
+		PL.hedge_mass(room, Vector3(1.55, 0.7, 2.6), Vector3(0.8, 1.4, 1.0), 4)
 		for i in 3:
-			D.box(room, Vector3(0.45, 0.08, 0.5), Vector3(-1.05, 0.04, 0.2 + i * 0.5), D.mat("stone"), Vector3(0, i * 0.5, 0.1))
+			D.box(room, Vector3(0.45, 0.08, 0.5), Vector3(-1.5, 0.04, 0.2 + i * 0.5), D.mat("stone"), Vector3(0, i * 0.5, 0.1))
 		for i in 6:
 			D.box(room, Vector3(0.12, 0.01, 0.08), Vector3(-0.6 + i * 0.25, 0.012, -0.4 + (i % 3) * 0.9), D.flat(Color(0.30, 0.22, 0.10)), Vector3(0, i, 0))
-		_dropped_lantern(m, room, Vector3(-0.8, 0, 1.4))
-		m.tpl_mark(c, "roots", Vector3(-1.1, 0.06, 0.6))
-	m.tpl_mark(c, "hedge", Vector3(1.1, 0.06, -3.6))
+		_dropped_lantern(m, room, Vector3(-1.2, 0, 1.4))
+		m.tpl_mark(c, "roots", Vector3(-1.55, 0.06, 0.6))
+	m.tpl_mark(c, "hedge", Vector3(1.55, 0.06, -3.6))
 	m.tpl_stand(c, Vector3(0.3, 0, -1.0), PI)
 	m.tpl_stand(c, Vector3(-0.3, 0, 3.4), 0.0)
 

@@ -3403,7 +3403,7 @@ func _ensure_door_views(only := {}) -> void:
 				break
 		if best == null:
 			probe.queue_free()
-			push_warning("No camera can see the door to %s" % d.to_room)
+			push_warning("No camera in %s can see the door to %s (night %d)" % [room, d.to_room, GameState.night_seed])
 			continue
 		zones.insert(0, {"box": box, "camera": best, "room": room})
 		views.append([d, stand, best])
