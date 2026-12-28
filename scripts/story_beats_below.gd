@@ -449,9 +449,19 @@ func beat_small_stone(_s: Dictionary, _ctx: Dictionary) -> void:
 	for i in 3:
 		man.animate(0.0, false, false, 0.05)
 	# The cut: from behind him and to one side, low, with the stone past his shoulder
+	# (where no other stone stands in the way), and a little moon on him: his cassock is black
+	var moon: OmniLight3D = null
 	if not main.hostile_here():
+		var eye := _clear_view(at, side)
+		moon = OmniLight3D.new()
+		main.add_child(moon)
+		moon.global_position = at + side * 1.6 + side.cross(Vector3.UP) * signf((eye - at).dot(side.cross(Vector3.UP))) * 1.2 + Vector3(0, 2.4, 0)
+		moon.light_color = Color(0.62, 0.72, 1.0)
+		moon.light_energy = 1.1
+		moon.omni_range = 4.0
+		moon.shadow_enabled = false
 		hold_player(3.0)
-		cut(at + side * 2.9 + side.cross(Vector3.UP) * 1.3 + Vector3(0, 1.35, 0), at + side * 0.3 + Vector3(0, 0.6, 0), 5.4, 44.0)
+		cut(eye, at + side * 0.35 + Vector3(0, 0.55, 0), 5.4, 44.0)
 	await _wait(0.4)
 	main.hud.show_message(_line("stone.kneels"), 3.6)
 	var t0 := 0.0
@@ -464,8 +474,34 @@ func beat_small_stone(_s: Dictionary, _ctx: Dictionary) -> void:
 	await _wait(0.16)
 	if is_instance_valid(man):
 		man.queue_free()
+	if moon != null:
+		moon.queue_free()
 	await _wait(1.1)
 	main.hud.show_message(_line("stone.wet"), 4.5)
+
+
+## A place to look at the kneeling man from: the first of a fan behind him with nothing standing
+## between it and his head, his back or the stone.
+func _clear_view(at: Vector3, side: Vector3) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var first := at + side * 2.9 + side.cross(Vector3.UP) * 1.3 + Vector3(0, 1.35, 0)
+	for up: float in [1.35, 1.8, 2.3]:
+		for far: float in [2.9, 2.4, 2.0]:
+			for turn: float in [0.42, -0.42, 0.7, -0.7, 1.0, -1.0, 0.15, -0.15]:
+				var eye := at + side.rotated(Vector3.UP, turn) * far + Vector3(0, up, 0)
+				var clear := true
+				for p: Vector3 in [at + side * 0.7 + Vector3(0, 1.1, 0), at + side * 0.75 + Vector3(0, 0.5, 0), at + side * 0.25 + Vector3(0, 0.45, 0)]:
+					for off: float in [-0.3, 0.0, 0.3]:   # the width of him
+						var q := PhysicsRayQueryParameters3D.create(eye, p + side.cross(Vector3.UP) * off)
+						q.exclude = [main.player.get_rid()]
+						if not space.intersect_ray(q).is_empty():
+							clear = false
+							break
+					if not clear:
+						break
+				if clear:
+					return eye
+	return first
 
 
 ## G03. Nobody has rung Lauds since 1930, and the rope is swinging.
