@@ -290,6 +290,70 @@ static func picture(p: Node3D, pos: Vector3, size: Vector2, key: String, front: 
 	D.decal(p, size, pos + front * 0.03, D.mat(key, size), rot + Vector3(0, 0, PI if over else 0.0))
 
 
+## A picture that has come off its nail and stands on the floor against whatever is behind it. `at`
+## is the floor under its middle, where the bottom edge rests less the lean; `lean` how far back it
+## tips and `roll` how far it has slid over on one corner, in radians.
+static func leaning_picture(p: Node3D, at: Vector3, size: Vector2, key: String, front: Vector3, lean: float, roll := 0.0) -> void:
+	var n := Node3D.new()
+	p.add_child(n)
+	var half := Vector2(size.x + 0.12, size.y + 0.12) * 0.5
+	# Its lowest corner is on the floor, its top edge back against the wall behind
+	var low := half.y * cos(roll) + half.x * absf(sin(roll))
+	n.basis = Basis(Vector3.UP, _yaw(front)) * Basis(Vector3.RIGHT, -lean) * Basis(Vector3.BACK, roll)
+	n.position = at + Vector3(0, low * cos(lean) + 0.025 * sin(lean), 0) + front.normalized() * (low * sin(lean) + 0.03)
+	picture(n, Vector3.ZERO, size, key, Vector3(0, 0, 1))
+
+
+## A picture lying on its face: the back of it, its wire, and the glass that came out. Flat enough to
+## walk over.
+static func fallen_picture(p: Node3D, at: Vector3, size: Vector2, yaw: float) -> void:
+	var n := Node3D.new()
+	p.add_child(n)
+	n.position = at
+	n.rotation.y = yaw
+	var w := Vector2(size.x + 0.12, size.y + 0.12)
+	D.box(n, Vector3(w.x, 0.035, w.y), Vector3(0, 0.022, 0), _m("gold"))
+	D.box(n, Vector3(w.x - 0.05, 0.01, w.y - 0.05), Vector3(0, 0.042, 0), D.flat(Color(0.42, 0.32, 0.20)))
+	D.box(n, Vector3(w.x - 0.05, 0.012, 0.03), Vector3(0, 0.046, -w.y * 0.18), D.flat(Color(0.26, 0.18, 0.11)))
+	D.box(n, Vector3(w.x - 0.10, 0.006, 0.008), Vector3(0, 0.052, -w.y * 0.26), _m("steel"), Vector3(0, 0.12, 0))
+	for g: Array in [[Vector3(0.30, 0, 0.20), 0.09, 0.3], [Vector3(0.36, 0, -0.05), 0.06, 1.1], [Vector3(-0.31, 0, 0.27), 0.07, 2.0], [Vector3(0.12, 0, 0.40), 0.10, 0.8], [Vector3(0.24, 0, 0.36), 0.05, 2.6]]:
+		D.box(n, Vector3(g[1], 0.006, g[1] * 0.45), g[0] + Vector3(0, 0.006, 0), D.flat(Color(0.62, 0.72, 0.74)), Vector3(0, g[2], 0))
+
+
+## A wardrobe on its back edge across a room: its doors up the side you see, one of them hanging
+## open on what was in it, its feet and its cornice at the ends. `size` is it lying down, long side x.
+static func fallen_wardrobe(p: Node3D, pos: Vector3, size: Vector3) -> void:
+	var wood := _m("wood_dark")
+	var h := size.y
+	var z := size.z / 2
+	D.box(p, size, pos, wood)
+	# The cornice at its head (east) and the plinth and two turned feet at its foot (west)
+	D.box(p, Vector3(0.10, h + 0.10, size.z + 0.10), pos + Vector3(size.x / 2 - 0.05, 0.0, 0.0), wood)
+	D.box(p, Vector3(0.05, h + 0.16, size.z + 0.16), pos + Vector3(size.x / 2 - 0.02, 0.0, 0.0), wood)
+	D.box(p, Vector3(0.14, h + 0.05, size.z + 0.05), pos + Vector3(-size.x / 2 + 0.07, 0.0, 0.0), wood)
+	for y: float in [-h / 2 + 0.10, h / 2 - 0.10]:
+		D.box(p, Vector3(0.10, 0.09, 0.09), pos + Vector3(-size.x / 2 - 0.05, y, z - 0.08), wood)
+	# Two tall doors, one above the other now that it lies on its side, each with a long panel
+	var length := size.x - 0.34
+	var each := h / 2 - 0.03
+	var mid := Vector3(0.04, 0, z)
+	D.box(p, Vector3(length, each, 0.025), pos + mid + Vector3(0, -h / 4, 0.012), wood)
+	D.decal(p, Vector2(each - 0.06, length - 0.08), pos + mid + Vector3(0, -h / 4, 0.027), D.mat("door_wood", Vector2(each - 0.06, length - 0.08)), Vector3(0, 0, PI / 2))
+	D.box(p, Vector3(0.12, 0.03, 0.03), pos + mid + Vector3(0.05, -0.06, 0.04), _m("brass"))
+	# The upper one has dropped open: the dark inside, the rail, and the coats that slid down it
+	D.box(p, Vector3(length, each, 0.01), pos + mid + Vector3(0, h / 4, 0.004), D.flat(Color(0.035, 0.025, 0.02)))
+	for i in 3:
+		var c: Color = [Color(0.72, 0.69, 0.60), Color(0.66, 0.63, 0.55), Color(0.30, 0.13, 0.11)][i]
+		D.box(p, Vector3(0.40 - i * 0.05, 0.13 + i * 0.03, 0.05), pos + mid + Vector3(-0.42 + i * 0.36, h / 4 - each / 2 + 0.07, 0.02), D.flat(c), Vector3(0, 0, 0.10 * (i - 1)))
+	var door := Node3D.new()
+	p.add_child(door)
+	door.position = pos + mid + Vector3(0, h / 2 - 0.01, 0.015)
+	door.rotation.x = -0.42   # hinged along the top edge, resting out a little
+	D.box(door, Vector3(length, each, 0.025), Vector3(0, -each / 2, 0), wood)
+	D.decal(door, Vector2(each - 0.06, length - 0.08), Vector3(0, -each / 2, 0.015), D.mat("door_wood", Vector2(each - 0.06, length - 0.08)), Vector3(0, 0, PI / 2))
+	D.box(door, Vector3(0.12, 0.03, 0.03), Vector3(0.05, -each + 0.05, 0.03), _m("brass"))
+
+
 ## A brass wall light with a frosted candle bulb. Looks only: it doesn't light anything.
 static func sconce(p: Node3D, pos: Vector3, front: Vector3) -> void:
 	var rot := Vector3(0, _yaw(front), 0)
