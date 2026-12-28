@@ -6,8 +6,9 @@ extends RefCounted
 
 
 ## Draws what's under `root` that `cam` can see: one thing, then more at a time for as long as the
-## frames stay short. `on_frame` hears how far along it is, 0 to 1.
-static func view(root: Node, cam: Camera3D, on_frame := Callable()) -> void:
+## frames stay short. `on_frame` hears how far along it is, 0 to 1. `start`: how many to begin with,
+## for a view whose like has been drawn before.
+static func view(root: Node, cam: Camera3D, on_frame := Callable(), start := 1) -> void:
 	var tree := root.get_tree()
 	var things: Array[GeometryInstance3D] = []
 	var layers := PackedInt32Array()
@@ -19,7 +20,7 @@ static func view(root: Node, cam: Camera3D, on_frame := Callable()) -> void:
 	cam.make_current()
 	await tree.process_frame   # the lights, on nothing
 	await tree.process_frame
-	var some := 1
+	var some := start
 	var i := 0
 	while i < things.size():
 		var from := Time.get_ticks_msec()
@@ -30,4 +31,7 @@ static func view(root: Node, cam: Camera3D, on_frame := Callable()) -> void:
 		if on_frame.is_valid():
 			on_frame.call(float(i) / things.size())
 		await tree.process_frame   # this one is drawn at the end of it
-		some = mini(some + 1, 4) if Time.get_ticks_msec() - from < 40 else 1
+		if Time.get_ticks_msec() - from < 40:
+			some = mini(some + 1, 4) if start == 1 else some * 2
+		else:
+			some = 1 if start == 1 else maxi(some / 4, 2)

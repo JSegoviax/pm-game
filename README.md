@@ -273,7 +273,7 @@ P.M. is ready to connect to Steam through [GodotSteam](https://godotsteam.com) o
 
 On the title screen. Settings are saved separately, so **Start over** never resets them.
 
-- **Reduce flashing** (off by default, v0.9.61): bright full-screen flashes come as a slow dimming to grey instead, and electricity is drawn still.
+- **Reduce flashing** (off by default, v0.9.62): bright full-screen flashes come as a slow dimming to grey instead, and electricity is drawn still.
 - **Aim assist** (on by default since v0.9.16): raising a weapon turns you toward the nearest resident who's already hostile, within 45°. Calm residents are never targeted. Settings saved by an older version are switched on once; switch it off and it stays off.
 
 ## Sound on the Steam Deck (v0.9.6)
@@ -738,7 +738,9 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Sound that holds in a browser (v0.9.58):** the browser build mixes its sound ahead of what the page is doing, so the opening, the loading bar and doors no longer tear it. In every build the typewriters in the newsroom are heard while the whole room is in the picture, and not under Nell's letter, the title or Frank's talk.
 - [x] **Classic and Modern (v0.9.59):** two game modes, asked at New Game. Classic saves only at a typewriter. Modern also saves on entering a room, picking something up and clearing a room. Death ends the reporter in both.
 - [x] **The man in the raincoat, moved (v0.9.60):** the first reporter meets him behind the first locked door they open, the last quiet thing before the house wakes, and two of the Kept come and carry him down to the lab. The house waits for that before it wakes, on the first night only. The East Hallway is an ordinary hallway again, and its fallen portraits lean and lie where they fell.
-- [x] **The Stringer (v0.9.61):** the lab's OUT OF SERVICE door opens on a bath hall, and the man they carried down there gets up. A boss fight with its own room: a flash to turn away from, two blows to read, water and two switches to use against him, and the keycard to the Monitor Room on him. Settings has Reduce flashing.
+- [x] **Pictures that fill the screen (v0.9.61):** stop at a painting, a portrait or a paper and you see it large, painted again with what its words speak of, and the words are in a strip underneath. A playtester and Jaime asked for it. `scripts/look_view.gd`, `tools/textures/closeups.py`.
+- [x] **No pause while it loads in a browser (v0.9.61):** the sound plays straight through from the opening to the first room.
+- [x] **The Stringer (v0.9.62):** the lab's OUT OF SERVICE door opens on a bath hall, and the man they carried down there gets up. A boss fight with its own room: a flash to turn away from, two blows to read, water and two switches to use against him, and the keycard to the Monitor Room on him. Settings has Reduce flashing.
 - [x] **The Inverted Compound (v0.9.54):** a night in there opens upside down and turns upright, the sword takes limbs and heads, the notebook comes along and the dispatch gets out, the Observer's bandana, a Keeper who can be killed and the plate he leaves, and Debug switches to try it all.
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall

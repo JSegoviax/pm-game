@@ -58,12 +58,20 @@ What's different on the web, and only there:
   `steadyOutput()` in `tools/web/pm_audio.js` stands in its place, mixes ahead and gives the browser
   each piece with the time it plays at, and the browser's own sound thread does the rest. It keeps
   0.15 to 0.35 seconds in hand by how slow the page has been lately. Work that will hold the page
-  longer asks for more first: `WebSound.hold(tree, seconds, frames)` before it and `release()` after
+  longer asks for more first: `WebSound.hold(tree, seconds, wait)` before it and `release()` after
   (`scripts/web_sound.gd`; the opening, the build and every door do). `release(true)` lets go of what
   was mixed ahead, so the next sound isn't late. The play log's Audio line says how often it ran out
   and for how long. The score is made before the export (`tools/web/bake_score.gd`, 1.7 MB,
   `Music.SHIPPED`), since making it on the title screen took ten seconds of half-second holds.
   `tests/test_web_sound.gd` runs the page's half in Node.
+- **Loading without a pause in the sound** (v0.9.61). Three seconds in hand were enough for any one
+  long step, but not for several in a row: each turn of the page put back only 25 ms of mixing. Now a
+  turn may spend 40% of the time since the last one on it while a hold is on, the loading screen holds
+  8 seconds, and the title waits up to a second and a half for them before the work starts. Letting go
+  of them at the end would skip the music on by as much, so `release()` says how much was thrown away
+  and `Music.back()` starts again from what was heard. It lets go of all but half a second, or up to
+  1.2 seconds on a machine that has been slow, because the first room's first frames are slow too. N mutes at the page, since the game's own mute
+  would only be heard once the 8 seconds had played.
 - **A true from the page is the number 1.** `JavaScriptBridge.eval()` gives a JavaScript `true` back
   as 1, and `1 == true` stops the script without a word in an exported build. Ask for a string.
 - **Never hold the page still** (v0.9.57). A page that works for more than a few seconds without

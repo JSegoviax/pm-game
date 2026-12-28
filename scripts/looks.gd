@@ -8,6 +8,8 @@ extends Node
 ## Nothing here says where anything hangs. props.gd notes each picture and paper as it is put up
 ## (P.seen), and this deals tonight's lines out to them once the night is built, from a stream of
 ## its own ("looks"), so nothing else about the night moves and a paused one reads the same.
+## Stopping at one shows it large with its words underneath (look_view.gd); its picture has the name
+## of its line (tools/textures/closeups.py), so a new line needs a picture painted for it.
 ## No picture's words come up twice in a night until its pool runs out; then it's `again`.
 ##
 ## What the pictures are of (tools/textures): "portrait" is Father Ashgrove, "painting_a" and
@@ -122,10 +124,10 @@ const PAPERS := {
 }
 const SAME := {"newspapers": "newspaper"}   # another picture of the same thing
 
-## Things that belong to one room: its template's id -> [where, prompt, words].
+## Things that belong to one room: its template's id -> [where, prompt, words, picture].
 const ROOMS := {
 	"sewing_room": [[Vector3(-1.95, 0.9, 0.3), "Look at the rolls of cloth",
-		"Grey wool for the habits, striped ticking for the mattresses, red velvet for the chapel. The white linen comes cut to one length. You hold a piece up against yourself, and put it back."]],
+		"Grey wool for the habits, striped ticking for the mattresses, red velvet for the chapel. The white linen comes cut to one length. You hold a piece up against yourself, and put it back.", "cloth_00"]],
 }
 
 var main: Node3D
@@ -136,9 +138,9 @@ var _dealt := {}                      # key -> its lines, in tonight's order
 func build() -> void:
 	var r := GameState.rng("looks")
 	for k: String in PICTURES:
-		_dealt["wall|" + k] = _shuffled(PICTURES[k][1], r)
+		_dealt["wall|" + k] = _shuffled(_named(true, k), r)
 	for k: String in PAPERS:
-		_dealt["heap|" + k] = _shuffled(PAPERS[k][1], r)
+		_dealt["heap|" + k] = _shuffled(_named(false, k), r)
 	var heaps := []
 	for s: Dictionary in P.seen:
 		var at: Node3D = s.parent
@@ -159,7 +161,17 @@ func build() -> void:
 	for name_: String in main.random_rooms:
 		for t: Array in ROOMS.get(str(main.random_rooms[name_].id), []):
 			var mid: Vector3 = (main._bounds[name_] as AABB).get_center()
-			_add(name_, Vector3(mid.x, (main._bounds[name_] as AABB).position.y + 1.0, mid.z) + (t[0] as Vector3), "", t[1], t[2], NEAR, Vector3.ZERO)
+			_add(name_, Vector3(mid.x, (main._bounds[name_] as AABB).position.y + 1.0, mid.z) + (t[0] as Vector3), "", t[1], [t[3], t[2]], NEAR, Vector3.ZERO)
+
+
+## A pool's lines, each with the name of its picture (data/close): [[name, line], ...].
+static func _named(wall: bool, key: String, again := false) -> Array:
+	var lines: Array = (PICTURES if wall else PAPERS)[key][2 if again else 1]
+	var name_ := ("framed_note" if wall and key == "note" else key) + ("_again" if again else "")
+	var out := []
+	for i in lines.size():
+		out.append(["%s_%02d" % [name_, i], lines[i]])
+	return out
 
 
 func _shuffled(lines: Array, r: RandomNumberGenerator) -> Array:
@@ -172,18 +184,17 @@ func _shuffled(lines: Array, r: RandomNumberGenerator) -> Array:
 	return out
 
 
-func _words(wall: bool, key: String, r: RandomNumberGenerator) -> String:
+func _words(wall: bool, key: String, r: RandomNumberGenerator) -> Array:
 	var left: Array = _dealt[("wall|" if wall else "heap|") + key]
 	if not left.is_empty():
 		return left.pop_back()
 	# Out of them: the ones for a face you've seen before, round and round
-	var again: Array = (PICTURES if wall else PAPERS)[key][2]
-	_dealt[("wall|" if wall else "heap|") + key] = _shuffled(again, r)
+	_dealt[("wall|" if wall else "heap|") + key] = _shuffled(_named(wall, key, true), r)
 	return (_dealt[("wall|" if wall else "heap|") + key] as Array).pop_back()
 
 
-func _add(room: String, pos: Vector3, key: String, prompt: String, words: String, near: float, front: Vector3) -> void:
-	var here := {"room": room, "pos": pos, "key": key, "prompt": prompt, "words": words}
+func _add(room: String, pos: Vector3, key: String, prompt: String, line: Array, near: float, front: Vector3) -> void:
+	var here := {"room": room, "pos": pos, "key": key, "prompt": prompt, "words": line[1], "close": line[0]}
 	var entry: Dictionary = main._add_interactable(
 		func() -> Vector3: return pos,
 		near,
@@ -202,8 +213,8 @@ func _look(here: Dictionary) -> void:
 	main.get_tree().paused = true
 	var words: String = here.words
 	if P.on_their_heads and str(here.key) in ["portrait", "painting_a", "painting_b", "painting_c"]:
-		words = "The frame hangs straight. What's in it is on its head, and doesn't seem to mind.\n\n" + words
-	await main.hud.choose(str(here.prompt), ["Done"], true, words)
+		words = "The frame hangs straight. What's in it is on its head, and doesn't seem to mind. " + words
+	await main.hud.look_at(str(here.prompt), here.close, words, P.on_their_heads)
 	main.get_tree().paused = false
 	main._busy = false
 	main._ui_cd = 0.3

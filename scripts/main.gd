@@ -301,6 +301,7 @@ func _ready() -> void:
 		GameState.end_last_edition()   # a Last edition run ended without its front page: put the real game back
 	if mode == "":
 		mode = await _title_screen()
+		await WEB_SOUND.hold(get_tree(), WEB_SOUND.LONG, true)
 	_start(mode)
 
 
@@ -310,6 +311,7 @@ const OVERTURNED_TITLE := OVERTURNED_SCRIPT.NAME
 
 func _title_screen() -> String:
 	Music.title()
+	WEB_SOUND.hold(get_tree(), WEB_SOUND.DOOR)   # what follows a press here can take a moment
 	PlayLog.title_screen()
 	GameState.back_to_story()
 	var sel := 0
@@ -438,7 +440,7 @@ func _start(mode: String) -> void:
 	hud.show_card(_wait_card_text(loaded, last))
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await WEB_SOUND.hold(get_tree(), WEB_SOUND.LONG, 6)
+	await WEB_SOUND.hold(get_tree(), WEB_SOUND.LONG, true)
 	var build_from := Time.get_ticks_msec()
 	_breath_from = build_from
 	_breath_done = 0.0
@@ -594,7 +596,7 @@ func _start(mode: String) -> void:
 		await _clear_the_way_back()
 	_started = true
 	autosave.night_began(loaded)
-	WEB_SOUND.release(true)
+	WEB_SOUND.release(true, WEB_SOUND.SCENE, 3.0)
 	Music.begin_night(self)   # the score follows the night from here (scripts/music.gd)
 
 	# How long the black lasted, for the play log: the number to watch on a real Deck
@@ -736,9 +738,8 @@ func _warm_up() -> void:
 		var spent := float(Time.get_ticks_msec() - began) / WARM_MS
 		if spent >= 1.0:
 			break
-		(views[rooms[i]] as Camera3D).make_current()
 		hud.card_progress(0.95 + 0.05 * maxf(spent, float(i) / rooms.size()))
-		await get_tree().process_frame
+		await WARM_UP.view(self, views[rooms[i]], Callable(), 8)
 	get_tree().paused = false
 	_breath_from = Time.get_ticks_msec()
 

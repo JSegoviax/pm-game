@@ -7,7 +7,7 @@ extends Node
 ## - The META: what survives. Evidence sent home, facts locked in by that evidence, and the
 ##   compound's memory (doors that stay open). Lives in META_PATH.
 
-const VERSION := "0.9.61"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
+const VERSION := "0.9.62"   # keep the same as application/config/version in project.godot (tests/test_sound.gd checks)
 const HourKeys := preload("res://scripts/hour_keys.gd")
 ## The file that switches the Debug menu on in a build, when it sits beside the game.
 const DEBUG_MARKER := "debug-tools.txt"
@@ -595,6 +595,7 @@ const SAFE := preload("res://scripts/safe_file.gd")
 ## left alone rather than read wrongly.
 const SAVE_FORMAT := 1
 const SOUND_CHECK := preload("res://scripts/sound_check.gd")
+const WEB_SOUND := preload("res://scripts/web_sound.gd")
 ## True in the silent first copy that started a second one and is quitting (play_log.gd skips it).
 var handed_over := false
 ## The compound's memory was just written (achievements.gd checks it for what it has earned).
@@ -658,7 +659,8 @@ func apply_settings() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), vol.call(settings.master))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), vol.call(settings.music))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), vol.call(settings.effects))
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), not settings.sound)
+	if not WEB_SOUND.mute(not settings.sound):
+		AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), not settings.sound)
 	var dev := str(settings.get("sound_device", ""))
 	if dev != "" and dev != AudioServer.output_device and dev in AudioServer.get_output_device_list():
 		AudioServer.output_device = dev

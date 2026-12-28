@@ -58,7 +58,7 @@ function silence(a, b) {
 }
 const run = (secs, busy) => { const end = now + secs; while (now < end) turn(typeof busy === 'function' ? busy() : busy); };
 
-run(0.5, 0.016);
+run(14, 0.016);   // the page has settled
 let a = now; run(3, 0.016);
 check(silence(a, now) === 0, 'it plays on without a break at 60 frames a second');
 check(pieces.every((p, i) => i === 0 || Math.abs(p.from - pieces[i - 1].to) < 1e-6), 'each piece starts where the last one ends');
@@ -73,11 +73,16 @@ a = now; turn(2.4);
 check(silence(a, now) === 0, 'and one of 2.4 seconds');
 run(0.3, 0.016);
 const before = pieces.length;
-page.pmAudio.release(true);
+const over = page.pmAudio.release(true); page.pmAudio.pump();
+check(over > 2 && over < 3.2, 'release(true) says how much of what it had won\'t be heard, for the music to go back by');
 const next = pieces[before];
 check(next && next.from - now < 0.1, 'after release(true) what the game plays now is heard now, not three seconds on');
 a = now; run(1, 0.016);
 check(silence(a + 0.25, now) === 0 && silence(a, a + 0.25) < 0.1, 'the old sound dies away under the new one');
+page.pmAudio.hold(8); run(2, 0.016); run(6, () => 0.7);
+a = now; const kept = page.pmAudio.release(true, 0.45, 3); page.pmAudio.pump(); turn(0.8); run(2, () => 0.5);
+check(kept > 4 && silence(a, now) === 0, 'the first room after a slow loading screen: release(true, 0.45, 3), then long frames, and nothing missing');
+run(20, 0.016);
 page.pmAudio.hold(0.6); run(0.3, 0.016); a = now; turn(0.5); page.pmAudio.release(); run(1, 0.016);
 check(silence(a, now) === 0, 'a door: hold, half a second for the new room, release, and nothing missing');
 check(page.pmAudio.breaks === 0, 'no break counted so far');
@@ -87,5 +92,15 @@ check(page.pmAudio.breaks === 1 && page.pmAudio.summary().includes('ran out 1 ti
 check(silence(a + 1.6, now) === 0, 'and the sound comes back after it');
 visible = 'hidden'; run(0.2, 0.016); a = now; run(10, 1.0);
 check(silence(a, now) === 0, 'in a tab at the back it plays on with one turn a second');
+visible = 'visible'; run(5, 0.016);
+// A slow machine: mixing costs a sixth of the time it lasts, and the loading works on and on
+const cost = out.onaudioprocess;
+out.onaudioprocess = (e) => { cost(e); now += 0.0066; };
+page.pmAudio.hold(8); run(2, 0.03);
+check(page.pmAudio.ready() === 'yes', 'hold(8) is in hand within two seconds on a slow machine');
+a = now; run(40, () => 2.8);
+check(silence(a, now) === 0, 'and forty seconds of frames of 2.8 seconds each don\'t run it dry');
+page.pmAudio.mute(true); check(page.pmAudio.loud.every((g) => g.gain.value === 0), 'mute is heard at once, with eight seconds in hand');
+page.pmAudio.mute(false); check(page.pmAudio.loud.every((g) => g.gain.value === 1), 'and so is the sound coming back');
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
