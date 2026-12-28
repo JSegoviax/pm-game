@@ -40,6 +40,13 @@ func run() -> Array:
 			var last := Time.get_ticks_usec()
 			for i in FRAMES:
 				await RenderingServer.frame_post_draw
+				if get_viewport().get_camera_3d() != z.camera:
+					# Somebody spoke up where the reporter stands, and the picture went to them: back, and not counted
+					(z.camera as Camera3D).make_current()
+					await RenderingServer.frame_post_draw
+					await RenderingServer.frame_post_draw
+					last = Time.get_ticks_usec()
+					continue
 				var now := Time.get_ticks_usec()
 				var ms := (now - last) / 1000.0
 				last = now
