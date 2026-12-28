@@ -444,6 +444,28 @@ func show_condition(c: String, seconds := 2.5) -> void:
 	_cond_t = seconds
 
 
+## "Saved", small, in the top right beside the version number, for a second or so (autosave.gd). It never waits for
+## anything and nothing waits for it.
+var _saved: Label
+var _saved_tween: Tween
+
+func show_saved() -> void:
+	if _saved == null:
+		_saved = _label(8, HORIZONTAL_ALIGNMENT_RIGHT, UI.BRASS)
+		_saved.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_saved.offset_top = 1
+		_saved.offset_right = -10.0 - _version.get_theme_font("font").get_string_size(_version.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+		_saved.offset_left = _saved.offset_right - 60.0
+		_saved.text = "Saved"
+	if _saved_tween and _saved_tween.is_valid():
+		_saved_tween.kill()
+	_saved.modulate.a = 0.0
+	_saved_tween = create_tween()
+	_saved_tween.tween_property(_saved, "modulate:a", 0.9, 0.2)
+	_saved_tween.tween_interval(0.9)
+	_saved_tween.tween_property(_saved, "modulate:a", 0.0, 0.5)
+
+
 func flash() -> void:
 	_flash.color.a = 0.55
 	create_tween().tween_property(_flash, "color:a", 0.0, 0.6)

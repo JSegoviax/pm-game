@@ -21,6 +21,8 @@ extends SceneTree
 ##                     needs an office with none of the trial in it, so tests/test_last_walk.gd plays that
 ##     --lose-first    the first reporter is struck down once the Records Room is open, so the
 ##                     post-mortem and the next reporter's night (its doors still open) are played too
+##     --modern        play it in Modern, which saves as it goes
+##     --keep-saves DIR  keep a copy of every one of those saves, for tests/verify_saves.gd
 ## Exits 0 if the credits were reached and the title came back, 1 if not.
 
 const CELL := 0.25            # the walking grid
@@ -39,6 +41,10 @@ var most_reporters := 8
 var lose_first := false
 var lose := 0                 # this many reporters are struck down as they walk in (--lose)
 var ending := "expose"        # which way to finish: expose or morning (--ending)
+
+var modern := false           # New Game in Modern (--modern): the night saves itself as it goes
+var keep_saves := ""          # and a copy of each of those saves goes here (--keep-saves)
+var autosaves: Array = []     # [why, room, ms]
 
 var fail := ""                # why it stopped, or ""
 var steps: Array = []         # {"t", "frame", "reporter", "room", "what"}: what the film is cut from
@@ -65,6 +71,8 @@ func _initialize() -> void:
 			"--lose-first": lose_first = true
 			"--lose": lose = int(args[i + 1])
 			"--ending": ending = args[i + 1]
+			"--modern": modern = true
+			"--keep-saves": keep_saves = args[i + 1]
 			"--reporters": most_reporters = int(args[i + 1])
 	await process_frame
 	gs = root.get_node("GameState")
@@ -91,6 +99,10 @@ func _finish() -> void:
 	print("PLAY %s: %s" % ["PASS" if fail == "" else "FAIL", "title to credits" if fail == "" else fail])
 	print("PLAY TALLY %d reporter%s, %d rooms, %d:%02d of game time, %d hits taken, %d shoves" % [
 		r.reporters, "" if r.reporters == 1 else "s", rooms.size(), r.game_seconds / 60, r.game_seconds % 60, hurts, shoves])
+	if modern:
+		print("PLAY AUTOSAVES %d, slowest %s ms" % [autosaves.size(), autosaves.map(func(a) -> float: return float(a[2])).max()])
+	gs.settings.autosave = false
+	gs.save_settings()
 	gs.reset_all()
 	quit(0 if fail == "" else 1)
 
@@ -104,6 +116,8 @@ func _play() -> void:
 	_step("The title screen")
 	gs.force_seed = seed_   # new_night() takes it
 	await _choose("New Game")
+	await _until(func() -> bool: return _menu() == "Game mode", 5.0)
+	await _choose("Modern" if modern else "Classic")
 	_step("The opening")
 	while fail == "":
 		if not await _until(func() -> bool: return _fresh_night(), 240.0):
@@ -944,3 +958,10 @@ func _stop(why: String) -> void:
 func _on_log(e: Dictionary) -> void:
 	if e.type == "hurt":
 		hurts += 1
+	if e.type == "autosave":
+		autosaves.append([e.why, e.room, e.ms])
+		if keep_saves != "" and e.ok:
+			var to := keep_saves.path_join("%03d-%s" % [autosaves.size(), e.why])
+			DirAccess.make_dir_recursive_absolute(to)
+			for f in ["save.json", "meta.json"]:
+				DirAccess.copy_absolute(ProjectSettings.globalize_path("user://" + f), to.path_join(f))

@@ -20,7 +20,7 @@ extends Node
 ## 30 seconds and every slow moment, and every Godot error or warning (also the engine's own startup
 ## lines, where an audio driver failing would show).
 ##
-## It never saves the game (saving is only at a typewriter) and never sends anything anywhere.
+## It never saves the game (autosave.gd and the typewriters do) and never sends anything anywhere.
 ##
 ## R3 on a controller (F9 on a keyboard) marks a moment: a line in the log and a screenshot next to
 ## it, for "something felt wrong here".
@@ -385,6 +385,8 @@ func _describe_event(type: String, e: Dictionary) -> String:
 			return "TYPEWRITER: sent home %s" % ", ".join(ids.map(func(id) -> String: return GameState.item_name(str(id))))
 		"paused":
 			return "TYPEWRITER: paused the night (saved here)%s" % _where()
+		"autosave":
+			return "%s (%s) in %s ms%s" % ["AUTOSAVE" if e.get("ok", true) else "AUTOSAVE FAILED", e.get("why", "?"), e.get("ms", "?"), _where()]
 		"quit_to_title":
 			return "Quit to title without saving%s" % _where()
 		"message", "hint":
@@ -746,7 +748,7 @@ func summary() -> Array[String]:
 	out.append("Fights: hurt %d times, %d shots, %d swings, %d shoves, %d enemies down" % [
 		int(_counts.get("hurt", 0)), int(_counts.get("shot", 0)), int(_counts.get("swing", 0)),
 		int(_counts.get("shove", 0)), int(_counts.get("resident_down", 0)) + int(_counts.get("keeper_down", 0))])
-	out.append("Typewriter: %d sends, %d pauses. Marked moments: %d" % [int(_counts.get("dispatch", 0)), int(_counts.get("paused", 0)), _marks + int(_counts.get("flag", 0))])
+	out.append("Typewriter: %d sends, %d pauses. Autosaves: %d. Marked moments: %d" % [int(_counts.get("dispatch", 0)), int(_counts.get("paused", 0)), int(_counts.get("autosave", 0)), _marks + int(_counts.get("flag", 0))])
 	out.append("Frame rate: %d fps average, %d seconds under %d fps, worst frame %d ms%s" % [
 		int(round(_all_frames / maxf(_all_time, 0.001))), _slow_seconds, SLOW_FPS, int(_worst_ms),
 		" in " + _worst_where if _worst_where != "" else ""])

@@ -232,7 +232,8 @@ event and gives no reactive line.
 - Tonight's events: `GameState.flags.story_fired`, `{id: seconds into the night}`. A typewriter
   save keeps it with the night's other flags.
 - Between reporters: `GameState.meta.story`, the compound's memory: `ever` (once-ever events, by
-  reporter), `lines` (once lines heard) and `june` (the June counter). No event writes a save.
+  reporter), `lines` (once lines heard) and `june` (the June counter). No event writes a save. Modern's
+  autosaves wait while an event plays, and keep the ones waiting their turn (`waiting`, `take_up`).
 
 ## Firing one by hand
 

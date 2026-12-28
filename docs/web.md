@@ -22,7 +22,7 @@ What's different on the web, and only there:
   every desktop build.
 - **Music** builds one piece a frame (`music.gd`), because the web build has no worker threads.
   Expect short stutters in the first half minute while it builds.
-- **Saves** (typewriter only, as everywhere) go to the browser's storage for that page. Clearing
+- **Saves** (at a typewriter, and in Modern as you go, as everywhere) go to the browser's storage for that page. Clearing
   the browser's website data deletes them, and Safari can clear a site's storage after weeks
   without a visit.
 - The title menu has no Quit there (a tab doesn't need one).
