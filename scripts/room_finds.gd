@@ -273,6 +273,9 @@ const FINDS := {
 	"loading_dock": {"at": ["platform", "crates", "pallet", "bay"], "prompt": "Read the manifest",
 		"pages": ["Tonight's van: tonic to the gate shop, tonic to the post office. At the bottom, one crate for Perennial Biosciences: SUBJECT FILES, TRIAL NINE. FOR THE BOARD.",
 			"The board has asked for every file. It has never once asked for a subject back."]},
+	"bell_tower_foot": {"at": ["tower_book"], "prompt": "Read the tower book",
+		"pages": ["The ringers' book. Two bells hang in this tower, and each has a page.\n\nTHE GREAT BELL. For the services. Rung every night. CRACKED, 1971. MIND YOUR HEADS UNDER HER.",
+			"THE SMALL BELL. For Lauds.\n\nThere is one entry, in November 1930, and then the Founder's hand: PINNED. The rest of the page is blank, all the way down."]},
 }
 
 ## What a cache behind an hour key's door holds, by region: no weapons, but something to fight with.

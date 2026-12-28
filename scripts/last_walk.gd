@@ -774,10 +774,17 @@ func _process(delta: float) -> void:
 ## of them, wherever nothing stands in between. Nowhere like that, and the room's own camera will do.
 func _look_at(p: Dictionary) -> void:
 	var n := (p.node as Node3D).global_position
-	var low: bool = str(p.key).ends_with("asleep") or p.by == "warden"
-	var face := n + Vector3(0, 0.25 if str(p.key).ends_with("asleep") else (1.15 if low else 1.5), 0)
+	var lying: bool = str(p.key).ends_with("asleep")
+	var low: bool = lying or p.by == "warden"
+	var face := n + Vector3(0, 0.25 if lying else (1.15 if low else 1.5), 0)
 	var dir: Vector3 = (main.player.global_position - n) * Vector3(1, 0, 1)
 	dir = dir.normalized() if dir.length() > 0.2 else Vector3.BACK
+	if lying:   # from past their feet, so the face is the top of the picture and the right way up
+		var head: Vector3 = (p.node.head_node as Node3D).global_position
+		var hips: Vector3 = (p.node.hips as Node3D).global_position
+		dir = ((hips - head) * Vector3(1, 0, 1)).normalized()
+		n = Vector3(head.x, n.y, head.z)
+		face = head
 	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	var box: AABB = main._bounds[p.room]
 	for far: float in [2.3, 1.9, 2.7, 1.5]:
