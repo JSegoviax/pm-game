@@ -2517,7 +2517,7 @@ func _build_lab_corridor(order: Array) -> void:
 			_solid(room, Vector3(2.4, 1.0, 0.6), Vector3(-0.8, 0.5, -6.8))
 			P.desk(room, Vector3(-0.8, 0, -6.8), Vector3(2.4, 1.0, 0.6), "painted_cream", Vector3(0, 0, 1))
 			_chair(room, Vector3(-1.4, 1.0, -6.8), 0.4, "steel")
-			_chair(room, Vector3(-0.2, 1.0, -6.7), PI, "steel", true)
+			_chair(room, Vector3(-0.75, 1.0, -6.7), PI, "steel", true)   # clear of the gap
 			_light(room, Vector3(0, 3.3, 4.0), cold, 1.2, 9.0)
 			_light(room, Vector3(0, 3.3, -6.0), cold, 0.6, 6.0, true)
 			_mark("lab_hall_a", LAB_HALL + Vector3(-1.6, 1.03, -6.8), LAB)

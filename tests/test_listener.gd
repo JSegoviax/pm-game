@@ -16,6 +16,7 @@ func _initialize() -> void:
 	var gs = root.get_node("GameState")
 	gs.reset_all()
 	gs.pending = "night"
+	load("res://scripts/story_events.gd").muted = true   # no skull falling off a shelf (C01) while it listens
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in 600:
