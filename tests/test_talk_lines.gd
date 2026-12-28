@@ -132,6 +132,7 @@ func _initialize() -> void:
 	var repeats := 0
 	var back_to_back := 0
 	var last := ""
+	hall.carrying = false   # with R02's tray in his hands he leaves out the lines about his book
 	for i in 24:
 		var again := talk(s, hall)
 		if i == 0:
@@ -192,6 +193,7 @@ func _initialize() -> void:
 	gs.inventory.append("revolver")
 	check(ids_in(s, "member", "first").has("chat.member.first.revolver"), "carrying the revolver, a member tells you to put it away")
 	gs.inventory.erase("revolver")
+	main.eggs.stringer.skip()
 	main._rouse(1, "test")
 	check(ids_in(s, "member", "first").has("chat.member.first.walk_back"), "Uneasy: a member says they'll walk you back")
 	check(not ids_in(s, "member", "first").has("chat.member.first.revolver"), "the calm revolver line waits for a calm night")

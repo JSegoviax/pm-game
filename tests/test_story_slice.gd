@@ -83,15 +83,7 @@ func _initialize() -> void:
 		go(main, main.START_POS)
 		await until(main, func() -> bool: return gs.flags.get("watch_stopped", false) and not s.beats.cutting() and s._running == "", 900)
 		marks["R01_the_threshold"] = gs.flags.get("watch_stopped", false) and gs.flags.get("front_lamp_red", false)
-		# R02: the East Hallway's member is calm and comes by with the tray. On the first night that's
-		# after the man in the raincoat (tests/test_stringer.gd): here he has been and gone.
-		gs.flags["stringer"] = "gone"
-		gs.flags["stringer_told"] = true
-		s._tonight()["S01_the_man_in_the_raincoat"] = gs.night_time
-		if main.eggs.stringer.ames != null:
-			main.eggs.stringer.ames.occupied = false
-			main.eggs.stringer._let_go()
-			main.eggs.stringer._take_away()
+		# R02: the East Hallway's member is calm and comes by with the tray
 		go(main, main.HALL + Vector3(0, 0.05, 0))
 		await until(main, func() -> bool: return s.fired_tonight("R02_nobodys_in_a_hurry") and s._running == "", 900)
 		marks["R02_nobodys_in_a_hurry"] = str(gs.flags.get("story_tray_member", "")) != "" and (said(gs, "cup") or said(gs, "morning")
@@ -100,7 +92,9 @@ func _initialize() -> void:
 		go(main, main.WELCOME + Vector3(0, 0.05, 0))
 		await until(main, func() -> bool: return s.fired_tonight("R03_the_count") and s._running == "", 3600)
 		marks["R03_the_count"] = said(gs, "Forty-two") and said(gs, "And one guest.")
-		# R04 and R05: the Records Room rings the bell; a dispatch gets the editor's answer
+		# R04 and R05: the Records Room rings the bell; a dispatch gets the editor's answer. The man in
+		# the raincoat, who comes first (tests/test_stringer.gd), is left out of this
+		main.eggs.stringer.skip()
 		go(main, main.RECORDS + Vector3(0, 0.05, 0))
 		await until(main, func() -> bool: return s.fired_tonight("R04_the_bell_below") and s._running == "", 900)
 		marks["R04_the_bell_below"] = said(gs, "a bell rings once")

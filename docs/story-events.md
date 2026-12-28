@@ -137,7 +137,23 @@ Reporter 1 is the first the Courier sends, so they have no colleagues before the
 - **Nothing reporter 1 can hear or read speaks of an earlier reporter**: no colleagues, no "the last one", no numbers before theirs. Give such a line `"reporter_at_least": 2`, and reporter 1 a line of their own if the moment needs one (`"reporter_at_most": 1`).
 - **A file** (`lore.gd`) or **a room find** (`room_finds.gd`) that needs other words for reporter 1 has them in `first`: `[words, other words]`. A file that makes no sense before reporter 2 is `"when": "later"`.
 - **Whoever says they've read the reporters' words has to have been sent some.** `GameState.sent_tonight()` says whether this reporter has sent anything, `GameState.sent_before_tonight()` whether anyone before them did. Father Ashgrove's greeting (`main.founder_opening`) follows both.
-- **The man in the raincoat** is the Gazette's, the other paper in town.
+- **The man in the raincoat** is the Gazette's, the other paper in town: the Stringer. Nobody else may wear the raincoat or carry the Gazette's card.
+
+## The man in the raincoat (S01)
+
+Reporter 1's last scene before the house wakes (Jaime, Dec 28: "it should be as close to the point where the kept become hostile. it should be one of the last scripted events"). It has no room of its own: it plays behind whichever of the first three locked doors is opened first.
+
+| Door | Where he lies | When the house wakes |
+|---|---|---|
+| Records Room (Brass Key) | the Records Room | as Ames gets up: the bell (R04). Outside, it's Ames who is waiting (R06) |
+| Infirmary (Infirmary Key) | the Infirmary | as the reporter walks out |
+| The Grounds (Vespers Key) | the first room out there that isn't a safe one | as the reporter walks out |
+
+- **The alarm waits for him.** `main._rouse` asks `stringer.hold` first. Turning the key would have woken the house on the spot; on this one night it's kept back until he has been found, and never longer than that room. Attack Ames and it sounds at once.
+- **Ames gets there first.** Once the Brass Key is in hand and R02 (the tray) has played he leaves the East Hallway, out of sight. Until then it's an ordinary hallway, and he says his ordinary lines.
+- **If Ames was fought or killed before**, the man is found alone.
+- **After it, nothing calm.** R03 (the count) is held back once he's been found (`not_flag: man_found`). What can still play on that night is the house waking (R04, R09), the editor's wire (R05), the turn (R06), the nurse and the sleeper (R07, R08) and the Grounds' own three (G01 to G03).
+- **A night saved before the move** that had seen the scene in the hallway counts it as done; one where the house was already awake goes on without it.
 
 `tests/test_first_reporter.gd` reads every line, file and find for these.
 

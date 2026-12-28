@@ -3236,7 +3236,7 @@ const COVER_STEP := 0.75     # sample a standing spot every 0.75 m
 const COVER_NEEDED := 0.95   # a camera must keep you on screen across 95% of its area
 
 ## Standing spots on the floor of `room` (not on furniture), optionally limited to `box`.
-func _floor_points(room: String, box := AABB()) -> Array:
+func _floor_points(room: String, box := AABB(), step := COVER_STEP) -> Array:
 	var b: AABB = _bounds[room]
 	var out := []
 	var floor_y := b.position.y + 1.0
@@ -3253,8 +3253,8 @@ func _floor_points(room: String, box := AABB()) -> Array:
 					var on_floor := room == "Basement Stairs" or y < floor_y + 0.2
 					if on_floor:
 						out.append(Vector3(x, y + 0.05, z))
-			z += COVER_STEP
-		x += COVER_STEP
+			z += step
+		x += step
 	return out
 
 
@@ -4815,6 +4815,9 @@ func _on_room_entered(room: String) -> void:
 			if room == "East Hallway" and not residents.any(func(r) -> bool: return is_instance_valid(r) and r.resident_id == "hall" and r.can_talk() and r.home_room == room):
 				return   # nobody stands there tonight
 			await get_tree().create_timer(float(look[0]), false).timeout
+			if eggs.stringer.lies_in(room):
+				GameState.flags.erase(flag)   # not over him: it keeps until the next time in
+				return
 			hud.show_message(look[1], float(look[2]))
 
 

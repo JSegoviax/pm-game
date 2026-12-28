@@ -415,6 +415,8 @@ func beat_waiting(_s: Dictionary, ctx: Dictionary) -> void:
 	if main._bounds.has(to) and not (main._bounds[to] as AABB).has_point(spot + Vector3(0, 0.5, 0)):
 		spot = p + fwd * 0.95
 	spot.y = p.y
+	if main.eggs and main.eggs.stringer:
+		main.eggs.stringer.back(r)
 	r.held_until = GameState.night_time + 60.0
 	r.hold_face = true
 	r.strolling = false

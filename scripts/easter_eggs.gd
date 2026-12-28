@@ -6,7 +6,7 @@ extends Node
 ##
 ## Built on the rooms that exist now:
 ## - Keeper's log (Dormitory): the doorkeeper's book, his hand getting worse each entry.
-## - The first turn (East Hallway, reporter 1 only): the man the other paper sent, the Gazette's stringer.
+## - The first turn (behind the first locked door, reporter 1 only): the man the other paper sent, the Gazette's stringer.
 ## - At peace (reporter 1's briefing): the city sleeps easy. It shouldn't.
 ## - Little Ashgroves: twelve plaster figurines, one a night. Smash all twelve for the
 ##   Courier letter opener, a quick weapon that never breaks.
@@ -65,7 +65,7 @@ const DOCUMENTS := {
 	},
 	"stringer": {
 		"title": "The man on the floor",
-		"text": "A man in a raincoat, face down on the runner. He's been here a while.\n\nThe press badge on his lapel reads THE GAZETTE. STRINGER.\n\nHe's from the other paper in town. He went out on Friday, and never filed.",
+		"text": "A man in a raincoat, face down. He's been here a while.\n\nThe press badge on his lapel reads THE GAZETTE. STRINGER.\n\nA stringer isn't on the staff. The paper pays him by the story. He came out on Friday for this one, and never filed it.",
 	},
 	"subject_zero": {
 		"title": "A specimen jar",
@@ -119,7 +119,7 @@ func roll() -> void:
 
 ## The room dressing. Runs before the rooms are merged into a few meshes.
 const STRINGER := preload("res://scripts/stringer.gd")
-var stringer: Node   # the man in the East Hallway, reporter 1's first night
+var stringer: Node   # the man in the raincoat, reporter 1's first night
 
 func build() -> void:
 	register_files()

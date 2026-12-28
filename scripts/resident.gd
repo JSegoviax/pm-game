@@ -144,6 +144,7 @@ var _walk := 0.0
 ## calm resident does nothing of their own. With `hold_face` they keep their eyes on you.
 var held_until := -1.0
 var hold_face := false
+var truce := false       # the alarm isn't for them yet (stringer.gd): only a blow turns them
 var occupied := false    # has something of his own to do tonight: the passing events leave him to it
 var eyes_off := false    # hasn't looked at you yet, or won't
 var eyes_to := Vector3.INF   # an event has them looking at something
@@ -538,6 +539,8 @@ func story_held() -> bool:
 func wants_you() -> bool:
 	if provoked:
 		return true
+	if truce:
+		return false
 	if GameState.alert() < threshold:
 		return false
 	if threshold == 2 and home_room != "" and ripple.is_valid():

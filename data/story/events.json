@@ -24,18 +24,21 @@
     {
       "id": "S01_the_man_in_the_raincoat",
       "purpose": "reveal",
-      "note": "Reporter 1 walks into the East Hallway: Brother Ames is down on one knee over a man on the floor. He stops, turns his head, and gets up (scripts/stringer.gd).",
+      "note": "Reporter 1 walks into the first room behind a locked door (the Records Room, the Infirmary or the Grounds), the last thing before the Kept turn: Brother Ames is down on one knee over a man on the floor. He stops, turns his head, and gets up (scripts/stringer.gd).",
       "anchor": {
-        "story_room": "East Hallway"
+        "slot": "first_door",
+        "moment": "first_door"
       },
-      "trigger": "room_entered",
+      "trigger": "moment",
       "repeat": "once_per_reporter",
       "when": {
         "reporter_is": 1
       },
       "min_gap_seconds": 0,
       "if_spaced": "defer",
-      "if_abandoned": "The man is still there until the reporter leaves the hall; then he is taken away.",
+      "safe_room_ok": true,
+      "safe_room_why": "He lies behind the first locked door the reporter opens, and that can be the Records Room. Nobody in there turns on the reporter: Ames stays as he is until they leave.",
+      "if_abandoned": "The man is still there until the reporter leaves the room; then he is taken away.",
       "steps": [
         {
           "do": "beat",
@@ -77,6 +80,9 @@
       },
       "trigger": "room_entered",
       "repeat": "once_per_reporter",
+      "when": {
+        "not_flag": "man_found"
+      },
       "or_at_seconds": 360,
       "min_gap_seconds": 20,
       "if_spaced": "defer",
