@@ -246,8 +246,8 @@
       "when": {
         "reporter_at_least": 2
       },
-      "priority": 1,
-      "once": false,
+      "priority": 3,
+      "once": true,
       "text": "RECEIVED. {prev_surname_caps} GOT LESS THAN THIS OUT. GO FURTHER. F.D."
     },
     {

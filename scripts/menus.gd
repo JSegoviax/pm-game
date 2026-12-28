@@ -39,7 +39,7 @@ func pause() -> void:
 			opts.append("Play log")
 		if GameState.debug_tools() and main.has_method("_debug_menu"):
 			opts.append("Debug")
-		if GameState.mode in GameState.SUSPEND_MODES:
+		if GameState.mode in GameState.SUSPEND_MODES and str(main.last_walk.kind) == "":   # not on the way out
 			opts.append("Suspend the night")   # the endgame's own save: picked up once
 		opts.append("Quit to title")
 		var i: int = await hud.choose("Paused", opts, true, _status())

@@ -202,6 +202,12 @@ func morning() -> void:
 	await night(1231, false, open_all)
 	gs.add_item("key_lauds")
 	gs.meta["files"] = ["music_room"]
+	gs.set_june(1)   # the last chance, and this reporter only passed her door
+	gs.log_event("room", {"room": "Trial Ward"})
+	var K = main.keeper   # the crypt's hunt has been and gone, as it has by the time anybody sits down with him
+	gs.flags["keeper_last_hunt"] = 2
+	gs.flags["keeper_went_to_sanctum"] = true
+	K._last_hunt = 2
 	var walk = main.last_walk
 	main.player.global_position = main.SANCTUM + Vector3(0, 0.05, -1.2)
 	main._update_camera(true)
@@ -216,7 +222,8 @@ func morning() -> void:
 	await frames(10)
 	check(gs.flags.get(walk.TOLD, false), "he knows")
 	check(main.residents.any(func(r) -> bool: return is_instance_valid(r) and str(r.resident_id) == "lauds_0" and r.is_hostile()), "and two of them are in the Chapel")
-	check(main.keeper.where == main.keeper.Where.COMING, "and the Keeper is coming")
+	await frames(30)
+	check(K.where == K.Where.COMING and not said("He won't come in here"), "and the Keeper is coming, though his hunt in the crypt is over")
 	check(not walk.can_say(), "it's only said once")
 	# Up to the Belfry
 	main.player.global_position = walk.BELFRY_AT + Vector3(1.8, 0.05, 1.2)
@@ -243,6 +250,7 @@ func morning() -> void:
 	check(await until(func() -> bool: return said("They stop at the smallest stone"), 14.0), "the footprints stop at the small stone")
 	check(await until(func() -> bool: return texts(main.endings).contains("BELL RINGS AT ASHGROVE"), 12.0), "BELL RINGS AT ASHGROVE COMPOUND")
 	check(gs.meta.endings.has("morning") and not gs.world("story_printed"), "it's an ending of its own: the story that ran is still to be written")
+	check(gs.june() == 1 and not gs.world("june_sings"), "June walked out with everybody else: she isn't counted lost")
 	check(gs.meta.history[-1].cause == "came back with the morning", "and the reporter came back")
 	await create_timer(1.5).timeout
 	await press()
@@ -262,6 +270,9 @@ func after() -> void:
 		gs.remember("story_printed"))
 	check(who("founder") == null, "the founder's chair is empty")
 	check(main.last_walk.may_ring(), "the bell can be rung without him")
+	gs.last_edition = "x"
+	check(not main.last_walk.may_ring(), "but not in the Last Edition, which has its own way out")
+	gs.last_edition = ""
 	check(not main.get_node("FoundersStair").find_children("*", "MultiMeshInstance3D", true, false).is_empty(), "wet footprints go up his stair")
 	await night(78, false, open_all)
 	check(main.get_node("FoundersStair").find_children("*", "MultiMeshInstance3D", true, false).is_empty(), "and none on a night he's still there")

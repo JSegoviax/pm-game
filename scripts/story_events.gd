@@ -702,7 +702,8 @@ func _process(_delta: float) -> void:
 				_offer(str(e.id), {"room": str(main.get("_room")), "timed": true})
 	for q in _queue.duplicate():
 		var e := event(q.id)
-		if not _countable(e) or not holds(e.get("when", {}), q.ctx):
+		var gone: bool = bool(e.get("ends_on_leave", false)) and str(q.ctx.get("room", "")) not in ["", str(main.get("_room"))]   # it comes again with the room
+		if gone or not _countable(e) or not holds(e.get("when", {}), q.ctx):
 			_queue.erase(q)
 		elif not _blocked(e):
 			_queue.erase(q)

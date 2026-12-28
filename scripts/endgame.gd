@@ -376,7 +376,7 @@ func typewriter_used() -> void:
 # ---------------------------------------------------------------- the Long Night
 
 func tick(_delta: float) -> void:
-	if GameState.mode != "long_night":
+	if GameState.mode != "long_night" or str(main.last_walk.kind) != "":   # the bell has been rung: no more hours
 		return
 	var t := GameState.night_time
 	for h in HOURS:

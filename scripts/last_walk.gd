@@ -297,6 +297,7 @@ func run() -> void:
 	main._call_choir()
 	main._rouse(2, "said her name to him")
 	if main.keeper != null and is_instance_valid(main.keeper) and not main.keeper.held:
+		main.keeper.last_stretch()   # the crypt's is over once you've been in the Sanctum
 		main.keeper.release_now(9.0)
 	for i in 2:
 		var at: Vector3 = main.CHAPEL + Vector3(-0.6 + 1.2 * i, 0.05, 7.0)
@@ -308,8 +309,10 @@ func run() -> void:
 
 # ---------------------------------------------------------------- the bell
 
+## Once he's been told; or on any night after the story ran. (The compound turned over and the Last
+## Edition count as such nights too, but they have endings of their own.)
 func may_ring() -> bool:
-	return GameState.flags.get(TOLD, false) or main.awake()
+	return GameState.flags.get(TOLD, false) or (main.awake() and GameState.mode != "overturned" and GameState.last_edition == "")
 
 
 func _rope_prompt() -> String:
@@ -840,6 +843,10 @@ func _morning_over() -> void:
 	main._dead = true
 	GameState.meta["ending"] = ENDING
 	main.ENDINGS_SCRIPT.record(ENDING)
+	if GameState.mode != "story":
+		GameState.story_record(GameState.mode + "_won", true)
+	if GameState.june() >= 1:
+		GameState.flags["june_named"] = true   # she walked out with everybody else: she isn't lost tonight
 	var summary: Dictionary = GameState.end_night("came back with the morning")
 	Recorder.finish("ending_morning", summary)
 	await main.hud.fade(1.0, 1.6).finished

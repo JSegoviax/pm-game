@@ -346,7 +346,14 @@ func pressure() -> float:
 	return 0.0
 
 
-## Sends him now (the debug menu, and the tests).
+## The stretch that ends only at the gate, whatever came before it (the bell ending's run).
+func last_stretch() -> void:
+	hunt = HUNTS.size() - 1
+	_last_hunt = hunt
+	GameState.flags["keeper_last_hunt"] = hunt
+
+
+## Sends him now (the bell ending, the debug menu, and the tests).
 func release_now(delay := 4.0) -> void:
 	if slain():
 		return

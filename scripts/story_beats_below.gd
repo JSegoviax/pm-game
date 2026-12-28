@@ -30,7 +30,8 @@ func _process(delta: float) -> void:
 	if _on_screen != null and is_instance_valid(_on_screen):
 		_walk_past(delta)
 	if not _shut.is_empty() and GameState.night_time >= _shut_until:
-		main.open_door(_shut)
+		if str(_shut.get("shut", "")) == "keys":   # the way out may have shut it for good since (last_walk.gd)
+			main.open_door(_shut)
 		_shut = {}
 
 
@@ -235,7 +236,7 @@ func beat_ten(_s: Dictionary, _ctx: Dictionary) -> void:
 	await _wait(0.5)
 	if is_instance_valid(ten) and not ten.is_hostile() and not ten.is_dead():
 		ten.provoked = true
-		ten._turn()
+		ten._wake()   # up from the gurney first, and then he turns
 		GameState.log_event("ten_is_up", {"who": str(ten.resident_id)})
 
 

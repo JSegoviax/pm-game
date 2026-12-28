@@ -172,6 +172,8 @@ func below() -> void:
 	await offer("L07_ten_is_up", "moment", {"room": "Trial Ward", "name": "forms_taken"})
 	var up: bool = await until(func() -> bool: return main.residents.any(func(r) -> bool: return is_instance_valid(r) and r.kind == "subject" and r.is_hostile()), 8.0)
 	check(up and said("Subject 10 is out of bed"), "taking the forms once it's roused gets Subject 10 out of bed")
+	check(main.residents.all(func(r) -> bool: return not is_instance_valid(r) or r.kind != "subject" or not r.is_hostile() or absf(r._body.rotation.x) < 0.3),
+		"and on their feet, not lying down")
 
 	# ---- L03: a door locks, never the only one, and opens again
 	await night(413, false, open_house)
