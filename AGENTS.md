@@ -52,7 +52,7 @@ Run the tests before you hand work back, and add tests with new features.
 
 ## Before a build goes to Jaime
 
-Every Deck build is played start to finish, filmed and speed-tested against the last Deck build before he gets it: `tools/verify/verify.sh <the zip>`, about 15 minutes. Follow `.claude/skills/verify/SKILL.md`: it says what a fail is and what the check can't show (the Deck's real frame rate and feel stay with his own play-test). When you add a lock, a puzzle or a step to the road to the ending, teach `tests/verify_play.gd` to do it (`--ending morning` for the bell; `tests/verify_inverted.gd` for the Inverted Compound).
+Every Deck build is played start to finish, filmed and speed-tested against the last Deck build before he gets it: `tools/verify/verify.sh <the zip>`, about 20 minutes. Follow `.claude/skills/verify/SKILL.md`: it says what a fail is and what the check can't show (the Deck's real frame rate and feel stay with his own play-test). When you add a lock, a puzzle or a step to the road to the ending, teach `tests/verify_play.gd` to do it (`--ending morning` for the bell; `tests/verify_inverted.gd` for the Inverted Compound).
 
 ## GitHub Actions
 
