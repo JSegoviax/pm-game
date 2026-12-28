@@ -125,8 +125,8 @@ func way(flag: String) -> void:
 	check(not ames.can_talk() and gs.alert() == 0, "he can't be spoken to before he's seen you, and the house still sleeps")
 	var w := await watch(main)
 	check(w.all.contains("crouched over a man in a raincoat") and w.all.contains("Slowly, he turns his head") and w.all.contains("Is he breathing?") and w.all.contains("Not for some time"),
-	check(not w.all.contains("it's quiet"), "and nothing says how quiet it is over him")
 		"the scene says what it shows:\n%s" % w.all)
+	check(not w.all.contains("it's quiet"), "and nothing says how quiet it is over him")
 	check(w.eyes.size() > 20 and (w.eyes[0] as Vector3).distance_to(w.eyes[-1]) > 1.0, "his head really comes round (%d frames)" % w.eyes.size())
 	check(not main.player.frozen and ames._body.gait.idle != "crouch_over" and ames.can_talk() and not ames.is_hostile(), "then he's on his feet and the reporter has the stick back")
 	var safe: bool = main.is_safe_room(room)
