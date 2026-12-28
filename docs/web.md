@@ -57,7 +57,7 @@ What's different on the web, and only there:
   it in the opening and on the loading card. So Godot's ScriptProcessor isn't a real one here:
   `steadyOutput()` in `tools/web/pm_audio.js` stands in its place, mixes ahead and gives the browser
   each piece with the time it plays at, and the browser's own sound thread does the rest. It keeps
-  0.12 to 0.35 seconds in hand by how slow the page has been lately. Work that will hold the page
+  0.15 to 0.35 seconds in hand by how slow the page has been lately. Work that will hold the page
   longer asks for more first: `WebSound.hold(tree, seconds, frames)` before it and `release()` after
   (`scripts/web_sound.gd`; the opening, the build and every door do). `release(true)` lets go of what
   was mixed ahead, so the next sound isn't late. The play log's Audio line says how often it ran out

@@ -97,7 +97,8 @@ func play() -> void:
 		hud.set_black(true)
 		hud.show_loading()
 		_cam.look_at_from_position(ORIGIN + Vector3(1.6, 2.4, 3.2), ORIGIN + Vector3(-0.2, 1.0, -1.6))
-		await WARM_UP.view(self, _cam, hud.card_progress)
+		await WARM_UP.view(self, _cam, func(done: float) -> void: hud.card_progress(done * 0.7))
+		await _warm_shots()
 		hud.hide_card(0.0, 0.01)
 	WEB_SOUND.release(true)
 	if version == "full":
@@ -116,6 +117,35 @@ func play() -> void:
 		PlayLog.note("Intro: skipped")
 	_cam.current = false
 	_story.free()
+
+
+## Every later shot, once behind the loading bar (browsers only): what a set shows for the first
+## time holds the page while its shaders are made, and in the middle of a line that tears the sound.
+## Each is [the set, from, to, field of view].
+const WARM_SHOTS := [
+	[Vector3.ZERO, Vector3(0.15, 1.45, -1.25), Vector3(0.15, 0.76, -1.52), 52.0],
+	[Vector3.ZERO, Vector3(0.80, 1.66, -0.02), Vector3(-0.16, 1.36, -2.3), 42.0],
+	[Vector3.ZERO, Vector3(-0.62, 1.62, -1.85), Vector3(0.22, 1.40, -0.55), 48.0],
+	[Vector3.ZERO, Vector3(-0.50, 1.50, -0.95), Vector3(0.02, 1.38, -2.3), 46.0],
+	[Vector3.ZERO, Vector3(2.35, 1.62, -2.2), Vector3(2.86, 1.58, -3.95), 52.0],
+	[Vector3.ZERO, Vector3(-1.6, 1.6, -0.8), Vector3(-4.0, 1.0, -3.0), 52.0],
+	[ROAD, Vector3(LANE - 1.6, 2.2, 12.2), Vector3(LANE + 0.4, 0.9, 0.0), 52.0],
+	[ROAD, Vector3(-2.6, 0.7, -38.0), Vector3(0.0, 0.8, -29.0), 52.0],
+	[ROAD, Vector3(3.0, 1.5, -57.9), Vector3(3.75, 1.72, -63.0), 40.0],
+	[GATE, Vector3(-3.4, 1.9, 10.5), Vector3(0.6, 1.4, 0.0), 52.0],
+	[GATE, Vector3(3.0, 1.7, 3.6), Vector3(1.9, 1.4, 1.2), 48.0],
+	[GATE, Vector3(1.75, 1.75, 2.0), Vector3(1.75, 1.0, 1.25), 52.0],
+	[GATE, Vector3(0.6, 1.5, 6.5), Vector3(0.0, 1.6, -8.0), 52.0],
+]
+
+func _warm_shots() -> void:
+	for i in WARM_SHOTS.size():
+		var s: Array = WARM_SHOTS[i]
+		_cam.fov = s[3]
+		_cam.look_at_from_position(ORIGIN + s[0] + s[1], ORIGIN + s[0] + s[2])
+		await get_tree().process_frame   # drawn at the end of this one
+		hud.card_progress(0.7 + 0.3 * float(i + 1) / WARM_SHOTS.size())
+	await get_tree().process_frame
 
 
 # ---------------------------------------------------------------- the beats

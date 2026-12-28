@@ -45,9 +45,10 @@ func _initialize() -> void:
 			n += 1
 			var img: Image = root.get_texture().get_image()
 			img.save_png("%s/%03d_%s.png" % [out, n, intro.shots[-1] if not intro.shots.is_empty() else "black"])
-		if since == 55:
+		# The first press puts the rest of a typed line up, the next moves on
+		if since >= 55 and since % 15 == 10:
 			Input.action_press("interact")
-		if since == 58:
+		if since > 55 and since % 15 == 13:
 			Input.action_release("interact")
 	print("saved %d frames to %s" % [n, out])
 	quit(0)

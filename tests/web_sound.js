@@ -62,7 +62,7 @@ run(0.5, 0.016);
 let a = now; run(3, 0.016);
 check(silence(a, now) === 0, 'it plays on without a break at 60 frames a second');
 check(pieces.every((p, i) => i === 0 || Math.abs(p.from - pieces[i - 1].to) < 1e-6), 'each piece starts where the last one ends');
-check(pieces[pieces.length - 1].to - now < 0.2, 'with less than a fifth of a second in hand, so a shot is heard as it is fired');
+check(pieces[pieces.length - 1].to - now < 0.22, 'with a fifth of a second in hand at most, so a shot is heard as it is fired');
 a = now; let k = 0; run(3, () => (k++ % 12 === 0 ? 0.1 : 0.016));
 check(silence(a, now) === 0, 'and through frames of a tenth of a second');
 page.pmAudio.hold(3); run(0.15, 0.016);

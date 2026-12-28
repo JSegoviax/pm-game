@@ -106,7 +106,7 @@
 		}
 	}
 
-	const LEAD_MIN = 0.12;      // seconds of sound in hand when the page answers quickly
+	const LEAD_MIN = 0.15;      // seconds of sound in hand when the page answers quickly
 	const LEAD_MAX = 0.35;      // and when it's slow: any more and a shot is heard after its flash
 	const LEAD_HIDDEN = 2.5;    // in a tab at the back, where the browser runs timers once a second
 	const FADE = 0.012;         // if it does run out, it goes and comes back softly instead of with a crack
