@@ -3410,6 +3410,28 @@ func stop_smiling() -> void:
 	_parts = {}
 
 
+## A smile of their own: a plain mouth turns up at the corners (June, in the morning). Nothing like the other one.
+func smile() -> void:
+	if bool(look.get("turned", false)):
+		return
+	if face != null:
+		face.settle()
+	var R := R_HEAD
+	var lip := Color(0.30, 0.10, 0.09)
+	_pr(R, 28, 26, 36, 31, _head_skin)
+	_pr(R, 29, 29, 34, 29, lip)
+	for x: int in [28, 35]:
+		_pp(R, x, 28, lip)
+	for x: int in [27, 36]:
+		_pp(R, x, 27, lip, 0.9)
+		_shade(R, x - 1, 24, x + 1, 25, -0.10)   # the cheeks go up with it
+	_pr(R, 30, 30, 33, 30, _head_skin.lerp(Color(0.66, 0.30, 0.28), 0.5))
+	_shade(R, 30, 32, 33, 32, 0.08)
+	char_texture.update(_img)
+	if face != null:
+		face.at_rest()
+
+
 ## The shotgun took the head (main.gd _blow_head_off): the head's mesh goes, and a ragged stump
 ## is left at the neck. Returns false for a body built without a head of its own.
 func lose_head() -> bool:

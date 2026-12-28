@@ -584,8 +584,8 @@ func _person(room: String, look: String, she: bool, at: Vector3, face: Vector3, 
 	body.rotation.y = atan2(-face.x, -face.z)
 	if clip != "":
 		body.play(clip, {"hold": true, "speed": 60.0, "fade": 0.0})
-	elif kind == "expose":
-		body.stop_smiling() if body.has_method("stop_smiling") else null
+	if kind != "his_story":
+		body.stop_smiling()   # nobody has told them to
 	for i in 2:
 		body.animate(0.0, false, false, 0.05)
 	main.story.beats._share_layers(body)
@@ -632,10 +632,42 @@ func _morning_people() -> void:
 		var s: Array = spots[0]
 		_clear_round(room, s[0], s[0])
 		if room == "Welcome Hall" and GameState.june() >= 1:
-			_person(room, "june", true, s[0], Vector3(0, 0, -1).rotated(Vector3.UP, float(s[1])), "walk.morning.june", "june")
+			var wall := _by_the_wall(room)
+			if wall.is_empty():
+				wall = [s[0], Vector3(0, 0, -1).rotated(Vector3.UP, float(s[1]))]
+			_clear_round(room, wall[0], wall[0])
+			_person(room, "june", true, wall[0], wall[1], "walk.morning.june", "june").smile()
 		elif beds < 2:
 			_person(room, "worshipper", beds == 0, s[0], Vector3(0, 0, -1).rotated(Vector3.UP, float(s[1])), "walk.morning.asleep" if beds == 0 else "", "", "fall_back")
 			beds += 1
+
+
+## A clear spot close to one of the room's walls, as near the way through as can be, with nobody and no
+## door beside it: [where, the way into the room], or [].
+func _by_the_wall(room: String) -> Array:
+	var b: AABB = main._bounds[room]
+	var mid := b.get_center()
+	var best := []
+	var nearest := INF
+	for wall: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var along := wall.cross(Vector3.UP)
+		var half := absf(wall.x) * b.size.x / 2.0 + absf(wall.z) * b.size.z / 2.0
+		var length := absf(along.x) * b.size.x / 2.0 + absf(along.z) * b.size.z / 2.0
+		var t := -length + 0.8
+		while t <= length - 0.8:
+			var at := Vector3(mid.x, b.position.y + 1.05, mid.z) + wall * (half - 0.45) + along * t
+			t += 0.4
+			if not main._free_spot(at) or not main._free_spot(at - wall * 0.9):
+				continue
+			if people.any(func(p) -> bool: return p.room == room and (p.node as Node3D).global_position.distance_to(at) < 2.2):
+				continue
+			var from_doors := INF
+			for d in _doors_of(room):
+				from_doors = minf(from_doors, (d.pos as Vector3).distance_to(at))
+			if from_doors > 1.5 and from_doors < nearest:
+				nearest = from_doors
+				best = [at, -wall]
+	return best
 
 
 # ---------------------------------------------------------------- morning
@@ -735,6 +767,39 @@ func _process(delta: float) -> void:
 				main.Voices.learn(text)   # June says who she is, and is called it
 				main.hud.show_message("", 0.0)   # one line at a time on the way out: there are faces to see
 				main.hud.show_message(text, 5.5, main.story.last_speaker)
+				_look_at(p)
+
+
+## A look at whoever is speaking, from close by, before the reporter walks on: from the reporter's side
+## of them, wherever nothing stands in between. Nowhere like that, and the room's own camera will do.
+func _look_at(p: Dictionary) -> void:
+	var n := (p.node as Node3D).global_position
+	var low: bool = str(p.key).ends_with("asleep") or p.by == "warden"
+	var face := n + Vector3(0, 0.25 if str(p.key).ends_with("asleep") else (1.15 if low else 1.5), 0)
+	var dir: Vector3 = (main.player.global_position - n) * Vector3(1, 0, 1)
+	dir = dir.normalized() if dir.length() > 0.2 else Vector3.BACK
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var box: AABB = main._bounds[p.room]
+	for far: float in [2.3, 1.9, 2.7, 1.5]:
+		for turn: float in [0.5, -0.5, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0]:
+			var eye := n + dir.rotated(Vector3.UP, turn) * far + Vector3(0, 1.9 if low else 1.55, 0)
+			if not box.grow(-0.35).has_point(eye):
+				continue
+			var clear := true
+			for to: Vector3 in [face, face - Vector3(0, 0.15 if low else 0.5, 0)]:
+				var q := PhysicsRayQueryParameters3D.create(eye, to)
+				q.exclude = [main.player.get_rid()]
+				clear = clear and space.intersect_ray(q).is_empty()
+			var past: Vector3 = main.player.global_position + Vector3(0, 1.4, 0)   # nor the back of the reporter's head
+			if Geometry3D.get_closest_point_to_segment(past, eye, face).distance_to(past) < 0.45:
+				clear = false
+			if clear:
+				main.story.beats.hold_player(LOOK)
+				main.story.beats.cut(eye, face - Vector3(0, 0.0 if low else 0.18, 0), LOOK, 44.0)
+				return
+
+
+const LOOK := 2.8    # seconds: long enough to see who it is
 
 
 ## main.gd's shut doors come to story_beats_below.gd; the walk's say where the way is.
