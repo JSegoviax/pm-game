@@ -4058,7 +4058,7 @@
       },
       "priority": 1,
       "once": false,
-      "text": "\"Tell the next one to call me June. There's always a next one, and I do lose it, in between.\""
+      "text": "\"If they send somebody after you, tell them to call me June. I do lose it, in between.\""
     },
     {
       "id": "june.quiet",
@@ -4142,7 +4142,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "Nell Garrow's brother is in a drawer with a number on it. He isn't dead. He isn't anything else, either."
+      "text": "Nell Garrow's brother is in a drawer with a number on it. They call him a volunteer. He's still breathing."
     },
     {
       "id": "ashgrove.asked.june",
@@ -4174,7 +4174,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The speaker in the cage clicks off in the middle of the word. The brick goes by. It doesn't come back on."
+      "text": "The speaker in the cage clicks off in the middle of his sentence. It doesn't come back on. The brick goes by."
     },
     {
       "id": "screen.keeper",
@@ -4232,7 +4232,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "A skull comes off its shelf across the room, and rolls. What's standing in here turns to the noise, and away from you."
+      "text": "A skull comes off its shelf across the room, and rolls. Whatever is in here with you turns toward the noise, and away from you."
     },
     {
       "id": "keeper.bar.card",
@@ -4284,7 +4284,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "It sounded for about as long as you could hold your breath. Now the river's black again."
+      "text": "The horn went on for about as long as you could hold your breath. Now the river's black again."
     },
     {
       "id": "stone.kneels",
@@ -4308,7 +4308,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The bell rope is swinging, a hand's width each way. There's no wind in here, and nobody has let go of it."
+      "text": "The bell rope is swinging, a hand's width each way. There's no wind in here, and there's nobody near it."
     },
     {
       "id": "ashgrove.lauds.keep",
@@ -4316,7 +4316,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "\"She wanted to ring Lauds.\"\n\nHe doesn't move for so long that the candle does it for him.\n\n\"I keep that key myself,\" he says."
+      "text": "\"She wanted to ring Lauds.\"\n\nHe doesn't move for a long while. Only the candle does.\n\n\"I keep that key myself,\" he says."
     },
     {
       "id": "lauds.show_key",
@@ -4356,7 +4356,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The bell rope is looped up out of reach and tied in black ribbon, with a tag on it in his handwriting. You could untie it. But it's his daughter's, and he's still sitting down there. Somebody ought to say it to him first."
+      "text": "The bell rope is looped up high and tied in black ribbon, with a tag in Father Ashgrove's handwriting. You could untie it. But it was his daughter's, and he's still sitting down there. Somebody ought to say it to him first."
     },
     {
       "id": "belfry.clock.not_yet",
@@ -4372,7 +4372,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The ribbon comes apart in your fingers. The rope drops down beside the box, at about the right height for somebody nine."
+      "text": "The ribbon comes apart in your fingers. The rope drops down beside the box, at about the right height for a child of nine."
     },
     {
       "id": "belfry.rope.stuck",
@@ -4508,7 +4508,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "She's standing where she was when it stopped. The candle has burned down to her fingers. She hasn't noticed."
+      "text": "She's standing where she was when the singing stopped. The candle has burned down to her fingers. She hasn't noticed."
     },
     {
       "id": "walk.expose.2",
@@ -4548,7 +4548,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "She's crying, with nothing at all in her face. It just runs."
+      "text": "She's crying, but nothing in her face moves. The tears just run."
     },
     {
       "id": "walk.expose.7",
@@ -4644,7 +4644,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The warden is down on the bottom stair with his ring of keys on the floor beside him. He doesn't get up. He doesn't look as if he's been asked to, for once."
+      "text": "The warden is down on the bottom stair with his ring of keys on the floor beside him. He doesn't get up. For once, nobody has asked him to."
     },
     {
       "id": "walk.morning.june",
@@ -4684,7 +4684,7 @@
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "The wet footprints go out through the garden door and across the grass. They're an old man's, and bare, and they don't stop to look at anything."
+      "text": "The wet footprints go out through the garden door and across the grass. An old man's bare feet made them, and they go in a straight line."
     },
     {
       "id": "dawn.stone",
@@ -4900,7 +4900,7 @@
       },
       "priority": 1,
       "once": false,
-      "text": "\"That's six desks out there. Nobody's to clear them.\""
+      "text": "\"That's six desks out there. I've told everyone to leave them alone.\""
     },
     {
       "id": "intro.newsroom.short.others.8",
@@ -5070,7 +5070,7 @@
       },
       "priority": 1,
       "once": false,
-      "text": "RECEIVED. I HAVE MOVED MY CHAIR IN BESIDE THE MACHINE. KEEP TYPING. F.D."
+      "text": "RECEIVED. I HAVE MOVED MY CHAIR IN BESIDE THE MACHINE. TAKE AS LONG AS YOU NEED. F.D."
     },
     {
       "id": "telex.reply.later.printer",
@@ -5270,7 +5270,7 @@
       },
       "priority": 2,
       "once": false,
-      "text": "\"You saw the one in twelve. We turn him twice a week. He's never any trouble.\""
+      "text": "\"You've seen Twelve, then. We turn him twice a week. He's never any trouble.\""
     },
     {
       "id": "talk.nurse.june",
@@ -5300,7 +5300,7 @@
       },
       "priority": 1,
       "once": false,
-      "text": "\"You people never bring a bag. I've started keeping toothbrushes.\""
+      "text": "\"You people never pack for the night. I've started keeping toothbrushes.\""
     },
     {
       "id": "talk.nurse.bed",
@@ -5310,7 +5310,7 @@
       },
       "priority": 1,
       "once": false,
-      "text": "\"There's a bed made up. I do it when I hear the car now.\""
+      "text": "\"There's a bed made up. I don't bother stripping it between you now.\""
     },
     {
       "id": "talk.kell.batch",
@@ -5361,7 +5361,7 @@
       },
       "priority": 2,
       "once": false,
-      "text": "\"You read the stone. I will keep them. He has. Look at us.\""
+      "text": "\"You read the stone. It says he will keep them. And he has. Look at us.\""
     },
     {
       "id": "talk.worshipper.congregation",
@@ -5391,7 +5391,7 @@
       },
       "priority": 2,
       "once": false,
-      "text": "\"Twelve answers to Father now. It took nine weeks. It took me two.\""
+      "text": "\"Twelve only answers to Father now. It took him nine weeks. It took me two.\""
     },
     {
       "id": "talk.worshipper.count_3",
@@ -5461,7 +5461,7 @@
       },
       "priority": 2,
       "once": false,
-      "text": "\"You've seen the photograph. The same chin. One does so hope it's catching.\""
+      "text": "\"You've seen the photograph. He hasn't aged a day. One does so hope it's catching.\""
     },
     {
       "id": "talk.benefactor.shipping",
@@ -5471,7 +5471,7 @@
       },
       "priority": 2,
       "once": false,
-      "text": "\"General tonic, for general people. I had some shares put by before you came.\""
+      "text": "\"General tonic, for the general public. I bought my shares before you came.\""
     },
     {
       "id": "talk.benefactor.sleepless",
@@ -5611,7 +5611,7 @@
       },
       "priority": 2,
       "once": false,
-      "text": "\"Someone has had the shelves open. I shall have to change it to another date. There are so few that matter.\""
+      "text": "\"Someone has had the shelves open. I shall have to change the code to another date. There are so few that matter.\""
     },
     {
       "id": "turn.member.ran",
@@ -5661,7 +5661,7 @@
       },
       "priority": 0,
       "once": false,
-      "text": "\"You're putting out the count.\""
+      "text": "\"You're spoiling the count.\""
     },
     {
       "id": "turn.benefactor.paid",
@@ -5817,7 +5817,7 @@
       "priority": 0,
       "once": false,
       "ask": "\"Which of these were reporters?\"",
-      "text": "\"Next to them. There's a space. We leave one, now, on the end.\""
+      "text": "\"From the Courier? There's a space beside the others. We leave one on the end, now.\""
     },
     {
       "id": "chat.benefactor.first.again",
