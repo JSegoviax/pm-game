@@ -26,7 +26,7 @@ extends Node
 ## - Subject Zero is in five of the Kept, a green light over each head, seen through the
 ##   spectacles. Cut all five and it has only Father Ashgrove left; he gets up from his desk and
 ##   comes for you. Cut him down and the compound is the right way up: the ending.
-## Saving is still only at a typewriter. Owned by main.gd, which calls in at a few points.
+## Saving is as in the story: at a typewriter, and in Modern as you go (autosave.gd). Owned by main.gd, which calls in at a few points.
 
 const HOSTS := 5           # bodies Subject Zero is in when the compound turns over
 const FURY := 1.75         # the Kept, turned over: quicker than the awake compound's 1.4

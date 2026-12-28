@@ -605,6 +605,7 @@ var settings := {
 	"show_stats": false,   # the FPS / frame time readout in the corner
 	"record_runs": false,  # write run reports to ~/PMRuns (always on in test builds)
 	"play_log": true,      # write a play log of each session to ~/PMLogs (scripts/play_log.gd)
+	"autosave": false,     # the game mode: off is Classic (only a typewriter saves), on is Modern (scripts/autosave.gd)
 	"intro": 1,            # the opening before a night (scripts/intro.gd): 0 off, 1 short after the first reporter, 2 always full
 	"sound_device": "",    # the sound output picked in Debug > Sound check; "" is the system's default
 }
@@ -973,6 +974,7 @@ func new_night() -> void:
 	night_time = 0.0
 	attack_hold = 0.0
 	run_file = ""
+	saved_as = {}
 	_streams = {}
 	var r := RandomNumberGenerator.new()
 	r.randomize()
@@ -1989,26 +1991,38 @@ func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 
 
+## The game modes that Modern saving goes with. Long Night and Unbroken are one reporter, once, with
+## a Suspend of their own; Hardcore's typewriters cost a ribbon, which an autosave would give away.
+const AUTOSAVE_MODES := ["story", "randomizer", "overturned"]
+
+## Whether tonight saves itself as it goes (Modern). Off, only a typewriter does (Classic).
+func autosaves() -> bool:
+	return bool(settings.autosave) and mode in AUTOSAVE_MODES and last_edition == ""
+
+
+## The autosave this night was last written by, or was picked up from: {"why", "room", "hunt",
+## "queue"} (scripts/autosave.gd). Empty when it was a typewriter, or nothing has saved it.
+var saved_as := {}
+
+
 func clear_save() -> void:
 	if last_edition == "" and has_save():
 		SAFE.remove(SAVE_PATH)
 
 
 ## Pauses the night so you can stop and pick it up later. It never protects you from death.
-func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
+## `auto` is set by an autosave, in Modern: what it was for, and what the night was in the middle of.
+func save_game(pos: Vector3, yaw: float, hp: int, auto := {}) -> bool:
 	if last_edition != "":
 		return false
 	health = hp
-	if HourKeys.KEEP_BETWEEN_REPORTERS:
-		for k in HourKeys.KEYS:
-			if has_item(k) and not world("kept_" + k):
-				remember("kept_" + k)
-	# The satchel too: saved at a typewriter wearing it, it stays with every later reporter
-	if flags.get("satchel", false) and not satchel_kept():
-		remember("satchel_kept")
+	# What a typewriter does for the reporters to come, only a typewriter does, in both modes
+	if auto.is_empty():
+		_keep_for_the_next()
 	var data := {
 		"version": VERSION,
 		"format": SAVE_FORMAT,
+		"auto": auto,
 		"pos": [pos.x, pos.y, pos.z],
 		"yaw": yaw,
 		"health": hp,
@@ -2029,13 +2043,45 @@ func save_game(pos: Vector3, yaw: float, hp: int) -> bool:
 		"night_seed": night_seed,
 		"leads": leads.duplicate(),
 		"night_facts": night_facts.duplicate(),
-		"log": events.duplicate(true),
 		"night_time": night_time,
 		"run_file": run_file,
 		"saved_at": Time.get_datetime_string_from_system(),
 	}
 	# No backup copy of a paused night: once it has ended, nothing can bring it back
-	return SAFE.write(SAVE_PATH, JSON.stringify(data))
+	# (the log goes on the end, already written out: it's most of the file, and by the end of a long
+	# night writing all of it again on every save would be a hitch)
+	if not SAFE.write(SAVE_PATH, JSON.stringify(data).trim_suffix("}") + ",\"log\":[" + _log_text() + "]}"):
+		return false
+	saved_as = auto
+	return true
+
+
+## Tonight's log as JSON. It only ever grows, so each event is put into words once.
+var _log_said := ""
+var _log_of: Array = []    # the log it is, and how many of its events are in it
+var _log_n := 0
+
+func _log_text() -> String:
+	if not is_same(_log_of, events) or _log_n > events.size():
+		_log_of = events
+		_log_said = ""
+		_log_n = 0
+	if _log_n < events.size():
+		var more := JSON.stringify(events.slice(_log_n)).trim_prefix("[").trim_suffix("]")
+		_log_said += ("," if _log_said != "" else "") + more
+		_log_n = events.size()
+	return _log_said
+
+
+## Paused at a typewriter wearing an hour key or the satchel, every later reporter has it too.
+func _keep_for_the_next() -> void:
+	if HourKeys.KEEP_BETWEEN_REPORTERS:
+		for k in HourKeys.KEYS:
+			if has_item(k) and not world("kept_" + k):
+				remember("kept_" + k)
+	# The satchel too: saved at a typewriter wearing it, it stays with every later reporter
+	if flags.get("satchel", false) and not satchel_kept():
+		remember("satchel_kept")
 
 
 func load_game() -> bool:
@@ -2085,11 +2131,14 @@ func load_game() -> bool:
 	health = int(data.get("health", MAX_HEALTH))
 	spawn = {"pos": data.get("pos", [0, 0, 0]), "yaw": float(data.get("yaw", 0.0))}
 	night_seed = int(data.night_seed)
-	leads.assign(data.get("leads", []))
+	# (one sent home since is at the office, whatever the save says)
+	leads.assign((data.get("leads", []) as Array).filter(func(id) -> bool: return not is_sent(str(id))))
 	night_facts = data.get("night_facts", {})
 	events = data.get("log", [])
 	night_time = float(data.get("night_time", 0.0))
 	run_file = str(data.get("run_file", ""))
+	saved_as = data.auto if data.get("auto") is Dictionary else {}
+	_log_text()   # now, behind the card, and not at the first door
 	_streams = {}
 	if mode in SUSPEND_MODES:
 		clear_save()   # a suspended night is picked up once

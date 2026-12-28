@@ -43,6 +43,7 @@ const PUZZLES_SCRIPT := preload("res://scripts/puzzles.gd")
 const EGGS_SCRIPT := preload("res://scripts/easter_eggs.gd")   # nods to the games that made P.M.
 const FINDS_SCRIPT := preload("res://scripts/room_finds.gd")
 const SUPPLIES_SCRIPT := preload("res://scripts/supplies.gd")
+const AUTOSAVE_SCRIPT := preload("res://scripts/autosave.gd")   # Modern: the night saves itself as it goes
 const STORY_SCRIPT := preload("res://scripts/story_events.gd")   # the scripted events and their lines
 const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
 const PHOTO_SCRIPT := preload("res://scripts/press_photo.gd")
@@ -162,6 +163,7 @@ var eggs: Node                 # the Easter eggs (scripts/easter_eggs.gd)
 var finds: Node                # something to find in every random room (scripts/room_finds.gd)
 var story: Node                # the scripted events and the lines (scripts/story_events.gd)
 var menus: Node   # pause menu, settings, controls
+var autosave: Node   # Modern's saves (scripts/autosave.gd)
 var endings: CanvasLayer   # the front page and the credits
 var map_screen: CanvasLayer   # the map, on View or M
 var endgame: Node   # the endgame's Kept and modes
@@ -234,6 +236,10 @@ func _ready() -> void:
 	menus = MENUS_SCRIPT.new()
 	menus.main = self
 	add_child(menus)
+	autosave = AUTOSAVE_SCRIPT.new()
+	autosave.name = "Autosave"
+	autosave.main = self
+	add_child(autosave)
 	var life := preload("res://scripts/paused_life.gd").new()
 	life.main = self
 	add_child(life)
@@ -376,9 +382,18 @@ func _title_screen() -> String:
 				var c: int = await hud.choose("Start over from nothing?",
 					["No", "Yes, erase everything"], true,
 					"Every reporter, all evidence sent and everything the compound remembers will be gone.")
-				if c == 1:
+				if c == 1 and await menus.pick_mode():
 					return "reset"
 			_:
+				if not GameState.has_history():
+					if not await menus.pick_mode():
+						continue
+				elif GameState.settings.autosave and GameState.has_save():
+					# Modern: there's nearly always a night waiting, so it's never ended by a slip
+					var c: int = await hud.choose("Send the next reporter?", ["Keep the night that's waiting", "Send them anyway"], true,
+						"There's a night to continue. Sending the next reporter ends it.")
+					if c != 1:
+						continue
 				return "night"
 	return "night"
 
@@ -545,7 +560,11 @@ func _start(mode: String) -> void:
 	if in_breaths:
 		await _warm_up()
 	_update_camera(true)
+	var from_autosave: bool = loaded and not GameState.saved_as.is_empty()
+	if from_autosave:
+		await _clear_the_way_back()
 	_started = true
+	autosave.night_began(loaded)
 	Music.begin_night(self)   # the score follows the night from here (scripts/music.gd)
 
 	# How long the black lasted, for the play log: the number to watch on a real Deck
@@ -567,6 +586,39 @@ func _start(mode: String) -> void:
 		_tut_t = -3.0
 		_tut_from = player.global_position
 	player.frozen = overturned.turning
+	if from_autosave:
+		_come_back_in()
+
+
+## A night picked up from an autosave can be anywhere, with the Kept in the room and after you.
+## Nobody stands within reach of the spot, as when you come through a door (clear_doorway).
+func _clear_the_way_back() -> void:
+	await get_tree().physics_frame   # so the floor and everything on it can be asked about
+	clear_doorway(_room, player.global_position)
+
+
+## And nobody moves until the picture is up. Then you have twice the moment a door gives you: you
+## knew what you were walking into there. The scripted events that were waiting their turn wait for
+## the picture too.
+const BACK_IN := 1.6   # seconds from the card starting to go to the room being there to see
+const BACK_GRACE := 3.0
+
+func _come_back_in() -> void:
+	var queue: Array = GameState.saved_as.get("queue", [])
+	var held := hostile_here()
+	if held:
+		_busy = true
+		get_tree().paused = true
+	await get_tree().create_timer(maxf(0.6, CARD_READ - build_ms / 1000.0) + BACK_IN, true).timeout
+	if not is_inside_tree():
+		return
+	if held:
+		get_tree().paused = false
+		_busy = false
+		_ui_cd = 0.3
+		GameState.hold_attacks(BACK_GRACE)
+	if story:
+		story.take_up(queue)
 
 
 ## The compound turned over opens on its head and comes upright (scripts/overturned.gd); what the
@@ -1593,10 +1645,15 @@ func keys_lying() -> Dictionary:
 	return out
 
 
-## Puts back on the floor everything swaps left lying around tonight (a paused night keeps them).
+## Puts back on the floor everything swaps left lying around tonight (a paused night keeps them),
+## and what fell out of the Keeper's habit and was never picked up.
 func _spawn_dropped() -> void:
 	for st in GameState.dropped:
 		_pickup("", Vector3(st.pos[0], st.pos[1], st.pos[2]), Vector3.ZERO, st)
+	for flag: String in GameState.flags:
+		var at: Variant = GameState.flags[flag]
+		if flag.begins_with("keeper_dropped_") and at is Array and not GameState.flags.get("picked_" + flag.trim_prefix("keeper_dropped_"), false):
+			_pickup(flag.trim_prefix("keeper_dropped_"), Vector3(at[0], at[1], at[2]))
 
 
 ## Something a swap left on the floor: the same pick-up screen, and it comes back as it was.
@@ -4400,6 +4457,7 @@ func _physics_process(delta: float) -> void:
 		hud.set_prompt("")
 		open_map()
 		return
+	autosave.tick()
 	# Not with a weapon raised: aiming must never use up a heal item, whatever the buttons are.
 	if Input.is_action_just_pressed("quick_heal") and _ui_cd <= 0.0 and player.can_act() and not player.aiming:
 		quick_heal()

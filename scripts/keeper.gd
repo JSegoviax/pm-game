@@ -144,7 +144,19 @@ func _ready() -> void:
 	chases = int(GameState.flags.get("keeper_chases", 0))
 	_last_hunt = int(GameState.flags.get("keeper_last_hunt", -1))
 	_printed_start = GameState.world("story_printed") and not GameState.flags.get("keeper_printed_tonight", false)
+	hunt = _hunt_kept()
 	_park()
+	if hunt >= 0:
+		_released = true
+		_start_coming(FIRST_DELAY / fury)
+
+
+## A night picked up from an autosave in the middle of one of his stretches: he's still hunting in it,
+## and starts from the first keys. (A typewriter's room is safe, and pausing there has always ended
+## the stretch.)
+func _hunt_kept() -> int:
+	var h := int(GameState.saved_as.get("hunt", -1))
+	return h if h >= 0 and h < HUNTS.size() and h == _last_hunt and not slain() else -1
 
 
 func max_hp() -> int:
@@ -325,7 +337,7 @@ func _drop() -> void:
 	at.y = global_position.y + 0.02
 	var slot := "%s#keeper%d" % [KEEPER_DROPS[n], n + 1]
 	main._pickup(slot, at)
-	GameState.flags["keeper_dropped_" + slot] = true
+	GameState.flags["keeper_dropped_" + slot] = [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)]
 	Sfx.play("keys", -4.0, 1.2)
 	GameState.log_event("keeper_dropped", {"item": KEEPER_DROPS[n]})
 	await get_tree().create_timer(1.2, false).timeout
