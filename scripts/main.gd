@@ -4458,6 +4458,10 @@ func _key_lights() -> void:
 
 const CAMERA_PAST_ROOM := 4.0   # metres a camera sees past its room's far corner
 
+## Rooms full enough to come near the draw budget (tests/test_speed.gd): what lies flat on their walls and
+## floor throws no shadow, since nobody can see one and it's drawn again each time the lamp's shadow is.
+const FLAT_SHADOWLESS := ["Ashgrove's Sanctum"]
+
 func _layer_rooms() -> void:
 	var names: Array = _bounds.keys()
 	# 19 layers to share out. With more rooms than that, rooms far apart share one: a camera
@@ -4478,6 +4482,12 @@ func _layer_rooms() -> void:
 		var hits := names.filter(func(n) -> bool: return (boxes[n] as AABB).intersects(box) or (boxes[n] as AABB).has_point(v.global_position))
 		if hits.size() == 1:
 			v.layers = 1 << layer_of.call(hits[0])
+			if hits[0] in FLAT_SHADOWLESS and v is GeometryInstance3D:
+				var size := [box.size.x, box.size.y, box.size.z]
+				var room: AABB = _bounds[hits[0]]
+				if size.min() <= 0.13 and size.max() < 7.0 and (box.position.x < room.position.x + 0.3 or box.end.x > room.end.x - 0.3
+						or box.position.z < room.position.z + 0.3 or box.end.z > room.end.z - 0.3 or box.end.y < room.position.y + 1.1):
+					(v as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# An open-air room's sky stands OUTDOORS.REACH out from its middle: its cameras look that far.
 	var skies := {}
 	for node in find_children("*", "Node3D", true, false):
