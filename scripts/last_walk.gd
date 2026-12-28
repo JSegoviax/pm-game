@@ -26,8 +26,8 @@ const HourKeys := preload("res://scripts/hour_keys.gd")
 
 const STAIR := "The Founder's Stair"
 const BELFRY := "The Belfry"
-const STAIR_AT := Vector3(120, 0, 120)
-const BELFRY_AT := Vector3(160, 0, 40)
+const STAIR_AT := Vector3(-70, 0, 130)   # both clear of every other room, by more than a room layer can share (test_room_layers.gd)
+const BELFRY_AT := Vector3(-70, 0, 60)
 const LOCK_BACK := "door_lauds_sanctum"
 const LOCK_CHAPEL := "door_founders_stair"
 const LOCK_BELFRY := "door_lauds_belfry"
