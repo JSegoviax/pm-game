@@ -43,6 +43,8 @@ The Linux build also runs on Steam Deck. A build has no debug menu unless `debug
 | Back / close | Esc | B |
 | Performance stats on/off | F3 | |
 
+The game shows this list too: **Controls** on the title screen, at the top of Settings and in the pause menu (v0.9.56).
+
 The version number and performance stats (FPS, CPU and GPU frame time, draw calls, memory) show in the top right.
 
 ## How a night works
@@ -710,6 +712,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Rooms you can fight in and doors that fit outside (v0.9.41):** the stair Kept moves off the gate and comes for you, a fuller choir with a cache of weapons before it, outside doors for the yards and gardens, the spectacles on the night you meet the Observer, and Debug > Go to a room.
 - [x] **The compound, upside down (v0.9.42):** the spectacles' ending: look at Father Ashgrove through them and the compound turns over, with tougher Kept, Dracula's Sword that cuts any of them down in one blow, five hosts of the green light and then him
 - [x] **Every region finished (v0.9.55):** Tom and June, eleven events below and outside, the walk out of every ending, the bell ending and lines for reporters three to ten.
+- [x] **Controls before you start (v0.9.56):** a Controls page on the title screen and first in Settings, with the names of the keys, the controller's buttons or the on-screen ones, whichever is in use. A playtester asked for it.
 - [x] **The Inverted Compound (v0.9.54):** a night in there opens upside down and turns upright, the sword takes limbs and heads, the notebook comes along and the dispatch gets out, the Observer's bandana, a Keeper who can be killed and the plate he leaves, and Debug switches to try it all.
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall

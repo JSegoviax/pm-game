@@ -55,8 +55,22 @@ func _initialize() -> void:
 	_boot("")
 	await ticks(40)
 	await shot("01_title", 30)
-	# Title options with an ending found and no history: New Game, Endgame, The last edition, Watch the intro, Settings, ...
+	# Title options with an ending found and no history: New Game, Endgame, The last edition, Watch the intro, Controls, Settings, ...
 	for k in 4:
+		await tap("move_back")
+	await tap("interact")
+	await shot("02a_title_controls")
+	main.hud.pad = true
+	await tap("cancel")
+	await ticks(10)
+	for k in 4:
+		await tap("move_back")
+	await tap("interact")
+	await shot("02b_title_controls_pad")
+	main.hud.pad = false
+	await tap("cancel")
+	await ticks(10)
+	for k in 5:
 		await tap("move_back")
 	await tap("interact")
 	await shot("02_settings")

@@ -311,6 +311,7 @@ func _title_screen() -> String:
 			opts.append("Endgame")
 			opts.append("The last edition")
 		opts.append("Watch the intro")
+		opts.append("Controls")   # also in Settings: a new player looks before the first night starts
 		opts.append("Settings")
 		if ENDINGS_SCRIPT.found().has("expose"):
 			opts.append("Credits")
@@ -345,6 +346,8 @@ func _title_screen() -> String:
 				var m: String = await endgame.title_menu()
 				if m != "":
 					return "mode:" + m
+			"Controls":
+				await menus.controls()
 			"Settings":
 				await menus.settings()
 			"Watch the intro":

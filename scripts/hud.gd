@@ -17,6 +17,8 @@ const PAD := {
 	"inventory": "Y", "cancel": "B", "debug": "F3", "aim": "L2 / R1",
 	"fire": "R2 / A", "pause": "Menu", "map": "L1 / View", "adjust": "Left/Right", "flag": "Pressing the right stick (R3)", "heal": "X",
 }
+## The web build's touch buttons (touch_controls.gd) are laid out like a pad, but have only these.
+const TOUCH := {"aim": "R1", "fire": "A", "pause": "MENU", "map": "MAP"}
 const TEXT := Color(0.92, 0.90, 0.86)
 const GOLD := Color(0.90, 0.76, 0.45)
 const DIM := Color(0.62, 0.62, 0.66)
@@ -252,9 +254,17 @@ func _name_label(color: Color) -> Label:
 ## Replaces {interact}, {run} and so on with the right key or button name.
 func keys(text: String) -> String:
 	var map := PAD if pad else KEYS
+	if touching():
+		map = map.merged(TOUCH, true)
 	for k in map:
 		text = text.replace("{%s}" % k, map[k])
 	return text
+
+
+## Whether the game is being played with the on-screen buttons.
+func touching() -> bool:
+	var t := get_node_or_null("/root/TouchControls")
+	return pad and t != null and t.shown
 
 
 ## How long a line takes to read: a beat to find it, then about sixteen letters a second.
@@ -923,6 +933,12 @@ func _layout_menu() -> void:
 	_refresh_menu()
 
 
+## In a menu of settings, whether option `k` is one that left and right change ("Volume: 8"), and
+## not a way to another page (Controls, Back).
+func _adjusts(k: int) -> bool:
+	return adjuster.is_valid() and k >= 0 and k < _options.size() and str(_options[k]).contains(": ")
+
+
 func _refresh_menu() -> void:
 	if _menu_layout.is_empty():
 		return
@@ -947,7 +963,7 @@ func _refresh_menu() -> void:
 			continue
 		var on := k == _sel
 		var t := str(_options[k])
-		if on and adjuster.is_valid():
+		if on and _adjusts(k):
 			t = "◄  %s  ►" % t
 		r.text = t
 		r.position = Vector2(x, y0 + i * 12.0)
@@ -968,7 +984,7 @@ func _refresh_menu() -> void:
 	_menu_up.size = Vector2(10, 11)
 	_menu_down.position = Vector2(x + w - 12.0, y0 + (fit - 1) * 12.0)
 	_menu_down.size = Vector2(10, 11)
-	var help := "[{adjust}] Change    " if adjuster.is_valid() else "[{interact}] Select    "
+	var help := "[{adjust}] Change    " if _adjusts(_sel) else "[{interact}] Select    "
 	var help_text := keys(help.strip_edges() + ("    [{cancel}] Back" if _allow_cancel else ""))
 	_menu_help.text = help_text
 	var lines := []

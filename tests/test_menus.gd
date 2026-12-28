@@ -51,7 +51,7 @@ func _initialize() -> void:
 	await frames(5)
 	check(main.hud._menu_title.text == "Settings", "Settings opens from the pause menu")
 	gs.settings.music = 8
-	await tap("move_back")   # row 1: Music
+	for i in 2: await tap("move_back")   # row 0 is Controls, 1 Volume, 2 Music
 	await tap("turn_left")
 	check(int(gs.settings.music) == 7, "left turns the music down (%s)" % gs.settings.music)
 	var bus := AudioServer.get_bus_index("Music")
@@ -62,7 +62,7 @@ func _initialize() -> void:
 	var on_disk = JSON.parse_string(FileAccess.get_file_as_string(gs.SETTINGS_PATH))
 	check(typeof(on_disk) == TYPE_DICTIONARY and int(on_disk.music) == 9, "settings are saved")
 	# Brightness changes the picture
-	for i in 2: await tap("move_back")   # row 3: Brightness
+	for i in 2: await tap("move_back")   # row 4: Brightness
 	await tap("turn_right")
 	var env: Environment = null
 	for we in root.find_children("*", "WorldEnvironment", true, false):

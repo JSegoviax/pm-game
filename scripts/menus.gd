@@ -184,8 +184,11 @@ func _label(key: String, title: String) -> String:
 	return "%s: %d" % [title, int(v)]
 
 
+## Settings opens on Controls, which is a page of its own; the settings follow it.
+const FIRST := 1
+
 func _labels() -> Array:
-	var out := []
+	var out := ["Controls"]
 	for r in ROWS:
 		out.append(_label(r[0], r[1]))
 	out.append("Back")
@@ -219,24 +222,28 @@ func settings() -> void:
 	var sel := 0
 	while true:
 		hud.adjuster = func(row: int, dir: int) -> Array:
-			_change(row, dir)
+			_change(row - FIRST, dir)
 			return _labels()
 		var i: int = await hud.choose_at("Settings", _labels(), true, _settings_help(), sel)
 		hud.adjuster = Callable()
-		if i < 0 or i >= ROWS.size():
+		if i < 0 or i >= FIRST + ROWS.size():
 			return
 		sel = i
+		if i == 0:
+			await controls()
+			continue
 		# Pressing the button on a row changes it too: a level goes up (and round), an on/off flips.
-		var key: String = ROWS[i][0]
+		var key: String = ROWS[i - FIRST][0]
 		if typeof(GameState.settings[key]) != TYPE_BOOL and int(GameState.settings[key]) >= 10:
 			GameState.settings[key] = -1
-		_change(i, 1)
+		_change(i - FIRST, 1)
 
 
 func _settings_help() -> String:
 	var help := "Left and right change a setting. Settings are kept even if you start over. Intro: Short plays the whole opening for the first reporter and a short one after."
 	help += " Sound output: %s." % GameState.SOUND_CHECK.summary()
-	help += " Version %s, running from %s." % [GameState.VERSION, OS.get_executable_path().get_base_dir()]
+	help += " Version %s" % GameState.VERSION
+	help += "." if OS.has_feature("web") else ", running from %s." % OS.get_executable_path().get_base_dir()   # a page has no folder
 	if not GameState.SOUND_CHECK.has_sound():
 		help += " No sound output was found, so the game is silent. The game's log says why."
 	return help
@@ -244,18 +251,20 @@ func _settings_help() -> String:
 
 # ---------------------------------------------------------------- controls
 
+## What every button does, named for whatever is in the player's hands (hud.keys). Opened from the
+## title, from Settings and from the pause menu; Back goes back to whichever it was.
 func controls() -> void:
 	var hud: CanvasLayer = main.hud
 	var rows := [
-		["Walk forward / back", "{move}"],
-		["Turn", "{turn}"],
+		["Walk forward / back", "{move}" if hud.pad else "{move} or up/down arrow"],
+		["Turn", "{turn}" if hud.pad else "{turn} or left/right arrow"],
 		["Run", "Hold {run}"],
 		["Quick turn", "Hold back, tap {run}"],
 	]
-	if hud.pad:
+	if hud.pad and not hud.touching():   # the on-screen buttons have no sticks
 		rows.append(["Left stick", "walk the way you push" if GameState.settings.get("direct_move", false) else "tank, like the D-pad"])
-		rows.append(["Right stick", "turn in place, or turn your aim"])
-		rows.append(["Flick right stick down", "quick turn"])
+		# (one row for it, or the last line of the page doesn't fit on the Deck)
+		rows.append(["Right stick", "turn, aim, flick down for a quick turn"])
 	rows += [
 		["Use, talk, pick up, shove", "{interact}"],
 		["Use the best medicine you carry", "{heal}"],
