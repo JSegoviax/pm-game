@@ -13,6 +13,7 @@ const FADED := Color(0.32, 0.29, 0.25)
 const ENDINGS := {
 	"his_story": "The story he wanted",
 	"expose": "The story that ran",
+	"morning": "The morning rung in",
 	"overturned": "The right way up",
 }
 
@@ -84,7 +85,7 @@ const COLUMN := 133.0
 ## Everything it says stays on the paper: when the story is long the lines close up, and when a
 ## great many reporters share the byline, `fewer` (how many to name -> the byline) names some and
 ## counts the rest. The credits name them all.
-func front_page(headline: String, subhead: String, body: String, issue: int, byline := "", fewer := Callable()) -> void:
+func front_page(headline: String, subhead: String, body: String, issue: int, byline := "", fewer := Callable(), photo: Texture2D = null, caption := "") -> void:
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,6 +112,19 @@ func front_page(headline: String, subhead: String, body: String, issue: int, byl
 	var y := 49.0 + _height(head) + 1.0
 	var sub := _label(page, subhead, 8, FADED, Vector2(12, y), w - 24, HORIZONTAL_ALIGNMENT_CENTER)
 	y += _height(sub) + 3.0
+	if photo != null:   # across the middle of the page, with a rule round it
+		var ph := Vector2(136, 68)
+		_rect(page, INK, Vector2((w - ph.x) / 2.0 - 1, y - 1), ph + Vector2(2, 2))
+		var shot := TextureRect.new()
+		shot.name = "Photograph"
+		shot.texture = photo
+		shot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shot.size = ph
+		shot.position = Vector2((w - ph.x) / 2.0, y)
+		page.add_child(shot)
+		y += ph.y + 2.0
+		y += _height(_label(page, caption, 6, FADED, Vector2(12, y), w - 24, HORIZONTAL_ALIGNMENT_CENTER)) + 2.0
 	# The byline (the true ending names everyone the paper sent), a rule, and the story in two columns
 	var by := _label(page, byline, 6, INK, Vector2(12, y - 1), w - 24, HORIZONTAL_ALIGNMENT_CENTER)
 	var left := _label(page, body, 7, INK, Vector2(12, 0), COLUMN, HORIZONTAL_ALIGNMENT_LEFT)

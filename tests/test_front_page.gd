@@ -12,7 +12,7 @@ func _initialize() -> void:
 	await process_frame
 	var pages = load("res://tests/front_pages.gd").new()
 	var cases: Array = pages.cases(self)
-	check(cases.size() >= 11 and cases.all(func(c) -> bool: return c.body.length() > 200 and c.headline != ""), "%d front pages to check" % cases.size())
+	check(cases.size() >= 11 and cases.all(func(c) -> bool: return (c.has("photo") or c.body.length() > 200) and c.headline != ""), "%d front pages to check" % cases.size())
 	for c in cases:
 		var e = await pages.open(self, c)
 		var page: Control = e.find_child("FrontPage", true, false)

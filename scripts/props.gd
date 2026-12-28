@@ -351,14 +351,25 @@ static func speaker(p: Node3D, pos: Vector3, front: Vector3) -> void:
 
 
 ## A clock on the wall, stopped.
-static func clock(p: Node3D, pos: Vector3, front: Vector3) -> void:
+## `moved`: the minute that isn't in any other room. Once the story has run, the Sanctum's reads 11:53.
+static func clock(p: Node3D, pos: Vector3, front: Vector3, moved := false) -> void:
 	D.decal(p, Vector2(0.4, 0.4), pos, D.cutout("clock"), Vector3(0, _yaw(front), 0))
+	if moved:
+		# The painted hands go under a small face of its own, with the long hand one minute on
+		var on := front.normalized()
+		D.cyl(p, 0.145, 0.006, pos + on * 0.006, D.flat(Color(0.86, 0.82, 0.70)), 14, -1.0, Vector3(PI / 2, 0, 0) if absf(on.z) > 0.5 else Vector3(0, 0, PI / 2))
+		for h in [[11.0 + 53.0 / 60.0, 12.0, 0.075, 0.018], [53.0, 60.0, 0.12, 0.012]]:
+			var a: float = -TAU * h[0] / h[1]
+			var up := Vector3(0, 1, 0).rotated(on, a)
+			var hand := D.box(p, Vector3(h[3], h[2], 0.004), pos + on * 0.012 + up * float(h[2]) * 0.45, D.flat(Color(0.05, 0.05, 0.05)))
+			hand.transform.basis = Basis(up.cross(on), up, on)
 	# A mark where it hangs, for the members' line about the clocks (story_events, near_clock).
 	# The decal itself is folded into the room's merged mesh.
 	var mark := Marker3D.new()
 	mark.name = "Clock"
 	mark.position = pos
 	mark.add_to_group("wall_clock")
+	mark.set_meta("front", front)   # so its hands can go, the one time they do (last_walk.gd)
 	p.add_child(mark)
 
 

@@ -145,9 +145,12 @@ Reporter 1 is the first the Courier sends, so they have no colleagues before the
 
 A resident who is spoken to, or who turns at Uneasy, asks the runner for a line: `talk.<speaker>`
 or `turn.<speaker>`, where the speaker is `ames` (the hallway member), `kell`, or the resident's
-kind (`member`, `benefactor`). The line is picked like any other. When the reporter speaks to them
+kind (`member`, `nurse`, `worshipper`, `benefactor`). The line is picked like any other, from those
+nobody has said yet tonight, and one resident says two of them at most. Every kind of evidence has a
+member's line (`office_has`) and a wire back from Frank (`telex.reply.*`), and reporters three to ten
+have lines of their own. When the reporter speaks to them
 it comes after their answer, in place of a parting line, and when they speak first it is the one
-line they say. A resident never says the same reactive line twice in a night.
+line they say.
 
 ## Talk lines (v0.9.27)
 
@@ -202,6 +205,21 @@ fire. New condition: `kind_here` (someone of that kind is in the event's room).
 - **C02_keep_singing** says the line; `music.gd` lowers the choir a tone for each seal by itself (`tone_for`). **C03_the_door_takes_three** calls `Music.hush_choir(1.0)`.
 - **G01_the_river**, **G02_the_small_stone** and **G03_the_rope** belong to rooms that don't stand every night, so their anchor is a slot and `when.room` names the room.
 - Once the strays have been let out (`egg_strays`), the gap under the Kennel's boards goes through to the Grounds' safe room on every later night (`_build_dogs_way`).
+
+## The way out (packages 8 and 9)
+
+`scripts/last_walk.gd` (`main.last_walk`) holds what happens after the last word is said to him. All three endings are now reached on foot, at the front door:
+
+- **expose** and **his_story**: his conversation in `main.gd` ends in `last_walk.begin(kind, then)`. Nobody attacks, the typewriters have nothing left to send, one way out is open (`way_out`: up the Founder's Stair, through the Chapel, the Welcome Hall and the Foyer) and every other door says it isn't the way. People stand along it, each with one line (`walk.*` in `lines.json`). The ending itself (front page, credits, post-mortem) runs from `_go_out`.
+- **morning** ("The morning rung in"): with the Lauds Key carried and one of the files in `WHY` read, his conversation has "She wanted to ring Lauds." (`LAUDS_ASK`). He gets up. Two of the Kept come into the Chapel and the warden follows. In the Belfry the rope is untied, the pin comes out of the tower clock, and the bell is rung: the minute goes by, it's 11:53, `_break_day` puts the sun in the windows and the clocks go. The ending is recorded as `morning`; the story that ran is still to be written.
+
+**The time.** 11:53 may be said or shown only after the bell (and by the Sanctum's clock on nights after the story has run). Everything else in "The time" stands.
+
+**The first reporter.** Nobody on the walk mentions an earlier reporter to number one. `press_photo.gd` puts the ones who stayed in his front page's photograph from reporter five on.
+
+Two rooms are always there: the Founder's Stair (behind his desk, and up to the Chapel) and the Belfry (up from the Chapel). Both open with the Lauds Key.
+
+`tests/test_last_walk.gd` plays all of it (`ONLY=rooms|his_story|expose|morning|after` for one part), and `tests/verify_play.gd -- --ending morning` does it with real key presses from the title screen.
 
 ## Tests of other systems
 

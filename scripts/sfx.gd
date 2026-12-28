@@ -721,6 +721,22 @@ func _build_below() -> void:
 		_creak(b, 0.0, 0.9, 14.0, 60.0, 420.0, 1.0)
 		_creak(b, 1.2, 1.0, 11.0, 50.0, 360.0, 0.7)
 		return _wav(b, 0.45))
+	# The tower bell: the only real bell in the game. A bronze that size takes a long time to stop
+	_takes("great_bell", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(6.5)
+		for p in [[73.0, 0.9, 0.55], [146.5, 1.0, 0.7], [174.0, 0.7, 0.9], [219.0, 0.55, 1.1], [293.0, 0.6, 1.3], [440.0, 0.32, 1.9], [587.0, 0.2, 2.6], [880.0, 0.12, 3.6]]:
+			_tone(b, 0.0, 6.4, p[0], p[0], p[1] * 0.5, p[2])
+			_tone(b, 0.0, 6.4, p[0] * 1.004, p[0] * 1.004, p[1] * 0.4, p[2])
+		_noise(b, 0.0, 0.05, 300.0, 4500.0, 0.8, 6.0)
+		return _wav(b, 0.9))
+	# A bird, one of a few, outside
+	_takes("bird", 4, func(i: int) -> AudioStreamWAV:
+		var b := _buf(0.9)
+		var base: float = 2300.0 + i * 420.0
+		for k in 2 + i % 3:
+			var at := k * (0.13 + 0.03 * (i % 2))
+			_tone(b, at, 0.09, base, base * (1.28 if (k + i) % 2 == 0 else 0.8), 0.5, 3.5, 0.01)
+		return _wav(b, 0.35))
 	# A lock on one door, turned by someone on the other side of it
 	_takes("lock_turn", 1, func(_i: int) -> AudioStreamWAV:
 		var b := _buf(0.7)

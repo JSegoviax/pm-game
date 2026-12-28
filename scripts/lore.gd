@@ -381,6 +381,15 @@ const FILES := {
 		"title": "Pryce's last sample", "by": "Dr. Lowell Pryce", "date": "October 1993", "room": "Well Shaft",
 		"text": "Flow from the spring is down by a third since 1987. The bloom beds are thinning.\n\nThe Founder takes more from the cup every year, and gives less to the rest of them.\n\nWhen it runs dry, he will need something else to drink. I think he already knows what.",
 	},
+	"stair_marks": {
+		"title": "Pencil marks on the stair", "by": "Silas Ashgrove", "date": "1926 to 1944", "room": "The Founder's Stair",
+		"text": "A child's height, in pencil, with the dates beside it in a man's hand.\n\nLENORE, 1926. LENORE, 1927. 1928. 1929. LENORE, Easter 1930.\n\nAbove that the marks go on without her. The same hand, the same pencil, a line for every spring, each a little higher than the last. 1931. 1935. 1938.\n\nThey stop in 1944, at about the height of a grown woman. Under the last one: She would have done growing. I have no more use for the pencil.",
+	},
+	"bell_tag": {
+		"title": "Tag on the bell rope", "by": "Silas Ashgrove", "date": "November 1930", "room": "The Belfry",
+		"text": "Tied off by my own hand, the eleventh of November, 1930. It is not to be untied.\n\nShe asked me last night if she might ring Lauds. The ringer had promised to show her how. I said, in the morning.\n\nS.A.",
+	},
+
 }
 
 var main: Node3D
@@ -722,7 +731,7 @@ const ON := {
 	"observer_log": "book", "last_notebook": "book", "ashgrove_1930": "book", "study_ledger": "book",
 	"phone_log": "book", "boat_log": "book", "gate_book": "book", "kept_roll": "book",
 	"nursery_note": "bed", "bedroom_note": "bed",
-	"attic_trunk": "trunk", "lenore_stone": "stone", "sexton_warning": "scratch",
+	"stair_marks": "wall", "bell_tag": "wall", "attic_trunk": "trunk", "lenore_stone": "stone", "sexton_warning": "scratch",
 }
 
 ## The order places are tried in, for each kind of file.

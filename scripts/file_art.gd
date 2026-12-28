@@ -34,7 +34,7 @@ const KIND := {
 	"gallery_label": "Label", "phone_log": "Log book", "music_room": "Music book",
 	"attic_trunk": "Label", "servant_letter": "Letter", "grower_notes": "Notes",
 	"boat_log": "Log book", "gate_book": "Gate book", "lenore_stone": "Headstone",
-	"bell_card": "Card", "brochure_1902": "Brochure", "nursery_note": "Note",
+	"stair_marks": "Pencil marks", "bell_tag": "Tag", "bell_card": "Card", "brochure_1902": "Brochure", "nursery_note": "Note",
 	"board_minutes": "Minutes", "kept_roll": "Roll", "last_sample": "Sample note", "warden_cell": "Card",
 	"egg_float_confession": "Torn page", "egg_keepers_log": "Door book",
 	"egg_ticket_1152": "Notebook", "egg_sticky_note": "Sticky note",
@@ -2068,6 +2068,39 @@ class Picture extends Control:
 		text_c("NOT HERE", 57, 79, Color(deep, 0.6))
 		for k in 26:
 			box(4 + k * 4 + _r.randi_range(0, 2), 90 + _r.randi_range(0, 2), 1, _r.randi_range(2, 5), Color(0.14, 0.24, 0.12))
+
+	## Lenore's height on the plaster, and the years he went on marking it without her.
+	func _f_stair_marks() -> void:
+		# plaster, and a ladder of pencil lines up it: hers dark, the ones after her fainter
+		box(4, 4, 104, 104, Color(0.62, 0.58, 0.50))
+		for i in 160:
+			box(4 + _r.randi_range(0, 102), 4 + _r.randi_range(0, 102), 2, 1, Color(0.50, 0.46, 0.39, _r.randf_range(0.2, 0.6)))
+		line(84, 6, 90, 40, Color(0.42, 0.38, 0.32, 0.6))
+		var years := ["1926", "1927", "1928", "1929", "1930", "31", "33", "35", "37", "39", "41", "44"]
+		for i in years.size():
+			var y := 96 - i * 7
+			var c := Color(PENCIL, 1.0 if i < 5 else 0.62)
+			box(26, y, 34 if i < 5 else 24, 1, c)
+			tiny(years[i], 64 if i < 5 else 54, y - 3, c)
+			if i < 5:
+				hand(28, y - 2, 22, 1, 3, c, 1.0)
+		box(22, 8, 1, 92, Color(PENCIL, 0.35))
+		tiny("LENORE", 28, 100, Color(PENCIL, 0.9))
+
+	## The tag he tied on the bell rope: card, black ribbon, and his square hand.
+	func _f_bell_tag() -> void:
+		box(52, 4, 7, 26, Color(0.62, 0.52, 0.36))       # the rope
+		for i in 6:
+			box(52, 5 + i * 4, 7, 1, Color(0.44, 0.36, 0.24))
+		box(46, 22, 20, 6, Color(0.05, 0.05, 0.06))      # the ribbon
+		line(48, 28, 40, 44, Color(0.05, 0.05, 0.06))
+		line(64, 28, 72, 42, Color(0.05, 0.05, 0.06))
+		paper(24, 36, 64, 62, CREAM, 0.8)
+		disc(56, 41, 2, Color(0.03, 0.028, 0.03))
+		tiny_c("11 NOV 1930", 56, 47, SEPIA)
+		hand(30, 57, 52, 2, 6, SEPIA, 1.0)
+		hand(30, 71, 52, 2, 6, SEPIA, 1.0)
+		text_c("S.A.", 74, 87, SEPIA)
 
 	## The bell-ringer's card: the four services, and the hour that is not rung.
 	func _f_bell_card() -> void:

@@ -45,7 +45,8 @@ const KEYS := {
 		"opens": [
 			{"id": "lauds_tower", "what": "The bell tower stair to the top, the last secret way", "flag": "door_lauds_tower"},
 			{"id": "lauds_chapel", "what": "Chapel's sealed door, up from the Crypt", "flag": "door_lauds_chapel"},
-			{"id": "lauds_sanctum", "what": "Sanctum's back door, a way out after Ashgrove", "flag": "door_lauds_sanctum"},
+			{"id": "lauds_sanctum", "what": "Sanctum's back door, and the Founder's Stair up to the Chapel", "flag": "door_lauds_sanctum"},
+			{"id": "lauds_belfry", "what": "The Belfry, up from the Chapel", "flag": "door_lauds_belfry"},
 		],
 	},
 }

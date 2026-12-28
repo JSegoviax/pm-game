@@ -198,6 +198,7 @@ func _read_night() -> Dictionary:
 	var room: String = main._room
 	s.room = room
 	s.alert = _gs.alert()
+	s["walk"] = main.last_walk.kind if main.last_walk else ""
 	s.awake = main.awake()
 	s.night_time = _gs.night_time
 	s["seals"] = ["seal_word_set", "seal_blood_set", "seal_bone_set"].filter(func(k) -> bool: return _gs.world(k)).size()
@@ -260,6 +261,13 @@ static func mix_for(s: Dictionary) -> Dictionary:
 		t[l] = 0.0
 	var room: String = s.get("room", "")
 	var area := area_of(room)
+	match str(s.get("walk", "")):   # the walk out of an ending (last_walk.gd)
+		"his_story":
+			t.choir = 0.45   # they never stopped, and tonight it carries through the whole house
+			t["bed_" + area] = 0.4
+			return t
+		"expose", "morning":
+			return t   # not a note
 	var depth: float = {"house": 0.0, "lab": 1.0, "crypt": 2.0}[area]
 	if room == "Basement Stairs":
 		depth = 0.6

@@ -511,7 +511,8 @@ func _build_coolant() -> void:
 	_add("drawer_tag", main.COLD + Vector3(3.0, 0, 2.95), 0.7,
 		func() -> String: return "" if GameState.world(DRAWER_DONE) else "Read the drawer tag",
 		func() -> void: _read("Drawer 12's tag", drawer_tag()))
-	_add("drawer_12", main.COLD + DRAWER_AT + Vector3(-0.7, 0, -0.7), 0.95,
+	# By his head, so the seal under his hands is the nearer thing from beside them
+	_add("drawer_12", main.COLD + DRAWER_AT + Vector3(-0.75, 0, -1.15), 0.9,
 		func() -> String: return "Look in the drawer" if GameState.world(DRAWER_DONE) else "",
 		_look_at_tom)
 

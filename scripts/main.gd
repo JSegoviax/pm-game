@@ -44,6 +44,8 @@ const FINDS_SCRIPT := preload("res://scripts/room_finds.gd")
 const SUPPLIES_SCRIPT := preload("res://scripts/supplies.gd")
 const STORY_SCRIPT := preload("res://scripts/story_events.gd")   # the scripted events and their lines
 const LORE_SCRIPT := preload("res://scripts/lore.gd")         # files: letters, logs, diaries
+const PHOTO_SCRIPT := preload("res://scripts/press_photo.gd")
+const LAST_WALK_SCRIPT := preload("res://scripts/last_walk.gd")
 const SOUNDSCAPE_SCRIPT := preload("res://scripts/soundscape.gd")
 const Regions := preload("res://scripts/regions.gd")   # Dead Cells-style random rooms
 const ROOM_KITS := [preload("res://scripts/rooms_residence.gd"), preload("res://scripts/rooms_residence_2.gd"),
@@ -194,6 +196,7 @@ var _free_markers: Array = []  # the item spots nothing was placed on tonight
 var _layout := {}              # room name -> tonight's layout, for the rooms that vary
 var _spots := {}               # room name -> [[pos, yaw]]: where residents can stand tonight
 var _slots := {}               # lab side room -> the corridor door it's behind tonight
+var last_walk: Node            # the Founder's Stair, the Belfry, and how each ending walks out (last_walk.gd)
 var _feeds: Array = []         # the Monitor Room's live screens
 var _link_doors := {}          # link id -> {"a": door, "b": door}: story-room doors random rooms go between
 var room_graph := {}           # region -> tonight's plan (regions.gd), for the map and the tests
@@ -439,6 +442,11 @@ func _start(mode: String) -> void:
 	for region in Regions.REGIONS:
 		_build_random_rooms(region)
 	_build_dogs_way()
+	last_walk = LAST_WALK_SCRIPT.new()
+	last_walk.name = "LastWalk"
+	last_walk.main = self
+	add_child(last_walk)
+	last_walk.build()   # the Founder's Stair and the Belfry, before anything is laid in them
 	puzzles.build()
 	eggs.build()
 	if last:
@@ -2956,10 +2964,11 @@ func _build_sanctum() -> void:
 	for sx in [-1, 1]:
 		D.box(room, Vector3(0.06, 0.022, 6.0), Vector3(sx * 0.97, 0.011, 1.0), D.mat("gold"))
 	P.sigil(room, Vector3(0, 2.7, -4.97), 0.9, Vector3(0, 0, 1))
-	for x in [-2.4, 2.4]:
-		_wall_candle(room, Vector3(x * 0.6, 1.4, -4.97), Vector3(0, 0, 1))
-		P.picture(room, Vector3(x, 2.3, -4.97), Vector2(0.7, 0.9), "portrait" if x < 0.0 else "painting_b", Vector3(0, 0, 1))
-	P.clock(room, Vector3(-2.6, 3.0, 4.97), Vector3(0, 0, -1))
+	for x in [-1.44, 1.44]:
+		_wall_candle(room, Vector3(x, 1.4, -4.97), Vector3(0, 0, 1))
+	P.picture(room, Vector3(-2.4, 2.3, -4.97), Vector2(0.7, 0.9), "portrait", Vector3(0, 0, 1))
+	# (The door on the other side of the desk, and the stair behind it, are last_walk.gd's)
+	P.clock(room, Vector3(-2.6, 3.0, 4.97), Vector3(0, 0, -1), awake() and GameState.mode != "overturned")   # one minute on, once the story has run
 	_light(room, Vector3(0.6, 1.5, -3.0), Color(1.0, 0.75, 0.45), 1.2, 6.0)
 	_light(room, Vector3(0, 3.2, 2.5), Color(0.8, 0.4, 0.3), 0.5, 7.0)
 	# Once the story has run, he's gone. The newspaper is still on the desk.
@@ -5028,6 +5037,8 @@ func put_on(id: String) -> void:
 
 
 func _resident_prompt(r: Node3D) -> String:
+	if last_walk.kind != "":
+		return ""   # on the way out of an ending: they've said what they'll say
 	var d := r.global_position.distance_to(player.global_position)
 	if r.has_method("custom_active") and r.custom_active():
 		return r.custom_prompt(d)
@@ -5696,6 +5707,8 @@ func _attack_prompt() -> String:
 
 
 func _attack() -> void:
+	if last_walk.kind != "":
+		return   # there's nobody left to use it on
 	var w := GameState.equipped
 	var item: Dictionary = GameState.ITEMS[w]
 	if w == "shotgun":
@@ -6685,6 +6698,9 @@ func _save_prompt(title := "The typewriter") -> void:
 	if GameState.last_edition != "":
 		hud.show_message(EGGS_SCRIPT.NO_TYPEWRITER, 3.5)
 		return
+	if last_walk.kind != "":
+		hud.show_message(story.line("walk.typewriter"), 3.5)
+		return
 	_busy = true
 	get_tree().paused = true
 	var blocked: String = endgame.typewriter_block()
@@ -7063,11 +7079,17 @@ func _founder_talk(r: Node3D) -> void:
 		for name_ in FOUNDER_NAMES:   # the two he has numbers for, once the reporter has met them tonight
 			if GameState.flags.get(FOUNDER_NAMES[name_][0], false) and not GameState.flags.get("asked_him_" + name_, false):
 				asks.insert(asks.size() - 1, FOUNDER_NAMES[name_][1])
+		if last_walk.can_say():
+			asks.insert(asks.size() - 1, LAUDS_ASK)   # the third ending
 		var i: int = await hud.choose(title, asks, true,
 			"He waits, pen in hand, as if he's going to take notes on your answer.")
 		if i >= 0 and asks[i] == "Look at him through the spectacles":
 			if await overturned.founder_reveal(title):
 				outcome = "overturned"
+			continue
+		if i >= 0 and asks[i] == LAUDS_ASK:
+			await last_walk.tell(title)
+			outcome = "lauds"
 			continue
 		var of := FOUNDER_NAMES.keys().filter(func(k) -> bool: return i >= 0 and asks[i] == FOUNDER_NAMES[k][1])
 		if not of.is_empty():
@@ -7092,12 +7114,18 @@ func _founder_talk(r: Node3D) -> void:
 		"overturned":
 			overturned.turn_over()
 		"expose":
-			_ending_expose()
+			hud.show_message(story.line("walk.expose.start"), 5.5)
+			last_walk.begin("expose", _ending_expose)
 		"his_story":
-			_ending_his_story()
+			hud.show_message(story.line("walk.his_story.start"), 5.5, "founder")
+			last_walk.begin("his_story", _ending_his_story)
+		"lauds":
+			last_walk.run()
 		"choir":
 			_call_choir()
 
+
+const LAUDS_ASK := "She wanted to ring Lauds."
 
 ## Names he has replaced with numbers: tonight's flag, and what the reporter asks him.
 const FOUNDER_NAMES := {
@@ -7112,7 +7140,7 @@ func _founder_challenge(title: String) -> String:
 	var verdict := _founder_verdict()
 	if verdict == "expose":
 		await hud.choose(title, ["Go on"], false,
-			"You tell him what the office has: the consent forms, the tapes, the subjects who answer to \"Father\" and nothing else, and his own voice on a reel dated last month.\n\nHe reads it all again, slowly. For the first time, he looks his age.")
+			"You tell him what the office has: the consent forms, the tapes, the subjects who answer to \"Father\" and nothing else, and %s.\n\nHe reads it all again, slowly. For the first time, he looks his age." % _proof())
 		await hud.choose(title, ["Go on"], false, "\"Sixty-two years,\" he says at last. \"And nobody will wish to live forever, will they, if forever looks like that.\"\n\nBehind you, the singing stops.")
 		return "expose"
 	if verdict == "choir":
@@ -7125,6 +7153,15 @@ func _founder_challenge(title: String) -> String:
 		return "his_story"
 	await hud.choose(title, ["Go on"], false, "\"Then the next one will. There is always a next one. %s\" He rings a small bell on the desk. Behind you, the singing stops." % _founder_next_one())
 	return "choir"
+
+
+## Which proof of who he is reached the office, as the reporter puts it to him.
+func _proof() -> String:
+	if GameState.is_sent("lead_reel"):
+		return "his own voice on a reel dated last month"
+	if GameState.is_sent("lead_congregation"):
+		return "a photograph of the congregation of 1931 with his face in the middle of it"
+	return "his name on a cornerstone laid in 1931"
 
 
 ## Why he isn't worried about you. The Courier has sent him nobody before the first reporter.
@@ -7194,8 +7231,11 @@ func _ending_expose() -> void:
 
 ## The story that runs. One reporter may have got all of it out on the first night.
 func expose_story(n: int) -> String:
-	return "Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our %s, show the trial went on long after it went wrong. A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931. Perennial halted the trial within the week. On Monday, nobody queued for the tonic." % [
-		"reporter" if n <= 1 else "reporters one after another"]
+	return "Perennial's tonic trial at the Ashgrove compound left its volunteers answering to no one but \"Father.\" Consent forms and tapes, sent home by our %s, show the trial went on long after it went wrong. %s Perennial halted the trial within the week. On Monday, nobody queued for the tonic." % [
+		"reporter" if n <= 1 else "reporters one after another",
+		"A reel dated last month carries the voice of Father Silas Ashgrove, who laid the cornerstone in 1931." if GameState.is_sent("lead_reel") \
+			else ("A photograph taken in 1931 shows Father Silas Ashgrove as he looks today." if GameState.is_sent("lead_congregation") \
+			else "Father Silas Ashgrove, who runs it, laid its cornerstone himself in 1931.")]
 
 
 ## The true ending's byline: tonight's reporter, then every reporter the compound kept. `most` is
@@ -7220,10 +7260,18 @@ func _ending_his_story() -> void:
 	Recorder.finish("ending_his_story", summary)
 	get_tree().paused = true
 	await hud.fade(1.0, 1.6).finished
-	await endings.front_page("FOUNDER OF 1931 ALIVE AND WELL",
-		"The tonic that stops the clock",
-		"Father Silas Ashgrove laid the cornerstone of his compound in 1931, and on Sunday he showed this reporter around it himself. He credits Perennial's tonic, which he takes daily. \"Nobody believes an advertisement,\" he said. \"But they believe the newspaper.\" The tonic is sold at the compound gate and by mail. On Monday there was a line around the block.",
-		int(summary.reporter))
+	# From reporter five on, the photograph on the page has the ones who came before standing in it
+	var there: Array = GameState.meta.history.filter(func(e) -> bool: return int(e.get("reporter", 0)) < int(summary.reporter)).map(func(e) -> int: return int(e.reporter))
+	if int(summary.reporter) >= 5 and there.size() >= 3:
+		var photo: Texture2D = await PHOTO_SCRIPT.take(self, there.slice(maxi(0, there.size() - 4)))
+		await endings.front_page("FOUNDER OF 1931 ALIVE AND WELL", "The tonic that stops the clock",
+			"Father Silas Ashgrove was at home to us on Sunday. On Monday there was a line around the block.",
+			int(summary.reporter), "", Callable(), photo, "Father Ashgrove, with friends from the press.")
+	else:
+		await endings.front_page("FOUNDER OF 1931 ALIVE AND WELL",
+			"The tonic that stops the clock",
+			"Father Silas Ashgrove laid the cornerstone of his compound in 1931, and on Sunday he showed this reporter around it himself. He credits Perennial's tonic, which he takes daily. \"Nobody believes an advertisement,\" he said. \"But they believe the newspaper.\" The tonic is sold at the compound gate and by mail. On Monday there was a line around the block.",
+			int(summary.reporter))
 	get_tree().paused = false
 	if first:
 		hud.show_message("An ending, but not the true one.", 3.0)

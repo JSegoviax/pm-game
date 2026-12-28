@@ -16,8 +16,16 @@ func cases(tree: SceneTree) -> Array:
 		out.append({"name": "true-%d" % lost, "headline": e[0], "subhead": e[1], "body": main.expose_story(lost + 1), "lost": lost})
 		out.append({"name": "overturned-%d" % lost, "headline": over.HEADLINE, "subhead": over.SUBHEAD, "body": over.STORY, "lost": lost})
 	main.free()
+	var walk = load("res://scripts/last_walk.gd")
+	var w = walk.new()   # only for its story
+	for n in [1, 13]:
+		out.append({"name": "morning-%d" % n, "headline": walk.HEADLINE, "subhead": walk.SUBHEAD, "body": w.story_text(n), "lost": n - 1})
+	w.free()
 	var his := _printed("_ending_his_story")
 	out.append({"name": "his", "headline": his[0], "subhead": his[1], "body": his[2], "lost": -1})
+	# The one with the photograph on it: the picture leaves room for two lines
+	var pic := _printed("_ending_his_story", "PHOTO_SCRIPT")
+	out.append({"name": "his-photo", "headline": pic[0], "subhead": pic[1], "body": pic[2], "lost": -1, "photo": true})
 	for who in eggs.LAST:
 		var run: Dictionary = eggs.LAST[who]
 		out.append({"name": "last-" + who, "headline": run.headline, "subhead": run.subhead, "body": run.body, "lost": -1})
@@ -25,9 +33,14 @@ func cases(tree: SceneTree) -> Array:
 
 
 ## The headline, subhead and story main.gd hands to front_page() in `func_name`.
-func _printed(func_name: String) -> Array:
+func _printed(func_name: String, after := "") -> Array:
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	var at := src.find("endings.front_page(", src.find("func %s(" % func_name))
+	var from := src.find("func %s(" % func_name)
+	if after != "":
+		from = src.find(after, from)
+	else:
+		from = maxi(from, src.find("\n	else:", from)) if func_name == "_ending_his_story" else from
+	var at := src.find("endings.front_page(", from)
 	var re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
 	var out := []
 	for m in re.search_all(src.substr(at, 3000)).slice(0, 3):
@@ -46,7 +59,9 @@ func open(tree: SceneTree, c: Dictionary) -> CanvasLayer:
 	var main = MAIN.new()   # only for its byline; never in the tree
 	var s := {"reporter": int(gs.meta.reporter), "name": gs.reporter_name()}
 	var line := func(n: int) -> String: return main.front_page_byline(s, n)
-	if c.lost < 0:
+	if c.has("photo"):
+		e.front_page(c.headline, c.subhead, c.body, 6, "", Callable(), ImageTexture.create_from_image(Image.create(136, 68, false, Image.FORMAT_RGB8)), "Father Ashgrove, with friends from the press.")
+	elif c.lost < 0:
 		e.front_page(c.headline, c.subhead, c.body, 1)
 	else:
 		e.front_page(c.headline, c.subhead, c.body, int(gs.meta.reporter), main.front_page_byline(s), line)

@@ -31,6 +31,7 @@ const LIST := [
 	{"id": "ACH_KEEPER_DOWN", "name": "Not Tonight, Absalom", "desc": "Bring the Keeper to his knees.", "event": ["keeper_down", {}]},
 	{"id": "ACH_ENDING_HIS_STORY", "name": "The Story He Wanted", "desc": "Write Father Ashgrove's headline.", "meta": "ending:his_story"},
 	{"id": "ACH_ENDING_EXPOSE", "name": "The Story That Ran", "desc": "Find the true ending: the story he can't use.", "meta": "ending:expose"},
+	{"id": "ACH_ENDING_MORNING", "name": "Lauds", "desc": "Ring the morning in.", "meta": "ending:morning"},
 	{"id": "ACH_TEN_REPORTERS", "name": "Another Reporter", "desc": "Send the tenth reporter into the compound.", "meta": "reporters"},
 	{"id": "ACH_ARCHIVE", "name": "The Office Archive", "desc": "Send home copies of 30 documents.", "meta": "archive"},
 	{"id": "ACH_FIRST_EGG", "name": "Something Familiar", "desc": "Find one of the compound's secrets.", "meta": "egg_any"},

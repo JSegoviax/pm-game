@@ -22,6 +22,7 @@ const NAME_OK := {
 	"main.gd": ["_night_intro_text", "_notebook_text", "_who", "front_page_byline", "_post_mortem_text", "_post_mortem_pages", "_on_player_died",
 		"_long_night_dawn", "_ending_expose", "_ending_his_story"],
 	"endings.gd": ["reporter_lines"],
+	"last_walk.gd": ["_morning_over", "post_mortem"],   # Lenore's post-mortem, which the Courier files
 	"inventory_ui.gd": ["_refresh"],
 	"voices.gd": ["name_of"],   # over the reporter's own lines
 	"lore.gd": ["text", "_last_by", "_notebook", "_gate", "_roll"],

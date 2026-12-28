@@ -2,6 +2,8 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
+uniform float dawn = 0.0;   // 1 on the one morning there is: the moon's beams are the sun's (last_walk.gd)
+
 varying float edge;
 
 void vertex() {
@@ -12,6 +14,6 @@ void vertex() {
 void fragment() {
 	// Thin where the cone turns away, so it has no outline, and soft at the sides of a shaft
 	float soft = pow(abs(edge), 1.6) * smoothstep(0.0, 0.3, UV.x) * smoothstep(1.0, 0.7, UV.x);
-	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a * soft;
+	ALBEDO = mix(COLOR.rgb, vec3(1.0, 0.70, 0.42), COLOR.b > COLOR.r ? dawn : 0.0);
+	ALPHA = COLOR.a * soft * (1.0 + dawn * 0.8);
 }

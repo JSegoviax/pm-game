@@ -14,6 +14,9 @@ extends SceneTree
 ##     --seed N        the first night (the next reporter gets N+1, and so on)
 ##     --out FILE      where the result goes, as JSON
 ##     --reporters N   give up after this many (8)
+##     --ending X      how to finish: expose (the true one, unless said otherwise) or morning (the
+##                     bell: the Lauds Key, the tag on the rope, and what he's told). His own story
+##                     needs an office with none of the trial in it, so tests/test_last_walk.gd plays that
 ##     --lose-first    the first reporter is struck down once the Records Room is open, so the
 ##                     post-mortem and the next reporter's night (its doors still open) are played too
 ## Exits 0 if the credits were reached and the title came back, 1 if not.
@@ -32,6 +35,7 @@ var seed_ := 20261211
 var out := ""
 var most_reporters := 8
 var lose_first := false
+var ending := "expose"        # which way to finish: expose or morning (--ending)
 
 var fail := ""                # why it stopped, or ""
 var steps: Array = []         # {"t", "frame", "reporter", "room", "what"}: what the film is cut from
@@ -56,6 +60,7 @@ func _initialize() -> void:
 			"--seed": seed_ = int(args[i + 1])
 			"--out": out = args[i + 1]
 			"--lose-first": lose_first = true
+			"--ending": ending = args[i + 1]
 			"--reporters": most_reporters = int(args[i + 1])
 	await process_frame
 	gs = root.get_node("GameState")
@@ -105,7 +110,7 @@ func _play() -> void:
 		await _night()
 		if fail != "":
 			return
-		if gs.meta.get("ending", "") == "expose":
+		if gs.meta.get("endings", {}).has(ending):
 			break
 		if int(gs.meta.reporter) >= most_reporters:
 			_stop("%d reporters went in and none finished (the last: %s)" % [most_reporters, deaths[-1] if not deaths.is_empty() else "?"])
@@ -125,8 +130,8 @@ func _play() -> void:
 	if not await _until(func() -> bool: return _menu() == "P.M.", 60.0):
 		_stop("the title never came back after the credits")
 		return
-	if not gs.world("story_printed") or not gs.meta.get("endings", {}).has("expose"):
-		_stop("the true ending wasn't recorded")
+	if not gs.meta.get("endings", {}).has(ending) or (ending == "expose" and not gs.world("story_printed")):
+		_stop("the ending wasn't recorded")
 		return
 	_step("Back at the title, the ending recorded")
 
@@ -151,6 +156,9 @@ func _night() -> void:
 			entered = main._room
 			await _pick_up_supplies()
 			continue
+		if main.last_walk.kind != "":
+			await _walk_out()
+			continue
 		var lead: Dictionary = load("res://scripts/next_lead.gd").next(main)
 		if lead.is_empty():
 			_stop("the notebook has no next lead (in %s)" % main._room)
@@ -172,7 +180,7 @@ func _night() -> void:
 
 ## The reporter is gone or the story has run: read what comes, up to the next night.
 func _after_night() -> void:
-	if gs.meta.get("ending", "") == "expose":
+	if gs.meta.get("endings", {}).has(ending):
 		return
 	if not deaths.is_empty() and str(deaths[-1]).begins_with("#%d " % int(gs.meta.reporter)):
 		return
@@ -224,6 +232,8 @@ func _follow(key: String, room: String) -> void:
 					if gs.world("sanctum_open"):
 						_step("The three seals")
 		"ashgrove":
+			if ending == "morning" and not await _ready_for_lauds():
+				return
 			if await _go_to(room):
 				if not steps[-1].what.begins_with("Father"):
 					_step("Father Ashgrove")
@@ -234,6 +244,51 @@ func _follow(key: String, room: String) -> void:
 					await _until(func() -> bool: return not _playing() or not main._busy, DRY_SECONDS, true)
 		_:
 			_stop("the notebook gave a lead the play-through doesn't know: " + key)
+
+
+## The morning ending needs its key and a reason to say what he's told: the tag on the bell rope is one.
+## Then, once he's been told, the Belfry. False while there's still something to do before he's spoken to.
+func _ready_for_lauds() -> bool:
+	var walk = main.last_walk
+	if not gs.has_item("key_lauds") and not gs.world("door_lauds_belfry"):
+		await _take("key_lauds")
+		return false
+	if gs.flags.get(walk.TOLD, false):
+		if await _go_to(walk.BELFRY):
+			for prompt in ["Untie the bell rope", "Pull the pin out of the clock", "Ring Lauds"]:
+				if not await _use(func(it): return _prompt(it) == prompt, prompt):
+					return false
+				_step(prompt)
+			await _until(func() -> bool: return not _playing() or (walk.kind == "morning" and not walk.route.is_empty()), 30.0)
+		return false
+	if not walk.knows_why():
+		if await _go_to(walk.BELFRY) and main.lore.placed.has("bell_tag"):
+			if await _use(func(it): return is_same(it, main.lore.placed.bell_tag.entry), "the tag on the rope"):
+				await _settle()
+				_step("The tag on the bell rope")
+		return false
+	return true
+
+
+## The last walk: out by whichever doors are open, listening to whoever has something to say.
+func _walk_out() -> void:
+	var walk = main.last_walk
+	_step({"expose": "The walk out", "morning": "The minute has gone by"}[walk.kind])
+	for i in range(1, walk.route.size()):
+		await _tick(90)   # the room as it is now, for the film
+		var to: String = walk.route[i]
+		var ways: Array = walk._doors_of(main._room).filter(func(d) -> bool: return str(d.room) == to)
+		if ways.is_empty():
+			_stop("the walk out has no door from %s to %s (night %d)" % [main._room, to, gs.night_seed])
+			return
+		if not await _use(func(it): return ways.any(func(d) -> bool: return it.pos.call() == d.pos), "the door to " + to):
+			return
+		await _until(func() -> bool: return not _playing() or main._room == to, 12.0)
+		await _settle()
+		_step("On the way out")
+	if await _use(func(it): return _prompt(it) == "Go out", "the front door"):
+		_step("Out by the front door")
+		await _until(func() -> bool: return not _playing(), 40.0)
 
 
 func _founder():
@@ -381,6 +436,8 @@ func _answer() -> void:
 	menus_seen[title] = int(menus_seen.get(title, 0)) + 1
 	if opts.has("Leave it") and str(opts[0]) == "Pause the night":
 		await _choose("Leave it")
+	elif ending == "morning" and opts.has("She wanted to ring Lauds."):
+		await _choose("She wanted to ring Lauds.")
 	elif opts.has("The story isn't about you living forever."):
 		await _choose("The story isn't about you living forever.")
 	elif opts.has("Swap"):
@@ -438,9 +495,18 @@ func _room_of(d: Dictionary) -> String:
 
 ## Can this door be got through now: open, or opened from this side, or with a key in hand?
 func _way(d: Dictionary) -> bool:
-	if d.hidden or d.to_room == "" or d.style == "sealed":
+	if d.hidden or d.to_room == "" or d.style == "sealed" or _shut(d) not in ["", "bar_here"]:
 		return false
 	return d.flag == "" or gs.world(d.flag) or d.bar or (d.key != "" and gs.has_item(d.key))
+
+
+## What the warden has done to this door for now (main.shut_door), or "": "keys" is locked behind the
+## reporter for a while, "bar_there" barred from the other side.
+func _shut(d: Dictionary) -> String:
+	for e in main.door_dicts:
+		if e.pos == d.pos:
+			return str(e.get("shut", ""))
+	return ""
 
 
 ## The doors to go through from one room to another, or [] when there's no way. With `locked`,
@@ -451,7 +517,7 @@ func _route(from: String, to: String, locked := false, hunting := []) -> Array:
 	for d in main.doors:
 		if d.to_room == "" or d.hidden or d.style == "sealed":
 			continue
-		if _way(d) or (locked and d.key != "" and not hunting.has(d.key)):
+		if _way(d) or (locked and _shut(d) == "" and d.key != "" and not hunting.has(d.key)):
 			var r := _room_of(d)
 			if not by.has(r):
 				by[r] = []
@@ -483,6 +549,9 @@ func _go_to(room: String, hunting := []) -> bool:
 		if main._room == room:
 			return true
 		var path := _route(main._room, room)
+		if path.is_empty() and main.doors.any(func(d) -> bool: return _shut(d) == "keys"):
+			await _tick(90)   # he takes the lock off again before long
+			continue
 		if path.is_empty():
 			# Behind a lock: its key first
 			for d in _route(main._room, room, true, hunting):
@@ -514,7 +583,9 @@ func _go_to(room: String, hunting := []) -> bool:
 			doors_used["%s>%s" % [from, d.to_room]] = true
 			rooms[main._room] = true
 			await _pick_up_supplies()
-	_stop("went round in circles on the way to %s" % room)
+	var next := _route(main._room, room)
+	_stop("went round in circles on the way to %s (night %d, next door: %s, %s, line \"%s\")" % [room, gs.night_seed,
+		next[0].to_room if not next.is_empty() else "none", main.door_dicts.filter(func(d) -> bool: return not next.is_empty() and d.pos == next[0].pos).map(func(d) -> String: return "%s shut %s" % [d.room, d.get("shut", "no")]), main.hud._message.text])
 	return false
 
 

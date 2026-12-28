@@ -634,7 +634,7 @@ func _anchor_matches(e: Dictionary, kind: String, ctx: Dictionary) -> bool:
 ## An event that could fire: checks its count and conditions, then the director's spacing.
 func _offer(id: String, ctx: Dictionary) -> void:
 	var e := event(id)
-	if muted or e.is_empty() or not _countable(e):
+	if muted or e.is_empty() or not _countable(e) or _walking():
 		return
 	if not holds(e.get("when", {}), ctx):
 		return
@@ -645,6 +645,11 @@ func _offer(id: String, ctx: Dictionary) -> void:
 			_queue.append({"id": id, "ctx": ctx})
 		return
 	_run(id, ctx)
+
+
+## The walk out of an ending (last_walk.gd): the night's own events are over.
+func _walking() -> bool:
+	return main != null and main.get("last_walk") != null and str(main.last_walk.kind) != ""
 
 
 func _countable(e: Dictionary) -> bool:
@@ -713,6 +718,8 @@ func _run(id: String, ctx: Dictionary, forced := false) -> void:
 	GameState.log_event("story_event", {"id": id, "room": room, "forced": forced})
 	for s in e.get("steps", []):
 		if not is_inside_tree():
+			break
+		if _walking():
 			break
 		if bool(e.get("ends_on_leave", false)) and main and str(main.get("_room")) != room:
 			_abandon(e)

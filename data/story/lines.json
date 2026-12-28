@@ -4285,6 +4285,398 @@
       "priority": 0,
       "once": false,
       "text": "The bell rope is swinging, a hand's width each way. There's no wind in here, and nobody has let go of it."
+    },
+    {
+      "id": "ashgrove.lauds.keep",
+      "speaker": "founder",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"She wanted to ring Lauds.\"\n\nHe doesn't move for so long that the candle does it for him.\n\n\"I keep that key myself,\" he says."
+    },
+    {
+      "id": "lauds.show_key",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "You hold it up where the light is. One word is cut in the bow of it. He looks at it, and then he feels in his own pocket, slowly, the way old men do, and brings his hand out with nothing in it."
+    },
+    {
+      "id": "ashgrove.lauds.cannot",
+      "speaker": "founder",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"She asked me that night if she might ring it in the morning. I said, in the morning.\" He looks at the stopped clock over your head. \"It has not been the morning, child. I have seen to that. I cannot let you go up there.\"\n\nHe rings the small bell on his desk. Behind you, the singing stops."
+    },
+    {
+      "id": "lauds.run",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The door behind his desk goes up to the Chapel. The Belfry is across from it. Run."
+    },
+    {
+      "id": "stair.bolted",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "A narrow door beside the altar, with no keyhole on this side. It's bolted from the other. The step in front of it is worn hollow."
+    },
+    {
+      "id": "belfry.rope.not_yet",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The bell rope is looped up out of reach and tied in black ribbon, with a tag on it in his handwriting. You could untie it. But it's his daughter's, and he's still sitting down there. Somebody ought to say it to him first."
+    },
+    {
+      "id": "belfry.clock.not_yet",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The tower clock has a face on the inside for the ringer, with the night behind the glass. A steel pin has been put through the wheels. The hands have been at 11:52 since before you were born."
+    },
+    {
+      "id": "belfry.rope.untied",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The ribbon comes apart in your fingers. The rope drops down beside the box, at about the right height for somebody nine."
+    },
+    {
+      "id": "belfry.rope.stuck",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The rope gives an inch and stops. The hammer won't lift while the clock is pinned."
+    },
+    {
+      "id": "belfry.clock.free",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The pin comes out. Nothing happens for a moment. Then every wheel in the case leans on the next one, and waits."
+    },
+    {
+      "id": "belfry.warden",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Keys, on the tower stair. A lot of them, and coming up."
+    },
+    {
+      "id": "belfry.minute",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Eleven fifty-three. Behind the glass the sky is already going grey, as if it had been waiting outside the whole time."
+    },
+    {
+      "id": "belfry.warden.sits",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "On the stair, the keys have stopped."
+    },
+    {
+      "id": "walk.his_story.start",
+      "speaker": "founder",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Use my own stair, it is quicker. They will have the doors open for you.\" He has already begun to read what you wrote."
+    },
+    {
+      "id": "walk.his_story.1",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good night, Number {n}. It was a lovely piece.\""
+    },
+    {
+      "id": "walk.his_story.2",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good night, Number {n}. Mind the step.\""
+    },
+    {
+      "id": "walk.his_story.3",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good night, Number {n}. My broker will be so pleased.\""
+    },
+    {
+      "id": "walk.his_story.4",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good night, Number {n}. We've aired your room, for when you come back.\""
+    },
+    {
+      "id": "walk.his_story.5",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good night, Number {n}. Somebody will be along with your cup.\""
+    },
+    {
+      "id": "walk.his_story.6",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good night, Number {n}. Straight on. That's it.\""
+    },
+    {
+      "id": "walk.his_story.7",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good night, Number {n}.\""
+    },
+    {
+      "id": "walk.his_story.last",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Good night, Number {n}. I'll leave the book open.\" He is holding the front door for you. He has filled in the time you came, and left the other column blank."
+    },
+    {
+      "id": "walk.his_story.not_that_way",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "Someone has shut that door and is standing on the other side of it, humming. They'd like you to go the other way."
+    },
+    {
+      "id": "walk.expose.start",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "He doesn't ring for anybody. He goes back to the first page and starts again. The door behind the desk is open, and there isn't a sound in the building."
+    },
+    {
+      "id": "walk.expose.1",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "She's standing where she was when it stopped. The candle has burned down to her fingers. She hasn't noticed."
+    },
+    {
+      "id": "walk.expose.2",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "His lips are moving. You lean in, because it isn't a hymn. It's a street address."
+    },
+    {
+      "id": "walk.expose.3",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "She has a cup in her hand, held out to nobody. As you go by, she tips it slowly onto the floor."
+    },
+    {
+      "id": "walk.expose.4",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The gold pin is on the carpet. There's a hole in the lapel where it was."
+    },
+    {
+      "id": "walk.expose.5",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "He looks at you, and then at the door, and then at his own hands, front and back."
+    },
+    {
+      "id": "walk.expose.6",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "She's crying, with nothing at all in her face. It just runs."
+    },
+    {
+      "id": "walk.expose.7",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "He steps out of your way. Nobody in this house has done that before."
+    },
+    {
+      "id": "walk.expose.last",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"I had a sister,\" says Brother Ames. He has the front door open and he's looking at the drive. \"In Carrow. I think I had a sister.\""
+    },
+    {
+      "id": "walk.expose.not_that_way",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "That door's shut, and nobody comes to it. The white lamps go the other way, up and out."
+    },
+    {
+      "id": "walk.morning.1",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"What day is it?\" asks the woman by the door. She says it as if she'd only just sat down."
+    },
+    {
+      "id": "walk.morning.2",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Excuse me. Do you know what day it is? I'm supposed to be at work.\""
+    },
+    {
+      "id": "walk.morning.3",
+      "speaker": "benefactor",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"What day is it?\" He's patting his pockets. \"I left the car running. I'm sure I left the car running.\""
+    },
+    {
+      "id": "walk.morning.4",
+      "speaker": "nurse",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Is it morning? Who's on mornings?\""
+    },
+    {
+      "id": "walk.morning.5",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"What day is it? My mother's going to kill me.\""
+    },
+    {
+      "id": "walk.morning.6",
+      "speaker": "worshipper",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"What day is it? I dreamed I was singing.\""
+    },
+    {
+      "id": "walk.morning.7",
+      "speaker": "member",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Sorry. What day is it?\""
+    },
+    {
+      "id": "walk.morning.last",
+      "speaker": "ames",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"What time is it?\" asks Brother Ames. It's the first time anyone in this house has asked. You look at your watch. It's going."
+    },
+    {
+      "id": "walk.morning.warden",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The warden is down on the bottom stair with his ring of keys on the floor beside him. He doesn't get up. He doesn't look as if he's been asked to, for once."
+    },
+    {
+      "id": "walk.morning.june",
+      "speaker": "june",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"June,\" she says, before you can ask. She's holding on to the wall, and she's smiling all over her face. \"June Hadley. Is that the sun?\""
+    },
+    {
+      "id": "walk.morning.asleep",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The ones who were here longest have lain down where they stood. Their eyes are shut. They look like very old people, asleep."
+    },
+    {
+      "id": "walk.morning.not_that_way",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "There's no light under that door. The morning's the other way."
+    },
+    {
+      "id": "walk.typewriter",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "There's nothing left to send. You're carrying this one out yourself."
+    },
+    {
+      "id": "dawn.prints",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The wet footprints go out through the garden door and across the grass. They're an old man's, and bare, and they don't stop to look at anything."
+    },
+    {
+      "id": "dawn.stone",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "They stop at the smallest stone in the yard. There's nobody there. His cassock is on the grass in front of it, folded, with the little bell on top."
+    },
+    {
+      "id": "credits.morning",
+      "speaker": "press",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The bell was heard as far away as Carrow.\n\nP.M. stands for post-mortem. Also past midnight. Also product manager."
     }
   ]
 }

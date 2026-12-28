@@ -22,6 +22,11 @@ static func _beams() -> ShaderMaterial:
 	return _beam_mat
 
 
+## The one morning in the game (last_walk.gd): what falls through the windows is the sun.
+static func dawn(on: bool) -> void:
+	_beams().set_shader_parameter("dawn", 1.0 if on else 0.0)
+
+
 static func _add(parent: Node3D, mesh: Mesh, m: Material, pos: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

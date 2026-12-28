@@ -46,14 +46,15 @@ Steamworks > your app > Stats & Achievements > Achievements. Enter each **API na
 | 9 | `ACH_KEEPER_DOWN` | Not Tonight, Absalom | Bring the Keeper to his knees. |
 | 10 | `ACH_ENDING_HIS_STORY` | The Story He Wanted | Write Father Ashgrove's headline. |
 | 11 | `ACH_ENDING_EXPOSE` | The Story That Ran | Find the true ending: the story he can't use. |
-| 12 | `ACH_TEN_REPORTERS` | Another Reporter | Send the tenth reporter into the compound. |
-| 13 | `ACH_ARCHIVE` | The Office Archive | Send home copies of 30 documents. |
-| 14 | `ACH_FIRST_EGG` | Something Familiar | Find one of the compound's secrets. |
-| 15 | `ACH_ALL_EGGS` | 111.52% | Find every secret the explored figure counts. |
-| 16 | `ACH_LONG_NIGHT` | Saw the Dawn | Hold out until dawn in the Long Night. |
-| 17 | `ACH_UNBROKEN` | Unbroken | Finish the story with a single reporter. |
-| 18 | `ACH_HARDCORE` | One Ribbon at a Time | Find the true ending in Hardcore. |
-| 19 | `ACH_RANDOMIZER` | Anywhere at All | Find the true ending in the Randomizer. |
+| 12 | `ACH_ENDING_MORNING` | Lauds | Ring the morning in. |
+| 13 | `ACH_TEN_REPORTERS` | Another Reporter | Send the tenth reporter into the compound. |
+| 14 | `ACH_ARCHIVE` | The Office Archive | Send home copies of 30 documents. |
+| 15 | `ACH_FIRST_EGG` | Something Familiar | Find one of the compound's secrets. |
+| 16 | `ACH_ALL_EGGS` | 111.52% | Find every secret the explored figure counts. |
+| 17 | `ACH_LONG_NIGHT` | Saw the Dawn | Hold out until dawn in the Long Night. |
+| 18 | `ACH_UNBROKEN` | Unbroken | Finish the story with a single reporter. |
+| 19 | `ACH_HARDCORE` | One Ribbon at a Time | Find the true ending in Hardcore. |
+| 20 | `ACH_RANDOMIZER` | Anywhere at All | Find the true ending in the Randomizer. |
 
 Suggested **hidden** (shown as "Hidden achievement" until unlocked, so they don't spoil the story): 4, 5, 9, 10, 11, 15, 16, 17, 18, 19.
 
