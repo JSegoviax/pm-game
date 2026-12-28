@@ -54,6 +54,7 @@ The version number and performance stats (FPS, CPU and GPU frame time, draw call
 - If the reporter dies or goes missing, there's no going back to a save. The post-mortem reviews the night, and the next reporter is sent, briefed on everything that reached the office.
 - The compound remembers. Doors and locks you open stay open for every reporter after you. A code you send home stays the same, and the next reporter knows it.
 - The typewriter can also pause the night so you can quit and pick it up later. Pausing never protects you from death.
+- **Classic or Modern** (v0.9.58): New Game asks how the game saves, and **Settings > Game mode** changes it any time. Classic is the paragraph above: only a typewriter saves. Modern also saves by itself when you come into a room, pick something up, clear a room or send evidence home, so closing the game costs you a moment and not the night. Nothing else is different, and dying still ends the reporter. See "Classic and Modern" below.
 - **Start over** on the title screen erases everything and begins again from the first reporter.
 
 ## The compound
@@ -166,9 +167,22 @@ To see them without playing, render pictures of the whole cast (needs a screen):
 godot --path . -s tests/render_characters.gd -- ~/Desktop/pm-cast
 ```
 
+## Classic and Modern (v0.9.58)
+
+A playtester closed the game for a meeting and lost her night. Jaime, 28 Dec 2026: Classic keeps the old games' rules and Modern adds autosaving on entering rooms, picking items up and clearing a room ("Yes, build both modes"). `scripts/autosave.gd`, and the setting `autosave` (off is Classic).
+
+- **Old saves are Classic.** Settings from before there were two modes have no choice in them, and nothing about those nights changes.
+- **It's the same one save.** An autosave writes the file a typewriter writes. The night's end removes it, so there is no way back from a death in either mode. Quit to title says where the night picks up.
+- **What only a typewriter does** in both modes: send evidence, and keep an hour key or the satchel for later reporters.
+- **When it waits.** Until the reporter is free (no door, menu or line holding the game), and until a scripted event, the crushing ceiling or an ending's walk is over. The last save stands meanwhile.
+- **Coming back** with the Kept in the room: they're moved four metres off, as when you come through a door, nobody moves until the picture is up, and no blow lands for three seconds after. They're back at their own spots, and the ones you put down are still down. If the Keeper was hunting you he still is, from his first keys. A scripted event that was waiting its turn still comes.
+- **Not in** Long Night, Unbroken (one reporter, once, with a Suspend of their own) or Hardcore (its typewriters cost a ribbon).
+- **In a browser** each save goes to the browser's storage within a frame or two, so closing the tab loses only what came after the last one. If the browser isn't keeping saves (a private window can refuse), the game says so once.
+- `tests/test_modes.gd` runs copies of the game, kills them where they stand and picks the night up in a new one.
+
 ## The endgame (v0.9.0)
 
-Once the true ending is found (the story runs), the awake nights get new Kept, and the title screen gets an **Endgame** menu. Saving in the story is still typewriter-only.
+Once the true ending is found (the story runs), the awake nights get new Kept, and the title screen gets an **Endgame** menu. Saving in the story is still typewriter-only in Classic.
 
 New Kept on the awake nights (scripts/penitent.gd, mimic.gd, choir_pack.gd, shepherd.gd; placed by scripts/endgame.gd from its own random stream, so the story's placements never shift):
 
@@ -183,7 +197,7 @@ Endgame modes, each in a compound of its own (user://meta_<mode>.json), so the s
 - **Unbroken:** one reporter, from nothing to the true ending. The Keeper only staggers when hurt and never kneels. If they die (or write Father's story), the run is erased.
 - **Hardcore:** the story again with tougher Kept (8 health, back up in 28 s) who still talk first. Each use of a typewriter, sending or pausing, takes an ink ribbon. Two or three lie in each safe room every night; ribbons stack and don't take a slot.
 - **Randomizer:** the story again, in a compound of its own that carries on from reporter to reporter, with the keys, weapons and evidence placed anywhere. The Records key, the keycard and the crypt key go down in a random order, each on a spot you can reach with the doors already open, so every key can be reached before its door. The hymn board still gives the Infirmary Key, and the pipe is still somewhere in the open part of the house. The random rooms between the story rooms change every night as usual; the story rooms' doors stay where they are.
-- **Suspend:** in Long Night and Unbroken, the pause menu can suspend the night. Continuing picks it up once, then the save is gone. Hardcore keeps the story's rule: only a typewriter saves.
+- **Suspend:** in Long Night and Unbroken, the pause menu can suspend the night. Continuing picks it up once, then the save is gone. Hardcore keeps Classic's rule: only a typewriter saves. Modern's autosaves don't apply in these three; they do in the Randomizer and the Inverted Compound.
 
 ## Build-up: the compound starts calm
 
@@ -472,7 +486,7 @@ Renders: before and after pictures in the project's `pm-renders/v0.9.41`. Tests:
 Jaime, 19 Dec 2026: "We should have an ending. The whole game should be upside down. Tougher enemies. But with a "Dracula" sword that one shots all enemies." An homage to Symphony of the Night's inverted castle, told P.M.'s way (`scripts/overturned.gd`; nothing is taken from that game but the shape of it).
 
 - **The way in.** Carry the Observer's spare spectacles to Father Ashgrove: his conversation gets **Look at him through the spectacles**. Through the amber glass a small green light hangs over his head, holding him up: Subject Zero, from the jar in Cold Storage (WILL TRY ANY BODY). **Keep looking** and the camera rolls the whole way round as the compound turns over. After the story has run he's gone, so his photograph on the Sanctum's newspaper does the same. Taking the spectacles off leaves everything as it was.
-- **A compound of its own** (`overturned`, `user://meta_overturned.json`), like the Long Night: the story's compound with every door the story opened, awake. The same reporter goes on, by the same number and name. The title screen offers **The Inverted Compound** until it's put right. Saving is still only at a typewriter.
+- **A compound of its own** (`overturned`, `user://meta_overturned.json`), like the Long Night: the story's compound with every door the story opened, awake. The same reporter goes on, by the same number and name. The title screen offers **The Inverted Compound** until it's put right. Saving is as in the story: at a typewriter, and in Modern as you go.
 - **The Inverted Compound** (v0.9.54, Jaime's Deck run of 26 Dec: "I think it's very difficult to control the game like this. I think we start the game upside down but then the whole game screen should rotate so the player is left with the normal view while understanding that he's in the inverted "castle". We should add that label somewhere as well."). A night in there opens upside down for three seconds; then the whole view turns upright, with the place's name over it, and stays upright, so the controls and every other camera are as anywhere. What says where you are after that: the name on the map and the pause menu, floors and ceilings that have changed places (you walk on the ceiling, the carpets are overhead), portraits on their heads, a green film, and dust that falls upward. A paused night comes back upright at once.
 - **Tougher Kept:** quicker (1.75 against the awake compound's 1.4), 12 health, back up in 14 s, and every blow takes two of your five.
 - **Dracula's Sword** is in every reporter's hand: one blow puts any of the Kept down and finishes the body for good. Two it doesn't work on: the Keeper only goes down on one knee, and Father Ashgrove takes four cuts (`BOSS_HP`). It never breaks, and a body on the floor is finished with it too. About half its kills take something off (`_dismember`, `severed.gd`): an arm, a leg, the head, or the head bursts.
@@ -715,6 +729,7 @@ The file updates every few seconds, so a crash still leaves a record. The newest
 - [x] **Controls before you start (v0.9.56):** a Controls page on the title screen and first in Settings, with the names of the keys, the controller's buttons or the on-screen ones, whichever is in use. A playtester asked for it.
 - [x] **Regular WASD (v0.9.56):** W, A, S and D walk the way you press on the screen, and tank controls are a choice in Settings. In a browser a controller's buttons get the names printed on it (Xbox, PlayStation, Switch), and pulling one out pauses the night. A door takes the button only from somebody turned to it, so a press meant for a line on the screen no longer sends you back out. Every line of the intro types itself out, and New Game doesn't play it again right after Watch the intro.
 - [x] **The browser build starts without hanging (v0.9.57):** in a browser the compound is built a little at a time, with a bar on the card, and the first rooms are drawn behind it, so the page keeps answering. It was one piece of work of ten seconds or more, with 23,000 waits on the graphics card, and Chrome offered to close the page. Everywhere else a night is built as before, a little quicker, and comes out the same.
+- [x] **Classic and Modern (v0.9.58):** two game modes, asked at New Game. Classic saves only at a typewriter. Modern also saves on entering a room, picking something up and clearing a room. Death ends the reporter in both.
 - [x] **The Inverted Compound (v0.9.54):** a night in there opens upside down and turns upright, the sword takes limbs and heads, the notebook comes along and the dispatch gets out, the Observer's bandana, a Keeper who can be killed and the plate he leaves, and Debug switches to try it all.
 - [x] **The founder's voice, and something in every room (v0.9.43):** Father Ashgrove speaks like a preacher of a hundred; every random room has a find (story, an item, a puzzle answer or a scare), and a room behind an hour key always holds a cache and a page of his Book of Hours
 - [x] **Outdoor rooms are outdoors (v0.9.44):** the Pier is an open waterfront, and every yard and lane has railings, water, a building's side or a hedge at its edges, never a room's brick wall

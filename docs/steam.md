@@ -10,7 +10,7 @@ What's built into the game for Steam, and what to enter in Steamworks once P.M. 
 - **Pausing for the Steam overlay.** Opening the overlay (Shift+Tab, or the Steam button on the Deck) in the middle of a night brings up the pause menu, and it's still there when the overlay closes. If a dialog or cutscene has the screen, the night is held still while the overlay is up.
 - **A fixed save folder**, `PM-Postmortem`, which Steam Cloud needs. The first time the game starts with it, saves from the old folder are copied over (see below).
 
-Nothing here adds saving. Saving is still only at a typewriter.
+Nothing here adds saving. The game saves at a typewriter, and in Modern by itself as well (README, "Classic and Modern").
 
 ## Building for Steam
 
@@ -79,7 +79,7 @@ What gets synced in that folder:
 
 - `meta.json`: the compound's memory (reporters, evidence sent home, open doors, endings).
 - `meta_long_night.json`, `meta_unbroken.json`, `meta_hardcore.json`, `meta_randomizer.json`: each endgame mode's own compound, once played.
-- `save.json`: a night paused at a typewriter, or a suspended endgame night.
+- `save.json`: a night paused at a typewriter, one Modern has saved, or a suspended endgame night.
 - `settings.json`: volume, brightness and the rest. It is synced too, so a Deck and a desktop share one set of settings. If you'd rather keep settings apart, change the pattern to `meta*.json` and add a second row for `save.json`.
 
 Run reports (the `runs` folder) are never synced: the pattern doesn't reach into subfolders.

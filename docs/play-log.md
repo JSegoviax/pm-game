@@ -4,8 +4,8 @@ P.M. keeps a short, readable log of every play session, so Claude can look at ho
 the way a user research moderator would: what you did, where you spent your time, what went
 wrong, and how the game ran. It's `scripts/play_log.gd` (the autoload `PlayLog`).
 
-It's on by default. **Settings > Play log** turns it off. It never saves the game (saving is only
-at a typewriter) and never sends anything anywhere: the file stays on your device until you
+It's on by default. **Settings > Play log** turns it off. It never saves the game (that's
+`autosave.gd` and the typewriters) and never sends anything anywhere: the file stays on your device until you
 attach it yourself.
 
 ## What's in a log
