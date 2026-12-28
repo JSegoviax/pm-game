@@ -61,7 +61,7 @@ func until(what: Callable, seconds: float) -> bool:
 	for i in int(seconds * 60.0):
 		if what.call():
 			return true
-		await process_frame
+		await physics_frame
 	return false
 
 
