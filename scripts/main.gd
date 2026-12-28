@@ -14,6 +14,7 @@ const CHOIR_PACK_SCRIPT := preload("res://scripts/choir_pack.gd")
 const SHEPHERD_SCRIPT := preload("res://scripts/shepherd.gd")
 const ENDGAME_SCRIPT := preload("res://scripts/endgame.gd")
 const OVERTURNED_SCRIPT := preload("res://scripts/overturned.gd")
+const WARM_UP := preload("res://scripts/warm_up.gd")
 const INTRO_SCRIPT := preload("res://scripts/intro.gd")      # the opening: the letter, the newsroom, the road, the gate
 ## Hardcore's Kept take a little more and get up sooner, but still talk as they do in the story.
 const HARDCORE_HP := 8
@@ -411,6 +412,8 @@ func _start(mode: String) -> void:
 	var build_from := Time.get_ticks_msec()
 	_breath_from = build_from
 	_breath_done = 0.0
+	if in_breaths:
+		get_viewport().disable_3d = true   # nothing to see behind the card till it's built (_warm_up)
 	# Tonight's seed exists now: draw every room's layout, then frame every room
 	markers = MARKERS.duplicate()
 	if puzzles:
@@ -485,7 +488,7 @@ func _start(mode: String) -> void:
 			D.merge(c)
 	await _breath(0.60)
 	await _plan_cameras()
-	await _breath(0.80)
+	await _breath(0.75)
 	P.W.settle(self)
 	player.health = GameState.health
 	if loaded:
@@ -508,7 +511,7 @@ func _start(mode: String) -> void:
 		_spawn_pickups()
 		_spawn_dropped()
 		puzzles.spawn_rewards()
-	await _breath(0.81)
+	await _breath(0.76)
 	await _spawn_residents()
 	if not last and story and story.beats:
 		story.beats.place_coat()   # R08, from reporter two
@@ -523,7 +526,7 @@ func _start(mode: String) -> void:
 		_spawn_crypt_cache()
 		finds.spawn()   # the caches behind the hour keys' doors, on spots nothing took
 	await _spawn_wanderers()
-	await _breath(0.90)
+	await _breath(0.82)
 	if not last:
 		SUPPLIES_SCRIPT.new(self).spawn(loaded)   # a few more rounds where the night came out short
 		await lore.spawn()   # after the residents, so no file lies where someone stands
@@ -537,8 +540,10 @@ func _start(mode: String) -> void:
 	overturned.night_began(loaded)   # the compound turned over: its light, the sword, the five
 	Recorder.flush()
 	_key_lights()
-	await _breath(0.97)
+	await _breath(0.88)
 	await _layer_rooms()
+	if in_breaths:
+		await _warm_up()
 	_update_camera(true)
 	_started = true
 	Music.begin_night(self)   # the score follows the night from here (scripts/music.gd)
@@ -621,6 +626,37 @@ func _breath(done: float) -> void:
 	hud.card_progress(_breath_done)
 	get_tree().paused = true
 	await get_tree().process_frame
+	get_tree().paused = false
+	_breath_from = Time.get_ticks_msec()
+
+
+const WARM_MS := 5000   # how long the rooms near the front door may take over it
+
+## The room the night starts in is drawn behind the card a little at a time (warm_up.gd), then the
+## ones nearest to it, one a frame, so the first doors don't open on a wait.
+func _warm_up() -> void:
+	get_tree().paused = true
+	get_viewport().disable_3d = false
+	_update_camera(true)
+	var first := get_viewport().get_camera_3d()
+	if first != null:
+		await WARM_UP.view(self, first, func(done: float) -> void: hud.card_progress(0.90 + 0.05 * done))
+	var views := {}   # room -> one of its cameras
+	for z: Dictionary in zones:
+		if z.room != _room and _bounds.has(z.room):
+			views[z.room] = z.camera
+	var rooms: Array = views.keys()
+	var from := player.global_position
+	rooms.sort_custom(func(a: String, b: String) -> bool:
+		return from.distance_squared_to((_bounds[a] as AABB).get_center()) < from.distance_squared_to((_bounds[b] as AABB).get_center()))
+	var began := Time.get_ticks_msec()
+	for i in rooms.size():
+		var spent := float(Time.get_ticks_msec() - began) / WARM_MS
+		if spent >= 1.0:
+			break
+		(views[rooms[i]] as Camera3D).make_current()
+		hud.card_progress(0.95 + 0.05 * maxf(spent, float(i) / rooms.size()))
+		await get_tree().process_frame
 	get_tree().paused = false
 	_breath_from = Time.get_ticks_msec()
 
@@ -3252,7 +3288,7 @@ func _ensure_room_coverage(only := {}) -> void:
 		if not _bounds.has(room) or not only.has(room):
 			i += 1
 			continue
-		await _breath(0.60 + 0.12 * i / zones.size())
+		await _breath(0.60 + 0.08 * i / zones.size())
 		var pts := _floor_points(room, z.box)
 		var clear := lens_clear(z.camera)
 		var covers := clear and _coverage(z.camera, pts) >= COVER_NEEDED
@@ -3406,7 +3442,7 @@ func _ensure_door_views(only := {}) -> void:
 		var room := _room_at(stand)
 		if room == "" or not only.has(room):
 			continue
-		await _breath(maxf(_breath_done, 0.72))
+		await _breath(maxf(_breath_done, 0.68))
 		# The area in front of the door
 		var side := Vector3(d.inward.z, 0, -d.inward.x).abs()
 		var center: Vector3 = d.pos + d.inward * (DOOR_ZONE_DEPTH / 2.0)
@@ -4118,7 +4154,7 @@ func _spawn_residents() -> void:
 			continue
 		taken.append(spot)
 		_spawn_resident(c, spot[0], spot[1])
-		await _breath(minf(_breath_done + 0.002, 0.86))
+		await _breath(minf(_breath_done + 0.002, 0.80))
 	endgame.spawn_extras()   # the Penitent, the Mimics, the loose choir, the Shepherd
 
 
@@ -4155,7 +4191,7 @@ func _spawn_wanderers() -> void:
 		var c := {"id": "wander_" + str(info.id), "kind": kind, "room": name_, "threshold": int(spec.get("threshold", 1)),
 			"turn": (spec.get("turn_she", "") if she else spec.get("turn", "")), "she": she}
 		_spawn_resident(c, spot[0], spot[1])
-		await _breath(minf(_breath_done + 0.002, 0.90))
+		await _breath(minf(_breath_done + 0.002, 0.82))
 	if not awake():
 		_spawn_groundskeeper(names)
 

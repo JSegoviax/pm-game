@@ -807,7 +807,7 @@ func spawn() -> void:
 		var found := {}      # kind of place -> its candidates, worked out the first time it's asked for
 		var kinds := []      # kinds already used in this room, so a second file goes elsewhere
 		for id in by_room[room]:
-			await main._breath(minf(main._breath_done + 0.001, 0.96))
+			await main._breath(minf(main._breath_done + 0.001, 0.87))
 			var f: Dictionary = files[id]
 			if f.has("at"):
 				var a: Array = f.at

@@ -15,6 +15,7 @@ extends Node3D
 ## main.gd and lore.gd already write. The Fellowship says numbers, never names.
 
 const D := preload("res://scripts/dressing.gd")
+const WARM_UP := preload("res://scripts/warm_up.gd")
 const P := preload("res://scripts/props.gd")
 const MODEL := preload("res://scripts/character_model.gd")
 const LORE := preload("res://scripts/lore.gd")
@@ -89,6 +90,12 @@ func play() -> void:
 	add_child(_cam)
 	_cam.make_current()
 	PlayLog.note("Intro: %s version" % version)
+	if main != null and main.get("in_breaths"):
+		hud.set_black(true)
+		hud.show_loading()
+		_cam.look_at_from_position(ORIGIN + Vector3(1.6, 2.4, 3.2), ORIGIN + Vector3(-0.2, 1.0, -1.6))
+		await WARM_UP.view(self, _cam, hud.card_progress)
+		hud.hide_card(0.0, 0.01)
 	if version == "full":
 		await _letter()
 		await _newsroom_full()

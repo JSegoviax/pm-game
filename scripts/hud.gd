@@ -475,6 +475,15 @@ func show_card(text: String) -> void:
 	card_progress(-1.0)
 
 
+## The line alone, on the black (the intro has no card before it).
+func show_loading() -> void:
+	_card.text = ""
+	_card.modulate.a = 1.0
+	_card.visible = true
+	_card_hold = -1.0
+	card_progress(0.0)
+
+
 ## A thin line under the card that fills as the compound is built (0 to 1); under 0, no line. Only
 ## a browser shows it (main.gd _breath).
 func card_progress(done: float) -> void:

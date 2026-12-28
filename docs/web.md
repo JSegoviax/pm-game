@@ -51,6 +51,14 @@ What's different on the web, and only there:
   to Claude** writes the log into the page's data (`playlogs/...`), and **Save the log** and
   **Debug > Save a screenshot** go through the page's Save (the share sheet on iPad). Without
   `pmShare` (the plain `build/web` on any other host) they fall back to Godot's own download.
+- **Never hold the page still** (v0.9.57). A page that works for more than a few seconds without
+  giving the browser a turn is offered to its reader as "Page Unresponsive". So in a browser
+  `main.gd` builds the night in breaths (`_breath`, `in_breaths`): a frame every 40 ms with the game
+  paused, and the card's bar for how far it is. Long new work in `_start` needs a `_breath` in its
+  loop. `warm_up.gd` then draws the first room a few things at a time, because each new shader is
+  compiled while the page waits. And nothing in the build may call `surface_get_arrays`: it reads
+  the mesh back from the graphics card, and each read waits for the card. Use `D.mesh_of` and
+  `D.arrays_of`. `tests/test_web_build.gd` checks all of it, and that the night comes out the same.
 - **Controllers** (v0.9.56). The browser hands Godot every controller it knows as a "standard
   gamepad", so the same buttons work as on the desktop. A page sees no controller until one of its
   buttons is pressed. The prompts take the names printed on it from the vendor in the name the
