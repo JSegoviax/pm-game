@@ -159,6 +159,25 @@ Reporter 1's last scene before the house wakes (Jaime, Dec 28: "it should be as 
 
 `tests/test_first_reporter.gd` reads every line, file and find for these.
 
+
+## The Stringer (Bath No. 3)
+
+Where they carried him, and what comes of it (Jaime, Dec 28: "the player should then have to fight this npc in a boss battle", "he turns and becomes a monster"). The lab's painted-over door marked OUT OF SERVICE is the old sanatorium's treatment bath (`scripts/bath_hall.gd`). He's face down in it; he gets up (`scripts/stringer_boss.gd`).
+
+| What he does | The tell | How not to be hit |
+|---|---|---|
+| The flash | He stops, his head comes up, his arms go back, and something whines higher and higher. "Look this way." | Turn your back, or put a pillar between you. Caught, the picture goes white and he rushes you. |
+| The sweep (1) | The long arm goes back behind him | Step back: it reaches 2.35 m |
+| The club (2) | The swollen arm goes up over his head | Step to the side, then hit him while it's down |
+
+- **Water is what's wrong with him.** Two switches on the walls put a current through the bath, and later through the puddles he leaves. It takes 7 of his 48, holds him for three seconds, and everything else counts double meanwhile. Each switch takes 13 seconds to build again (its lamp goes green). It bites the reporter too if they're standing in water. The switches alone are enough to beat him; so nobody needs a gun, and nobody can run out of a way.
+- **Two halves.** He keeps to the bath until he has lost half, unless he has blinded you. Then he climbs out and comes faster.
+- **He has the Trial Keycard**, so he's on the road to the end. It lies in the lab as it always did until they take him down, and is on him from then. Beaten, he drops it with his **flashgun** (three bulbs: everyone hostile in the room stops where they stand), and his raincoat stays, with a page in the pocket that has nothing after BY.
+- **Who meets him.** The first reporter, once he's been carried off. Every later one, from the start of the night, until one of them beats him. Never a compound whose Monitor Room was open before v0.9.60, nor Hardcore, the Randomizer or the endgame's modes: there the door stays painted over and the card is where it was.
+- **The night decides.** `GameState.flags.bath` ("below" or "beaten") is saved with the night, and `settle` puts the compound's memory right with it, so a night picked up from its typewriter never has the card on a man who's gone.
+- **Flashes.** Settings > **Reduce flashing** turns every full-screen flash into a slow dimming, and the current's threads are drawn once and don't jump. Without it a flash is one flash that fades; nothing in the fight flickers.
+- **Debug > Fight the Stringer** goes straight there, beaten already or not.
+
 ## Reactive lines
 
 A resident who is spoken to, or who turns at Uneasy, asks the runner for a line: `talk.<speaker>`
