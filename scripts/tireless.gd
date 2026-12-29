@@ -113,6 +113,13 @@ func _width() -> float:
 	return 0.32
 
 
+## Room to leap: nothing between it and you, high or low. A corner that would only brush its shoulder
+## doesn't stop it (it glances off): among Cold Storage's racks there's nearly always one.
+func _can_leap() -> bool:
+	var at := target.global_position
+	return _clear_line(at) and _clear_line(at + Vector3(0, 0.4, 0))
+
+
 func can_talk() -> bool:
 	return false
 
@@ -216,7 +223,7 @@ func _physics_process(delta: float) -> void:
 					_slash = true
 					state = State.WINDUP
 					_timer = SLASH_WINDUP / fury
-				elif dist >= LEAP_MIN and dist <= LEAP_MAX and _leap_cd <= 0.0 and _open and _clear_line(target.global_position):
+				elif dist >= LEAP_MIN and dist <= LEAP_MAX and _leap_cd <= 0.0 and _can_leap():
 					_slash = false
 					state = State.WINDUP
 					_timer = LEAP_WINDUP / maxf(1.0, fury * 0.9)

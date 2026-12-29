@@ -54,6 +54,7 @@ func _initialize() -> void:
 	await process_frame
 	gs = root.get_node("GameState")
 	gs.reset_all()
+	gs.force_seed = 1   # a night whose racks brush the shoulder of anything that leaps here: it still has to
 	await _night()
 	var p = main.player
 
