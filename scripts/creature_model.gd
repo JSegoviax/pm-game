@@ -431,7 +431,7 @@ func _stringer_lids() -> void:
 		lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lid.position.y = -h * 0.5 * (1.0 if i == 0 else -1.0)
 		pivot.add_child(lid)
-		pivot.visible = false
+		pivot.scale.y = 0.02      # a hair of it from the start, so a browser has what it needs before he blinks
 		_lids.append(lid)
 
 

@@ -37,6 +37,7 @@ const SPILL_R := 0.62
 const DARK := Color(0.004, 0.030, 0.014)
 const TONIGHT := "bath"                        # GameState.flags: "below" or "beaten", as this night has it
 const STORY := preload("res://scripts/story_events.gd")
+const WEB_SOUND := preload("res://scripts/web_sound.gd")
 const FLASH_HOLDS := 4.5                       # how long the flashgun stops people for
 
 var main: Node3D
@@ -337,17 +338,7 @@ func _process(delta: float) -> void:
 ## jump a few times a second; with Settings > Reduce flashing on they're drawn once and fade.
 func _arc(delta: float) -> void:
 	_arc_t -= delta
-	if _arcs == null:
-		_arcs = MeshInstance3D.new()
-		_arcs.name = "BathArcs"
-		_arcs.mesh = ImmediateMesh.new()
-		_arcs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.albedo_color = Color(0.80, 0.93, 1.0)
-		_arcs.material_override = m
-		main.add_child(_arcs)
+	_make_arcs()
 	_arcs.visible = _live > 0.12
 	if _arc_t > 0.0 or not _arcs.visible:
 		return
@@ -373,6 +364,39 @@ func _arc(delta: float) -> void:
 				im.surface_add_vertex(v)
 			a = b
 	im.surface_end()
+
+
+func _make_arcs() -> void:
+	if _arcs != null:
+		return
+	_arcs = MeshInstance3D.new()
+	_arcs.name = "BathArcs"
+	_arcs.mesh = ImmediateMesh.new()
+	_arcs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.80, 0.93, 1.0)
+	_arcs.material_override = m
+	main.add_child(_arcs)
+
+
+## The current is drawn once while the door locks behind the reporter, a few millimetres of it: a
+## browser compiles what it needs then, and not in the middle of the fight, when the first switch
+## goes over (half a second or more of a page that has stopped).
+func _draw_current_once() -> void:
+	_make_arcs()
+	var im: ImmediateMesh = _arcs.mesh
+	im.clear_surfaces()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v: Vector3 in [Vector3.ZERO, Vector3(0.004, 0, 0), Vector3(0, 0, 0.004)]:
+		im.surface_add_vertex(AT + LIES + Vector3(0, 0.047, 0) + v)
+	im.surface_end()
+	_arcs.visible = true
+	for i in 3:
+		await get_tree().process_frame
+	_arcs.visible = false
+	WEB_SOUND.release()
 
 
 ## One flat ring, a metre across, drawn on the water where he stands.
@@ -454,12 +478,15 @@ func begin() -> void:
 		await get_tree().process_frame
 	pl.frozen = true
 	main.shut_door(_way_out, "bath")
+	WEB_SOUND.hold(get_tree(), 1.0)
 	await _wait(0.4)
 	Sfx.play_at("lock_turn", AT + Vector3(5.9, 1.2, 0), -2.0)
 	var mid := AT + LIES
 	if not before:
 		beats.cut(mid + Vector3(2.7, 0.85, 1.9), mid + Vector3(0, 0.05, 0), 5.0, 46.0)
 		main.hud.show_message(main.story.line("stringer.bath.first"), 3.2)
+	_draw_current_once()
+	if not before:
 		await _wait(3.2)
 	# Down he goes. Then the water comes up over something
 	Sfx.play_at("well_splash", mid, -6.0)
