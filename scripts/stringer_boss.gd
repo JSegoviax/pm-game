@@ -19,20 +19,30 @@ extends "res://scripts/resident.gd"
 ##
 ## Water is what's wrong with him. Throw one of the room's two switches while he stands in any and the
 ## current goes through him: it hurts, it holds him still, and while it does everything else hurts
-## twice as much. It'll do the same to you. The switches alone are enough to beat him.
+## more. It'll do the same to you. The switches alone are enough to beat him.
 ##
 ## He's shot, struck and aimed at like the Kept, but he doesn't stagger, can't be shoved, and there's
 ## no body to finish: when he goes down he's gone, and his coat is left.
+##
+## Bullets are the long way round (Jaime, Dec 28: "Yes, make him tougher"): about thirty rounds or
+## twenty shells, and every few that hit bring him out of the water for whoever is shooting. One
+## switch is worth five rounds. However he's hit he doesn't go down before he has climbed out.
 
 const CREATURE := preload("res://scripts/creature_model.gd")
 
-const HP := 48
-const SHOCK := 7                  # what a switch takes from him
+const HP := 108
+const SHOCK := 16                 # what a switch takes from him
+const GUNS := ["revolver", "shotgun"]
+const BY_HAND := 2.25             # what's in the hand counts for more than a bullet: you had to get that close
+const GUNS_SHORT := 1.5           # and while the current holds him, a bullet this much more than usual (anything else, twice)
+const TEMPER := {"revolver": 4, "shotgun": 2}   # this many hits from it and he comes for whoever is shooting
 const SHORT_TIME := 3.0           # how long it holds him
 const WADE := 0.85                # in the bath, up to his ankles
 const WALK := 1.42                # out of it: you walk at 1.6 and run at 3.2
 const RUSH := 2.6                 # after the flash, while you can't see
 const RUSH_TIME := 2.4
+const COMES_FOR := 3.4             # and how long he comes for, then
+const COMING := 0.55              # the scream before it, when it's being shot at that brings it on
 const LEASH := 0.35               # how far past the bath's edge he goes while he keeps to it
 const FLASH_EVERY := [9.0, 7.0]   # seconds from one flash to the next, before and after he climbs out
 const FLASH_AT := 1.42            # the whine lasts this long (anim_clips tall_look)
@@ -59,6 +69,11 @@ var _run_of := 0
 var _pan: OmniLight3D             # the light in the pan of his flash
 var _step := 0.0
 var _said := {}
+var _shot := 0.0                  # how near he is to having had enough of being shot at (1 is enough)
+var _coming := 0.0                # he has had enough: this long and he's on his way
+var hits := 0                     # with anything but the current
+var shocks := 0
+var _hinted := false
 var _next_blink := 3.0
 var blinks := 0
 
@@ -121,12 +136,23 @@ func is_target() -> bool:
 
 
 func cut_down(from: Vector3) -> bool:
-	damage(8, from)
+	damage(18, from)
 	return false
 
 
+## Said when something has hit him and he's still coming: that it does nothing, twice; then what
+## might. With a switch thrown already, or once it's said, nothing more.
 func hit_line() -> String:
-	return "It doesn't slow him."
+	hits += 1
+	var each := 2 if struck_by == "shotgun" else 1
+	if hits <= 2:
+		return "It doesn't slow him."
+	if shocks == 0 and hits * each in [7, 8] and not _hinted:
+		_hinted = true
+		return hall.main.story.line("stringer.boss.water")
+	if shocks == 0 and hits * each in [14, 15]:
+		hall.main.hud.flash_hint("He's standing in water. The switches on the walls put a current through it.", 7.0)
+	return ""
 
 
 ## Nobody pushes him about.
@@ -139,14 +165,33 @@ func hit_pose(_weapon: String, from: Vector3) -> void:
 	stagger(from)
 
 
+func damage_with(amount: int, from: Vector3, weapon: String) -> bool:
+	if not is_target():
+		return false
+	if not weapon in GUNS:
+		amount = ceili(amount * BY_HAND)
+	elif doing != Doing.SHORT:
+		_shot += 1.0 / float(TEMPER[weapon])
+	return _hurt(roundi(amount * ((GUNS_SHORT if weapon in GUNS else 2.0) if doing == Doing.SHORT else 1.0)), from)
+
+
 func damage(amount: int, from: Vector3) -> bool:
 	if not is_target():
 		return false
-	if doing == Doing.SHORT:
-		amount *= 2
+	return _hurt(amount * (2 if doing == Doing.SHORT else 1), from)
+
+
+func _hurt(amount: int, from: Vector3) -> bool:
+	if stage == 0:
+		# Nothing takes him past half while he's in the bath: he climbs out first, whatever hits him,
+		# and that's as much as hitting him in there can do
+		amount = clampi(amount, 0, maxi(0, hp - HP / 2))
 	hp -= amount
 	provoked = true
 	stagger(from)
+	if stage == 0 and hp <= HP / 2 and doing == Doing.SHORT:
+		_climb_out()
+		return false
 	if hp <= 0:
 		_sink()
 		return true
@@ -157,6 +202,8 @@ func damage(amount: int, from: Vector3) -> bool:
 func shock() -> void:
 	if not is_target():
 		return
+	shocks += 1
+	_shot = 0.0
 	hp -= SHOCK
 	GameState.log_event("stringer_shock", {"hp": maxi(hp, 0)})
 	if hp <= 0:
@@ -241,6 +288,10 @@ func _physics_process(delta: float) -> void:
 		return   # bath_hall.gd has him
 	_t += delta
 	_rush = maxf(0.0, _rush - delta)
+	if _coming > 0.0:
+		_coming -= delta
+		if _coming <= 0.0 and doing == Doing.WALKING:
+			_rush = COMES_FOR
 	var to := target.global_position - global_position
 	to.y = 0.0
 	var dist := to.length()
@@ -250,7 +301,9 @@ func _physics_process(delta: float) -> void:
 			var home: Vector3 = hall.nearest_in_bath(global_position, LEASH)
 			var strayed := stage == 0 and _rush <= 0.0 and home.distance_to(global_position) > 0.3
 			_face(to, delta * 0.8)
-			if held_off():
+			if _shot >= 1.0 and _rush <= 0.0 and not held_off():
+				_had_enough()
+			if held_off() or _coming > 0.0:
 				pass
 			elif dist < SWEEP_REACH - 0.25 and _ahead(to) > 0.3:
 				_blow(dist, to)
@@ -348,6 +401,16 @@ func _blow(dist: float, to: Vector3) -> void:
 	Sfx.play_at("breath", global_position, -4.0, 0.7)
 	_body.play("tall_club" if what == Doing.CLUB else "tall_sweep", {"speed": TELL_SPEED[stage], "fade": 0.15, "out": 0.3})
 	GameState.log_event("stringer_blow", {"what": "club" if what == Doing.CLUB else "sweep"})
+
+
+## Shot at once too often from where it's safe: his head snaps up, he screams, and he comes, out of
+## the bath and faster than you walk. Run.
+func _had_enough() -> void:
+	_shot = 0.0
+	_coming = COMING
+	Sfx.play_at("screech", global_position, -1.0, 0.75)
+	_body.flinch(target.global_position, 1.6)
+	GameState.log_event("stringer_rush", {})
 
 
 func _look_this_way() -> void:

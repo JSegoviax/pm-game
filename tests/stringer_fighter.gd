@@ -11,6 +11,10 @@ var main: Node
 var gs: Node
 var guns := false
 var press: Callable           # (action, down)
+var weapon := "revolver"
+## "": switches when they're ready, bullets between. "gun_first": bullets as long as there are any and
+## switches after. "stand": stands where they are and shoots, whatever comes.
+var style := ""
 var thrown := 0
 var shots := 0
 var _held := {}
@@ -72,6 +76,10 @@ func _physics_process(delta: float) -> void:
 	_hold("fire", false)
 	var to: Vector3 = (b.global_position - p.global_position) * Vector3(1, 0, 1)
 	var dist := to.length()
+	var can_fire: bool = guns and p.can_act() and gs.can_fire(weapon)
+	if style == "stand" and guns and gs.can_fire(weapon):
+		_shoot(to, delta)
+		return
 	# The flash: back to it, and wait
 	if b.doing == b.Doing.FLASH and b._t < b.FLASH_AT + 0.05:
 		_hold("aim", false)
@@ -102,7 +110,7 @@ func _physics_process(delta: float) -> void:
 			best = i
 	var at: Vector3 = h.AT + h.SWITCHES[best]
 	var near := Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length()
-	if wet and dry and near < 1.2 and h._can_throw(best) and b.doing != b.Doing.SHORT and p.can_act():
+	if wet and dry and not (style == "gun_first" and can_fire and near > 0.0 and dist > 2.6) and near < 1.2 and h._can_throw(best) and b.doing != b.Doing.SHORT and p.can_act():
 		_still()
 		if _turn(at - p.global_position, delta) < 0.3:
 			_hold("interact", true)
@@ -110,17 +118,22 @@ func _physics_process(delta: float) -> void:
 			thrown += 1
 		return
 	# Room to shoot: while he can't move, or from well off
-	if guns and p.can_act() and gs.can_fire("revolver") and (b.doing == b.Doing.SHORT or dist > 3.4) and dist < 7.0:
-		_hold("move_forward", false)
-		_hold("run", false)
-		_hold("aim", true)
-		if _turn(to, delta) < 0.12 and p.attack_cd <= 0.0 and p.aiming:
-			_hold("fire", true)
-			_tap = 3
-			shots += 1
+	if can_fire and (b.doing == b.Doing.SHORT or dist > (2.8 if style == "gun_first" or weapon == "shotgun" else 3.4)) and dist < 7.0:
+		_shoot(to, delta)
 		return
 	_hold("aim", false)
 	_go(at, b, h, delta)
+
+
+func _shoot(to: Vector3, delta: float) -> void:
+	var p: Node3D = main.player
+	_hold("move_forward", false)
+	_hold("run", false)
+	_hold("aim", true)
+	if _turn(to, delta) < 0.12 and p.attack_cd <= 0.0 and p.aiming:
+		_hold("fire", true)
+		_tap = 3
+		shots += 1
 
 
 func _go(at: Vector3, b: Node3D, h: Node, delta: float) -> void:

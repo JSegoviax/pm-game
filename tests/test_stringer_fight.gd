@@ -31,7 +31,7 @@ func _initialize() -> void:
 	gs.settings.direct_keys = false
 	gs.settings.direct_move = false
 	var asked := OS.get_cmdline_user_args()
-	for part in ["guns", "switches", "blows", "doors", "card", "saves", "dies", "debug", "flashgun", "modern", "blink"]:
+	for part in ["guns", "switches", "blows", "doors", "card", "saves", "dies", "debug", "flashgun", "modern", "blink", "tough"]:
 		if asked.is_empty() or part in asked:
 			print("-- " + part)
 			await call(part)
@@ -115,7 +115,7 @@ func win(guns: bool) -> void:
 		return gs.world(h.BEATEN) or main._dead, 240.0)
 	var took: float = gs.night_time - from
 	check(gs.world(h.BEATEN) and not main._dead, "%s: beaten in %.0f s with %d of 5 health left (%d switches, %d rounds)" % ["with a revolver" if guns else "with only the switches", took, main.player.health, f.thrown, f.shots])
-	check((f.shots > 0) == guns and f.thrown > 0 and took > 20.0, "the way it was meant to be")
+	check((f.shots > 0) == guns and f.thrown > 0 and took > 35.0 and took < 90.0, "the way it was meant to be")
 	check(stages.has(0) and stages.has(1), "he kept to the bath for half of it, and then he climbed out")
 	f.queue_free()
 	await until(func() -> bool: return not h._way_out.has("shut"), 20.0)
@@ -445,6 +445,7 @@ func modern() -> void:
 	await shut_in(main)
 	n = main.autosave.saves
 	main.bath.boss.hp = 1
+	main.bath.boss.stage = 1
 	main.player.global_position = main.bath.AT + Vector3(4.6, 0.05, 0)
 	main.bath.boss.damage(2, main.player.global_position)
 	await until(func() -> bool: return main.autosave.saves > n, 20.0)
@@ -492,4 +493,48 @@ func blink() -> void:
 			during = true
 	check(b.blinks - n >= 2 and b.blinks - n <= 6, "it stays a habit (%d in 16 s)" % (b.blinks - n))
 	check(not during, "never with the flash coming")
+	await gone(main)
+
+
+## How much of him there is: what a bullet is worth against a switch, that nothing skips the moment he
+## climbs out, that shooting from one spot brings him, and that the picture says what to try instead.
+func tough() -> void:
+	var main = await night()
+	await shut_in(main)
+	var b = main.bath.boss
+	var far: Vector3 = main.bath.AT + Vector3(4.6, 0.05, 0)
+	var by := func(amount: int, w: String) -> int:
+		var was: int = b.hp
+		main._strike(b, amount, w)
+		return was - b.hp
+	b._do(b.Doing.WALKING)
+	var round_: int = by.call(int(gs.ITEMS.revolver.damage), "revolver")
+	check(b.HP / float(round_) >= 34.0, "a whole fight's worth of rounds is more than anyone carries (%d)" % ceili(b.HP / float(round_)))
+	check(b.SHOCK >= round_ * 5, "one switch is worth five of them")
+	check(by.call(3, "pipe") > 3, "what's in the hand counts for more than a bullet")
+	# A hundred at once, in the bath and held by the current
+	b._do(b.Doing.SHORT)
+	by.call(100, "shotgun")
+	check(b.hp == b.HP / 2 and b.stage == 1 and b.doing == b.Doing.CLIMBING, "whatever hits him in the bath, he climbs out of it at half (%d)" % b.hp)
+	await gone(main)
+	# Shot at from across the room
+	main = await night()
+	await shut_in(main)
+	b = main.bath.boss
+	var said := []
+	for i in 7:
+		b._do(b.Doing.WALKING)
+		b._next_flash = 99.0
+		if i == 4:
+			check(b._shot >= 1.0, "four rounds and he has had enough")
+			await until(func() -> bool: return b._rush > 0.0, 3.0)
+			check(b._rush > 0.0 and b._pace() > 2.0, "and he comes for whoever is shooting")
+			b._rush = 0.0
+		main.player.global_position = far
+		main.player.health = 5
+		main._strike(b, int(gs.ITEMS.revolver.damage), "revolver")
+		main._hit_line(b)
+		said.append(main.hud._message.text)
+	check(said.count("It doesn't slow him.") >= 2 and said[-1] == main.story.line("stringer.boss.water"), "and by the seventh the picture says what's on the wall: %s" % said[-1])
+	check(b.hit_line() == "", "once")
 	await gone(main)
