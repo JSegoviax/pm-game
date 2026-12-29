@@ -77,6 +77,30 @@ func _initialize() -> void:
 	check(hud.held_text() == "", "a line of dialogue has the screen to itself")
 	hud.show_message("")
 
+	# A line kept at the top of the screen, out of the reporter's way, and a tip that comes up there
+	# while it's still being read (the Monitor Room): neither covers the other
+	var tip := "The water carries it. Get him to stand in it, then throw a switch: [{interact}] at the wall."
+	for what in ["a tip", "a place's name"]:
+		hud.show_message(long, 6.0)
+		hud.show_message("You can't carry any more.", 5.0)
+		hud._held_up = true
+		hud._held_top = hud.HELD_TOP
+		await frames(3)
+		check(hud.held_text() == long and hud._held_band.visible, "the long line is kept at the top of the screen")
+		if what == "a tip":
+			hud.flash_hint(tip, 5.0)
+		else:
+			hud.show_place("Atlas Springs", "Before it was theirs")
+		await frames(5)
+		var kept: Rect2 = hud._held_band.get_global_rect()
+		var over: Control = hud._hint if what == "a tip" else hud._place_line
+		var taken := Rect2(0, over.global_position.y, 320, over.get_minimum_size().y)
+		check(over.text != "" and hud.held_text() == long and not kept.intersects(taken) and kept.end.y < 150.0,
+			"%s that comes up then has its own place (%s, %s)" % [what, taken, kept])
+		hud.flash_hint("", 0.0)
+		hud.show_message("")
+		await frames(3)
+
 	# ---- said once a night
 	var r = null
 	for x in main.residents:

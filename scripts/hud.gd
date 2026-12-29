@@ -1240,6 +1240,18 @@ func _height_of(l: Label, w: float) -> float:
 
 
 const HELD_TOP := 22.0   # under the condition
+var _held_top := HELD_TOP
+
+
+## How far down the top of the screen is taken, by a tip or a place's name.
+func _top_free() -> float:
+	var y := HELD_TOP
+	if _hint.text != "":
+		y = maxf(y, _hint.offset_top + _hint.get_minimum_size().y + 6.0)
+	if place_text() != "":
+		var l := _place_line if _place_line.text != "" else _place
+		y = maxf(y, l.offset_top + l.get_minimum_size().y + 6.0)
+	return ceilf(y)
 
 
 ## How far down the screen the reporter's feet are, or -1 when they're not on it.
@@ -1281,14 +1293,17 @@ func _place_band() -> void:
 		var name_h := font.get_height(10) if _held_who.visible else 0.0
 		if not _held_up and _hint.text == "" and (_place == null or _place.text == "") and _reporter_at(scr) > scr.y - 16.0 - h - tall - 3.0 - name_h - 4.0:
 			_held_up = true
+			_held_top = HELD_TOP
 		var held_w := 0.0
 		for line in _held.text.split("\n"):
 			held_w = maxf(held_w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
 		var foot := -16.0 - h - 3.0
 		if _held_up:
-			foot = HELD_TOP + name_h + tall - scr.y
+			# A tip, or a place's name, can come up there while the line is still being read
+			_held_top = maxf(_held_top, _top_free())
+			foot = _held_top + name_h + tall - scr.y
 			var hw := minf(scr.x, minf(held_w, w) + 72.0)
-			_held_band.position = Vector2(floorf((scr.x - hw) / 2.0), HELD_TOP - 4.0)
+			_held_band.position = Vector2(floorf((scr.x - hw) / 2.0), _held_top - 4.0)
 			_held_band.size = Vector2(hw, name_h + tall + 7.0)
 			_held_band.modulate.a = _held.modulate.a
 			_held_band.visible = true

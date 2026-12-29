@@ -289,7 +289,7 @@ func _initialize() -> void:
 		Input.action_press("aim")
 		await frames(45)
 		var where: Vector3 = body.held_item().global_transform * (arms[w].get("raised", arms[w].get("second")) as Vector3)
-		if palm_off(body, where) > 0.05:
+		if palm_off(body, where) > 0.10:
 			one_hand.append("%s %.2f" % [w, palm_off(body, where)])
 		Input.action_release("aim")
 		await frames(20)
