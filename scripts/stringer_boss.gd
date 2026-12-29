@@ -103,6 +103,10 @@ func _ready() -> void:
 	add_child(_pan)
 
 
+func _width() -> float:
+	return 0.42
+
+
 func can_talk() -> bool:
 	return false
 

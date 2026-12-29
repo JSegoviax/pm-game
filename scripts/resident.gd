@@ -72,7 +72,7 @@ const FALL_TIME := 0.45     # how long a body takes to hit the floor
 ## ones from the infirmary fold up from the hips, head last; the devout come up through kneeling.
 const FLOOR_STYLE := {"nurse": "pike", "sleeper": "pike", "subject": "pike", "june": "pike", "observer": "pike",
 	"worshipper": "kneel", "choir": "kneel", "benefactor": "kneel"}
-const STEER_LOOK := 0.7     # metres ahead it feels for furniture
+const STEER_LOOK := 0.7     # metres ahead it feels for anyone in the way (furniture: ways.gd)
 const STEER_THINK := 0.12   # seconds between feeling ahead
 const STEER_KEEP := 1.4     # seconds it keeps to the side it chose
 const STEER_ANGLES := [0.6, 1.1, 1.57, 2.1]   # how far off the straight line it will turn, in radians
@@ -91,7 +91,7 @@ const STEER_ANGLES := [0.6, 1.1, 1.57, 2.1]   # how far off the straight line it
 
 var target: Node3D
 var bounds: AABB  # the room it can't leave
-var _steer_side := 0      # going round something: 1 one way, -1 the other, 0 straight at you
+var _steer_side := 0      # going round someone: 1 one way, -1 the other, 0 straight at you
 var _steer_angle := 0.0
 var _steer_t := 0.0
 var _steer_think := 0.0
@@ -1353,14 +1353,14 @@ func _physics_process(delta: float) -> void:
 		State.STALKING:
 			if target_here:
 				var way := _way_round(to_target.normalized(), dist, delta)
-				_face(to_target if _steer_side == 0 else way, delta)
+				_face(to_target if _open and _steer_side == 0 else way, delta)
 				var step := way * STALK_SPEED * fury
 				if held_off() and dist < LUNGE_TRIGGER + 0.6:
 					step = Vector3.ZERO   # a grace moment: it waits, just out of reach
 				velocity.x = step.x
 				velocity.z = step.z
 				_bob += delta * 5.0
-				if dist < LUNGE_TRIGGER and not held_off():
+				if dist < LUNGE_TRIGGER and _can_strike(dist) and not held_off():
 					state = State.WINDUP
 					_timer = WINDUP_TIME / fury
 		State.WINDUP when held_off():
@@ -1404,29 +1404,164 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 
 
-## Walking at you with a table in the way: feels a little ahead and, when something that
-## isn't you is there, goes round it by the first clear side, and keeps to that side until
-## it is past. Only inside its own room; it never plans a route, it just doesn't stand
-## pushing at a desk any more.
+## Which way to walk to get to something `dist` metres off in direction `dir`: straight at it while
+## nothing solid is between, and by the ways round the room's furniture when something is (ways.gd).
+## Only inside its own room. Anyone else in the way is stepped round (_step_round).
 func _way_round(dir: Vector3, dist: float, delta: float) -> Vector3:
+	var to := global_position + dir * dist
+	_think_t -= delta
+	_path_age += delta
+	_watch_feet(delta)
+	if _think_t <= 0.0:
+		_think_t = THINK
+		_open = _wary <= 0.0 and not _solid_between(to)
+		if _open:
+			_path = PackedVector3Array()
+			_at_end = false
+		elif _path.is_empty() or _path_age > PATH_AGE or _path_to.distance_to(to) > PATH_STRAY:
+			_path = WAYS.find(get_world_3d(), bounds, _width(), global_position, to)
+			_path_i = 0
+			_path_to = to
+			_path_age = 0.0
+			_at_end = false
+	var way := dir
+	while _path_i < _path.size():
+		var leg := (_path[_path_i] - global_position) * Vector3(1, 0, 1)
+		# At the corner, or past it: on to the next
+		if leg.length() > CORNER and (_path_i == 0 or leg.dot((_path[_path_i] - _path[_path_i - 1]) * Vector3(1, 0, 1)) > 0.0):
+			way = leg.normalized()
+			break
+		_path_i += 1
+	_at_end = not _path.is_empty() and _path_i >= _path.size()
+	return _step_round(way, dist, delta)
+
+
+const WAYS := preload("res://scripts/ways.gd")
+const THINK := 0.12         # seconds between looking whether the way is open
+const PATH_AGE := 1.0       # and between asking for the ways round again
+const PATH_STRAY := 0.35    # or when what it's after has moved this far
+const CORNER := 0.10        # this near a corner it has turned it
+const STALL_TIME := 0.8    # walking this long and getting nowhere...
+const STALL_STEP := 0.12    # ...which is less than this far
+const SHAKE_TIME := 0.45    # it backs out another way, for this long
+const WARY_TIME := 3.0      # and for this long it goes by the ways round, however open it looks
+var _wary := 0.0
+var _think_t := 0.0
+var _open := true           # nothing solid between it and what it's after
+var _path := PackedVector3Array()
+var _path_i := 0
+var _path_to := Vector3.INF
+var _path_age := 0.0
+var _feeler: PhysicsShapeQueryParameters3D
+var _at_end := false        # as near as the furniture lets it get
+var _feet_at := Vector3.INF
+var _feet_t := 0.0
+var _shake := 0.0
+var _shakes := 0
+
+
+## How wide it is: what it can get through.
+func _width() -> float:
+	return 0.3
+
+
+## Forgets where it was going (put down somewhere else, or started again).
+func lost_the_way() -> void:
+	_path = PackedVector3Array()
+	_think_t = 0.0
+	_open = true
+	_at_end = false
+	_feet_at = Vector3.INF
+	_feet_t = 0.0
+	_shake = 0.0
+	_wary = 0.0
+	_steer_side = 0
+	_steer_t = 0.0
+	_steer_think = 0.0
+
+
+## Whether a blow started here could land: nothing solid between, or right up against it, or as near
+## as it can get. With a bed between, it goes on walking round and doesn't lunge at the bed.
+func _can_strike(dist: float) -> bool:
+	return _open or _at_end or dist < HIT_RANGE + 0.1
+
+
+## Something solid (furniture, a wall) between it and `to`, for a body this wide.
+func _solid_between(to: Vector3) -> bool:
+	var by := (to - global_position) * Vector3(1, 0, 1)
+	var reach := by.length() - 0.55
+	if reach <= 0.05:
+		return false
+	# A little narrower than it is: a cast overlooks what it starts out touching, and it may well be
+	# standing with a shoulder against the thing. (A corner that catches it by that little, it slides off.)
+	if _feeler == null:
+		var cap := CapsuleShape3D.new()
+		cap.radius = _width() - 0.03
+		cap.height = 1.4
+		_feeler = PhysicsShapeQueryParameters3D.new()
+		_feeler.shape = cap
+		_feeler.collision_mask = 1
+	_feeler.transform = Transform3D(Basis(), global_position + Vector3(0, WAYS.STEP_UP + 0.12 + 0.7, 0))   # over what it can walk over
+	_feeler.motion = by.normalized() * reach
+	var skip: Array[RID] = [get_rid()]
+	if target is CollisionObject3D:
+		skip.append((target as CollisionObject3D).get_rid())
+	for r in get_tree().get_nodes_in_group("residents"):
+		if r != self and r is CollisionObject3D:
+			skip.append((r as CollisionObject3D).get_rid())
+	_feeler.exclude = skip
+	return get_world_3d().direct_space_state.cast_motion(_feeler)[1] < 1.0
+
+
+## Meant to be walking and isn't getting anywhere: the map may be out of date, or a corner has hold
+## of a shoulder. It looks at the room again and shakes itself loose, one way and then another.
+func _watch_feet(delta: float) -> void:
+	_shake -= delta
+	_wary -= delta
+	if _feet_at == Vector3.INF or global_position.distance_to(_feet_at) > STALL_STEP:
+		_feet_at = global_position
+		_feet_t = 0.0
+		return
+	_feet_t += delta
+	if _feet_t >= STALL_TIME:
+		_feet_t = 0.0
+		_feet_at = global_position
+		WAYS.doubt(bounds, _width())
+		_path = PackedVector3Array()
+		_think_t = 0.0
+		_shake = SHAKE_TIME
+		_wary = WARY_TIME
+		_shakes += 1
+
+
+## Feels a little ahead for anyone standing in the way and steps round them by the first clear side,
+## and keeps to that side until they're past.
+func _step_round(dir: Vector3, dist: float, delta: float) -> Vector3:
+	if _shake > 0.0:
+		for k in 4:
+			var out := dir.rotated(Vector3.UP, [1.3, -1.3, 2.3, -2.3][(k + _shakes) % 4])
+			if not _blocked(out, 0.3):
+				return out
 	_steer_t -= delta
 	_steer_think -= delta
-	if dist < LUNGE_TRIGGER + 0.2:
+	if dist < LUNGE_TRIGGER + 0.2 and _open:
 		_steer_side = 0
 		return dir
 	if _steer_think > 0.0:
 		return dir.rotated(Vector3.UP, _steer_angle) if _steer_side != 0 else dir
 	_steer_think = STEER_THINK
-	if not _blocked(dir, minf(STEER_LOOK, dist - 0.4)):
+	if not _someone_ahead(dir, minf(STEER_LOOK, dist - 0.4)):
 		if _steer_t <= 0.0:
 			_steer_side = 0
 			_steer_angle = 0.0
 		if _steer_side == 0:
 			return dir
-		# Just past the corner: ease back toward you, but not yet straight at you
+		# Just past them: ease back toward the way it was going, but not yet straight along it
 		_steer_angle = move_toward(_steer_angle, 0.0, 0.35)
 		if not _blocked(dir.rotated(Vector3.UP, _steer_angle), STEER_LOOK):
 			return dir.rotated(Vector3.UP, _steer_angle)
+		_steer_side = 0
+		return dir
 	var sides: Array = [_steer_side] if _steer_side != 0 else [1, -1]
 	for a: float in STEER_ANGLES:
 		var open: Array = []
@@ -1442,7 +1577,20 @@ func _way_round(dir: Vector3, dist: float, delta: float) -> Vector3:
 		_steer_angle = a * pick
 		_steer_t = STEER_KEEP
 		return dir.rotated(Vector3.UP, _steer_angle)
-	return dir   # boxed in: push on as before
+	return dir   # boxed in: push on
+
+
+## Someone (not its target) within a step in this direction.
+func _someone_ahead(dir: Vector3, reach: float) -> bool:
+	if reach <= 0.05:
+		return false
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, dir * reach, hit):
+		return false
+	for i in hit.get_collision_count():
+		if hit.get_collider(i) is CharacterBody3D and hit.get_collider(i) != target:
+			return true
+	return false
 
 
 ## Whether something other than its target is in the way of a step in this direction.

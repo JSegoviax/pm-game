@@ -6,6 +6,7 @@ const ItemModels := preload("res://scripts/item_models.gd")   # the remade item 
 const DebugShot := preload("res://scripts/debug_shot.gd")
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const RESIDENT_SCRIPT := preload("res://scripts/resident.gd")
+const WAYS := preload("res://scripts/ways.gd")   # the ways round each room's furniture
 const LISTENER_SCRIPT := preload("res://scripts/listener.gd")   # blind, hunts by sound
 # The endgame's Kept (after the story runs) and its modes: scripts/endgame.gd
 const PENITENT_SCRIPT := preload("res://scripts/penitent.gd")
@@ -6332,6 +6333,10 @@ func _strike(t: Node3D, amount: int, weapon: String) -> bool:
 
 ## Leaving the game (the Steam button, another window, the Deck going to sleep) pauses it,
 ## so nobody gets eaten while you're away.
+func _exit_tree() -> void:
+	WAYS.clear()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		pause_if_playing()

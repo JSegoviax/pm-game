@@ -73,6 +73,7 @@ func _hunt(where: Vector3) -> void:
 		_home = global_position
 	_heard = where
 	_searching = 0.0
+	_at_end = false
 	if state != State.STALKING and state != State.RECOVER:
 		state = State.STALKING
 		turned_hostile.emit()
@@ -138,14 +139,15 @@ func _physics_process(delta: float) -> void:
 			_body.rotation.y = 0.0
 			var to := _heard - global_position
 			to.y = 0.0
-			if here and dist < LUNGE_TRIGGER and (dist < TOUCH or dist < _loudness()) and not held_off():
+			if here and dist < LUNGE_TRIGGER and (dist < TOUCH or (dist < _loudness() and not _solid_between(target.global_position))) and not held_off():
 				# It knows exactly where you are
 				_face(to_target, delta * 2.0)
 				state = State.WINDUP
 				_timer = WINDUP_TIME / fury
-			elif to.length() > 0.5:
-				_face(to, delta)
-				var step := to.normalized() * HUNT_SPEED * (1.0 + (fury - 1.0) * 0.5)
+			elif to.length() > 0.5 and not (_at_end and to.length() < 1.5) and _searching <= 0.0:
+				var way := _way_round(to.normalized(), to.length(), delta)
+				_face(to if _open and _steer_side == 0 else way, delta)
+				var step := way * HUNT_SPEED * (1.0 + (fury - 1.0) * 0.5)
 				velocity.x = step.x
 				velocity.z = step.z
 				_bob += delta * 5.0
@@ -159,4 +161,5 @@ func _physics_process(delta: float) -> void:
 					else:
 						_heard = _home
 						_searching = 0.0
+						_at_end = false
 	move_and_slide()

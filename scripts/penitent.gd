@@ -208,8 +208,11 @@ func _physics_process(delta: float) -> void:
 				_rouse()
 		State.STALKING:
 			if here:
-				_face(to_target, delta * P_TURN / TURN_RATE * 4.0)
-				var step := fwd.normalized() * _speed() * clampf(ahead + 0.3, 0.0, 1.0)
+				var way := _way_round(to_target.normalized(), dist, delta)
+				var going := to_target.normalized() if _open and _steer_side == 0 else way
+				_face(going, delta * P_TURN / TURN_RATE * 4.0)
+				# He only walks the way he faces, and slows for the turn
+				var step := fwd.normalized() * _speed() * clampf(fwd.normalized().dot(going) + 0.3, 0.0, 1.0)
 				velocity.x = step.x
 				velocity.z = step.z
 				_scrape_t -= delta

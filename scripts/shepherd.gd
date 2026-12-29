@@ -115,7 +115,9 @@ func _physics_process(delta: float) -> void:
 		if dist < KEEP_AWAY:
 			dir = -to_target.normalized()
 		elif dist > COME_CLOSER:
-			dir = to_target.normalized()
+			dir = _way_round(to_target.normalized(), dist, delta)
+			if not _open:
+				_face(dir, delta)
 		var step := dir * SPEED * fury
 		velocity.x = step.x
 		velocity.z = step.z

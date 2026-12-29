@@ -61,7 +61,8 @@ func _physics_process(delta: float) -> void:
 		_charge = 0.0
 		move_and_slide()
 		return
-	_face(to_target, delta)
+	var way := _way_round(to_target.normalized(), dist, delta)
+	_face(to_target if _open and _steer_side == 0 else way, delta)
 	var near := mates().filter(func(m) -> bool: return m.global_position.distance_to(global_position) < PACK_RANGE)
 	if _hush > 0.0:
 		_hush -= delta
@@ -69,11 +70,11 @@ func _physics_process(delta: float) -> void:
 			_charge = CHARGE_TIME
 	elif _charge > 0.0:
 		_charge -= delta
-		var dash := to_target.normalized() * CHARGE_SPEED * fury
+		var dash := way * CHARGE_SPEED * fury
 		velocity.x = dash.x
 		velocity.z = dash.z
 	else:
-		var step := to_target.normalized() * STALK_SPEED * fury * (1.0 + PACK_BONUS * near.size())
+		var step := way * STALK_SPEED * fury * (1.0 + PACK_BONUS * near.size())
 		velocity.x = step.x
 		velocity.z = step.z
 		_hum_t -= delta
@@ -86,7 +87,7 @@ func _physics_process(delta: float) -> void:
 				m.hush()
 			spoke.emit("The humming stops.", 1.2)
 	_bob += delta * 5.0
-	if dist < LUNGE_TRIGGER and _hush <= 0.0 and not held_off():
+	if dist < LUNGE_TRIGGER and _can_strike(dist) and _hush <= 0.0 and not held_off():
 		_charge = 0.0
 		state = State.WINDUP
 		_timer = WINDUP_TIME / fury

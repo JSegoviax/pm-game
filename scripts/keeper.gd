@@ -191,6 +191,10 @@ func _reel() -> void:
 
 # ---------------------------------------------------------------- what the level sees
 
+func _width() -> float:
+	return 0.42
+
+
 func can_talk() -> bool:
 	return false
 
@@ -812,8 +816,9 @@ func _here(delta: float) -> void:
 		State.IDLE, State.TALKING:
 			state = State.STALKING
 		State.STALKING:
-			_face(to_target, delta * 0.9)
-			var step := to_target.normalized() * _speed()
+			var way := _way_round(to_target.normalized(), dist, delta)
+			_face(to_target if _open and _steer_side == 0 else way, delta * 0.9)
+			var step := way * _speed()
 			velocity.x = step.x
 			velocity.z = step.z
 			_step_t -= delta
@@ -822,7 +827,7 @@ func _here(delta: float) -> void:
 				Sfx.play_at("keeper_step", global_position, clampf(-dist * 1.4, -16.0, -4.0))
 				if dist < 6.0:
 					GameState.rumble(0.05, 0.18, 0.08)
-			if dist < SWING_RANGE and not held_off():
+			if dist < SWING_RANGE and _can_strike(dist) and not held_off():
 				state = State.WINDUP
 				_timer = SWING_WINDUP / maxf(1.0, fury * 0.85)
 				Sfx.play_at("keys", global_position, -1.0)

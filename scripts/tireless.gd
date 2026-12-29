@@ -109,6 +109,10 @@ func _pick_fall() -> String:
 	return "beast"
 
 
+func _width() -> float:
+	return 0.32
+
+
 func can_talk() -> bool:
 	return false
 
@@ -194,10 +198,13 @@ func _physics_process(delta: float) -> void:
 				return_to_idle_later(delta)
 			else:
 				_lost = 0.0
-				_face(to_target, delta * 1.6)
+				var way := _way_round(to_target.normalized(), dist, delta)
+				var straight := _open and _steer_side == 0
+				_face(to_target if straight else way, delta * 1.6)
 				_weave_t += delta
-				var side := Vector3(-to_target.z, 0, to_target.x).normalized() * sin(_weave_t * 2.3) * WEAVE * clampf((dist - 1.5) / 3.0, 0.0, 1.0)
-				var step := (to_target.normalized() + side).normalized() * speed
+				# It swerves as it comes across open floor; round the furniture it keeps to the way
+				var side := Vector3(-to_target.z, 0, to_target.x).normalized() * sin(_weave_t * 2.3) * WEAVE * clampf((dist - 1.5) / 3.0, 0.0, 1.0) if straight else Vector3.ZERO
+				var step := (way + side).normalized() * speed
 				velocity.x = step.x
 				velocity.z = step.z
 				if _click_t <= 0.0:
@@ -205,11 +212,11 @@ func _physics_process(delta: float) -> void:
 					Sfx.play_at("claws", global_position, clampf(-dist * 1.5, -14.0, -3.0))
 				if held_off():
 					pass   # a grace moment (resident.gd held_off)
-				elif dist < SLASH_RANGE:
+				elif dist < SLASH_RANGE and _can_strike(dist):
 					_slash = true
 					state = State.WINDUP
 					_timer = SLASH_WINDUP / fury
-				elif dist >= LEAP_MIN and dist <= LEAP_MAX and _leap_cd <= 0.0 and _clear_line(target.global_position):
+				elif dist >= LEAP_MIN and dist <= LEAP_MAX and _leap_cd <= 0.0 and _open and _clear_line(target.global_position):
 					_slash = false
 					state = State.WINDUP
 					_timer = LEAP_WINDUP / maxf(1.0, fury * 0.9)
