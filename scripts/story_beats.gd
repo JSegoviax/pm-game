@@ -121,6 +121,8 @@ func cut(at: Vector3, look: Vector3, seconds: float, fov := 48.0) -> void:
 		_cut_cam.cull_mask = (main.zones[main._current_zone].camera as Camera3D).cull_mask
 	_cut_cam.make_current()
 	GameState.log_event("story_cut", {"seconds": seconds})
+	if _cut_timer != null and _cut_timer.timeout.is_connected(end_cut):
+		_cut_timer.timeout.disconnect(end_cut)   # one shot straight after another: the last one's end is not this one's
 	_cut_timer = get_tree().create_timer(seconds, false)
 	_cut_timer.timeout.connect(end_cut)
 

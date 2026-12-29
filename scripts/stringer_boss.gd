@@ -11,6 +11,9 @@ extends "res://scripts/resident.gd"
 ##               Step back: it reaches further than anyone's, and not one step further than that.
 ##   The club    The swollen arm goes up over his head and comes straight down. Two pieces. Step to
 ##               the side; it takes him a while to get it up again, and that's when to hit him.
+## Between them the shutter over his lens goes down and up again, like an eyelid: a habit, and no
+## warning of anything (Jaime, Dec 28: "something like the shutters are moving like eyelids"). It
+## clicks once, softly, and never while the flash is on its way.
 ## He keeps to the bath until he has lost half of what he has (or has blinded you). Then he climbs
 ## out, comes faster, and leaves water wherever he goes.
 ##
@@ -39,6 +42,7 @@ const SWEEP_REACH := 2.35
 const CLUB_AT := 1.18             # when it lands (tall_club)
 const CLUB_REACH := 1.95
 const CLUB_WIDE := 0.62
+const BLINKS := [4.2, 6.9, 5.1, 8.3, 3.4]   # seconds from one blink to the next, round and round
 const TELL_SPEED := [1.0, 1.15]   # his blows, before and after
 
 enum Doing { WAITING, RISING, WALKING, FLASH, SWEEP, CLUB, SHORT, CLIMBING, SINKING, GONE }
@@ -55,6 +59,8 @@ var _run_of := 0
 var _pan: OmniLight3D             # the light in the pan of his flash
 var _step := 0.0
 var _said := {}
+var _next_blink := 3.0
+var blinks := 0
 
 
 func _ready() -> void:
@@ -205,8 +211,19 @@ func _process(delta: float) -> void:
 			Sfx.play_at("wade" if hall.wet(global_position, 0.4) else "keeper_step", global_position, -5.0)
 	_body.look_at_point = target.global_position + Vector3(0, 1.4, 0) if target != null and doing in [Doing.WALKING, Doing.FLASH] else Vector3.INF
 	_body.animate(_walk, moving, false, delta, 0.0)
+	_next_blink -= delta
+	if _next_blink <= 0.0 and doing == Doing.WALKING:
+		blink()
 	if _pan.visible:
 		_pan.global_position = _body.head_point() + global_basis * Vector3(0.12, 0.15, -0.45)
+
+
+## Once, slowly, when he looks at you for the first time (bath_hall.gd); after that only in passing.
+func blink(seconds := 0.36) -> void:
+	_next_blink = BLINKS[blinks % BLINKS.size()]
+	blinks += 1
+	_body.blink(seconds)
+	Sfx.play_at("shutter" if seconds > 0.6 else "shutter_soft", _body.lens_point(), 4.0 if seconds > 0.6 else -9.0)
 
 
 func _glow(energy: float) -> void:
@@ -335,6 +352,7 @@ func _blow(dist: float, to: Vector3) -> void:
 
 func _look_this_way() -> void:
 	_do(Doing.FLASH)
+	_body.open_eye()      # wide open for this one
 	_next_flash = FLASH_EVERY[stage]
 	_body.play("tall_look", {"fade": 0.2, "out": 0.35})
 	Sfx.play_at("pan_whine", global_position, 0.0)

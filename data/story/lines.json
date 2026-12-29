@@ -3965,12 +3965,21 @@
       "note": "Bath No. 3 (scripts/bath_hall.gd): the first look at him. For every reporter."
     },
     {
-      "id": "stringer.bath.stands",
+      "id": "stringer.bath.blinks",
       "speaker": "narration",
       "when": {},
       "priority": 0,
       "once": false,
-      "text": "He stands up. He keeps standing up."
+      "text": "The shutter in his face slides shut and opens again, like an eyelid.",
+      "note": "Close on it while it does. Nobody says he stands up: it's in the picture."
+    },
+    {
+      "id": "stringer.bath.wink",
+      "speaker": "reporter",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "\"Is he winking at me?\""
     },
     {
       "id": "stringer.bath.shut",
