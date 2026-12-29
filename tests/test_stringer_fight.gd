@@ -31,7 +31,7 @@ func _initialize() -> void:
 	gs.settings.direct_keys = false
 	gs.settings.direct_move = false
 	var asked := OS.get_cmdline_user_args()
-	for part in ["guns", "switches", "blows", "doors", "card", "saves", "dies", "debug", "flashgun", "modern"]:
+	for part in ["guns", "switches", "blows", "doors", "card", "saves", "dies", "debug", "flashgun", "modern", "blink"]:
 		if asked.is_empty() or part in asked:
 			print("-- " + part)
 			await call(part)
@@ -455,3 +455,41 @@ func modern() -> void:
 	check(main._room == main.bath.NAME and reachable(main) == "lying in Bath Hall" and not main.bath.fighting and main.has_node("StringersCoat"), "and picked up again in there: the card, the coat, and nobody else")
 	await gone(main)
 	gs.settings.autosave = was
+
+
+## The first look at him: close on the camera in his face while its shutter comes down like an
+## eyelid. Then a habit for the rest of the fight, and never with the flash on its way.
+func blink() -> void:
+	var main = await night()
+	var h = main.bath
+	h.he_is_below()
+	main._use_door(h.door)
+	var seen := {"shut": false, "close": false, "said": "", "asked": "", "order": []}
+	await until(func() -> bool:
+		var said: String = main.hud._message.text
+		if said == main.story.line("stringer.bath.wink"):
+			seen.asked = main.hud._who.text
+		for id in ["stringer.bath.blinks", "stringer.bath.wink", "stringer.boss.first"]:
+			if said == main.story.line(id) and not id in seen.order:
+				seen.order.append(id)
+		if h.boss != null and h.boss._body._lids[0].get_parent().scale.y > 0.98 and h.boss._body._lids[0].is_visible_in_tree():
+			seen.shut = true
+			var cam: Camera3D = main.get_viewport().get_camera_3d()
+			seen.close = cam.name == "StoryCut" and cam.global_position.distance_to(h.boss._body.lens_point()) < 0.8
+		return h.boss != null and h.boss.is_target() and not main.player.frozen, 40.0)
+	check(seen.shut and seen.close, "his shutter comes down over the glass, seen from close to")
+	check(seen.order == ["stringer.bath.blinks", "stringer.bath.wink", "stringer.boss.first"], "what's said, in order: the shutter, the reporter, him %s" % [seen.order])
+	check(seen.asked != "" and seen.asked != "The Stringer", "the reporter asks it by name (%s)" % seen.asked)
+	check(not h.boss._body._lids[0].is_visible_in_tree(), "and it's open again")
+	var b = h.boss
+	var n: int = b.blinks
+	var during := false
+	for i in 60 * 16:
+		main.player.health = 5
+		main.player.global_position = h.AT + Vector3(5.0, 0.05, 3.5)
+		await process_frame
+		if b.doing == b.Doing.FLASH and b._body._lids[0].is_visible_in_tree():
+			during = true
+	check(b.blinks - n >= 2 and b.blinks - n <= 6, "it stays a habit (%d in 16 s)" % (b.blinks - n))
+	check(not during, "never with the flash coming")
+	await gone(main)

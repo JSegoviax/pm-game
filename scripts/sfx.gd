@@ -681,6 +681,22 @@ func _build_below() -> void:
 		_tone(b, 0.0, 1.45, 648.0, 5290.0, 0.35, 0.1, 0.35)
 		_tone(b, 0.0, 1.4, 60.0, 62.0, 0.30, 0.2, 0.2)
 		return _wav(b, 0.45))
+	# The shutter in his face: down, and up again. Leaves of thin steel, wet
+	_takes("shutter", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(1.5)
+		_noise(b, 0.08, 0.34, 1500.0, 4200.0, 0.20, 1.2, 0.15)
+		_noise(b, 0.41, 0.10, 700.0, 5200.0, 1.0, 5.0)
+		_tone(b, 0.41, 0.14, 520.0, 300.0, 0.55, 5.0)
+		_noise(b, 0.80, 0.42, 1300.0, 3600.0, 0.15, 1.2, 0.2)
+		_noise(b, 1.22, 0.09, 1200.0, 6400.0, 0.8, 5.0)
+		_tone(b, 1.22, 0.10, 780.0, 560.0, 0.35, 5.0)
+		return _wav(b, 0.95))
+	_takes("shutter_soft", 1, func(_i: int) -> AudioStreamWAV:
+		var b := _buf(0.4)
+		_noise(b, 0.09, 0.04, 900.0, 4800.0, 0.8, 7.0)
+		_tone(b, 0.09, 0.07, 1200.0, 820.0, 0.25, 7.0)
+		_noise(b, 0.32, 0.03, 1500.0, 6000.0, 0.35, 7.0)
+		return _wav(b, 0.4))
 	_takes("pan_pop", 1, func(_i: int) -> AudioStreamWAV:
 		var b := _buf(0.8)
 		_noise(b, 0.0, 0.12, 800.0, 9000.0, 1.0, 5.0)

@@ -464,6 +464,9 @@ func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, false).timeout
 
 
+const BLINK := 1.5   # seconds: the first one is slow enough to be looked at
+
+
 func begin() -> void:
 	fighting = true
 	var pl: Node3D = main.player
@@ -480,7 +483,7 @@ func begin() -> void:
 	Sfx.play_at("lock_turn", AT + Vector3(5.9, 1.2, 0), -2.0)
 	var mid := AT + LIES
 	if not before:
-		beats.cut(mid + Vector3(2.7, 0.85, 1.9), mid + Vector3(0, 0.05, 0), 4.3, 46.0)
+		beats.cut(mid + Vector3(2.7, 0.85, 1.9), mid + Vector3(0, 0.05, 0), 5.0, 46.0)
 		main.hud.show_message(main.story.line("stringer.bath.first"), 3.2)
 	_draw_current_once()
 	if not before:
@@ -505,9 +508,20 @@ func begin() -> void:
 	up.tween_property(boss, "global_position:y", AT.y + 0.02, 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	Sfx.play_at("well_splash", mid, 0.0, 0.7)
 	if not before:
-		await _wait(1.5)
-		main.hud.show_message(main.story.line("stringer.bath.stands"), 2.6)
-		await _wait(2.1)
+		await _wait(3.5)      # all the way up, and nobody says anything
+		# Close, on the camera in his face. It blinks
+		var face: Vector3 = boss._body.lens_point()
+		var way: Vector3 = (-boss.global_basis.z).rotated(Vector3.UP, 0.22)
+		beats.cut(face + way * 0.62 + Vector3(0, -0.07, 0), face, 6.0, 30.0)
+		_eye_to_eye()
+		await _wait(0.9)
+		boss.blink(BLINK)
+		await _wait(0.4)
+		main.hud.show_message(main.story.line("stringer.bath.blinks"), 3.2)
+		await _wait(2.7)
+		main.hud.show_message(main.story.line("stringer.bath.wink"), 2.2, "reporter")
+		await _wait(1.9)
+		beats.cut(mid + Vector3(3.3, 0.75, 0.9), mid + Vector3(0, 1.45, 0), 3.0, 58.0)
 	else:
 		await _wait(1.7)
 	voice("stringer.boss.first", 2.4)
@@ -516,6 +530,18 @@ func begin() -> void:
 	pl.frozen = false
 	GameState.hold_attacks(1.2)
 	boss.begin()
+
+
+## He sways. The close shot stays on his eye, so that it's the rest of him that moves.
+func _eye_to_eye() -> void:
+	var cam: Camera3D = main.story.beats._cut_cam
+	var off: Vector3 = cam.global_position - boss._body.lens_point()
+	var until: float = GameState.night_time + 5.9
+	while boss != null and cam.current and GameState.night_time < until and boss.doing == boss.Doing.RISING:
+		var eye: Vector3 = boss._body.lens_point()
+		cam.global_position = cam.global_position.lerp(eye + off, 0.12)
+		cam.look_at(eye + Vector3(0, -0.012, 0), Vector3.UP)
+		await get_tree().process_frame
 
 
 ## He has had enough. He goes down where he stands, and the water has him.

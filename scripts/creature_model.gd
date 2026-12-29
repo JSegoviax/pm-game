@@ -290,6 +290,8 @@ func build_stringer() -> void:
 	_stringer_head(skin)
 	_head_skin = skin
 	_finish()
+	_stringer_eye()
+	_stringer_lids()
 
 
 ## Black mould and the bath's own green, run down the cloth in streaks.
@@ -361,6 +363,106 @@ func _stringer_arms(skin: Color) -> void:
 	_force_bone = -1
 
 
+const LID := 0.066               # wider than the glass, so nothing shows round it
+const LID_MEET := 0.62           # how far down the upper one comes: an eyelid does most of it
+var _lens := Vector3.ZERO        # the front of his glass eye, standing
+var _lids: Array[MeshInstance3D] = []
+var _lid_t: Tween
+
+
+## The glass itself, round, with a ring of steel, a dark eye in it and a light on that. One mesh.
+func _stringer_eye() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steel := Color(0.36, 0.39, 0.40)
+	# Rings from the outside in: how wide, how far out in front, and what colour
+	var rings := [[0.054, 0.000, steel.darkened(0.4)], [0.050, 0.014, steel], [0.040, 0.014, steel.lightened(0.12)], [0.032, 0.004, steel.darkened(0.6)],
+		[0.032, 0.004, Color(0.20, 0.33, 0.34)], [0.015, 0.008, Color(0.09, 0.16, 0.18)], [0.015, 0.008, Color(0.01, 0.01, 0.015)], [0.0, 0.009, Color(0.01, 0.01, 0.015)]]
+	var n := 12
+	for k in rings.size() - 1:
+		var a: Array = rings[k]
+		var b: Array = rings[k + 1]
+		if a[0] == b[0]:
+			continue
+		for i in n:
+			var u := TAU * i / n
+			var v := TAU * (i + 1) / n
+			var p := [Vector3(cos(u) * a[0], sin(u) * a[0], -a[1]), Vector3(cos(v) * a[0], sin(v) * a[0], -a[1]),
+				Vector3(cos(v) * b[0], sin(v) * b[0], -b[1]), Vector3(cos(u) * b[0], sin(u) * b[0], -b[1])]
+			var face: Vector3 = (p[1] - p[0]).cross(p[3] - p[0])
+			if face.length() < 0.0000001:
+				continue
+			face = face.normalized() * (-1.0 if face.z > 0.0 else 1.0)
+			for q: Array in [[0, a[2]], [1, a[2]], [2, b[2]], [0, a[2]], [2, b[2]], [3, b[2]]]:
+				st.set_normal(face)
+				st.set_color(q[1])
+				st.add_vertex(p[q[0]])
+	for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		st.set_normal(Vector3(0, 0, -1))
+		st.set_color(Color(0.85, 0.95, 0.90))
+		st.add_vertex(Vector3(-0.022 + q.x * 0.010, 0.010 + q.y * 0.010, -0.0105))
+	var eye := MeshInstance3D.new()
+	eye.name = "Eye"
+	eye.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.4
+	eye.material_override = m
+	eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wear_on_head(eye, _lens)
+
+
+## The two leaves of the shutter, over the glass. Out of sight while it's open, so they cost nothing.
+func _stringer_lids() -> void:
+	for i in 2:
+		var h := LID * (LID_MEET if i == 0 else 1.0 - LID_MEET)
+		var pivot := Node3D.new()
+		wear_on_head(pivot, _lens + Vector3(0, LID * 0.5 * (1.0 if i == 0 else -1.0), -0.0125))
+		var lid := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(LID, h, 0.003)
+		lid.mesh = b
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.50, 0.53, 0.50) if i == 0 else Color(0.40, 0.43, 0.41)
+		m.roughness = 0.55
+		m.metallic = 0.2
+		lid.material_override = m
+		lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lid.position.y = -h * 0.5 * (1.0 if i == 0 else -1.0)
+		pivot.add_child(lid)
+		pivot.visible = false
+		_lids.append(lid)
+
+
+## 0 open, 1 shut.
+func lids(k: float) -> void:
+	for lid in _lids:
+		var pivot := lid.get_parent() as Node3D
+		pivot.visible = k > 0.02
+		pivot.scale.y = clampf(k, 0.02, 1.0)
+
+
+## The shutter goes down over the glass and up again, the way an eyelid does: down faster than up.
+## `seconds` for the whole of it.
+func blink(seconds := 0.36) -> void:
+	open_eye()
+	_lid_t = create_tween()
+	_lid_t.tween_method(lids, 0.0, 1.0, seconds * 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_lid_t.tween_interval(seconds * 0.24)
+	_lid_t.tween_method(lids, 1.0, 0.0, seconds * 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func open_eye() -> void:
+	if _lid_t != null:
+		_lid_t.kill()
+	lids(0.0)
+
+
+func lens_point() -> Vector3:
+	return head_node.global_transform * (_lens - _rest[B_HEAD])
+
+
 ## The hood up, the press camera where the face was, and the pan of its flash.
 func _stringer_head(skin: Color) -> void:
 	_head += Vector3(0, -0.05, -0.13)
@@ -379,9 +481,7 @@ func _stringer_head(skin: Color) -> void:
 	# The camera, sunk in where the eyes were, its one glass eye in front, and the skin run up over it
 	_box("body", hc + Vector3(-0.03, 0.02, -0.115), Vector3(0.20, 0.18, 0.12), black)
 	_box("body", hc + Vector3(-0.03, 0.02, -0.205), Vector3(0.105, 0.105, 0.09), black.lightened(0.07), Vector2(0.92, 0.92))
-	_box("body", hc + Vector3(-0.03, 0.02, -0.252), Vector3(0.082, 0.082, 0.012), steel.darkened(0.45))
-	_box("body", hc + Vector3(-0.03, 0.02, -0.259), Vector3(0.056, 0.056, 0.010), Color(0.10, 0.17, 0.20))
-	_box("body", hc + Vector3(-0.045, 0.036, -0.265), Vector3(0.014, 0.014, 0.004), Color(0.85, 0.95, 0.90))
+	_lens = hc + Vector3(-0.03, 0.02, -0.252)      # (the glass itself is _stringer_eye)
 	for q: Array in [[Vector3(-0.115, -0.045, -0.135), 0.5], [Vector3(0.055, -0.060, -0.140), -0.4], [Vector3(-0.105, 0.085, -0.13), 1.1], [Vector3(0.050, 0.10, -0.12), -1.0]]:
 		_box("body", hc + q[0], Vector3(0.06, 0.09, 0.09), skin.darkened(0.05), Vector2(0.5, 0.4), Vector2.ZERO, Vector3(0, 0, q[1]))
 	# The flash gun up the side of it: the battery tube, and on top the pan, bent, as wide as the head
