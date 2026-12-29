@@ -164,7 +164,7 @@ func _sample() -> void:
 	var near_d := INF
 	var room_box: AABB = _main._bounds.get(_main._room, AABB())
 	for r in _main.residents:
-		if not is_instance_valid(r):
+		if not is_instance_valid(r) or not r.is_inside_tree():
 			continue
 		var st: String = r.state_name()
 		var last: String = _last_states.get(r.resident_id, "")

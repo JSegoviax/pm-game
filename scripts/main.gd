@@ -1702,11 +1702,31 @@ func keys_lying() -> Dictionary:
 ## and what fell out of the Keeper's habit and was never picked up.
 func _spawn_dropped() -> void:
 	for st in GameState.dropped:
-		_pickup("", Vector3(st.pos[0], st.pos[1], st.pos[2]), Vector3.ZERO, st)
+		var lay := _out_of_doorway(Vector3(st.pos[0], st.pos[1], st.pos[2]))
+		st.pos = [snappedf(lay.x, 0.01), snappedf(lay.y, 0.01), snappedf(lay.z, 0.01)]
+		_pickup("", lay, Vector3.ZERO, st)
 	for flag: String in GameState.flags:
 		var at: Variant = GameState.flags[flag]
 		if flag.begins_with("keeper_dropped_") and at is Array and not GameState.flags.get("picked_" + flag.trim_prefix("keeper_dropped_"), false):
-			_pickup(flag.trim_prefix("keeper_dropped_"), Vector3(at[0], at[1], at[2]))
+			var lay := _out_of_doorway(Vector3(at[0], at[1], at[2]))
+			GameState.flags[flag] = [snappedf(lay.x, 0.01), snappedf(lay.y, 0.01), snappedf(lay.z, 0.01)]
+			_pickup(flag.trim_prefix("keeper_dropped_"), lay)
+
+
+## `p`, or open floor nearby where `p` is in a doorway or behind a wall: before v0.9.67 what the
+## Keeper dropped could land there, and a night paused then has to be able to go on.
+func _out_of_doorway(p: Vector3) -> Vector3:
+	var room := _room_at(p)
+	if room != "" and _off_doors(p) > 1.2:
+		return p
+	if room == "":
+		for d in doors:
+			if Vector2(d.pos.x - p.x, d.pos.z - p.z).length() < 2.0 and absf(d.pos.y - p.y) < 2.5:
+				room = _room_at(d.pos + d.inward * 0.7)
+				break
+	if room == "":
+		return p
+	return rest_spot(room, p, []) + Vector3(0, -0.03, 0)
 
 
 ## Something a swap left on the floor: the same pick-up screen, and it comes back as it was.
@@ -5139,17 +5159,36 @@ func clear_doorway(room: String, at: Vector3) -> void:
 
 
 ## Where something falling from someone at `from` in `room` comes to rest: the first of `ways` that
-## is open floor in that room, and not by a door, where it would take the door's button.
+## is open floor in that room and not by a door, where it would take the door's button. (With full
+## hands you can only swap it for something else, so a thing lying in a doorway shuts the door.)
+## With none of those, the nearest open floor that's clear of the doors.
 func rest_spot(room: String, from: Vector3, ways: Array) -> Vector3:
 	var inside: AABB = (_bounds.get(room, AABB()) as AABB).grow(-0.4)
-	for by_door: bool in [false, true]:
-		for way: Vector3 in ways:
-			var at := from + way
-			if not inside.has_point(at + Vector3(0, 0.5, 0)) or not _free_spot(at):
-				continue
-			if by_door or doors.all(func(d) -> bool: return Vector2(d.pos.x - at.x, d.pos.z - at.z).length() > 2.0 or absf(d.pos.y - at.y) > 2.5):
-				return at
-	return player.global_position
+	for way: Vector3 in ways:
+		var at := from + way
+		if inside.has_point(at + Vector3(0, 0.5, 0)) and _free_spot(at) and _off_doors(at) > 2.0:
+			return at
+	var best := Vector3.INF
+	var clear := Vector3.INF   # in a room so small that every spot is by a door: the one furthest from them
+	for p: Vector3 in (_floor_points(room) if _bounds.has(room) else []):
+		if not _free_spot(p):
+			continue
+		if _off_doors(p) > 2.0 and p.distance_to(from) < best.distance_to(from):
+			best = p
+		if clear == Vector3.INF or _off_doors(p) > _off_doors(clear):
+			clear = p
+	if best != Vector3.INF:
+		return best
+	return clear if clear != Vector3.INF else player.global_position
+
+
+## How far `p` is from the nearest door on its floor.
+func _off_doors(p: Vector3) -> float:
+	var least := INF
+	for d in doors:
+		if absf(d.pos.y - p.y) <= 2.5:
+			least = minf(least, Vector2(d.pos.x - p.x, d.pos.z - p.z).length())
+	return least
 
 
 ## No wall, furniture or person within a body's width of `p`.

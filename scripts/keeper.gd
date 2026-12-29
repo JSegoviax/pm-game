@@ -323,19 +323,28 @@ func _kneel_on() -> float:
 	return maxf(0.0, top - global_position.y) if top > -INF else 0.0
 
 
+## Where it comes to rest: in front of him, or behind him when he can be finished, so the button is
+## for that and not for this. Never in a doorway: he mostly goes down just inside the door he came in by.
+func drop_spot() -> Vector3:
+	var ahead := -global_transform.basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized()
+	var across := global_basis.x
+	var ways := [ahead * 0.9, across * 1.1, across * -1.1, ahead * -0.9]
+	if can_finish():
+		ways = [ahead * -0.9, ahead * -1.4, across * 1.6, across * -1.6]
+	var at: Vector3 = main.rest_spot(room, global_position, ways)
+	at.y = (global_position.y if at.distance_to(global_position) < 2.0 else at.y - 0.05) + 0.02
+	return at
+
+
 ## Something falls out of his habit as he goes down: the next thing in KEEPER_DROPS.
 func _drop() -> void:
 	var n := int(GameState.flags.get("keeper_drops", 0))
 	if n >= KEEPER_DROPS.size() or main == null or not main.has_method("_pickup"):
 		return
 	GameState.flags["keeper_drops"] = n + 1
-	var ahead := -global_transform.basis.z
-	ahead.y = 0.0
-	# In front of him; behind him when he can be finished, so the button is for that and not for this
-	var at := global_position + ahead.normalized() * 0.9
-	if can_finish():
-		at = main.rest_spot(room, global_position, [ahead.normalized() * -0.9, ahead.normalized() * -1.4, global_basis.x * 1.6, global_basis.x * -1.6])
-	at.y = global_position.y + 0.02
+	var at := drop_spot()
 	var slot := "%s#keeper%d" % [KEEPER_DROPS[n], n + 1]
 	main._pickup(slot, at)
 	GameState.flags["keeper_dropped_" + slot] = [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)]
