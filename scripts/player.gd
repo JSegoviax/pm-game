@@ -17,6 +17,7 @@ const QUICK_TURN_TIME := 0.35
 const MAX_HEALTH := 5
 const SHOVE_COOLDOWN := 4.0
 
+const WAYS := preload("res://scripts/ways.gd")
 const MODEL := preload("res://scripts/character_model.gd")
 const ITEM_MODELS := preload("res://scripts/item_models.gd")
 
@@ -381,6 +382,8 @@ func _physics_process(delta: float) -> void:
 	velocity.x = dir.x
 	velocity.z = dir.z
 	move_and_slide()
+	if dir != Vector3.ZERO:
+		WAYS.free_feet(self)
 
 
 var _by_keys := false   # the last direct_input() came from the keyboard
@@ -443,6 +446,8 @@ func _direct(stick: Vector2, delta: float) -> void:
 	velocity.x = v.x
 	velocity.z = v.z
 	move_and_slide()
+	if facing > 0.1:
+		WAYS.free_feet(self)
 
 
 func _quick_turn() -> void:

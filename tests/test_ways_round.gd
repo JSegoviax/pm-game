@@ -64,7 +64,7 @@ func floor_from(box: AABB, from: Vector3, radius: float, height: float, skip: Ar
 		return free[c]
 	var start := Vector2i(int((from.x - box.position.x) / CELL), int((from.z - box.position.z) / CELL))
 	var best := Vector2i(-1, -1)
-	for r in 6:
+	for r in 24:
 		for dx in range(-r, r + 1):
 			for dz in range(-r, r + 1):
 				if best.x < 0 and maxi(absi(dx), absi(dz)) == r and test.call(start + Vector2i(dx, dz)):
@@ -151,6 +151,8 @@ func comes(r: Node3D, kind: String, from: Vector3, to: Vector3, metres: float) -
 				return true   # it stands where it heard you, a hand's width off
 			if i % 30 == 0:
 				r.hear(to)
+		if "trace" in OS.get_cmdline_user_args() and i % 15 == 0:
+			print("     ", i, " ", r.state_name(), " ", r.global_position - r.bounds.get_center(), " open ", r._open, " end ", r._at_end, " i ", r._path_i, "/", r._path.size(), " v ", r.velocity, " fl ", r.is_on_floor(), " y ", r.global_position.y, " hits ", range(r.get_slide_collision_count()).map(func(k: int) -> Array: return [r.get_slide_collision(k).get_normal(), r.get_slide_collision(k).get_position() - r.global_position, r.get_slide_collision(k).get_travel()]))
 		if kind == "keeper":
 			r._here(DT)
 		else:
@@ -192,11 +194,13 @@ func try_room(name_: String, box: AABB, spots: Array, region: String) -> void:
 			var from: Vector3 = s[0]
 			var far := floor_from(box, from, size[0], size[1], skip)
 			if far.is_empty():
-				if not cramped.has(name_): cramped.append(name_)
 				continue
-			if s.size() > 2:   # nobody starts here: from the open floor nearest the middle
-				var c: Vector2i = far.keys()[0]
-				from = Vector3(box.position.x + (c.x + 0.5) * CELL, from.y, box.position.z + (c.y + 0.5) * CELL)
+			var c0: Vector2i = far.keys()[0]
+			var open_ := Vector3(box.position.x + (c0.x + 0.5) * CELL, from.y, box.position.z + (c0.y + 0.5) * CELL)
+			if s.size() == 2 and kind == "member" and open_.distance_to(from) > 1.6 and not cramped.has(name_):
+				cramped.append(name_)   # (a bed's own spot is its middle: they get up beside it)
+			if s.size() > 2 or kind == "keeper":   # nobody starts here (the Keeper comes in by the doors): from the open floor nearest it
+				from = open_
 			for to: Array in places(box, from, far, points):
 				ways += 1
 				if not comes(r, kind, from, to[0], to[1]):
@@ -230,6 +234,7 @@ func _initialize() -> void:
 	main.set_process(false)
 	main.player.set_physics_process(false)
 	main.player.set_process(false)
+	PhysicsServer3D.body_set_mode(main.player.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)   # it's put down and stays put
 	for r in main.residents:
 		r.queue_free()
 	main.residents.clear()

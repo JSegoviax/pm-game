@@ -12,6 +12,7 @@ extends RefCounted
 const CELL := 0.05
 const STEP_UP := 0.2       # they walk up this much: a low flat thing's sloped side, a step's ramp
 const SLOPE := 46.0
+const TIPPED := 0.69       # a box standing less upright than this (46 degrees) has been knocked over
 const ROOM_TO_SPARE := 0.05
 const NEAR_ENOUGH := 0.25
 const KEEP := 8            # maps kept at once: the last few rooms you were in
@@ -40,6 +41,20 @@ static func find(world: World3D, box: AABB, radius: float, from: Vector3, to: Ve
 		if short < NEAR_ENOUGH and _flat(way[0] - from) < NEAR_ENOUGH:
 			return way
 	return out
+
+
+## Once in a long while the floor itself takes hold of a body: standing within a hair of it, Godot's
+## slide spends all its tries on the floor and moves nobody, whichever way they turn, for good. (It
+## happened on 4 of the 5,388 walks in tests/test_ways_round.gd.) A centimetre up and they walk on.
+## Call it after a move_and_slide that should have gone somewhere, or before the next one.
+static func free_feet(b: CharacterBody3D) -> bool:
+	if b.get_last_motion().length_squared() > 1e-8 or b.get_slide_collision_count() < 3:
+		return false
+	for i in b.get_slide_collision_count():
+		if b.get_slide_collision(i).get_normal().y < 0.99:
+			return false
+	b.global_position.y += 0.01
+	return true
 
 
 static func _flat(v: Vector3) -> float:
@@ -142,7 +157,23 @@ static func _bake(solids: Array, box: AABB, radius: float) -> NavigationMesh:
 	for s: Array in solids:
 		var shape: Shape3D = s[2]
 		var at: Transform3D = s[3]
-		if shape is BoxShape3D:
+		if shape is BoxShape3D and at.basis.y.normalized().y < TIPPED:
+			# Knocked over: nobody climbs it, however low its edge lies. The ground under it is shut off.
+			var h := (shape as BoxShape3D).size * 0.5
+			var under := PackedVector2Array()
+			var low := INF
+			var high := -INF
+			for i in 8:
+				var c := at * Vector3(h.x if i & 1 else -h.x, h.y if i & 2 else -h.y, h.z if i & 4 else -h.z)
+				under.append(Vector2(c.x, c.z))
+				low = minf(low, c.y)
+				high = maxf(high, c.y)
+			var foot := PackedVector3Array()
+			for c in Geometry2D.convex_hull(under):
+				foot.append(Vector3(c.x, 0, c.y))
+			foot.resize(foot.size() - 1)   # it ends where it began
+			src.add_projected_obstruction(foot, low - 0.2, high - low + 0.4, false)
+		elif shape is BoxShape3D:
 			src.add_faces(_box_faces((shape as BoxShape3D).size), at)
 		elif shape is ConvexPolygonShape3D or shape is ConcavePolygonShape3D:
 			src.add_faces(_hull_faces(shape), at)
@@ -156,7 +187,7 @@ static func _bake(solids: Array, box: AABB, radius: float) -> NavigationMesh:
 	var nm := NavigationMesh.new()
 	nm.cell_size = CELL
 	nm.cell_height = CELL
-	nm.agent_radius = ceilf(radius / CELL - 0.01) * CELL   # whole cells, or it warns
+	nm.agent_radius = floorf(radius / CELL + 0.01) * CELL   # whole cells, or it warns
 	nm.agent_height = 1.6
 	nm.agent_max_climb = STEP_UP
 	nm.agent_max_slope = SLOPE

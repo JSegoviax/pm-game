@@ -5085,6 +5085,7 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	player.velocity = Vector3.ZERO
 	player.settle()
 	clear_doorway(room_name, to)
+	_learn_ways(room_name)
 	_update_camera(true)
 	await hud.fade(0.0, beat.fade).finished
 	WEB_SOUND.release()
@@ -5116,6 +5117,19 @@ const DOOR_CLEAR_HARDCORE := 2.6 # just past a lunge's reach
 
 func entry_grace() -> float:
 	return ENTRY_GRACE_HARDCORE if GameState.mode == "hardcore" else ENTRY_GRACE
+
+
+## The ways round the furniture in there (ways.gd), worked out while it's still dark, for whoever in
+## the room could come after you.
+func _learn_ways(room: String) -> void:
+	if not _bounds.has(room):
+		return
+	var widths := {}
+	for r in residents:
+		if is_instance_valid(r) and not r.is_dead() and r.bounds == _bounds[room]:
+			widths[r._width()] = true
+	for w: float in widths:
+		WAYS.ready_room(get_world_3d(), _bounds[room], w)
 
 
 func text_grace() -> float:

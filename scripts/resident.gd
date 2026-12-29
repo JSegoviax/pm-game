@@ -154,6 +154,11 @@ var carrying := false    # holding something out in front (a tray of cups)
 var reaching := false    # arms up toward you, whatever the state (an event's turn)
 
 
+func _init() -> void:
+	# Straight into the corner of a table, a body stops dead by default. Theirs slides off it.
+	wall_min_slide_angle = 0.0
+
+
 func _ready() -> void:
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -1440,7 +1445,7 @@ const WAYS := preload("res://scripts/ways.gd")
 const THINK := 0.12         # seconds between looking whether the way is open
 const PATH_AGE := 1.0       # and between asking for the ways round again
 const PATH_STRAY := 0.35    # or when what it's after has moved this far
-const CORNER := 0.10        # this near a corner it has turned it
+const CORNER := 0.04        # this near a corner it has turned it
 const STALL_TIME := 0.8    # walking this long and getting nowhere...
 const STALL_STEP := 0.12    # ...which is less than this far
 const SHAKE_TIME := 0.45    # it backs out another way, for this long
@@ -1483,7 +1488,10 @@ func lost_the_way() -> void:
 ## Whether a blow started here could land: nothing solid between, or right up against it, or as near
 ## as it can get. With a bed between, it goes on walking round and doesn't lunge at the bed.
 func _can_strike(dist: float) -> bool:
-	return _open or _at_end or dist < HIT_RANGE + 0.1
+	if _at_end or dist < HIT_RANGE + 0.1:
+		return true
+	_open = not _solid_between(target.global_position)   # as it is now, not as it was a step ago
+	return _open
 
 
 ## Something solid (furniture, a wall) between it and `to`, for a body this wide.
@@ -1492,11 +1500,10 @@ func _solid_between(to: Vector3) -> bool:
 	var reach := by.length() - 0.55
 	if reach <= 0.05:
 		return false
-	# A little narrower than it is: a cast overlooks what it starts out touching, and it may well be
-	# standing with a shoulder against the thing. (A corner that catches it by that little, it slides off.)
+	# Twice: as wide as it is, and then a little narrower, because a cast overlooks what it starts out
+	# touching, and it may well be standing with a shoulder against the thing
 	if _feeler == null:
 		var cap := CapsuleShape3D.new()
-		cap.radius = _width() - 0.03
 		cap.height = 1.4
 		_feeler = PhysicsShapeQueryParameters3D.new()
 		_feeler.shape = cap
@@ -1510,12 +1517,17 @@ func _solid_between(to: Vector3) -> bool:
 		if r != self and r is CollisionObject3D:
 			skip.append((r as CollisionObject3D).get_rid())
 	_feeler.exclude = skip
-	return get_world_3d().direct_space_state.cast_motion(_feeler)[1] < 1.0
+	for wide: float in [_width() + 0.01, _width() - 0.03]:
+		(_feeler.shape as CapsuleShape3D).radius = wide
+		if get_world_3d().direct_space_state.cast_motion(_feeler)[1] < 1.0:
+			return true
+	return false
 
 
 ## Meant to be walking and isn't getting anywhere: the map may be out of date, or a corner has hold
 ## of a shoulder. It looks at the room again and shakes itself loose, one way and then another.
 func _watch_feet(delta: float) -> void:
+	WAYS.free_feet(self)
 	_shake -= delta
 	_wary -= delta
 	if _feet_at == Vector3.INF or global_position.distance_to(_feet_at) > STALL_STEP:
