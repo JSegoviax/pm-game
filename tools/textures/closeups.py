@@ -629,7 +629,8 @@ def house(name, light=1.0, tower=(0.060, 0.048, 0.046), figure=None, child=False
     for k, (base, tone) in enumerate((((0.53), (0.20, 0.205, 0.22)), ((0.57), (0.135, 0.150, 0.145)))):
         far = base + 0.028 * np.sin(X / 23 + k * 2) + 0.012 * np.sin(X / 7 + k) + 0.012 * noise(r, H, W, 4 * S)
         img = lerp(img, mul(fill(H, W, tone), 0.8 + 0.4 * cl), smooth(t - far, -0.004, 0.006))
-    hill = 0.655 - 0.205 * np.exp(-((X - 148) / 58) ** 2) + 0.008 * noise(r, H, W, 5 * S)
+    # Broad and flat on top: the wings and the tower stand on it too, from one end to the other
+    hill = 0.655 - 0.205 * np.exp(-((X - 155) / 72) ** 6) + 0.008 * noise(r, H, W, 5 * S)
     gr = fbm(r, H, W, 9 * S, 5, (1.6, 0.7))
     ground = mul(fill(H, W, (0.185, 0.185, 0.085)), (0.42 + 0.95 * gr) * np.clip(1.25 - 0.55 * (t - 0.45) / 0.55, 0.5, 1.3))
     blades = noise(r, H, W, 3, (3.0, 0.6))
@@ -699,6 +700,12 @@ def house(name, light=1.0, tower=(0.060, 0.048, 0.046), figure=None, child=False
         img = np.where(m[..., None], np.array([0.96, 0.95, 0.92]), img)
         m = (np.abs(np.abs(X - a - 1.5) - 0.42) < 0.3) & (Y > b + 4.0) & (Y < b + 4.75)
         img = np.where(m[..., None], np.array([0.96, 0.95, 0.92]), img)
+
+    # Where the walls meet the hill: their shadow on the grass, and the grass grown up against them
+    under = np.clip((Y - 67.0) / 1.2, 0, 1) * np.exp(-np.clip(Y - 68.4, 0, 99) / 2.6) * (X > 114.5) * (X < 199.5)
+    img = mul(img, 1 - 0.55 * under)
+    tuft = 67.4 - 1.5 * noise(rng("house_tufts"), H, W, 2, (0.35, 6.0)) + 0.9 * (X > 184)
+    img = np.where(((Y > tuft + 1.0) & (Y < 70.2) & (X > 114.5) & (X < 198.5))[..., None], ground * 0.62, img)
 
     # The road, from the door to the bottom of the frame
     yy = np.clip((Y - 68) / (top - 68), 0, 1)

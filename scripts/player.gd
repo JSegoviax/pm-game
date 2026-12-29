@@ -32,7 +32,7 @@ const ITEM_MODELS := preload("res://scripts/item_models.gd")
 ## and `raised` where it goes while the thing is up or swung (on its own: only then).
 const ARMS := {
 	"revolver": {"ready": "pistol_aim", "uses": [{"clip": "pistol_fire", "from": 0.08, "to": 0.4, "speed": 1.0}], "load": "pistol_reload",
-		"carry": {"idle": "pistol_aim", "lower": 0.95, "parts": "arms", "loose": 0.75}, "grip": Vector3(-0.066, 0.016, 0.055), "angle": 2.0},
+		"carry": {"idle": "pistol_aim", "lower": 0.95, "parts": "arms", "loose": 0.75}, "grip": Vector3(-0.066, 0.016, 0.055), "angle": 2.0, "raised": Vector3(-0.038, -0.024, 0.060)},
 	"shotgun": {"ready": "rifle_aim", "uses": [{"clip": "rifle_fire", "from": 0.0, "to": 0.3, "speed": 0.8}], "load": "rifle_reload",
 		"carry": {"idle": "rifle_carry", "run": "rifle_run", "parts": "arms"}, "grip": Vector3(-0.15, 0.03, 0.045), "angle": 2.0, "second": Vector3(0.12, 0.03, 0.03)},
 	"pipe": {"ready": "axe_ready", "uses": [{"clip": "axe_swing", "speed": 1.4}, {"clip": "swing_two", "from": 0.2, "to": 1.2, "speed": 1.5}],

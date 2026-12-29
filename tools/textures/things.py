@@ -706,10 +706,10 @@ def landscape(key):
         for lx, ly in lit:
             q = (np.abs(x / W - lx) < 0.006) & (np.abs(t - ly) < 0.014)
             img = np.where(q[..., None], np.array([0.85, 0.60, 0.22])[None, None], img)
-    block(0.52, 0.37, 0.76, 0.48, ((0.56, 0.42), (0.60, 0.42), (0.71, 0.42)))
+    block(0.52, 0.37, 0.76, 0.49, ((0.56, 0.42), (0.60, 0.42), (0.71, 0.42)))
     roof = (np.abs(x / W - 0.64) < 0.13) & (t > 0.31 + 0.4 * np.abs(np.abs(x / W - 0.64) - 0.05) * 0.8) & (t < 0.38)
     img = np.where(roof[..., None], dark[None, None] * 0.8, img)
-    block(0.77, 0.26, 0.805, 0.49, ((0.787, 0.31),))
+    block(0.77, 0.26, 0.805, 0.512, ((0.787, 0.31),))
     spire = (np.abs(x / W - 0.787) < 0.02 * np.clip((t - 0.13) / 0.13, 0, 1)) & (t > 0.13) & (t < 0.27)
     img = np.where(spire[..., None], dark[None, None] * 0.8, img)
     road = np.abs(x / W - (0.62 - 0.35 * (t - 0.48) * 1.3 + 0.06 * np.sin(t * 16))) < 0.004 + 0.10 * np.clip(t - 0.47, 0, 1)

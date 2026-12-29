@@ -22,6 +22,11 @@ func frames(n: int) -> void:
 		await physics_frame
 
 
+## How far the palm of the left hand is from `at`.
+func palm_off(body: Node3D, at: Vector3) -> float:
+	return (body.hand_l.global_transform * Vector3(0, -0.055, 0)).distance_to(at)
+
+
 func _initialize() -> void:
 	await process_frame
 	gs = root.get_node("GameState")
@@ -262,9 +267,11 @@ func _initialize() -> void:
 	var facing := -p.global_basis.z
 	check(p.aiming and body.stance == "pistol_aim", "holding Aim raises the revolver")
 	check(aim.dot(facing) > 0.8 and grip.y > 1.1 and (grip - p.global_position).dot(facing) > 0.3, "it is out in front at shoulder height, pointing where the reporter faces (%.2f, %.2f m up)" % [aim.dot(facing), grip.y])
+	check(palm_off(body, grip) < 0.09, "and the other hand comes up to it (%.2f m from the grip)" % palm_off(body, grip))
 	p.attack_motion(true)
 	await frames(2)
 	check(body.playing() == "pistol_fire", "a shot plays its kick")
+	check(palm_off(body, body.held_item().global_transform * Vector3(-0.066, 0.016, 0.055)) < 0.09, "with both hands on it")
 	await frames(60)
 	check(body.playing() == "" and body.stance == "pistol_aim", "and the gun comes back to the aim")
 	p.load_motion(1.4)
@@ -272,6 +279,21 @@ func _initialize() -> void:
 	check(body.playing() == "pistol_reload", "loading the revolver has its own motion")
 	await frames(100)
 	Input.action_release("aim")
+	# Everything held in both hands is (a playtest, Dec 29: "gun aim doesn't pull extra hand to weapon")
+	var one_hand := []
+	for w: String in arms:
+		if not arms[w].has("raised") and not arms[w].has("second"):
+			continue
+		gs.equipped = w
+		await frames(3)
+		Input.action_press("aim")
+		await frames(45)
+		var where: Vector3 = body.held_item().global_transform * (arms[w].get("raised", arms[w].get("second")) as Vector3)
+		if palm_off(body, where) > 0.05:
+			one_hand.append("%s %.2f" % [w, palm_off(body, where)])
+		Input.action_release("aim")
+		await frames(20)
+	check(one_hand.is_empty() and arms.revolver.has("raised"), "every weapon for two hands has both on it when it's raised (%s)" % ", ".join(one_hand))
 	gs.equipped = "pipe"
 	await frames(5)
 	Input.action_press("aim")

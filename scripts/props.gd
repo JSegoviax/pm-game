@@ -503,9 +503,23 @@ static func papers(p: Node3D, pos: Vector3, yaw := 0.0, key := "paper") -> void:
 	D.box(p, Vector3(0.3, 0.02, 0.4), pos + Vector3(0, 0.01, 0), D.mat(key, Vector2(0.3, 0.4)), Vector3(0, yaw, 0))
 
 
-static func book_open(p: Node3D, pos: Vector3, yaw := 0.0) -> void:
-	D.box(p, Vector3(0.42, 0.03, 0.3), pos + Vector3(0, 0.015, 0), _m("leather"), Vector3(0, yaw, 0))
-	D.box(p, Vector3(0.4, 0.02, 0.28), pos + Vector3(0, 0.04, 0), D.mat("paper", Vector2(0.4, 0.28)), Vector3(0, yaw, 0))
+static func book_open(p: Node3D, pos: Vector3, yaw := 0.0, tilt := 0.0) -> void:
+	var up := Basis.from_euler(Vector3(tilt, yaw, 0)).y   # lying on a slope, it lies along it
+	D.box(p, Vector3(0.42, 0.03, 0.3), pos + up * 0.015, _m("leather"), Vector3(tilt, yaw, 0))
+	D.box(p, Vector3(0.4, 0.02, 0.28), pos + up * 0.04, D.mat("paper", Vector2(0.4, 0.28)), Vector3(tilt, yaw, 0))
+
+
+## The sloped top of a lectern or a reading stand, and the ledge that stops the book sliding off it.
+## `size` is across, thick and deep; `yaw` turns it so its +z is where the reader stands, and the
+## top comes down toward them. (They all leaned away from whoever read at them until v0.9.68: a
+## playtest, Dec 29, "minor pedestal is backwards".)
+const READ_TILT := 0.35
+
+static func reading_top(p: Node3D, pos: Vector3, size: Vector3, yaw: float, mat: Material, tilt := READ_TILT) -> void:
+	var turn := Basis.from_euler(Vector3(tilt, yaw, 0))
+	D.box(p, size, pos, mat, Vector3(tilt, yaw, 0))
+	D.box(p, Vector3(size.x, 0.035, 0.03), pos + turn * Vector3(0, size.y * 0.5 + 0.0175, size.z * 0.5 - 0.015), mat, Vector3(tilt, yaw, 0))
+	p.set_meta("reading_tops", p.get_meta("reading_tops", []) + [{"at": pos, "up": turn.y, "reader": Vector3(sin(yaw), 0, cos(yaw))}])
 
 
 ## A drip stand with a bag of tonic.

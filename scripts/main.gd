@@ -2277,8 +2277,7 @@ func _build_welcome_hall() -> void:
 	_solid(room, Vector3(0.7, 1.1, 0.5), lectern + Vector3(0, 0.55, 0))
 	D.box(room, Vector3(0.7, 0.08, 0.5), lectern + Vector3(0, 0.04, 0), D.mat("wood_dark"))
 	D.box(room, Vector3(0.36, 0.9, 0.3), lectern + Vector3(0, 0.53, 0), D.mat("wood_dark"))
-	D.box(room, Vector3(0.7, 0.06, 0.5), lectern + Vector3(0, 1.05, 0), D.mat("wood"), Vector3(-0.2, 0, 0))
-	D.box(room, Vector3(0.7, 0.04, 0.04), lectern + Vector3(0, 1.0, 0.25), D.mat("wood"))
+	P.reading_top(room, lectern + Vector3(0, 1.05, 0), Vector3(0.7, 0.06, 0.5), 0.0, D.mat("wood"), 0.2)
 
 	_light(room, Vector3(0, 3.6, 0), Color(1.0, 0.8, 0.48), 2.9, 11.5).set_meta("key", true)
 	_light(room, Vector3(-4.0, 2.2, -2.0), Color(1.0, 0.75, 0.45), 1.0, 6.0, true)
@@ -3293,14 +3292,15 @@ func _wall_candle(room: Node3D, pos: Vector3, front: Vector3) -> void:
 	D.decal(room, Vector2(0.06, 0.3), pos - Vector3(0, 0.2, 0) - front * 0.095, D.flat(Color(0.45, 0.06, 0.05)), Vector3(0, D.yaw_to(front), 0))
 
 
-## A wooden lectern with a book open on its slanted top. foot is on the floor; size its box.
+## A wooden lectern with a book open on its slanted top. foot is on the floor; size its box; front is
+## the side it's read from.
 func _lectern(room: Node3D, foot: Vector3, size: Vector3, front: Vector3) -> void:
 	_solid(room, size, foot + Vector3(0, size.y / 2, 0))
 	var w := D.mat("wood_dark")
 	D.box(room, Vector3(size.x, 0.08, size.z), foot + Vector3(0, 0.04, 0), w)
 	D.box(room, Vector3(0.18, size.y - 0.2, 0.18), foot + Vector3(0, (size.y - 0.2) / 2, 0), w)
-	D.box(room, Vector3(size.x, 0.06, size.z) if absf(front.z) > 0.5 else Vector3(size.z, 0.06, size.x), foot + Vector3(0, size.y - 0.08, 0), w, Vector3(-0.35, D.yaw_to(front), 0))
-	P.book_open(room, foot + Vector3(0, size.y - 0.04, 0), D.yaw_to(front))
+	P.reading_top(room, foot + Vector3(0, size.y - 0.08, 0), Vector3(size.x, 0.06, size.z) if absf(front.z) > 0.5 else Vector3(size.z, 0.06, size.x), D.yaw_to(front), w)
+	P.book_open(room, foot + Vector3(0, size.y - 0.045, 0), D.yaw_to(front), P.READ_TILT)
 
 
 ## A green banker's lamp on a desk. pos is the desk top.

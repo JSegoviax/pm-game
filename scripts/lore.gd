@@ -1258,7 +1258,7 @@ func _mount(id: String, kind: String, c: Dictionary, r: RandomNumberGenerator) -
 				var top: Vector3 = c.pos
 				if style == "crypt":
 					# a lectern: the file lies on its sloped top
-					place(id, top + Vector3(0, 0.02, 0), D.yaw_to(n), looks, "Read", body, Vector3(-0.35, 0, 0))
+					place(id, top + Vector3(0, 0.004, 0), D.yaw_to(n), looks, "Read", body, Vector3(P.READ_TILT, 0, 0))
 				else:
 					place(id, top + Vector3(0, 0.003, 0), D.yaw_to(n) + r.randf_range(-0.4, 0.4), looks, "Read", body)
 		"drawer", "trunk":
@@ -1423,7 +1423,7 @@ func _build(kind: String, style: String, base: Vector3, n: Vector3, room: String
 					var stone := D.mat("stone")
 					D.box(root, Vector3(0.4, 0.08, 0.36), Vector3(0, 0.04, 0), stone)
 					D.box(root, Vector3(0.22, size.y - 0.16, 0.2), Vector3(0, (size.y - 0.08) / 2, 0), stone)
-					D.box(root, Vector3(size.x, 0.06, size.z), Vector3(0, size.y - 0.03, 0), stone, Vector3(-0.35, 0, 0))
+					P.reading_top(root, Vector3(0, size.y - 0.03, 0), Vector3(size.x, 0.06, size.z), 0.0, stone)
 				"grounds":
 					P.crate(root, Vector3(0, size.y / 2, 0), size)
 				_:
