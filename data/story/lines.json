@@ -4025,6 +4025,15 @@
       "note": "It caught the reporter."
     },
     {
+      "id": "stringer.boss.water",
+      "speaker": "narration",
+      "when": {},
+      "priority": 0,
+      "once": false,
+      "text": "The holes fill with water and close. On the wall: CURRENT. KEEP DRY.",
+      "note": "Shot or struck seven times and no switch thrown yet: what to try instead (stringer_boss.gd hit_line)."
+    },
+    {
       "id": "stringer.boss.climbs",
       "speaker": "stringer",
       "when": {},

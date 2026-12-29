@@ -6009,7 +6009,7 @@ func _attack() -> void:
 			if not down and is_instance_valid(t) and t.has_method("hit_pose"):
 				t.hit_pose(w, player.global_position)
 			if not down and t.has_method("hit_line"):
-				hud.show_message(t.hit_line(), 1.5)
+				_hit_line(t)
 			elif not down:
 				_say_once("keeps_coming", t.words("{He} jerks back. {He} keeps coming."), 1.5)
 		else:
@@ -6050,7 +6050,7 @@ func _attack() -> void:
 	if stunned and w == "fire_axe" and t.is_down():
 		hud.show_message(t.words("While {he} reels, you bring the axe down."), 2.0)
 	elif not down and t.has_method("hit_line"):
-		hud.show_message(t.hit_line(), 1.5)
+		_hit_line(t)
 	_wear(w)
 
 
@@ -6212,7 +6212,7 @@ func _fire_shotgun(item: Dictionary) -> void:
 				t.hit_pose(w, player.global_position)
 			thrown += int(t.kind != "stringer")   # nothing throws him
 		if not down and t.has_method("hit_line"):
-			hud.show_message(t.hit_line(), 1.5)
+			_hit_line(t)
 	_hit_stop(hits, 0.09)
 	if heads > 0:
 		hud.show_message(hits[0].words("The blast takes {his} head off. {He} won't be getting up.") if heads == 1 else "The blast takes their heads off.", 2.5)
@@ -6258,6 +6258,13 @@ func _load_revolver(after := 0.0) -> void:
 		get_tree().create_timer(clicks[i], false).timeout.connect(func() -> void:
 			Sfx.play("tick", -2.0 if last else -7.0, 0.7 if (i == 0 or last) else 1.1))
 	_say_once("revolver_load", "You swing the cylinder out and thumb in what rounds you have.", 1.6)
+
+
+## What's said of a blow that didn't put them down, by whoever has something to say about it.
+func _hit_line(t: Node3D) -> void:
+	var said := str(t.hit_line())
+	if said != "":
+		hud.show_message(said, maxf(1.5, hud.read_time(said)) if said.length() > 40 else 1.5)
 
 
 ## A blow that lands. Some of the Kept care what hit them (the Clock Hand cracks the Penitent's face).

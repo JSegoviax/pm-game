@@ -48,7 +48,7 @@ Say this with every result, in a line:
 - **The Deck's real frame rate.** The speed test uses a software renderer. It shows that a build got slower or draws more, never how many frames a second the Deck gets.
 - **Feel.** Whether it's scary, fair, clear or fun, how the controls feel in the hand, and how it sounds (it runs with no sound).
 - **Whether a person would work it out.** The play-through knows the answers and where things lie.
-- **Fighting.** In the story it runs, shoves and heals but never swings or shoots; in the Inverted Compound it only shows that the fights can be won. The script tests cover the weapons.
+- **Fighting.** In the story it runs, shoves and heals but never swings or shoots, and it beats the Stringer with his room's two switches; in the Inverted Compound it only shows that the fights can be won. The script tests cover the weapons.
 - **His story's ending and the other modes, saving and coming back, and Steam.** `tests/test_last_walk.gd`, `tests/test_endings.gd`, `tests/test_endgame.gd` and `tests/test_safe_saves.gd` cover what they can.
 
 Jaime's own play-test on the Deck decides those.
