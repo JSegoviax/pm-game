@@ -520,6 +520,8 @@ func follows() -> bool:
 func _safe(room: String) -> bool:
 	if room == "Bath Hall":
 		return true   # not into the water, and not in on that fight (bath_hall.gd)
+	if room == "Monitor Room":
+		return true   # "He never comes in here," the Observer says of him (observer.keeper.met), and it's one way in and out
 	return main.is_safe_room(room) if main.has_method("is_safe_room") else room in ["Records Room", "Staff Lounge"]
 
 
@@ -683,7 +685,7 @@ func _stretches(delta: float) -> void:
 		return
 	var bath: Object = main.get("bath")
 	if bath != null and bath.fighting:
-		_hush = 8.0   # (one thing at a time: his door waits till the Stringer's down, and a breath more)
+		_hush = 20.0   # (one thing at a time: his door waits till the Stringer's down, and a breath more)
 	if _hush > 0.0:
 		_hush -= delta
 		return

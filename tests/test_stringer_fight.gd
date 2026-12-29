@@ -122,9 +122,10 @@ func win(guns: bool) -> void:
 	check(h.boss == null and not main.residents.any(func(r) -> bool: return not is_instance_valid(r) or r.kind == "stringer") and not main.hostile_here(), "he's gone, and nobody is left of him")
 	check(not main.player.frozen and not main._busy, "and the reporter can walk")
 	check(keeper.hunt < 0, "the Keeper hasn't come into it")
-	await until(func() -> bool: return keeper.hunt >= 0, 20.0)
+	await until(func() -> bool: return keeper.hunt >= 0, 35.0)
 	check(keeper.hunt >= 0, "and comes for them once it's over")
 	keeper.held = true
+	check(keeper._safe("Monitor Room") and not keeper._safe("Lab Corridor"), "but never into the Monitor Room, as the Observer says")
 	check(str(main.keys_lying().get("key_keycard", "")) == h.NAME, "the Trial Keycard is on the floor")
 	var lying: Array = main.interactables.filter(func(it) -> bool: return it.has("item") and main._room_at(it.pos.call()) == h.NAME)
 	check(lying.any(func(it) -> bool: return it.item == "flash_gun"), "and his flashgun")
