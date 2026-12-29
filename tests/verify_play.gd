@@ -276,7 +276,8 @@ func _stringer(room: String) -> void:
 	if not await _go_to(room):
 		return
 	_step("Bath No. 3")
-	var f = load("res://tests/stringer_fighter.gd").new(main, false, _key)
+	# (from beside this script: a packed game has no tests folder in it)
+	var f = load((get_script() as Script).resource_path.get_base_dir().path_join("stringer_fighter.gd")).new(main, false, _key)
 	root.add_child(f)
 	var h = main.bath
 	await _until(func() -> bool: return not _playing() or gs.world(h.BEATEN) and not h._way_out.has("shut"), 240.0)
