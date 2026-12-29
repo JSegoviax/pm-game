@@ -38,6 +38,7 @@ const DARK := Color(0.004, 0.030, 0.014)
 const TONIGHT := "bath"                        # GameState.flags: "below" or "beaten", as this night has it
 const STORY := preload("res://scripts/story_events.gd")
 const WEB_SOUND := preload("res://scripts/web_sound.gd")
+const CREATURE := preload("res://scripts/creature_model.gd")
 const FLASH_HOLDS := 4.5                       # how long the flashgun stops people for
 
 var main: Node3D
@@ -381,10 +382,13 @@ func _make_arcs() -> void:
 	main.add_child(_arcs)
 
 
-## The current is drawn once while the door locks behind the reporter, a few millimetres of it: a
-## browser compiles what it needs then, and not in the middle of the fight, when the first switch
-## goes over (half a second or more of a page that has stopped).
-func _draw_current_once() -> void:
+## What nobody has seen yet, drawn once while the door locks behind the reporter: a few millimetres of
+## the current, and under the floor his glass eye, the leaves of its shutter and a ring on the water. A browser stops to
+## compile what each of them needs (half a second or more), and now it does that here, one at a time,
+## and not when he looks at you or the first switch goes over. Gives back the one that stood in for
+## him, hidden: what was compiled is kept only for as long as something uses it.
+func _first_sight() -> Node3D:
+	var tree := get_tree()
 	_make_arcs()
 	var im: ImmediateMesh = _arcs.mesh
 	im.clear_surfaces()
@@ -393,10 +397,27 @@ func _draw_current_once() -> void:
 		im.surface_add_vertex(AT + LIES + Vector3(0, 0.047, 0) + v)
 	im.surface_end()
 	_arcs.visible = true
-	for i in 3:
-		await get_tree().process_frame
+	await tree.process_frame
+	await tree.process_frame
 	_arcs.visible = false
-	WEB_SOUND.release()
+	var him: Node3D = CREATURE.new()
+	main.add_child(him)
+	him.build_stringer()
+	him.global_position = AT + LIES + Vector3(0, -2.6, 0)
+	main.story.beats._share_layers(him)
+	await tree.process_frame
+	await tree.process_frame
+	him.lids(1.0)
+	await tree.process_frame
+	await tree.process_frame
+	him.visible = false
+	var ring: MeshInstance3D = _rings[0]
+	ring.global_position = AT + LIES + Vector3(0, -0.2, 0)
+	ring.visible = true
+	await tree.process_frame
+	await tree.process_frame
+	ring.visible = false
+	return him
 
 
 ## One flat ring, a metre across, drawn on the water where he stands.
@@ -478,14 +499,15 @@ func begin() -> void:
 		await get_tree().process_frame
 	pl.frozen = true
 	main.shut_door(_way_out, "bath")
-	WEB_SOUND.hold(get_tree(), 1.0)
+	WEB_SOUND.hold(get_tree(), 3.0)
 	await _wait(0.4)
-	Sfx.play_at("lock_turn", AT + Vector3(5.9, 1.2, 0), -2.0)
 	var mid := AT + LIES
 	if not before:
 		beats.cut(mid + Vector3(2.7, 0.85, 1.9), mid + Vector3(0, 0.05, 0), 5.0, 46.0)
 		main.hud.show_message(main.story.line("stringer.bath.first"), 3.2)
-	_draw_current_once()
+	var stand_in: Node3D = await _first_sight()
+	WEB_SOUND.release(true, WEB_SOUND.SCENE, 1.0)
+	Sfx.play_at("lock_turn", AT + Vector3(5.9, 1.2, 0), -2.0)
 	if not before:
 		await _wait(3.2)
 	# Down he goes. Then the water comes up over something
@@ -501,6 +523,7 @@ func begin() -> void:
 	boss = main.residents[-1]
 	boss.hall = self
 	beats._share_layers(boss)
+	stand_in.queue_free()
 	boss.rise()
 	Sfx.play_at("breath", mid, 0.0, 0.6)
 	beats.cut(mid + Vector3(3.3, 0.75, 0.9), mid + Vector3(0, 1.25, 0), 6.0, 58.0)

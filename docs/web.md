@@ -73,8 +73,8 @@ What's different on the web, and only there:
   1.2 seconds on a machine that has been slow, because the first room's first frames are slow too. N mutes at the page, since the game's own mute
   would only be heard once the 8 seconds had played.
 - **Something new in the middle of a fight** (v0.9.64). The first time the current went through the water
-  in Bath No. 3, the browser stopped to compile it. `bath_hall.gd` `_draw_current_once()` draws a few
-  millimetres of it while the door locks. Do the same for anything else that first shows up mid-fight.
+  in Bath No. 3, the browser stopped to compile it, and again when the Stringer's shutter first came
+  down. `bath_hall.gd` `_first_sight()` draws each of them once, out of sight, while the door locks. Do the same for anything else that first shows up mid-fight.
 - **A true from the page is the number 1.** `JavaScriptBridge.eval()` gives a JavaScript `true` back
   as 1, and `1 == true` stops the script without a word in an exported build. Ask for a string.
 - **Never hold the page still** (v0.9.57). A page that works for more than a few seconds without

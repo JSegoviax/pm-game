@@ -5046,7 +5046,7 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	var beat := door_beat(_room, room_name, line != "")
 	if line == "":
 		player.try_door(float(beat.fade))   # a hand to it as the light goes
-	WEB_SOUND.hold(get_tree(), WEB_SOUND.DOOR)
+	WEB_SOUND.hold(get_tree(), WEB_SOUND.ROOM)
 	await hud.fade(1.0, beat.fade).finished
 	await get_tree().create_timer(maxf(beat.hold, ride_hold if line != "" else 0.0), false).timeout
 	ride_hold = 0.0

@@ -484,7 +484,8 @@ func blink() -> void:
 	var b = h.boss
 	var n: int = b.blinks
 	var during := false
-	for i in 60 * 16:
+	var from: float = gs.night_time   # (frames are no clock: how many there are in a second is up to the machine)
+	while gs.night_time - from < 16.0:
 		main.player.health = 5
 		main.player.global_position = h.AT + Vector3(5.0, 0.05, 3.5)
 		await process_frame
