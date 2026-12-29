@@ -93,3 +93,17 @@ What's different on the web, and only there:
   browser gives (`hud.gd` `PADS`, `kind_of_pad`). A page inside a frame can be refused controllers
   (the frame's `gamepad` permission); Godot then sees none and says nothing, so the Controls page
   and the play log's "Browser controllers" line say so (`WebShare.pad_summary()`).
+
+## Playing a web build without a browser
+
+`tools/web/play_in_node.cjs` runs the page's own scripts and the real web engine in Node, on a
+stand-in page with a stand-in graphics card, sound output and browser storage. It shows that a build
+loads, that a night can be played through in the web engine without an error, and how long the page is
+ever held still (each new shader takes 30 ms there, `--link`). It shows no picture and plays no
+sound: a build still wants a look in a real browser.
+
+- The build itself, from the title: `node tools/web/play_in_node.cjs build/web-small --seconds 60`,
+  with `--keys "5:Enter 8:Enter"` to press things and `--store <file>` to keep its saves.
+- A whole night: `tools/web/play_pack.sh build/web /tmp/play` makes a copy that plays itself
+  (`tests/verify_play.gd` inside the pack, since the web engine refuses `-s`), then
+  `node tools/web/play_in_node.cjs /tmp/play --fast --seconds 900 --args "--seed 20261211"`.
