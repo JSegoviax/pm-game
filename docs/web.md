@@ -74,7 +74,9 @@ What's different on the web, and only there:
   would only be heard once the 8 seconds had played.
 - **Something new in the middle of a fight** (v0.9.64). The first time the current went through the water
   in Bath No. 3, the browser stopped to compile it, and again when the Stringer's shutter first came
-  down. `bath_hall.gd` `_first_sight()` draws each of them once, out of sight, while the door locks. Do the same for anything else that first shows up mid-fight.
+  down. `bath_hall.gd` `_first_sight()` draws each of them once, out of sight, while the door locks. A shader
+  goes when the last material that uses it does, so one that comes and goes (the fire at a gun's barrel)
+  has to be kept: every shot compiled it again until `main.gd` `_flat_mat()`. Do the same for anything else that first shows up mid-fight.
 - **A true from the page is the number 1.** `JavaScriptBridge.eval()` gives a JavaScript `true` back
   as 1, and `1 == true` stops the script without a word in an exported build. Ask for a string.
 - **Never hold the page still** (v0.9.57). A page that works for more than a few seconds without
