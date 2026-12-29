@@ -7,7 +7,8 @@ extends RefCounted
 const LONG := 8.0     # seconds in hand for the loading bar: the opening's sets, the compound
 const SCENE := 0.45   # in the opening, where nobody's button makes a sound: late by less than you'd notice
 const WAIT_MS := 1500
-const DOOR := 0.6     # and for a door, where the next room is drawn for the first time
+const DOOR := 0.6     # on the title screen, where what follows a press can take a moment
+const ROOM := 0.8     # and for a door, where the next room is drawn for the first time
 
 
 ## Asked for as a word: a true from the page comes back as the number 1, and in an exported build

@@ -724,7 +724,16 @@ func _warm_up() -> void:
 	_update_camera(true)
 	var first := get_viewport().get_camera_3d()
 	if first != null:
+		# The mark over whoever you aim at and the fire at the barrel too, a speck of each
+		var specks: Array[Node3D] = []
+		for on_top: bool in [true, false]:
+			var s := _flat_shape([Vector3.ZERO, Vector3(0.002, 0, 0), Vector3(0, 0.002, 0)], Color(0.96, 0.9, 0.78), on_top)
+			add_child(s)
+			s.global_position = first.global_position - first.global_basis.z * 2.0
+			specks.append(s)
 		await WARM_UP.view(self, first, func(done: float) -> void: hud.card_progress(0.90 + 0.05 * done))
+		for s in specks:
+			s.queue_free()
 	var views := {}   # room -> one of its cameras
 	for z: Dictionary in zones:
 		if z.room != _room and _bounds.has(z.room):
@@ -5046,7 +5055,7 @@ func _travel(to: Vector3, yaw: float, room_name: String, line := "") -> void:
 	var beat := door_beat(_room, room_name, line != "")
 	if line == "":
 		player.try_door(float(beat.fade))   # a hand to it as the light goes
-	WEB_SOUND.hold(get_tree(), WEB_SOUND.DOOR)
+	WEB_SOUND.hold(get_tree(), WEB_SOUND.ROOM)
 	await hud.fade(1.0, beat.fade).finished
 	await get_tree().create_timer(maxf(beat.hold, ride_hold if line != "" else 0.0), false).timeout
 	ride_hold = 0.0
@@ -6816,14 +6825,26 @@ func _spark(at: Vector3, size: float, color: Color, seconds: float) -> void:
 	get_tree().create_timer(seconds, false).timeout.connect(s.queue_free)
 
 
+## Kept, one for each colour: a material nobody uses takes its shader with it, and the next shot would
+## have to compile it again (in a browser, a stop of up to half a second at every shot).
+var _flat_mats := {}
+
+func _flat_mat(color: Color, on_top: bool) -> StandardMaterial3D:
+	var key := [color, on_top]
+	if not _flat_mats.has(key):
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = color
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.no_depth_test = on_top
+		_flat_mats[key] = mat
+	return _flat_mats[key]
+
+
 ## A flat, unlit shape made of triangles that always faces the camera.
 func _flat_shape(points: Array, color: Color, on_top: bool) -> MeshInstance3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.no_depth_test = on_top
+	var mat := _flat_mat(color, on_top)
 	var m := ImmediateMesh.new()
 	m.surface_begin(Mesh.PRIMITIVE_TRIANGLES, mat)
 	for p in points:
