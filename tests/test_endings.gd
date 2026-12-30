@@ -81,6 +81,8 @@ func _initialize() -> void:
 	await press_key()
 	check(await wait_for(main.endings, "THE REPORTERS", 900), "the credits roll after the front page")
 	check(await wait_for(main.endings, gs.reporter_name(2), 300), "the credits name the reporters")
+	var rolled: Array = texts(main.endings)
+	check(rolled.has("SPECIAL THANKS") and rolled.has("charmingtoad") and rolled.has("Everdred"), "and thank charmingtoad and Everdred")
 	Input.action_press("interact")
 	var done := await wait_for(main.endings, "Press any button", 6000)
 	Input.action_release("interact")

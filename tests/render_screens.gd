@@ -307,6 +307,11 @@ func _initialize() -> void:
 	main.endings.credits("The compound is still there, and so are the Kept.")
 	await ticks(400)
 	await shot("21_credits", 1)
+	# And on to the thanks
+	var roll: Label = main.endings.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == "SPECIAL THANKS")[0]
+	while roll.global_position.y > 120.0:
+		await ticks(5)
+	await shot("22_special_thanks", 1)
 
 	gs.reset_all()
 	quit()

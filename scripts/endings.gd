@@ -23,6 +23,8 @@ const MADE_BY := [
 	["A game by", "Jaime"],
 	["Made with", "the Godot Engine"],
 ]
+## The people who helped: each as they write their own name.
+const SPECIAL_THANKS := ["charmingtoad", "Everdred"]
 
 var _wait := false
 var _ready_t := 0.0
@@ -177,7 +179,7 @@ func front_page(headline: String, subhead: String, body: String, issue: int, byl
 
 # ---------------------------------------------------------------- credits
 
-## Rolls the credits: who made the game, then every reporter the office sent.
+## Rolls the credits: who made the game, every reporter the office sent, and who to thank.
 ## Hold a button to roll faster; it ends on its own.
 func credits(closing: String) -> void:
 	var root := Control.new()
@@ -217,6 +219,12 @@ func credits(closing: String) -> void:
 	for line in reporter_lines():
 		_label(roll, line, 7, Color(0.80, 0.78, 0.74), Vector2(0, y), 320, HORIZONTAL_ALIGNMENT_CENTER)
 		y += 11.0
+	y += 24.0
+	_label(roll, "SPECIAL THANKS", 9, Color(0.90, 0.76, 0.45), Vector2(0, y), 320, HORIZONTAL_ALIGNMENT_CENTER)
+	y += 18.0
+	for who: String in SPECIAL_THANKS:
+		_label(roll, who, 10, Color(0.92, 0.90, 0.86), Vector2(0, y), 320, HORIZONTAL_ALIGNMENT_CENTER)
+		y += 15.0
 	y += 30.0
 	var last := _label(roll, closing, 9, Color(0.92, 0.90, 0.86), Vector2(30, y), 260, HORIZONTAL_ALIGNMENT_CENTER)
 	last.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
