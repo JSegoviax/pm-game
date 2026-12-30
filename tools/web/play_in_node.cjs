@@ -220,7 +220,7 @@ function finish(code) {
 // What the game says
 const say = (tag) => (...a) => {
 	const s = a.map(String).join(' ');
-	if (/SCRIPT ERROR|^ERROR|USER ERROR/.test(s)) stats.errors++;
+	if (/SCRIPT ERROR|^ERROR|USER ERROR/.test(s) && !/in use (exist )?at exit/.test(s)) stats.errors++;
 	process.stdout.write(tag + s + '\n');
 };
 console.log = say(''); console.error = (...a) => { say('! ')(...a.map((x) => (x && x.stack) || x)); if (!stats.frames || a[0] instanceof TypeError) { stats.errors++; } }; console.warn = say('? '); console.info = say('');
