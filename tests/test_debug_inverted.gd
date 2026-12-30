@@ -127,7 +127,7 @@ func _initialize() -> void:
 	gs.flags["dead_keeper"] = "sword"
 	var k = main.debug_tools.put_enemy({"kind": "keeper"})
 	await secs(0.4)
-	check(not k.slain() and not k.is_dead() and k.where == k.Where.HERE, "a dead Keeper gets up again when he's asked for")
+	check(not k.slain() and not k.is_dead() and k.where == k.Where.HERE, "a dead Keeper gets up again when he's asked for (slain %s, dead %s, where %s, in %s with you in %s)" % [k.slain(), k.is_dead(), k.Where.keys()[k.where], k.room, main._room])
 	gs.debug.no_hurt = false
 	gs.debug.sword_cut = ""
 	main.queue_free()

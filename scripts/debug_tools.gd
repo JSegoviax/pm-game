@@ -76,6 +76,8 @@ func _put_keeper(at: Vector3, yaw: float) -> Node3D:
 		k.state = k.State.IDLE
 		k._body.stand_clear()
 	k.release_now(60.0)
+	if k.hunt >= 0 and str(k.HUNTS[k.hunt].closes) != "":
+		GameState.flags["keeper_" + str(k.HUNTS[k.hunt].closes)] = false   # a stretch that's over would send him straight off again
 	k._track_room = main._room
 	k._arrive_room = main._room
 	k._appear(main._room, at, yaw)

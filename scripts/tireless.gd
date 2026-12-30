@@ -109,6 +109,9 @@ func _pick_fall() -> String:
 	return "beast"
 
 
+var _fell_short := Vector3.INF     # where you stood when its last leap missed
+
+
 func _width() -> float:
 	return 0.32
 
@@ -117,6 +120,8 @@ func _width() -> float:
 ## doesn't stop it (it glances off): among Cold Storage's racks there's nearly always one.
 func _can_leap() -> bool:
 	var at := target.global_position
+	if _fell_short.distance_to(at) < 0.2 and not (_open and _wary <= 0.0):
+		return false   # it has leapt at you where you stand and something stopped it: it comes round instead
 	return _clear_line(at) and _clear_line(at + Vector3(0, 0.4, 0))
 
 
@@ -227,6 +232,7 @@ func _physics_process(delta: float) -> void:
 					_slash = false
 					state = State.WINDUP
 					_timer = LEAP_WINDUP / maxf(1.0, fury * 0.9)
+					_tried_at = Vector3.INF
 					_leap_dir = to_target.normalized()   # locked in now: step out of the line
 					Sfx.play_at("screech", global_position, 0.0)
 					GameState.log_event("tireless_leap", {"who": resident_id})
@@ -262,6 +268,8 @@ func _physics_process(delta: float) -> void:
 				state = State.RECOVER
 				_leap_cd = LEAP_COOL
 				_timer = (0.5 if _hit_this_lunge or _slash else MISS_RECOVER) / fury
+				if not _slash:
+					_fell_short = Vector3.INF if _hit_this_lunge else target.global_position
 				if not _slash and not _hit_this_lunge:
 					Sfx.play_at("claws", global_position, -4.0, 0.8)   # skidding on the tile
 		State.RECOVER:

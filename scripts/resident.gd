@@ -1463,6 +1463,8 @@ var _feet_at := Vector3.INF
 var _feet_t := 0.0
 var _shake := 0.0
 var _shakes := 0
+var _tried_at := Vector3.INF     # where its last blow was started...
+var _tried_to := Vector3.INF     # ...and at whom, standing where
 
 
 ## How wide it is: what it can get through.
@@ -1480,6 +1482,7 @@ func lost_the_way() -> void:
 	_feet_t = 0.0
 	_shake = 0.0
 	_wary = 0.0
+	_tried_at = Vector3.INF
 	_steer_side = 0
 	_steer_t = 0.0
 	_steer_think = 0.0
@@ -1488,10 +1491,38 @@ func lost_the_way() -> void:
 ## Whether a blow started here could land: nothing solid between, or right up against it, or as near
 ## as it can get. With a bed between, it goes on walking round and doesn't lunge at the bed.
 func _can_strike(dist: float) -> bool:
-	if _at_end or dist < HIT_RANGE + 0.1:
-		return true
+	if _missed_from_here(0.45):
+		_go_round()
+	if _at_end or dist < HIT_RANGE - 0.1:
+		return _try()
+	if _wary > 0.0:
+		return false
+	if dist < HIT_RANGE + 0.1:
+		return _try()
 	_open = not _solid_between(target.global_position)   # as it is now, not as it was a step ago
-	return _open
+	return _open and _try()
+
+
+## Notes where this blow is started, and at whom.
+func _try() -> bool:
+	_tried_at = global_position
+	_tried_to = target.global_position
+	return true
+
+
+## The last blow was started within `near` of here, at someone who hasn't moved since, and fell short:
+## something it couldn't feel (a low mound, the edge of a bin) is in the way, and will be again.
+func _missed_from_here(near: float) -> bool:
+	return not _hit_this_lunge and _tried_at.distance_to(global_position) < near and _tried_to.distance_to(target.global_position) < 0.2
+
+
+## Stops trusting its eyes for a while and goes by the ways round the furniture.
+func _go_round() -> void:
+	_tried_at = Vector3.INF
+	_wary = WARY_TIME
+	_open = false
+	_at_end = false
+	_think_t = 0.0
 
 
 ## Something solid (furniture, a wall) between it and `to`, for a body this wide.

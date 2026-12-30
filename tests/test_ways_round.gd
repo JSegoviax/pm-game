@@ -37,6 +37,7 @@ var points := 3
 var list := false
 var part := [1, 1]   # part=2/4: every fourth room from the second, so four can share them
 var turn := 0
+var seed_ := 1   # what the night's small things (bins, plants, mounds) are drawn from
 var struck := false
 var bad := {}       # room [layout] -> how many ways failed
 var ways := 0
@@ -221,9 +222,10 @@ func _initialize() -> void:
 		if a.begins_with("points="): points = int(a.trim_prefix("points="))
 		if a.begins_with("part="): part = Array(a.trim_prefix("part=").split("/")).map(func(x: String) -> int: return int(x))
 		if a == "list": list = true
+		if a.begins_with("seed="): seed_ = int(a.trim_prefix("seed="))
 	load("res://scripts/story_events.gd").muted = true
 	gs = root.get_node("GameState")
-	gs.reset_all(); gs.pending = "night"; gs.tutorial_seen = true
+	gs.reset_all(); gs.force_seed = seed_; gs.pending = "night"; gs.tutorial_seen = true
 	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	for i in 900:
